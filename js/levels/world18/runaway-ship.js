@@ -84,7 +84,7 @@ SONGS.runaway = {
     kind: 'team', mode: 'runship', ownStep: true, big: true, noFalls: true, recordName: 'Runaway Ship 2', music: 'runaway', theme: { scene: 'rshipHarbor', stoneLook: 'none', life: '', motes: '' },
     cam: { zoom: 1.12, min: 0.6, look: 0, pad: [100, 100], leash: false }, act: { label: 'use' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> hang on', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> hang on', pad: 'stick ◀ ▶ run, <span data-glyph="a"></span> jump, down hangs on,' },
-    howTo: ['Use fires a cannon, hammers a hole shut, or swings the mop.'],
+    howTo: ['One button does it all: fire a cannon, hammer a hole shut, swing the mop.'],
     tip: 'Nobody is steering! Run to the back together and the ship leaps. Run to the front and she surfs.',
     switches: {}, signs: [], map: Array.from({ length: rows }, (_, y) => (y === 46 ? '.'.repeat(14) + '1....2'.padEnd(cols - 14, '.') : row)),
   });

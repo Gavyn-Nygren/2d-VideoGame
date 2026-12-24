@@ -70,13 +70,13 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = ''; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
-          cpuApply(me, person() || {}); P.step(DT); G.clock += DT;
+          cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
           const key = far(); if (!best.has(key)) { best.add(key); since = n; } else if ((n - since) * DT > stall) { stall = (n - since) * DT; where = key; }
           const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           for (const p of G.players) if (!isFinite(p.x + p.y) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
           if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify(st.q ? st.q.map(z => [z.s, Math.round(z.u !== undefined ? z.u : z.x), Math.round(z.h || z.y || 0)]) : G.players.map(z => [Math.round(z.x), Math.round(z.y)])));
         }
-        if (shots) { if (P.updateParticles) P.updateParticles(1 / 30); P.render(1 / 30); const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
+        if (shots) { __step = false; P.render(1 / 30); __step = true; const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
         await new Promise(r => setTimeout(r, 0));
       }
       if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i];
