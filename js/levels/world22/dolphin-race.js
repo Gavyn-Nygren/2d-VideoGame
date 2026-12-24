@@ -54,7 +54,7 @@ const DOLF = {
   ],
   // lays a round out once and keeps it
   course(i) {
-    if (this.land[i]) return this.land[i]; const D = this, Q = this.rounds[i], S = this.SEA, C = { i, Q, len: Q.len, rings: [], snacks: [], things: [], streams: [], rocks: [], piers: [], isles: i === 1 ? [[6840, 7490], [7660, 8360]] : [], cues: [] };
+    if (this.land[i]) return this.land[i]; const D = this, Q = this.rounds[i], S = this.SEA, C = { i, Q, len: Q.len, rings: [], snacks: [], things: [], streams: [], rocks: [], piers: [], isles: i === 1 ? [[2170, 4390], [6840, 7490], [7660, 8360]] : [], cues: [] };
     Object.assign(C, {
       ring(x, d, a = 0) { C.rings.push({ x, y: S + d, a, r: 50 }); }, fish(x0, d0, x1, d1, n) { for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) : 0; C.snacks.push({ x: x0 + (x1 - x0) * u, y: S + d0 + (d1 - d0) * u }); } },
       leap(x, h, w, n, ring) { for (let k = 0; k < n; k++) { const u = (k + 0.5) / n; if (!ring || Math.abs(u - 0.5) > 0.06) C.snacks.push({ x: x + u * w, y: S - 14 - h * 4 * u * (1 - u) }); } if (ring) C.ring(x + w / 2, -h - 14); },
