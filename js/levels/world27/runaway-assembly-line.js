@@ -423,7 +423,7 @@ MODES.runbelt = {
     const st = G.mst, c = st.c; if (!c) return false; const R = this.rooms(c), V = Cam.view(), mid = V.x + V.w / 2;
     if (st.scene) { const q = st.scene, k = clamp((q.h - 760) / 700, 0, 1); Lumen.look(this.LIGHT[k > 0.5 ? 'high' : 'last']); const keep = Cam.y, z = Cam.z || 1; Cam.y = Cam.mapH() - H / z - clamp(q.h * 0.3 + 40, 0, 400); if (k < 1) Backdrop.draw('w27dock'); if (k > 0) { ctx.save(); ctx.globalAlpha = k; Backdrop.draw('w27high'); ctx.restore(); } Cam.y = keep; return true; }
     const m = R.find(r => mid >= r.x0 && mid < r.x1); Lumen.look(this.LIGHT[m.look]);
-    for (const r of R) { if (r.x1 < V.x || r.x0 > V.x + V.w) continue; const a = Math.max(0, Cam.sx(r.x0)), b = Math.min(W, Cam.sx(r.x1)); if (b - a < 1) continue; const cut = b - a < W - 1; const keep = Cam.y, z = Cam.z || 1; Cam.y = Cam.mapH() - H / z - clamp(this.level0(c, r.look, mid) - (V.y + V.h / 2), -160, 260); if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(a, 0, b - a, H); ctx.clip(); } Backdrop.draw(r.scene); if (cut) ctx.restore(); Cam.y = keep; }
+    for (const r of R) { if (r.x1 < V.x || r.x0 > V.x + V.w) continue; const a = Math.max(0, Cam.sx(r.x0)), b = Math.min(W, Cam.sx(r.x1)); if (b - a < 1) continue; const cut = b - a < W - 1; const keep = Cam.y, z = Cam.z || 1; Cam.y = Cam.mapH() - H / z - clamp(this.level0(c, r.look, mid) - (V.y + V.h / 2), 0, 260); if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(a, 0, b - a, H); ctx.clip(); } Backdrop.draw(r.scene); if (cut) ctx.restore(); Cam.y = keep; }
     return true;
   },
   // the height each hall's picture was painted for: the middle of its lines
