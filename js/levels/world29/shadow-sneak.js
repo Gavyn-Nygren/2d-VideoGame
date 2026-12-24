@@ -29,7 +29,7 @@
   const S = {
     walk: 168, sprint: 238, duckV: 82, jump: 470, g: 1250, see: 232, near: 84, susNear: 0.28, susFar: 0.62, cone: 0.62, coneDark: 0.55, chase: 214, reach: 50, basketR: 56,
     pMin: 130, pMax: 480, aimT: 0.75, flyT: 0.62, hear: 300, pouch: 3, refill: 2.4, meowCd: 5, react: 0.32, look: 2, go: 96, patrol: 62, turn: 0.9, chaseT: 7,
-    swim: 158, kick: 330, kickT: 0.3, kickCd: 1, air: 5.2, depth: 190, beamHalf: 86, beamDeep: 122, run: 322, runMin: 190, leash: 640, gotchaT: 1.25, idleWait: 12, goldT: 200, silverT: 320,
+    swim: 158, kick: 330, kickT: 0.3, kickCd: 1, air: 5.2, depth: 190, beamHalf: 86, beamDeep: 122, run: 322, runMin: 190, leash: 640, gotchaT: 1.25, idleWait: 25, goldT: 200, silverT: 320,
   };
   const MA = 3260, MB = 5120, WY = 944, BED = 1180, HX = 5240, VX = 7650, END = 8860, HY = 880, GATE = 3190, GRILLE = 5010, KOI = 4740, P0 = 5420, P1 = 7470, LAMP = 7320, PED = 8580, GONG = 8716, KITE = 560;
   const FL = [[0, 830], [260, 838], [420, 850], [640, 868], [980, 912], [1300, 912], [1760, 894], [2300, 916], [2800, 900], [3150, 900], [MA, 900]];
@@ -75,7 +75,7 @@
     }
   }
   const awake = g => !g.basket && g.state !== 'dizzy' && g.fool <= 0;
-  const reachOf = st => S.see * (st.gold > 0 ? S.cone : 1) * (1 - (1 - S.coneDark) * dark(st));
+  const reachOf = st => S.see * softer(st) * (1 - (1 - S.coneDark) * dark(st));
   // the clouds: every 17 s one covers the moon for 4 s
   function dark(st, t = 0) { const u = (st.clock + t + 9) % 17; return st.alarm ? 0 : u < 0.8 ? u / 0.8 : u < 3.8 ? 1 : u < 4.6 ? (4.6 - u) / 0.8 : 0; }
   const sees = (g, x, R, pad = 0) => { const d = (x - g.x) * g.face; return awake(g) && d > -12 - pad * 0.4 && d < R + pad; };
@@ -172,17 +172,18 @@
     if (h.bask > 0 || h.inv > 0) return; h.bask = S.gotchaT; h.vx = 0; h.sus = 0; h.air = false; if (!h.swim) h.y = floorAt(h.x); st.stats.caught++; st.since++; if (h.id === 0) st.aim = -1; Sfx.play('sneakGotcha'); K.pop(st, h.x, h.y - 110, word, '#ff9a80', 30); FX.hit(h.x, h.y - 40, { k: 0.8 }); rumble(h.id, 0.6, 0.6, 260);
     if (st.since >= 2 && st.gold <= 0) { st.gold = 40; K.goldHelp(st, h.x > HX && h.x < VX ? 'Gold tea: they look up slower now!' : 'A gold cloud: their lanterns reach less far!'); }
   }
+  const softer = st => (st.gold > 0 ? Math.max(0.4, S.cone - 0.12 * Math.max(0, st.since - 2)) : 1);   // (whoever is caught again and again is helped more each time)
   const beamHit = (b, x, y, R = 1) => Math.abs(x - b.x) < S.beamHalf * R && y - 20 < WY + S.beamDeep;
   function boats(st, dt, live) {
     for (const b of st.boats) { b.t += dt; b.fool = Math.max(0, (b.fool || 0) - dt); if (b.pause > 0) { b.pause -= dt; if (b.pause <= 0) b.face = -b.face; } else if (b.sus < 0.2) { b.x += b.face * b.v * dt; if (b.face > 0 ? b.x >= b.b : b.x <= b.a) b.pause = 0.8; }
-      let on = null; if (live) for (const h of st.h) if (h.swim && h.bask <= 0 && h.inv <= 0 && !(h.hid === 'pad') && beamHit(b, h.x, h.y, st.gold > 0 ? S.cone : 1)) on = h; if (on) { if (b.sus < 0.06) Sfx.play('sneakHm'); b.sus += dt / 0.55; if (b.sus >= 1) { b.sus = 0; gotcha(st, on, 'That is no fish!'); } } else b.sus = Math.max(0, b.sus - dt); }
+      let on = null; if (live) for (const h of st.h) if (h.swim && h.bask <= 0 && h.inv <= 0 && !(h.hid === 'pad') && beamHit(b, h.x, h.y, softer(st))) on = h; if (on) { if (b.sus < 0.06) Sfx.play('sneakHm'); b.sus += dt / 0.55; if (b.sus >= 1) { b.sus = 0; gotcha(st, on, 'That is no fish!'); } } else b.sus = Math.max(0, b.sus - dt); }
   }
   // the tea guards: 0 talking, 1 "Hm?", 2 the lamp is up
   function lookOf(st, p, ahead = 0) { if (p.fool > ahead || p.away > ahead) return 0; if (p.force > ahead) return p.force - ahead > 1.4 ? 1 : 2; const u = (st.clock + ahead + p.ph) % p.per; return u > p.per - 1.5 ? 2 : u > p.per - (st.gold > ahead ? 2.7 : 2.25) ? 1 : 0; }
   function parties(st, dt, live) {
     for (const p of st.party) { p.away = Math.max(0, p.away - dt); p.fool = Math.max(0, p.fool - dt); p.force = Math.max(0, p.force - dt); const l = lookOf(st, p), near = st.h.filter(h => h.x > P0 && h.x < P1 + 20 && Math.abs(h.x - p.x) < PR && h.bask <= 0 && h.inv <= 0);
       if (l === 1 && p.was !== 1 && near.length) { Sfx.play('sneakHm'); K.pop(st, p.x + 30, HY - 140, 'Hm?', '#ffe0a0', 24); } if (p.was === 2 && l !== 2 && p.held && near.length) { p.n = (p.n || 0) + 1; st.stats.posed++; K.pop(st, p.x, HY - 146, ['Nice vase.', 'Funny statue.', 'Just the plants.', 'Hm. New lamp?'][(p.n + p.i) % 4], '#d9ffd0', 20); } if (l !== 2) p.held = false; p.was = l; let on = null;
-      if (l === 2 && live) for (const h of near) { p.held = true; if (Math.abs(h.vx) > 22 || h.air) on = h; } if (on) { p.sus += dt / (st.gold > 0 ? 0.8 : 0.42); if (p.sus >= 1) { p.sus = 0; p.away = 1; gotcha(st, on, 'VASES DON\'T WALK!'); } } else p.sus = Math.max(0, p.sus - dt * 1.3); }
+      if (l === 2 && live) for (const h of near) { p.held = true; if (Math.abs(h.vx) > 22 || h.air) on = h; } if (on) { p.sus += dt / (st.gold > 0 ? 0.8 + 0.25 * Math.max(0, st.since - 2) : 0.42); if (p.sus >= 1) { p.sus = 0; p.away = 1; gotcha(st, on, 'VASES DON\'T WALK!'); } } else p.sus = Math.max(0, p.sus - dt * 1.3); }
   }
   /* ---------- what happens on the way ---------- */
   function story(st, dt, live) {
@@ -250,7 +251,7 @@
   function ahead(st, x0, x1, tg, lure, wait = 0) {
     const gs = st.guards.filter(g => !g.basket && Math.abs(g.x - x0) < 900).map(g => Object.assign({}, g)), me = tg && gs.find(g => g.n === tg.n), dt = 0.05; let x = x0, thrown = false;
     for (let t = 0; t < 6; t += dt) {
-      const R = S.see * (st.gold > 0 ? S.cone : 1) * (1 - (1 - S.coneDark) * dark(st, t)); if (lure && !thrown && t >= lure.t) { thrown = true; for (const g of gs) if (awake(g) && Math.abs(g.x - lure.x) < S.hear) hearAt(g, lure.x); }
+      const R = S.see * softer(st) * (1 - (1 - S.coneDark) * dark(st, t)); if (lure && !thrown && t >= lure.t) { thrown = true; for (const g of gs) if (awake(g) && Math.abs(g.x - lure.x) < S.hear) hearAt(g, lure.x); }
       for (const g of gs) { g.fool = Math.max(0, g.fool - dt); if (g.state !== 'chase') stepGuard(g, dt); }
       if (t >= wait) { const to = me ? me.x - me.face * 34 : x1, v = S.walk * 0.97 * dt; if (Math.abs(to - x) <= v) x = to; else x += Math.sign(to - x) * v; } if (!spotAt(x, 6)) for (const g of gs) if (sees(g, x, R, 16)) return false;
       if (me) { if (Math.abs(me.x - x) < S.basketR - 12 && (me.x - x) * me.face > 0) return true; } else if (x === x1 && t > wait) return true;
@@ -264,7 +265,7 @@
     const rear = Math.min(h.x, o.x) - 50, left = st.guards.filter(g => !g.basket && g.state !== 'chase' && Math.max(g.x, g.home) > rear)   /* (one they slipped past is left alone) */.sort((a, b) => a.home - b.home), g = left[0]; if (!g) return { act: st.gate < 1 ? (h.x > GATE - 125 ? 'push' : 'go') : 'go', x: st.gate < 1 ? GATE - (id ? 44 : 78) : MA + 60 };
     if (id && basketTarget(st, h)) return { act: 'bop', x: h.x, bop: true, g };
     if (id) { if (ahead(st, h.x, 0, g)) return { act: 'sneak', x: g.x, g }; }
-    const inSpot = spotAt(h.x, 8), reach = g.home + 110 - h.x <= S.pMax - 10;
+    const inSpot = spotAt(h.x, 8), reach = g.home + 110 - (inSpot || h.x) <= S.pMax - 10;   // (from the middle of a hiding place: a step to the side changes nothing)
     if (!id && st.aim < 0 && !st.peb.some(q => q.lure) && reach && Math.abs(o.x - g.x) < 390 && o.x < g.x && 'stand patrol turn'.includes(g.state) && st.pouch > 0) { for (const d of [90, 130, 170, 210]) { const X = g.x + d, D = X - h.x; if (D < S.pMin || D > S.pMax) continue; const tA = (D - S.pMin) / (S.pMax - S.pMin) * S.aimT; const L = { x: X, t: tA + S.flyT + 0.05 }; if (ahead(st, o.x, 0, g, L, tA + S.flyT + 0.25) && ahead(st, o.x, 0, g, L, tA + S.flyT + 0.8)) return { act: 'throw', x: h.x, dist: D, g }; } }
     // on to the next hiding place this side of him, when nobody would see it
     const next = SPOTS.filter(q => q[1] !== 'pad' && q[0] > (inSpot || h.x - 60) + 30 && q[0] < g.x - 40 && (id || !reach || q[0] <= o.x + 10))[0]; if (next && ahead(st, h.x, next[0])) return { act: 'go', x: next[0], g };
@@ -287,7 +288,7 @@
     if (Math.abs(h.x - out.x) < 40) out.act = 'lift'; return out;
   }
   function back(st, id) {
-    const h = st.h[id], out = { act: 'run', x: 0 }; if (h.x < KITE + 170) return { act: 'wait', x: h.x };
+    const h = st.h[id], out = { act: 'run', x: 0 }; if (h.x < KITE + 170) return { act: 'wait', x: KITE + (id ? 34 : -34) };
     for (const q of st.back) { if (q.k === 'W') continue; const d = h.x - (q.k === 'G' ? q.x1 : q.x); if (d < -40) continue; if (d > 520) break; if (q.k === 'M') { if (q.dizzy || h.hits[q.i]) continue; if (!out.m) { out.m = q; out.md = d; } if (d > 58 && d < 100) { out.hop = true; } continue; } if (h.hits[q.i]) continue; if ('BAD'.includes(q.k)) { if (d < 86) { out.duck = true; } if (d < 200 && !out.next) out.next = q; } else { const lead = q.k === 'G' ? 12 : 34; if (d > (q.k === 'G' ? -14 : 24) && d < lead + 34) out.hop = true; if (d < 220 && !out.next) out.next = q; } }
     return out;
   }
@@ -443,7 +444,7 @@
     const a = MA + 4, b = MB + 8; if (V.x + V.w < a || V.x > b || V.y + V.h < WY - 30) return; const x0 = Math.max(a, V.x - 20), x1 = Math.min(b, V.x + V.w + 20), s = x => WY + Math.sin(x * 0.022 + t * 1.8) * 3 + Math.sin(x * 0.053 - t * 1.3) * 1.8, run = st.state !== 'go';
     if (!st.koi && KOI > V.x - 200 && KOI < V.x + V.w + 200) { ctx.save(); ctx.translate(KOI, WY + 150 + Math.sin(t * 1.4) * 5); ctx.rotate(Math.sin(t * 1.1) * 0.04); blitSprite(SNK.koi(), 0, 0); ctx.restore(); text('z', KOI + 74 + Math.sin(t) * 5, WY + 96 - (t * 12) % 22, 20, '#dff4ff', 'center'); }
     // the light under the boats
-    if (!run) for (const q of st.boats) if (q.x > V.x - 260 && q.x < V.x + V.w + 260) { const R = S.beamHalf * (st.gold > 0 ? S.cone : 1), k = q.sus > 0.4 ? '255,120,80' : '255,240,180', g = ctx.createLinearGradient(0, WY, 0, WY + S.beamDeep + 24); g.addColorStop(0, `rgba(${k},0.62)`); g.addColorStop(0.8, `rgba(${k},0.26)`); g.addColorStop(1, `rgba(${k},0)`); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q.x - R * 0.7, WY); ctx.lineTo(q.x + R * 0.7, WY); ctx.lineTo(q.x + R, WY + S.beamDeep); ctx.quadraticCurveTo(q.x, WY + S.beamDeep + 30, q.x - R, WY + S.beamDeep); ctx.fill(); ctx.restore(); ctx.strokeStyle = `rgba(${k},0.75)`; ctx.lineWidth = 2.4; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.moveTo(q.x - R, WY + S.beamDeep); ctx.quadraticCurveTo(q.x, WY + S.beamDeep + 14, q.x + R, WY + S.beamDeep); ctx.stroke(); ctx.setLineDash([]); Lumen.lamp(q.x, WY + 60, 190, q.sus > 0.4 ? '#ff7a50' : '#ffe6a0', 0.9); }
+    if (!run) for (const q of st.boats) if (q.x > V.x - 260 && q.x < V.x + V.w + 260) { const R = S.beamHalf * softer(st), k = q.sus > 0.4 ? '255,120,80' : '255,240,180', g = ctx.createLinearGradient(0, WY, 0, WY + S.beamDeep + 24); g.addColorStop(0, `rgba(${k},0.62)`); g.addColorStop(0.8, `rgba(${k},0.26)`); g.addColorStop(1, `rgba(${k},0)`); ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(q.x - R * 0.7, WY); ctx.lineTo(q.x + R * 0.7, WY); ctx.lineTo(q.x + R, WY + S.beamDeep); ctx.quadraticCurveTo(q.x, WY + S.beamDeep + 30, q.x - R, WY + S.beamDeep); ctx.fill(); ctx.restore(); ctx.strokeStyle = `rgba(${k},0.75)`; ctx.lineWidth = 2.4; ctx.setLineDash([9, 7]); ctx.beginPath(); ctx.moveTo(q.x - R, WY + S.beamDeep); ctx.quadraticCurveTo(q.x, WY + S.beamDeep + 14, q.x + R, WY + S.beamDeep); ctx.stroke(); ctx.setLineDash([]); Lumen.lamp(q.x, WY + 60, 190, q.sus > 0.4 ? '#ff7a50' : '#ffe6a0', 0.9); }
     ctx.beginPath(); ctx.moveTo(x0, 1400); for (let x = x0; x <= x1 + 12; x += 12) ctx.lineTo(Math.min(x, x1), s(x)); ctx.lineTo(x1, 1400); ctx.closePath(); const g = ctx.createLinearGradient(0, WY, 0, BED); g.addColorStop(0, 'rgba(90,190,200,0.24)'); g.addColorStop(0.4, 'rgba(24,96,134,0.14)'); g.addColorStop(1, 'rgba(8,40,80,0.26)'); ctx.fillStyle = g; ctx.fill();
     ctx.save(); ctx.beginPath(); ctx.rect(a, WY, b - a, 400); ctx.clip(); ctx.globalCompositeOperation = 'lighter'; for (let i = Math.floor(x0 / 150); i * 150 < x1; i++) { const x = i * 150 + Math.sin(t * 0.4 + i) * 24, q = 0.1 + 0.05 * Math.sin(t * 0.9 + i * 2); const lg = ctx.createLinearGradient(0, WY, 0, BED); lg.addColorStop(0, 'rgba(190,240,230,' + q * 2 + ')'); lg.addColorStop(1, 'rgba(190,240,230,0)'); ctx.fillStyle = lg; ctx.beginPath(); ctx.moveTo(x, WY); ctx.lineTo(x + 44, WY); ctx.lineTo(x - 40, BED); ctx.lineTo(x - 120, BED); ctx.fill(); } ctx.restore();
     ctx.strokeStyle = 'rgba(224,250,244,0.85)'; ctx.lineWidth = 2.6; ctx.beginPath(); for (let x = x0; x <= x1 + 12; x += 12) ctx.lineTo(Math.min(x, x1), s(x)); ctx.stroke(); Lumen.warp(x0, WY + 6, x1 - x0, 230, 0.7, 'water');
@@ -470,8 +471,8 @@
       if (st.state === 'run') { if (pl.m && !pl.m.dizzy && pl.md < (id ? 150 : 440) && pl.md > 20) ask('act', id ? 'Basket!' : 'Pebble!'); else if (pl.hop) ask('jump', 'Hop!'); else if (pl.duck && !h.duck) ask('down', 'Duck!'); else if (st.alarm < 9 && !G.players[id].input.left && pl.act === 'run') ask('left', 'RUN!'); continue; }
       if (st.state !== 'go') continue;
       if (pl.act === 'bop') ask('act', 'Basket!'); else if (pl.act === 'save') { if (id && pl.bop) ask('act', 'Basket!'); else if (!id) ask('act', 'Bonk him!'); } else if (pl.act === 'throw') ask('act', st.aim < 0 ? 'Hold: throw past him' : Math.abs(aimX(st, h) - h.x - pl.dist) < 60 ? 'Let go!' : 'Farther...');
-      else if (pl.act === 'hide' && !h.hid) ask([pl.x > h.x ? 'right' : 'left'], 'Hide!'); else if (pl.act === 'push' && Math.min(st.h[0].x, st.h[1].x) < GATE - 125) ask('right', 'It takes two to push', 6); else if (pl.act === 'swim' && pl.duck && !G.players[id].input.down) ask('down', 'Dive!');
-      else if (pl.act === 'pose') { if (!still) ask('down', 'Freeze!'); } else if (pl.act === 'lamp') ask('right', 'Stand in the light, both', 8); else if (pl.act === 'monster') ask('jump', 'Jump together!', 10); else if (pl.act === 'lift') { if (!G.players[id].input.act) ask('act', 'Hold: lift it together'); } else if (pl.board && pl.hop) ask('jump', 'Hop the board'); else if (pl.s && pl.duck && !h.duck) ask('down', 'Duck!'); else if (pl.s && pl.hop) ask('jump', 'Hop!');
+      else if (pl.act === 'hide' && !h.hid) ask([pl.x > h.x ? 'right' : 'left'], 'Hide!'); else if (pl.act === 'push' && Math.min(st.h[0].x, st.h[1].x) < GATE - 125) ask('right', 'It takes two to push', 6); else if (pl.act === 'swim' && pl.duck) ask('down', G.players[id].input.down ? 'Stay under...' : 'Dive!');
+      else if (pl.act === 'pose') { if (!still) ask('down', 'Freeze!'); } else if (pl.act === 'lamp') ask('right', 'Stand in the light, both', 8); else if (pl.act === 'monster') ask('jump', 'Jump together!', 10); else if (pl.act === 'lift' || Math.abs(h.x - PED) < 94) ask('act', G.players[id].input.act ? 'Hold on...' : 'Hold: lift it together'); else if (h.x > PED && pl.act === 'go') ask('left', 'Back to the scroll'); else if (pl.board && pl.hop) ask('jump', 'Hop the board'); else if (pl.s && pl.duck && !h.duck) ask('down', 'Duck!'); else if (pl.s && pl.hop) ask('jump', 'Hop!');
       else if (far && h.x > st.h[1 - id].x) K.hintOnce(st, 'far' + id, id, 'Wait for ' + NAMES[1 - id] + '!'); else if ((pl.act === 'go' || pl.act === 'sneak') && still && h.x < 1300 && st.clock > 2) ask('right', id ? 'Sneak after ' + NAMES[0] : 'Sneak'); else if (pl.needPebble && st.clock % 9 < 3) K.hintOnce(st, 'peb' + pl.g.n, 1, 'Pip, a pebble behind him!');
     }
     if (st.state === 'run' && st.pack) { const d = st.pack.x - Math.max(st.h[0].x, st.h[1].x); if (d < 210) { const u = 1 - d / 210, g = ctx.createLinearGradient(W, 0, W - 130, 0); g.addColorStop(0, 'rgba(255,90,50,' + 0.5 * u + ')'); g.addColorStop(1, 'rgba(255,90,50,0)'); ctx.fillStyle = g; ctx.fillRect(W - 130, 0, 130, H); } }

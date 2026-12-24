@@ -29,7 +29,7 @@
 (() => {
   const K = NINJA, TAU = Math.PI * 2, COLS = 1160, ROWS = 104, Y0 = 2600, PB = 1500, TH = 150;
   const S = {
-    run: 300, slide: 540, jump: 570, g: 1500, reach: 300, rope: 168, relA: 0.45, relB: 1.02, leash: 640, idleWait: 12, trip: 0.45, toss: 0.95,
+    run: 300, slide: 540, jump: 570, g: 1500, reach: 300, rope: 168, relA: 0.45, relB: 1.02, leash: 640, idleWait: 25, trip: 0.45, toss: 0.95,
     logL: 215, logNeed: 1.5, blast: 262, ride: 262, rideT: 6.6, floors: 7, drop0: 2.6, dropT: 2.35, fall: 3.3, jumpA: 0.55, jumpB: 0.95, goldT: 235, silverT: 380,
   };
   const PARTS = [{ title: 'Lantern Lane', sub: 'Light up the town', scene: 'rfTown' }, { title: 'The Temple Bell', sub: 'Shh... or not', scene: 'rfTemple' }, { title: 'Kite Harbour', sub: 'Catch your own kite', scene: 'rfRiver' }, { title: 'The Firework Works', sub: 'Mind the fuse', scene: 'rfWorks' }, { title: 'The Moon Pagoda', sub: 'Up! It is coming down!', scene: 'rfMoon' }, { title: 'The Great Lantern', sub: 'The whole town is waiting', scene: 'rfMoon' }];
@@ -148,7 +148,8 @@
     const dx = h.x - q.x, dy = h.y - 17 - q.y; h.rope = q; h.len = Math.hypot(dx, dy); h.a = Math.atan2(dx, dy); h.w = (h.vx * Math.cos(h.a) - h.vy * Math.sin(h.a)) / Math.max(120, h.len); if (!h.air) h.w += 0.9 * h.face; h.air = true; h.duck = false; h.t0 = st.clock; st.stats.hooks++; st.did.hook = (st.did.hook || 0) + 1; if (q.k === 'kite') { q.ph = 'go'; q.t = 0; } if (!q.lit) { q.lit = st.clock; FX.sparks(q.x, q.y + 40, 10, '#ffd98a', null, 0, 180); } Sfx.play('rfHook', h.id); FX.ring(q.x, q.y, 30, PCOL[h.id], 3, 0.25);
   }
   function swing(st, h, dt, dir, i) {
-    const q = h.rope, f = h.face; h.len = approach(h.len, q.L, dt * 520); const n = 2; for (let k = 0; k < n; k++) { h.w += (-(S.g / h.len) * Math.sin(h.a) + dir * (h.w * dir >= -0.2 ? 1.5 : 0.7)) * dt / n; h.w *= 1 - 0.14 * dt / n; h.a += h.w * dt / n; } if (Math.abs(h.a) > 1.45) { h.a = 1.45 * Math.sign(h.a); h.w *= -0.2; } if (dir) h.face = h.w * dir > 0 ? dir : h.face;
+    const q = h.rope, f = h.face; h.len = approach(h.len, q.L, dt * 520); const n = 2, amp = Math.hypot(h.a, h.w * Math.sqrt(h.len / S.g)); if (amp < 0.78) h.w += (Math.sign(h.w) || f) * 1.1 * dt;   // (their legs keep the swing going: whoever only holds on never ends up hanging still)
+    for (let k = 0; k < n; k++) { h.w += (-(S.g / h.len) * Math.sin(h.a) + dir * (h.w * dir >= -0.2 ? 1.5 : 0.7)) * dt / n; h.w *= 1 - 0.14 * dt / n; h.a += h.w * dt / n; } if (Math.abs(h.a) > 1.45) { h.a = 1.45 * Math.sign(h.a); h.w *= -0.2; } if (dir) h.face = h.w * dir > 0 ? dir : h.face;
     const x0 = h.x, y0 = h.y; h.x = q.x + Math.sin(h.a) * h.len; h.y = q.y + Math.cos(h.a) * h.len + 17; h.vx = h.len * h.w * Math.cos(h.a) + q.vx; h.vy = -h.len * h.w * Math.sin(h.a) + q.vy;
     const kiteEnd = q.k === 'kite' ? q.t > q.T - 0.1 : true, auto = h.gold && h.a * f > S.relA + 0.1 && h.w * f > 0 && kiteEnd, gone = q.k === 'rocket' && q.ph === 'up'; if (!i.act || auto || gone) return letGo(st, h, q);
     if (h.vy > 0 && st.clock - h.t0 > 0.25) { h.vy = Math.max(1, h.vy); settle(st, h, y0); if (!h.air) { h.rope = null; if (q.k === 'kite') { q.ph = 'off'; q.t = 0; } } }
@@ -246,7 +247,7 @@
   function plan(st, id) {
     const h = st.h[id], o = st.h[1 - id], c = st.c, out = { dir: 0, jump: false, duck: false, act: false, tap: false, say: null }; if (h.toss && st.state !== 'topple') return out;
     if (st.state === 'go') {
-      if (h.rope) { const q = h.rope, end = q.k !== 'kite' || q.t > q.T - 0.12; out.dir = 1; out.act = !(end && h.a > S.relA + 0.1 && h.w > 0); if (!out.act) out.say = ['act', 'Let go!', 'let']; else if (st.did.hook < 4) out.say = ['act', 'Hold on...', 'let']; return out; }
+      if (h.rope) { const q = h.rope, end = q.k !== 'kite' || q.t > q.T - 0.12; out.dir = 1; out.act = !(end && h.a > S.relA + 0.1 && h.w > 0); if (!out.act) out.say = ['act', 'Let go!', 'let']; else if (st.did.hook < 4 || st.clock - h.t0 > 4) out.say = ['act', 'Hold on...', 'let']; return out; }
       const r = h.on, q = pick(st, Object.assign({}, h, { face: 1 })); if (h.seat) return out;
       if (h.air) { out.dir = 1; const n = roofs(st).find(w => w.x1 > h.x + 10), over = n && n.x0 < h.x + 30; if (over && h.x > n.x0 + 60) out.dir = h.vx > 330 ? 0 : 1; if (q && (h.vy > -230 || q.x - h.x < 150)) { out.act = true; if ((st.did.hook || 0) < 8) out.say = ['act', 'Hook!', 'hook']; } else if (q && (st.did.hook || 0) < 8) out.say = ['act', 'Hook!', 'hook']; else out.up = h.vy < 0; return out; }
       if (st.part === 1 && r === c.bell.r) { const d = c.bell.x + (id ? -58 : 48) - h.x; if (Math.abs(d) > 30) out.dir = Math.sign(d); else { out.tap = true; } if (Math.abs(d) < 150) out.say = ['act', 'Sit on the log!', 'log']; return out; }
@@ -388,7 +389,7 @@
     HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); c.scale(0.62, 0.62); blitSprite(ROOF.lamp(true, 0), 0, 0); c.restore(); }, st.lit, st.total);
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150);
     if (st.state === 'topple' && st.tip && st.tip.u > S.jumpA - 0.02 && st.tip.u < 1) bigText('JUMP!', W / 2, 150, 60 + Math.sin(G.clock * 20) * 5, '#ffe07a');
-    if (G.introT > 0 || st.waiting) return; for (const id of [0, 1]) { const pl = plan(st, id), h = st.h[id]; if (!pl.say) continue; const [w, s, key] = pl.say; if (st.state === 'tower' && h.fl > 2) continue; const o = st.h[1 - id], close = Math.abs(o.x - h.x) < 130 && Math.abs(o.y - h.y) < 90, side = close ? (h.x < o.x || (h.x === o.x && !id) ? -50 : 50) : 0; HUD.prompt(id, w, s, { at: [h.x + side, h.y - 52] }); }
+    if (G.introT > 0 || st.waiting) return; for (const id of [0, 1]) { const pl = plan(st, id), h = st.h[id]; if (!pl.say) continue; const [w, s, key] = pl.say; if (st.state === 'tower' && h.fl > 2 && st.clock - (h.land || 0) < 2.5) continue; const o = st.h[1 - id], close = Math.abs(o.x - h.x) < 130 && Math.abs(o.y - h.y) < 90, side = close ? (h.x < o.x || (h.x === o.x && !id) ? -50 : 50) : 0; HUD.prompt(id, w, s, { at: [h.x + side, h.y - 52] }); }
   }
 
   MODES.roofrun = {

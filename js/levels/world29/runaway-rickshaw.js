@@ -26,7 +26,7 @@
     v: [640, 710, 740, 740, 840], acc: 420, brake: 0.62, boost: 1.32, boostT: 1.5, steer: 540, grip: 7.5, wet: 4, half: 318, cw: 58,
     hop: 440, g: 1400, ramp: 600, lip: 170, lipT: 0.22, bellCd: 1, bellR: 1500, bellMin: 60,
     warn: 0.95, fly: 1.05, gap: 0.62, win: 0.27, perfect: 0.115, late: 0.09, winGold: 0.42, cutCd: 0.14, missCd: 0.26, meter: 6, whirl: 3,
-    baskets: 5, inv: 1.3, stopT: 0.3, goldT: 25, idleWait: 12, tGold: 200, tSilver: 260, baoGold: 0.7, baoSilver: 0.45, spGold: 6, spSilver: 16,
+    baskets: 5, inv: 1.3, stopT: 0.3, goldT: 25, idleWait: 25, tGold: 200, tSilver: 260, baoGold: 0.7, baoSilver: 0.45, spGold: 6, spSilver: 16,
   };
   const ZONE = { L: [-116, 92], R: [116, 92], T: [0, 212] }, DIRS = ['L', 'T', 'R'], KEYS = { L: 'left', T: 'jump', R: 'right' };
 
@@ -137,7 +137,7 @@
     if (bo.dizzy <= 0 && bo.cd <= 0) for (const d of DIRS) if (press[d]) { bo.cutT = st.clock; bo.dir = d; if (d !== 'T') bo.face = d === 'L' ? -1 : 1; bo.duck = false; bo.cd = cut(st, d) ? S.cutCd : S.missCd; Sfx.play('ninjaWhoosh', d === 'T' ? 1.3 : 1); st.stats.cuts++; break; }
   }
   function cut(st, d, whirl) {
-    let n = 0; const win = st.gold > 0 ? S.winGold : S.win;
+    let n = 0; const win = (st.gold > 0 ? S.winGold : S.win) + 0.06 * st.ease;   // (each time they need help, an early cut counts a little sooner too)
     for (const s of st.stars) if (s.st === 'in' && s.zone === d && s.t <= (whirl ? 0.12 : win)) { n++; const good = !whirl && s.t <= S.perfect && s.t > -0.06; back(st, s, good); }
     for (const q of near(st, -70, 600)) {
       if (q.k === 'bar' && d === 'T' && !q.cut && !q.hit && inT(st, q) < (whirl ? 0.1 : 0.32) && inT(st, q) > -0.06) { q.cut = st.clock; n++; st.stats.bars++; Sfx.play('rikChop'); say(st, 0, 'CHOP!', '#d8ff9a', 30); fxShake(0.08); meter(st, 1); for (let i = 0; i < 6; i++) bit(st, q.z, -200 + i * 80, 190, ['#c8b84a', '#7fae5a'][i & 1]); }
@@ -442,7 +442,7 @@
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150); if (G.introT > 0 || st.waiting || !'go duel'.includes(st.state)) return;
     const p = spot(st.z, st.x, st.y), a = plan(st, 0), b = plan(st, 1), ask = (id, what, str) => HUD.prompt(id, what, str, { at: id ? [p.X, p.Y - 268] : [clamp(p.X + (p.X > W / 2 ? -190 : 190), 110, W - 110), p.Y - 34] }), last = END - st.z < st.v * 1.4;
     if (a.act === 'bump') ask(0, a.x > st.x ? 'right' : 'left', 'BUMP HIM!'); else if (last || (a.lip && a.lipIn < 0.75 && a.lipIn > -0.05)) ask(0, 'jump', last ? 'Leap, both!' : 'Hop at the edge!'); else if (a.low && a.low.t < 0.62 && !st.air && Math.abs(a.x - st.x) < 60) ask(0, 'jump', 'Hop!'); else if (a.bell && st.bell <= 0) ask(0, 'act', 'Ring!'); else if (a.bad && a.bad.t < 1.05 && Math.abs(a.x - st.x) > 30) ask(0, a.x > st.x ? 'right' : 'left', 'Steer!'); else if (st.place === 0 && st.z < 2600 && Math.abs(a.x - st.x) > 70) ask(0, a.x > st.x ? 'right' : 'left', 'Steer');
-    if (last) ask(1, 'jump', 'Leap!'); else if (st.meter >= S.meter && st.whirl <= 0 && (st.throwers.length || st.boss)) ask(1, 'act', 'WHIRLWIND!'); else if (st.whirl <= 0 && b.act === 'bar' && b.t < 0.8) ask(1, b.t < 0.34 ? 'up' : 'down', b.t < 0.34 ? 'Cut it!' : 'Duck!'); else if (st.whirl <= 0 && b.act === 'cut' && b.t < 0.62) ask(1, KEYS[b.d], b.nice ? (b.q.k === 'gong' ? 'Gong!' : 'Cut it!') : 'Cut!');
+    if (last) ask(1, 'jump', 'Leap!'); else if (st.meter >= S.meter && st.whirl <= 0 && (st.throwers.length || st.boss)) ask(1, 'act', 'WHIRLWIND!'); else if (st.whirl <= 0 && b.act === 'bar' && b.t < 0.8) ask(1, b.t < 0.34 ? 'up' : 'down', b.t < 0.34 ? 'Cut it!' : 'Duck!'); else if (st.whirl <= 0 && b.act === 'cut' && b.t < 0.42) ask(1, KEYS[b.d], b.nice ? (b.q.k === 'gong' ? 'Gong!' : 'Cut it!') : 'Cut!');
   }
 
   MODES.rickshaw = {

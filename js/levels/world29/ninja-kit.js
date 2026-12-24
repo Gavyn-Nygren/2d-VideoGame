@@ -65,8 +65,6 @@ const NINJA = (() => {
     if (w) G.time -= dt;
     return w;
   };
-  // the touch buttons and the legend name each player's own action (roles swap between rooms)
-  let labelEls = null;
   // the engine bodies stay hidden while a level draws Pip and Bo itself; their x / y follow for name tags and bubbles
   K.hide = st => { st.hid = G.players.map(p => p.alive); for (const p of G.players) p.alive = false; };
   K.unhide = st => { if (st.hid) { G.players.forEach((p, i) => { p.alive = st.hid[i]; }); st.hid = null; } };
@@ -80,7 +78,7 @@ const NINJA = (() => {
     st.parts.push({ x, y, vx, vy, life, max: life, col, size, grav: grav || 0, kind: kind || 'dot', r: Math.random() * 6 });
   };
   K.confetti = (st, x, y, n) => {
-    const cols = ['#ffd36b', '#ffffff', '#ff9fb5', '#9fe8ff', '#8fe3b0', '#ff8a5a'];
+    const cols = ['#e6b84e', '#efe4c8', '#c9707a', '#8fb4c4', '#a8b878', '#d9713e'];
     for (let i = 0; i < n; i++) { const a = -Math.PI * (0.1 + 0.8 * Math.random()), sp = 140 + Math.random() * 220; K.part(st, x, y, Math.cos(a) * sp, Math.sin(a) * sp, 1.6, cols[i % cols.length], 4, 260, 'conf'); }
   };
   // a ninja smoke puff (a job swap, a vanish, a dizzy guard popping back up)
@@ -113,7 +111,7 @@ const NINJA = (() => {
     ctx.closePath();
   };
   // particles in world px (call inside the camera transform); cx culls off-screen ones
-  K.drawParts = (st, cx = 0) => {
+  K.drawParts = (st, cx = 0) => Quill.bare(() => {   // (small and bright: without an ink line)
     for (const q of st.parts) {
       if (q.x < cx - 40 || q.x > cx + W + 40) continue;
       const a = clamp(q.life / q.max, 0, 1);
@@ -126,7 +124,7 @@ const NINJA = (() => {
       else { circle(q.x, q.y, q.size * (0.5 + 0.5 * a)); ctx.fill(); }
     }
     ctx.globalAlpha = 1;
-  };
+  });
 
   /* ---------- HUD ---------- */
   K.helpLine = n => (n ? 'Gold help: ' + n + (n === 1 ? ' time' : ' times') + '. Next time, try it without!' : '');
