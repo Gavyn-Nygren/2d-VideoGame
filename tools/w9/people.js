@@ -55,7 +55,7 @@ const max = +opt('max', 400), shots = opt('shots', ''), draw = args.includes('--
       };
       // how far they are: along, and up or down where the way goes there
       const far = p => { const q = pos(p), st = G.mst; if (st.surf) return st.surf.X + st.surf.s; if (code === '9-1') return q.x + (q.x > 40 * T && q.x < 60 * T || q.x > 172 * T && q.x < 190 * T ? Math.max(0, (code && 28 * T - q.y)) : 0); if (code === '9-2') return q.x < 3650 ? q.x : st.fall ? 5000 + q.x : 3650 + Math.max(0, 900 - q.y) * 1.2; if (code === '9-3') return st.part === 'fall' ? q.x + q.y : st.part === 'whale' ? q.x + 9000 : q.x; return q.x + Math.max(0, code === '9-4' && q.x > 5200 && q.x < 5600 ? (560 - q.y) : 0); };
-      const long = 'good,rush'.includes(style) ? 14 : style === 'masher' ? 40 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
+      const long = 'good,rush'.includes(style) ? 14 : 'masher,chaos'.includes(style) ? 45 : 24, out = { pics: [], log: [], stuck: [], left: 0, jit: 0, falls: [0, 0], say: {} }; let best = -1e9, since = 0, t = 0, apart = 0, wasOut = [false, false], turns = [], lastD = 0, bub = null, next = 0;
       const steps = Math.round(max / dt), more = show ? new Function('st', 'H', 'A', 'M', 'return ' + show) : null, where = p => { const q = pos(p); return Math.round(q.x) + ',' + Math.round(q.y) + (p.grounded ? 'g' : 'a') + (q.out ? 'X' : ''); };
       try {
         for (let i = 0; i < steps && G.mode === 'play'; i++) {

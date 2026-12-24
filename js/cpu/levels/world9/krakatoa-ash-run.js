@@ -60,6 +60,8 @@
     const out = {}, face = d => { if (h.face !== d) out[SIDE[d]] = true; };
     if (h.g) grounded(st); else if (st.land !== undefined) return fly(st, h, out); else { out.jump = h.vy < 0; if (!ground(S, h, h.x)) out.right = true; return out; }
     const g = wide(S, h), up = !oh.g && !oh.out && oh.x > h.x - 60, m = S.mounds.find(m => m.hp > 0 && m.x > h.x && m.x - h.x < 210); if (oh.out && S.part < 3 && !S.lava.some(l => h.x > l.x0 && h.x < l.x1)) return out;
+    // hopped over a heap of ash that Pip can't get past: back to it, and blow it away from this side
+    const heap = !oh.out && [...S.mounds].reverse().find(m => m.hp > 0 && m.x < h.x + 1 && m.x > oh.x && h.x - m.x < 900); if (heap) { if (h.x - heap.x > 170) walk(st, S, p, h, out, heap.x + 120, 14); else { face(-1); out.act = h.face < 0; } return out; }
     if (h.x > 5250 && h.x < 5560 && h.y > 260 && (h.g !== 'lift' || h.y > 500 && oh.x < 5560) && (oh.y > 224 || oh.x < 5560 || !oh.g)) { // Pip up the cliff
       const ready = oh.g && oh.x > 5400 && oh.y > 400; tell(st, p, info, 'leaf', oh.x > 5400 && oh.y > 300 && oh.tool < 0.5, 'Jump and hold up your leaf!', dt); if ((up && oh.y < h.y - 30 && oh.x < 5580) || ready && Math.abs(h.x - 5380) < 14) { face(1); out.act = true; if (oh.y > 196) out.up = out.jump = true; return out; } if (to(out, 5380 - h.x, 12)) face(1); return bugs(S, h, out) || out;
     }
@@ -73,7 +75,8 @@
     const l = S.lava.find(l => h.x > l.x0 - 130 && h.x < l.x1 - 4 && h.y > 300); if (l) {
       const cold = (a, b2, k) => { for (let x = Math.max(a, l.x0 + 4); x < Math.min(b2, l.x1 - 4); x += 15) if (l.c[Math.floor((x - l.x0) / ASH.cell)] < k) return false; return true; }, edge = h.x < l.x0 + 4, rain = S.rains.find(r => h.x > r.x0 - 110 && h.x < r.x1 && (r.on || r.warn)); tell(st, p, info, 'rain', rain && oh.g && oh.tool < 0.4 && Math.abs(oh.x - h.x) < 200, 'Hold your leaf over us!', dt, 0.7); face(1); out.act = !cold(h.x, h.x + 260, 0.86);
       if (h.x > l.x0 && oh.x < h.x - 150 && !oh.out) { delete out.right; out.act = !cold(h.x - 240, h.x, 0.8); if (h.face > 0 || cold(h.x - 80, h.x, 0.45)) out.left = true; return out; } // back for Pip
-      const near = Math.abs(oh.x - h.x) < (rain ? 62 : 120) && !oh.out; if (edge ? near && cold(h.x, h.x + 170, 0.7) || h.x < l.x0 - 40 : cold(h.x, h.x + 80, 0.45) && (near || !cold(h.x - 20, h.x + 20, 0.62))) { out.right = true; delete out.left; } return out;
+      const near = !oh.out && (Math.abs(oh.x - h.x) < (rain ? 62 : 120) || oh.x > h.x + 150); // (or Pip is across already)
+      if (edge ? near && cold(h.x, h.x + 170, 0.7) || h.x < l.x0 - 40 : cold(h.x, h.x + 80, 0.45) && (near || !cold(h.x - 20, h.x + 20, 0.62))) { out.right = true; delete out.left; } return out;
     }
     // Pip stayed on the other side of the hot river, or went back there: Bo cools a way back and fetches them
     const left = S.lava.find(l => h.y > 300 && h.x >= l.x1 - 4 && h.x < l.x1 + 420 && oh.x > l.x0 - 700 && oh.x < l.x1 - 60 && h.x - oh.x > 320); if (cpuFor(st, 'fetch', left && !oh.out, dt) > 1.5) { const c = left.c, n = c.length; if (st._for_fetch < 3) cpuSay(p, 'Wait, I’ll get you!', 2.4); if (h.x > left.x1 + 40) { out.left = true; return out; } out.act = h.face < 0; if (h.face > 0 || Math.min(c[n - 1], c[n - 2], c[n - 3]) > 0.7) out.left = true; return out; }
