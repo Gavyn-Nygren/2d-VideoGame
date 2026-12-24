@@ -6,7 +6,7 @@
      toys       a toy shop: two old cupboards full of toys, a counter, the big bear nobody has won yet
      mountain   a mountain that gives gold, with wooden lookouts
    A stage is two big pictures ('<place>-back' = what is behind the coins, '<place>-front' = the case: posts, crest, tanks, foot;
-   the ship has a third, '-fore' = mast and rail in front of its sea), and 'hall' is what stands round them. What moves is in
+   the back is painted in two halves, '-back' and '-back-r'; the ship has a third, '-fore' = mast and rail in front of its sea), and 'hall' is what stands round them. What moves is in
    coin-places.js, the rules are in coin-pusher.js. The pictures use the level's own places. */
 'use strict';
 
@@ -79,7 +79,7 @@ const COINA = { S: LUCKD.rooms('coin') };
   for (const p in COIN_LOOK) add(p + '-front', FRONT, 1.14, c => front(c, p));
 
   /* ---------- 1 the playhouse ---------- */
-  add('palace-back', BACK, 1.14, c => {
+  S.add2('palace-back', BACK, 1.14, c => {
     const a = T('#a85438'), b = T('#d09a52'); c.fillStyle = a; c.fillRect(190, 0, 820, 660); { const X = 600, Y = 244, n = 36; for (let i = 0; i < n; i += 2) { const u = i / n * TAU + 0.04, v = u + TAU / n; c.fillStyle = b; c.beginPath(); c.moveTo(X, Y); c.lineTo(X + Math.cos(u) * 700, Y + Math.sin(u) * 700); c.lineTo(X + Math.cos(v) * 700, Y + Math.sin(v) * 700); c.fill(); } wash(c, [190, 0, 820, 420], [lt(b, 0.24), dk(a, 0.3), qMix(a, b, 0.5)], 520, { ang: (x, y) => Math.atan2(y - Y, x - X), turn: 0.14, a: 0.24 }); const Q = []; for (let i = 0; i < n; i++) { const u = i / n * TAU + 0.04; Q.push([X + Math.cos(u) * 116, Y + Math.sin(u) * 116, X + Math.cos(u) * 560, Y + Math.sin(u) * 560]); } Quill.lines(c, Q, 1.3, rgbaOf(INK, 0.6), { a: 0, b: 0.2, each: true }); const g = c.createRadialGradient(X, Y, 120, X, Y, 480); g.addColorStop(0, 'rgba(40,14,18,0)'); g.addColorStop(1, 'rgba(40,14,18,0.66)'); c.fillStyle = g; c.fillRect(190, 0, 820, 420); Quill.hatch(c, [190, 0, 820, 410], { gap: 5, len: 17, w: 0.9, col: INK, a: 0.5, dens: (x, y) => clamp((Math.hypot(x - X, y - Y) - 190) / 420, 0, 0.8) }); }
     // the sun of the house: carved, gilded, a little pleased with itself
     at(c, 600, 244, () => {
@@ -94,7 +94,7 @@ const COINA = { S: LUCKD.rooms('coin') };
   });
 
   /* ---------- 2 the harbour ---------- */
-  add('ship-back', BACK, 1.14, c => {
+  S.add2('ship-back', BACK, 1.14, c => {
     c.save(); c.translate(190, 0); QB.sky(c, 820, 330, [[0, '#4a6f94'], [0.4, '#8fb0b4'], [0.72, '#eccb96'], [1, '#f0b07c']], { seed: 6, sun: [596, 246, 27, '#ffe6ac'] }); c.restore(); for (const [x, y, w] of [[330, 128, 210], [610, 90, 150], [900, 140, 220]]) QB.cloud(c, x, y, w, { lite: '#f8e4c4', mid: '#d8b8a4', dark: '#8f98a8' }, x);
     // the far shore with its little town, then the island of the light
     const hill = x => 303 - Math.sin(clamp((x - 630) / 390, 0, 1) * PI) * 38 - Math.sin(x * 0.07) * 3 * clamp((x - 640) / 60, 0, 1), far = pa(g => { g.moveTo(630, 304); for (let x = 640; x <= 1010; x += 18) g.lineTo(x, hill(x)); g.lineTo(1010, 304); g.closePath(); }); F(c, far, qMix(T('#6f8a86'), '#e0b894', 0.4), { w: 1, shade: 0.25, a: 0.22 }); { // (three rows of houses down to the water, the ones in front hide the feet of those behind; a church on top)
@@ -123,7 +123,7 @@ const COINA = { S: LUCKD.rooms('coin') };
   });
 
   /* ---------- 3 the town of coins ---------- */
-  add('city-back', BACK, 1.14, c => {
+  S.add2('city-back', BACK, 1.14, c => {
     c.save(); c.translate(190, 0); QB.sky(c, 820, 404, [[0, '#1c2748'], [0.45, '#3c4a72'], [0.78, '#7a6484'], [1, '#c98f74']], { stars: 110, seed: 9, moon: [650, 104, 26, '#f0e4c0'] }); c.restore(); for (const [x, y, w] of [[330, 150, 190], [560, 116, 130], [930, 190, 200]]) QB.cloud(c, x, y, w, { lite: '#9a90ac', mid: '#646a90', dark: '#46507a' }, x + 2); c.save(); c.translate(190, 176); L.city(c, 820, 210, { seed: 5, far: 0.6, haze: '#5c6288', top: 0.7 }); c.restore(); c.save(); c.translate(190, 226); L.city(c, 820, 178, { seed: 23, far: 0.36, haze: '#4a5078', top: 0.62 }); c.restore();
     // the towers: coin on coin, with windows cut into the rims
     const R = Brush.rng(31), gold = T('#c9923a'), tower = (x, w, n, far) => { const base = 398, hz = '#4c5276'; c.fillStyle = 'rgba(12,12,28,0.3)'; c.fillRect(x - w / 2 - 6, base - n * 13, w * 0.5, n * 13); for (let i = 0; i < n; i++) { const y = base - i * 13, o = R(-2, 2), k = qMix(qMix(gold, i % 3 === 1 ? '#a8702c' : '#e0b45c', R(0, 0.5)), hz, far), P = rr(x - w / 2 + o, y - 13, w, 13, 4.4); F(c, P, k, { w: 1.4, shade: 0.5, ang: 0, a: 0.3 }); const Q = []; for (let X = -w / 2 + 5; X < w / 2 - 3; X += 4) Q.push([x + X + o, y - 11, x + X + o, y - 2]); if (i & 1) Quill.lines(c, Q, 0.7, rgbaOf(INK, 0.45 * (1 - far)), { wob: 0 }); else { const m = Math.floor((w - 8) / 14); for (let j = 0; j < m; j++) { const lit = R() < 0.42, W = rr(x + o - m * 7 + j * 14 + 2.6, y - 10.4, 8.6, 8, 1.6); Quill.fill(c, W, lit ? '#ffe2a0' : dk(k, 0.66)); Quill.ink(c, W, 1, INK, {}); } } }
@@ -154,7 +154,7 @@ const COINA = { S: LUCKD.rooms('coin') };
     king(c, s) { c.save(); c.scale(s / 30, s / 30); QB.shadow(c, 0, 0, 14, 0.4); F(c, rr(-12, -20, 24, 20, 1.6), T('#5c3a6a'), { w: 1.3, shade: 0.45 }); c.fillStyle = T(GOLD); LUCKY.star(c, 0, -10, 6); c.fill(); F(c, poly(-12, -20, -9, -29, 16, -27, 12, -20), T('#7a4a86'), { w: 1.2, shade: 0.3 }); Quill.line(c, [0, -21, -3, -25, 3, -28, -1, -32], 2.6, INK, { smooth: true }); F(c, el(0, -37, 5.4), T('#d9b89a'), { w: 1.2, shade: 0.3 }); F(c, poly(-6, -40, -9, -48, -1, -43, 2, -50, 4, -43, 10, -46, 6, -39), T('#a83c40'), { w: 1.1, shade: 0.3 }); eye(c, -1.6, -37.4, 0.9); eye(c, 2.6, -37.4, 0.9); Quill.line(c, [-2, -34.8, 1, -33.8, 3.4, -35], 0.9, INK, { smooth: true }); c.restore(); },
   };
   COINA.toy = toy;
-  add('toys-back', BACK, 1.14, c => {
+  S.add2('toys-back', BACK, 1.14, c => {
     const wall = T('#5e7f70'); c.fillStyle = wall; c.fillRect(190, 0, 820, 660); for (let i = 0; i < 28; i += 2) { c.fillStyle = dk(wall, 0.12); c.fillRect(190 + i * 30, 0, 30, 404); } wash(c, [190, 0, 820, 404], [lt(wall, 0.2), dk(wall, 0.26), '#b8a878'], 420, { ang: 1.57, turn: 0.06, a: 0.18 }); { const Q = []; for (let i = 0; i <= 28; i++) Q.push([190 + i * 30, 0, 190 + i * 30, 404]); Quill.lines(c, Q, 1, rgbaOf(INK, 0.45), { a: 0, b: 0, each: true }); c.fillStyle = rgbaOf(T('#d9b26a'), 0.6); for (let j = 0; j < 14; j++) for (let i = 0; i < 14; i++) { LUCKY.star(c, 205 + i * 60 + (j & 1 ? 30 : 0), 60 + j * 26, 4.4); c.fill(); } }
     // the shop window behind the counter: evening, snow on the roofs across the street
     { const W0 = rr(500, 92, 200, 196, 6); L.under(c, rr(488, 80, 224, 220, 6), -4, 6, 0.4); F(c, rr(488, 80, 224, 220, 6), T('#6e4a30'), { w: 2, shade: 0.45 }); const s = Quill.cut(c, W0); s.save(); s.translate(490, 88); QB.sky(s, 220, 210, [[0, '#38507a'], [0.6, '#8a7a9a'], [1, '#e0a884']], { stars: 14, seed: 4 }); s.restore(); s.save(); s.translate(494, 176); L.city(s, 212, 118, { seed: 8, far: 0.3, haze: '#6a6488', top: 0.72 }); s.restore(); Quill.glue(s); for (const x of [566, 633]) line(c, [x, 92, x, 288], 4.4, T('#6e4a30')); line(c, [500, 156, 700, 156], 4.4, T('#6e4a30')); Quill.ink(c, W0, 1.8, INK, {}); F(c, box(482, 296, 236, 9), T('#8a6040'), { w: 1.6, shade: 0.35 }); at(c, 600, 124, () => { c.fillStyle = rgbaOf('#ffe9bc', 0.85); c.font = Quill.face('19px "Lilita One"'); c.textAlign = 'center'; c.textBaseline = 'middle'; c.save(); c.scale(-1, 1); c.fillText('TOYS & PRIZES', 0, 0); c.restore(); }); for (const m of [-1, 1]) L.curtain(c, 600 + m * 106 - 14, 74, 28, 226, '#a8503c', { n: 2 }); L.brass(c, 470, 68, 260, 8, 3); for (const x of [470, 730]) F(c, el(x, 72, 7), T(GOLD), { w: 1.2 }); }
@@ -167,7 +167,7 @@ const COINA = { S: LUCKD.rooms('coin') };
   });
 
   /* ---------- 5 the mountain ---------- */
-  add('mountain-back', BACK, 1.14, c => {
+  S.add2('mountain-back', BACK, 1.14, c => {
     c.save(); c.translate(190, 0); QB.sky(c, 820, 404, [[0, '#3a2a48'], [0.36, '#8a4450'], [0.7, '#d9825a'], [1, '#f4c07c']], { seed: 12 }); c.restore(); for (const [x, y, w] of [[300, 120, 220], [890, 96, 250], [470, 74, 130]]) QB.cloud(c, x, y, w, { lite: '#f0a878', mid: '#b86a64', dark: '#6e4458' }, x + 3); c.save(); c.translate(190, 190); QB.range(c, 820, 230, { base: 170, amp: 120, n: 6, col: '#8a5a62', lite: '#c98a74', dark: '#5e3c4c', haze: '#a86a62', seed: 5 }); c.restore();
     const M = pa(g => { g.moveTo(296, 420); g.lineTo(348, 372); g.lineTo(376, 352); g.lineTo(424, 318); g.lineTo(446, 286); g.lineTo(486, 256); g.lineTo(508, 214); g.lineTo(538, 188); g.lineTo(556, 158); g.lineTo(576, 150); g.quadraticCurveTo(600, 162, 624, 149); g.lineTo(646, 156); g.lineTo(662, 184); g.lineTo(694, 214); g.lineTo(714, 252); g.lineTo(752, 284); g.lineTo(776, 320); g.lineTo(826, 350); g.lineTo(856, 374); g.lineTo(906, 420); g.closePath(); }), s = Quill.cut(c, M), k = T('#8a5642'); s.fillStyle = k; s.fillRect(280, 140, 640, 290);
     // rock in broken beds that lean away from the top, lit from the right

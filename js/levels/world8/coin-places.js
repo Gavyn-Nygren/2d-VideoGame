@@ -64,7 +64,7 @@
   Object.assign(COINA, {
     glad: -9, mood: 'joy',
     round(st) { this.S.only(id => id.startsWith('hall') || id.startsWith(st.place + '-') || (st.next && id.startsWith(st.next + '-'))); this.glad = -9; Lumen.look(COIN_LOOK[st.place].light); st.fill = [[], []]; st.show = st.pts.slice(); },
-    ids: p => (p === 'ship' ? ['back', 'fore', 'front'] : ['back', 'front']).map(k => p + '-' + k),
+    ids: p => (p === 'ship' ? ['back', 'back-r', 'fore', 'front'] : ['back', 'back-r', 'front']).map(k => p + '-' + k),
     // everything a painter in the background has to know the name of
     scout() {
       this.S.want('hall'); this.S.want('hall-r'); for (const p in COIN_LOOK) for (const id of this.ids(p)) this.S.want(id); for (const f of [0, 1, 2]) for (const s of [0, 1, 2]) coin(f, s); gear(24, 12, '#c08a3c'); gear(16, 8, '#8a8078'); gear(22, 11, '#a8763a'); rack(); for (const p in COIN_LOOK) pusher(p); for (const k of [0, 1]) { arrow(k, 0); arrow(k, 1); for (const p in COIN_ROUNDS) goal(COIN_ROUNDS[p].P.target || COIN.target, k); boat(k); gull(k); claw(k); puffs(k); } for (const n of [12, 16, 17, 18, 19, 20]) tower(n); clamp1(); for (const f of ['star', 'crown', 'bear', 'duck']) ball(f); giant(); bell(); hopper(); for (let i = 0; i < 10; i++) digit(i); for (let i = 0; i < 3; i++) { wave(i); tram(i); flow(i); } ship(); counter(); star(); rail(94, '#7e2a30', 'box'); rail(96, '#9a6b42', 'wood'); rail(204, '#c9a878', 'stone');
@@ -102,7 +102,7 @@
     tops(B) { const H = this.H || (this.H = new Float32Array(90)); H.fill(999); for (const q of B) if (q.kind === 'coin') { const i = clamp((q.x - 200) / 10 | 0, 1, 88); for (let j = i - 1; j <= i + 1; j++) if (q.y < H[j]) H[j] = q.y; } return H; },
     world(st) {
       Lumen.mark(); if (Quill.scouting) this.scout(); const t = G.clock, p = st.place; this.roll(() => {
-        ctx.save(); ctx.beginPath(); ctx.rect(198, 6, 804, 632); ctx.clip(); this.S.draw(p + '-back'); ctx.save(); ctx.beginPath(); ctx.rect(198, 6, 804, 418); ctx.clip(); this.live[p](st, t); ctx.restore();
+        ctx.save(); ctx.beginPath(); ctx.rect(198, 6, 804, 632); ctx.clip(); this.S.draw(p + '-back'); this.S.draw(p + '-back-r'); ctx.save(); ctx.beginPath(); ctx.rect(198, 6, 804, 418); ctx.clip(); this.live[p](st, t); ctx.restore();
         // a calmer band behind the coins, so that they and the heroes stand out
         const g = ctx.createLinearGradient(0, 290, 0, 404); g.addColorStop(0, 'rgba(24,12,18,0)'); g.addColorStop(1, 'rgba(24,12,18,0.4)'); ctx.fillStyle = g; ctx.fillRect(198, 290, 804, 114);
         const B = st.w.b, H = this.tops(B), sh = q => { const d = q.y - H[clamp((q.x - 200) / 10 | 0, 0, 89)]; return d > 44 ? 2 : d > 19 ? 1 : 0; }, face = q => (q.id % 7 === 1 ? 1 : q.id % 7 === 4 ? 2 : 0), one = q => { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(q.a); blitSprite(coin(face(q), sh(q)), 0, 0); ctx.restore(); };
