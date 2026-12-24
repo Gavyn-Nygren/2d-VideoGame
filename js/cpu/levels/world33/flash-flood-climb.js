@@ -27,6 +27,7 @@
   const hook = (M, p, k) => { const q = MODES.floodclimb.aim(M, p); return q && q.k === k && M.hookT <= 0 && !M.shot && (p.grounded || p.onMover) ? tap({}) : null; };
 
   cpuBrain('floodclimb', {
+    bubblePos: p => STORMCHASE.bubble(p),   // (what it says goes over the person's button, not across it)
     think(st, p, o, dt, info) { st.easy = false; return stormManners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
     plan(st, p, o, dt, info) {
       const M = G.mst, out = {}, k = p.id, x = N(p), h = H_(p), cx = cpuCx(p), block = kind => M.blocks.find(b => b.kind === kind && b.hp > 0); void info; if (!p.alive || M.win) return {};

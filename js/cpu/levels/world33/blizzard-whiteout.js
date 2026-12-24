@@ -135,6 +135,7 @@
   }
 
   cpuBrain('whiteout', {
+    bubblePos: p => STORMCHASE.bubble(p),   // (what it says goes over the person's button, not across it)
     think(st, p, o, dt, info) { if (G.mst.sled.on || !p.alive) return this.plan(st, p, o, dt, info); st.easy = G.mst.up[p.id]; return stormManners(st, p, o, this.plan(st, p, o, dt, info) || {}, dt); },
     plan(st, p, o, dt, info) {
       const M = G.mst, out = {}; if (M.sled.on) return sled(st, p); if (!p.alive) return {}; const x = N(p); void info;
