@@ -108,7 +108,7 @@ MODES.javelin = {
   },
   resetRound(n, info) { const st = G.mst, id = info.suddenDeath ? 'canyon' : st.order[Math.min(n, 5) - 1]; if (!info.first || st.id !== id) this.place(st, id, info.wins); else GAMES.hide(); G.slow = 1; },
   roundLines() { const st = G.mst, w = G.match.wins, k = w[0] === w[1] ? -1 : w[0] < w[1] ? 0 : 1; return st.P ? [st.P.title, st.P.sub, k < 0 || !st.f ? '' : NAMES[k] + ' starts with two feathers', k] : null; },
-  stats() { const s = G.mst.stat; return [{ label: 'Longest flight, m', values: s.best.map(v => v.toFixed(1)) }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
+  stats() { const s = G.mst.stat; return [{ label: 'Longest, m', values: s.best.map(v => Math.round(v)) }, { label: 'Gold rings', values: s.rings }, { label: 'Skips', values: s.skips }, { label: 'Gusts', values: s.gusts }]; },
   dist: f => Math.max(0, (f.x - JV.X0) / JV.M),
   timeUp() { const st = G.mst; return this.verdict(st); },
   verdict(st) { const [a, b] = st.f.map(f => (f.goal ? 1e6 - f.goal : f.d || this.dist(f))); return { winner: Math.abs(a - b) < 0.02 ? -1 : a > b ? 0 : 1, reason: st.f.some(f => f.goal) ? 'First into the golden target!' : 'The longer flight: ' + this.metres(st.f[a > b ? 0 : 1]) }; },
@@ -148,7 +148,7 @@ MODES.javelin = {
     // tucked in behind the other: pulled along
     const bx = o.x - f.x; f.dr = o.ph === 'fly' && bx > 60 && bx < 520 && Math.abs(o.y - f.y) < 90 ? Math.min(1, f.dr + dt * 3) : Math.max(0, f.dr - dt * 3); if (f.dr) f.v += 95 * f.dr * dt; if (o.ph === 'fly' && bx > 500) f.v += Math.min(70, (bx - 500) * 0.1) * dt;   // (far behind: the wind helps)
     jvAir(f, (i.up || i.jump) && !f.bonk, i.down && !f.bonk, st, dt, st.T); if (f.bonk) f.a += (0.2 - f.a) * dt;
-    if (f.v > 235 || f.climb) f.slow = 0; else { const was = f.slow || 0; f.slow = was + dt; if (was < 0.25 && f.slow >= 0.25) { FX.word('Too slow!', f.x, f.y - 44, '#ffffff', 21); Sfx.play('jvStall'); } }
+    if (f.v > 235 || f.climb) f.slow = 0; else { const was = f.slow || 0; f.slow = was + dt; if (was < 0.25 && f.slow >= 0.25) Sfx.play('jvStall'); }
     for (const q of st.items) {
       if (q.x > f.x + 460) break; const dx = q.x - f.x, dy = q.y - f.y;
       if (q.k === 'ring') { if (!q.got[f.id] && f.x > q.x - 8 && dx > -60) { if (Math.abs(dy) < q.r + 14) { q.got[f.id] = st.T; f.v = Math.min(JV.vmax, f.v + 135); f.n++; st.stat.rings[f.id]++; FX.ring(q.x, q.y, 90, '#ffd76a', 7, 0.35); FX.sparks(q.x, q.y, 12, '#ffd76a', 0, 1.2, 320); Sfx.play('jvRing', f.n); rumble(f.id, 0.15, 0.3, 80); } else q.got[f.id] = -1; } }

@@ -10,7 +10,7 @@
    synchro-diving-art.js. Brain: js/cpu/levels/world11/synchro-diving.js */
 'use strict';
 
-const DV = {
+const DV = { along: 0.5,
   W: 1200, L: 250, R: 950, top: 420,                // the shaft both fall down, and where the boards are
   dives: [
     { title: 'The Twin Boards', sub: 'Bounce on the beat', drop: 1250, v: 300, spring: true, sea: 'pool' },
@@ -100,7 +100,11 @@ MODES.dive = {
     st.maxDive = this.worth(st); this.cam(st, Infinity);
   },
   worth(st) { let n = 0; for (const q of st.items) n += { pair: 40, heart: 40, flip: 30, star: 3, pearl: 3, hoop: 30 }[q.k] || 0; return n + (st.D.ride ? 0 : 60); },
-  say(st, pts, words, x, y, col, size) { st.pts += pts; st.gotDive += pts; if (words) FX.word(words, x, y, col || C.gold, size || 22); },
+  // (a word falls along with the two for a moment, or it would be out of the picture before anybody has read it)
+  say(st, pts, words, x, y, col, size) {
+    st.pts += pts; st.gotDive += pts; if (!words) return; FX.word(words, x, y, col || C.gold, size || 22);
+    const q = G.particles[G.particles.length - 1], v = st.ph === 'fall' ? Math.min(...st.h.map(h => (h.wet ? 0 : h.vy))) : 0; if (q && q.kind === 'word' && v > 200) q.vy += v * DV.along;
+  },
   together(st, x, y, base) { st.tog++; st.streak++; st.best = Math.max(st.best, st.streak); st.cheer = 1; const b = Math.min(5, st.streak) * 2; this.say(st, base + b, st.streak > 2 ? 'Together x' + st.streak : 'Together!', x, y - 30, '#ffe08a', 26); FX.ring(x, y, 120, '#ffe9a8', 8, 0.45); FX.sparks(x, y, 16, '#ffd76a', null, 0, 380); Cam.punch(0.03); Sfx.play('dvSync', st.streak); },
   bonk(st, h, dir) { if (h.bonk > 0) return; h.bonk = 0.85; h.flip = 0; h.vx = dir * 330; h.vy *= 0.25; st.streak = 0; st.bonks++; FX.hit(h.x, h.y - 13, { k: 0.8, col: PCOL[h.id] }); FX.word('Bonk!', h.x, h.y - 44, '#ffffff', 22); Sfx.play('dvBonk'); rumble(h.id, 0.3, 0.6, 160); },
 
