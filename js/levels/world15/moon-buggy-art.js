@@ -132,7 +132,7 @@ Object.assign(MBUGlive, {
 
   rocket(st, V) {
     const r = st.rocket; if (!r || r.y < V.y - 700) return; const t = G.clock, sh = r.lit ? Math.sin(t * 70) * 1.4 : 0;
-    if (r.lit) { const l = 160 + (st.phase !== 'run' ? 130 : 0); for (const x of [-32, 0, 32]) SPACE.flame(ctx, r.x + x + sh, r.y + 212, 1.5708, l * (x ? 0.86 : 1), 44, t + x, this.FIRE); Lumen.lamp(r.x, r.y + 270, 520, '#ff9a4a', 1.1); if (Math.random() < 0.8) fxAdd({ kind: 'soft', x: r.x + (Math.random() - 0.5) * 90, y: r.y + 340, vx: (Math.random() - 0.5) * 260, vy: 160, life: 1.1, col: Math.random() < 0.3 ? 'rgba(238,170,104,0.6)' : 'rgba(226,220,206,0.55)', size: 26, grow: 60, grav: -40, drag: 1.2 }); }
+    if (r.lit) { const l = 160 + (st.phase !== 'run' ? 130 : 0); for (const x of [-32, 32, 0]) SPACE.flame(ctx, r.x + x + sh, r.y + 220, 1.5708 - x * 0.0011, l * (x ? 0.84 : 1.15), 27, t + x, this.FIRE); Lumen.lamp(r.x, r.y + 270, 520, '#ff9a4a', 1.1); if (Math.random() < 0.8) fxAdd({ kind: 'soft', x: r.x + (Math.random() - 0.5) * 90, y: r.y + 340, vx: (Math.random() - 0.5) * 260, vy: 160, life: 1.1, col: Math.random() < 0.3 ? 'rgba(238,170,104,0.6)' : 'rgba(226,220,206,0.55)', size: 26, grow: 60, grav: -40, drag: 1.2 }); }
     this.put(this.sp('rocket', null, 300, 580, 150, 340, 1.2), r.x + sh, r.y); if (st.phase !== 'run') st.aboard.slice(0, 2).forEach((n, k) => { ctx.save(); ctx.beginPath(); ctx.arc(r.x + 4, r.y - [196, 136][k], [15, 18][k], 0, 6.3); ctx.clip(); this.moonling(n, r.x + 4, r.y - [196, 136][k] + 22, 1.05, 2); ctx.restore(); }); this.ring(r.x - 96 + sh, r.y, 1.2, r.lit && st.phase === 'run'); Lumen.lamp(r.x - 60, r.y - 150, 280, '#fff2d8', 0.6);
   },
   pod(st) { // where they came down in 15-2's pod: its door is open, the buggy stands in front of it
