@@ -61,7 +61,8 @@
    GOLD HELP (announced with tthHelp, per climb): 2 rewinds: the hand slows (x hand.goldK); 4: the hand is stuck.
    3 shake-offs, or gold.slowT s on one climb: gold grip (the brake holds twice as long and the gears speed up
    slowly). gold.slowT2 s on one climb: sleepy gears (one pull of the brake keeps them slow for seconds) and a stuck
-   hand. 3 bubble freezes: sleepy bubbles. 3 kicks: the hand is too tired to kick. 26 s with no new height: the
+   hand; gold.wideT s: wide planks on both gears. A pair that needed that much gets help much sooner on the next climbs.
+   3 bubble freezes: sleepy bubbles. 3 kicks: the hand is too tired to kick. 26 s with no new height: the
    clockwork (pendulum, piston, teeth) slows down, then naps, with a gold hint for whoever's turn it is. Two drops
    through a folding tooth: a hint for the holder that the brake locks the teeth. At the top: 3 lone rams widen the
    window (0.9 s, then 1.5 s); 2 trick hits make the tricks sleepy, 4 end them. (Time only counts while somebody plays.)
@@ -90,7 +91,7 @@ const TTHFIN = {
   button: { reach: 24 },
   smash: { hits: 4, window: 0.55, gold: [0.9, 1.5], charge: 3.8, dock: 2.2, cool: 0.9, hitT: 3.2, reach: 28, plX: [300, 660], every: [3.0, 3.2, 2.6, 2.3] },
   cog: { r: 15, v: 265, warn: 0.9 },
-  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, stuckT: 26, miss: 3, miss2: 6, tricks: 2, tricks2: 4 },
+  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, wideT: 58, widePw: 80, stuckT: 26, miss: 3, miss2: 6, tricks: 2, tricks2: 4 },
   home: { go: [0.7, 1.85], fly: 0.65, after: 2.0 },    // two stolen things fly home per hit: when each leaves (s after the hit)
 };
 // The six climbs. Every climb has the same bones: a STEP (the new thing of the ledge), gear A, the safe shelf R (a
@@ -593,7 +594,7 @@ function tthFinLedge(st) {
   Sfx.play('tthFinLedge');
   for (let n = 0; n < 18; n++) confetti(K.x0 + 60 + tthRand() * (K.x1 - K.x0 - 120), L.yTop - 120);
   ph.k++;
-  ph.bubs = []; ph.trail.length = 0; ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false }; ph.mechK = 1;
+  ph.bubs = []; ph.trail.length = 0; ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false, wide: false }; ph.mechK = 1;
   ph.kick = null; ph.kickGrace = 0;
   ph.grip = 1; ph.slip = false; ph.braking = false; ph.waitT = 0; ph.goldAt = null;
   ph.hand.from = ph.hand.k; ph.hand.spin = K.rewind.t;
@@ -881,6 +882,11 @@ function tthFinHints(st, dt) {
   sec.T += dt;
   if (sec.T >= K.gold.slowT * soon && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
   if (sec.T >= K.gold.slowT2 * soon && !ph.gold.sleepy) { ph.gold.sleepy = true; ph.gold.hand = 2; tthHelp(st, 'Gold help: sleepy gears! One pull of the brake keeps them slow for a long time.'); }
+  if (sec.T >= K.gold.wideT * soon && !ph.gold.wide) {
+    ph.gold.wide = ph.takeTime = true;
+    for (const g of sec.gears) { g.pw = K.gold.widePw; for (const q of g.pegs) { q.x -= (g.pw - q.w) / 2; q.w = g.pw; } puff(g.x, g.y - g.r, 8, 'rgba(255,240,206,0.8)'); }
+    tthHelp(st, 'Gold help: wide planks! More room to stand on the gears.');
+  }
   // no new height for a long while: the clockwork slows down, and a gold hint for whoever's turn it is
   const h = sec.base.y - tthFinFeet(Cl);
   if (h > sec.best + 12) { sec.best = h; sec.stuckT = 0; ph.goldAt = null; return; }
@@ -925,7 +931,7 @@ function tthFinSetup(st, Lv) {
   ph.hand = { k: K.hand.startK, spin: 0, from: 0, tick: 0 };
   ph.rw = null; ph.trail = []; ph.trailT = 0; ph.catchT = 0;
   ph.bubs = []; ph.bubN = 0; ph.bubT = K.bub.first; ph.bubI = 0;
-  ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false };
+  ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false, wide: false };
   ph.kick = null; ph.kickT = 0; ph.kickGrace = 0; ph.kickFx = 0; ph.kickN = 0; ph.home = null;
   ph.tipT = [{}, {}]; ph.hintKey = [null, null]; ph.jobTipT = 1.0; ph.factT = 7; ph.waitT = 0; ph.goldAt = null;
   ph.thiefPoseT = 0; ph.top = null; ph.fin = null; ph.debris = []; ph.kT0 = 0;

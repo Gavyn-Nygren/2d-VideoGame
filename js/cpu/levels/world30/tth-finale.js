@@ -189,6 +189,9 @@ function tthFinBrainHold(bst, p, o, dt, info, S, out) {
   if (at && !want && !ph.slip && bst.showT > 6 && bst.showT % 6 < 1 && ph.grip > B.gripGo) out.act = true;
   // talk (1-player mode only)
   if (bst.showT > 6) tthBrainSay(bst, p, 'climb', 'Climb up the clockwork! I brake.', 9);
+  // the climber is up there and the button waits
+  bst.btnT = oon === sec.upper.plat && ph.stage === 'climb' && !sec.button.down ? (bst.btnT || 0) + dt : 0;
+  if (bst.btnT > 5) tthBrainSay(bst, p, 'button', 'Press the button up there! Then the lift comes for me.', 9);
   if (!bst.hello) { bst.hello = true; tthBrainSay(bst, p, 'job', 'I brake! You climb!', 30); }
   else if (lockTeeth && want) tthBrainSay(bst, p, 'teeth', 'I lock the teeth for you!', 9);
   else if (need && !want && bst.rest) tthBrainSay(bst, p, 'rest', ph.slip ? 'Oops, slipped! One moment...' : 'Resting my grip... one moment!', 7);
