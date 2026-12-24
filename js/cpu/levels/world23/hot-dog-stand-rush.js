@@ -8,7 +8,11 @@
      bottles: paint the nearest gap in the own stripe, wash off raccoons, and squirt the king from above. */
   cpuBrain('hotdog', {
     reset(S) { S.hold = 0; S.cd = 0.3; S.q = null; S.dir = 1; S.w = 0; S.lazy = 0; S.both = 0; },
+    // on the wagon it stops for a moment before it turns round: always to the nearest sausage, that would be a tremble
     think(S, p, o, dt, info) {
+      const out = this.plan(S, p, o, dt, info), st = info.mst; if (!st || !st.e || st.e[p.id].bot) return out; const d = (out.right ? 1 : 0) - (out.left ? 1 : 0); S.tdT = (S.tdT || 0) + dt; if (d && d === -S.td && S.tdT < 0.26) { delete out.left; delete out.right; } else if (d) { S.td = d; S.tdT = 0; } return out;
+    },
+    plan(S, p, o, dt, info) {
       const out = {}, st = info.mst, F = HDS; if (!st || !st.e || info.intro) return out; const e = st.e[p.id], n = st.e[1 - p.id], human = !info.partnerCpu; S.hold = Math.max(0, S.hold - dt); S.cd = Math.max(0, S.cd - dt); if (S.hold > 0) out.jump = true;
       const tap = (c = 0.22) => { if (S.cd <= 0) { out.act = 'tap'; S.cd = c; } }, jump = (t = 0.3) => { if (e.on && S.hold <= 0) { S.hold = t; out.jump = true; } }, go = (tx, m = 10) => { const d = tx - e.x; if (Math.abs(d) < m) return 0; out[d > 0 ? 'right' : 'left'] = true; return Math.sign(d); };
       if (e.fly) return out;
