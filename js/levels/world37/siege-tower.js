@@ -393,7 +393,7 @@
     if (st.state === 'end') { const u = L01(st.sT / 3); ctx.save(); ctx.globalAlpha = u * 0.5; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(236,178,140,0.1)'); g.addColorStop(1, '#f0bc8c'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore(); }
     const p = L01(st.tx / 11600), far = p => 0.34 + 0.85 * p * p;
     Lens.layer(0.1, st.camX, st.camY, () => TOURNEY.strip('sgfar', 0, 0, 640, 2400, 480, (c, xa, xb) => art.far(c, xa, xb), { top: 170, k: 1 }), 0.05);
-    { const s = far(p) * (st.k === 3 ? 1.35 : 1), x = K.lerp(770, 640, p), y = 398 - st.camY * 0.05 - (st.k === 3 ? 24 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); TOURNEY.pic('sgkeep', 0, 0, [-210, -300, 210, 12], c => A().keep(c, 0, 0, 1, { col: '#6c7488', roof: '#4f5a72', seed: 9 }), Math.max(1, s) * 1.1); ctx.restore(); }
+    { const s = far(p) * (st.k === 3 ? 1.35 : 1), x = K.lerp(770, 640, p), y = 398 - st.camY * 0.05 - (st.k === 3 ? 24 : 0); ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (st.k === 3) TOURNEY.pic('sgmound', 0, 0, [-470, -30, 470, 260], c => art.mound(c), 1.4); TOURNEY.pic('sgkeep', 0, 0, [-210, -300, 210, 12], c => A().keep(c, 0, 0, 1, { col: '#6c7488', roof: '#4f5a72', seed: 9 }), Math.max(1, s) * 1.1); if (st.k === 3) TOURNEY.pic('sgskirt', 0, 0, [-260, -40, 270, 110], c => art.skirt(c), 1.4); ctx.restore(); }
     if (st.tx < 10600) Lens.layer(0.34, st.camX, st.camY, v => {
       TOURNEY.strip('sgmid', 0, 0, 800, 5200, 420, (c, xa, xb) => art.mid(c, xa, xb), { top: 170, k: 1 });
       for (const [x, dy, s] of art.lights.mid) if (x > v.x - 60 && x < v.x + v.w + 60) { const y = art.midLine(x) + dy; shine(x, y - 12 * s, 58 * s + 16, 0.5 + Math.sin(t * 9 + x) * 0.07); A().flame(x, y, s * 0.56, t, x); }

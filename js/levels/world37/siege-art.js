@@ -39,6 +39,21 @@ TOURNEY.siege = (() => {
     cells(xa, xb, 26, 92, 20, 19, (X, j, R) => { const x = X + R(0, 26), y = g(x) + R(4, 60); P.glow(c, x, y, R(5, 11), '#ff9c48', 0.55); Quill.fill(c, disc(x, y, R(0.8, 1.6)), '#ffe0ac'); }); haze(c, xa, xb, 400, 560, '#7c7078', 0.02, 0.26);
   };
 
+  /* ---------- the hill the castle stands on, for the end, when the picture has climbed above everything in front of it ---------- */
+  V.mound = c => {
+    const R = B.rng(14), f = x => { const a = Math.max(0, Math.abs(x) - 188); return 2 + a * 0.62 + Math.sin(x * 0.041) * Math.min(9, a * 0.1); };
+    land(c, -470, 470, f, { top: '#56606f', bot: '#2f3947', rim: '#9a918c', y0: -10, y1: 230, n: 22, seed: 6, ink: '#232b3a' });
+    for (const [x, d, w, i] of [[-172, 34, 74, 1], [-96, 40, 92, 2], [-8, 36, 84, 3], [78, 42, 96, 4], [160, 34, 78, 5], [-236, 74, 82, 6], [232, 76, 88, 7], [-300, 112, 66, 8], [306, 114, 72, 9], [-52, 92, 70, 10], [118, 98, 76, 11]]) QB.rock(c, x, d + 6, w, { mid: '#6b6a70' }, i + 20);
+    for (const [q, w] of [[[-120, 236, -60, 176, 40, 152, 96, 118, 62, 84, 20, 60, 6, 20], 17], [[-120, 236, -60, 176, 40, 152, 96, 118, 62, 84, 20, 60, 6, 20], 13]]) ln(c, q, w, w > 15 ? '#2c3340' : '#7d766e', { smooth: true, a: 0.5, b: 0 }); // the road up to the gate
+    for (let i = 0; i < 26; i++) { const x = -400 + i * 32 + R(-10, 10), y = f(x) + R(16, 90); if (Math.abs(x) < 190 && y < 100) continue; QB.tree(c, x, y, R(26, 46), { leaf: '#34434c', dark: '#26323e', trunk: '#2a2c38' }, i, 'pine'); }
+    for (const [x, y] of [[96, 112], [40, 146], [-58, 170]]) { P.glow(c, x + 12, y - 12, 13, '#ffb060', 0.6); Quill.fill(c, disc(x + 12, y - 12, 1.8), '#ffe2ac'); ln(c, [x + 12, y - 10, x + 12, y + 2], 1.4, '#2a2430'); }
+    haze(c, -470, 470, 60, 260, '#7c7078', 0.04, 0.42);
+  };
+  // what grows at the foot of its rock, in front of the join
+  V.skirt = c => {
+    const R = B.rng(31); for (let i = 0; i < 17; i++) { const x = -226 + i * 28 + R(-9, 9), y = 26 + R(0, 16) + Math.max(0, Math.abs(x) - 188) * 0.7; if (i % 3 === 1) QB.bush(c, x, y, R(30, 46), { leaf: '#3f4f50' }, i); else QB.tree(c, x, y, R(30, 50), { leaf: i % 2 ? '#34434c' : '#3b4c50', dark: '#26323e', trunk: '#2a2c38' }, i + 40, 'pine'); }
+  };
+
   /* ---------- layer 0.34. The camp 0..1300, burning fields ..2560, the moonlit valley ..4000, the marsh before the wall ---------- */
   const mid = B.ridge(21, 5200, 398, 62, 9); V.midLine = mid;
   // each place's hill lies in front of the last one's: its line comes up from below at x0
@@ -174,6 +189,6 @@ TOURNEY.siege = (() => {
     every(xa, xb, 170, 40, (q, i) => { const X = q + 80; if (X < x0 + 40 || X > x1 - 20 || holes.some(z => X > z[0] - 40 && X < z[1] + 40)) return; P.glow(c, X, T + 96, 36, '#ffb060', 0.2); slit(c, X, T + 74, 44); });
   };
   V.parapet = (c, xa, xb, x0, x1, holes) => { const T = FL - 250; c.save(); c.beginPath(); c.rect(x0, T - 60, x1 - x0, 80); c.clip(); every(xa, xb, 46, 46, (q, i) => { const z = holes.find(h => q + 32 > h[0] - 4 && q < h[1] + 4); if (!z) merlon(c, q, T, i); else if (q + 20 < z[0] || q > z[1] - 8) P.wall(c, q, T - 16, 30, 18, '#7f848f', mod(i, 9), { row: 9, w: 1.5, P: poly(q, T + 2, q + 2, T - 12, q + 11, T - 17, q + 17, T - 7, q + 30, T - 5, q + 30, T + 2) }); }); let p = x0; for (const [a, b] of [...holes, [x1, x1]]) { P.wall(c, p, T - 13, a - p, 16, '#6d717c', 3, { row: 16, plain: true, w: 1.4, P: box(p, T - 13, a - p, 16) }); p = b; } c.restore(); };
-  Quill.pens(V, ['sky', 'far', 'mid', 'near', 'front', 'road', 'mud', 'bank', 'pool', 'wall', 'merlons', 'corner', 'gate', 'parapet']);
+  Quill.pens(V, ['mound', 'skirt', 'sky', 'far', 'mid', 'near', 'front', 'road', 'mud', 'bank', 'pool', 'wall', 'merlons', 'corner', 'gate', 'parapet']);
   return V;
 })();
