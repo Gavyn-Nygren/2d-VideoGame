@@ -224,8 +224,14 @@ function drawStonePlain(tx, ty) {
 // The polished stone is drawn once per look into a small picture (sprite) and copied after that: a tile's look depends
 // on which sides meet air, how deep it sits, one of 12 variants and the theme's colours. Drawing every tile from
 // scratch cost about 5 ms a frame; copying costs about what the plain tiles did.
-const STONE_VARIANTS = 12, _sprites = new Map();
-let _spriteScale = 0;
+const STONE_VARIANTS = 12;
+let _sprites = new Map(), _spriteScale = 0;
+// fn draws a level in small (a card on a world page): with a store of pictures of its own, painted for a canvas only `wide` px
+// wide. The store of the level or the title behind the menus stays as it is. (js/previews/world3.js)
+function artSmall(store, wide, fn) {
+  const was = _sprites, sc = _spriteScale; _sprites = store; _spriteScale = Math.max(1, wide / W); Object.defineProperty(canvas, 'width', { configurable: true, get: () => wide });
+  try { return fn(); } finally { delete canvas.width; _sprites = was; _spriteScale = sc; }
+}
 // k (optional, above 1) paints the picture k times sharper than the screen, for art that is drawn scaled up or under
 // a zooming camera; such a picture is always copied with a scaled, smoothed drawImage. Without k nothing changes.
 function artSprite(key, w, h, ox, oy, paint, k) {
@@ -290,7 +296,7 @@ function drawStone(tx, ty) {
 // theme) change, and copied in one go: copying ~200 small tile pictures a frame still cost a phone-speed CPU several
 // ms. render() draws them before its tile loop and the loop skips '#'. Off (null) when the screen is rotated or zoomed.
 const STONE_CHUNK = 16, _chunks = new Map();
-KEPT.push(_sprites, _chunks);
+KEPT.push(() => _sprites.clear(), _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
   const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));

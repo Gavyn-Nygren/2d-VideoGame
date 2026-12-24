@@ -4,7 +4,6 @@
 'use strict';
 
 /* ---------- props ---------- */
-const TEE_G = { leaf: '#4f9f45', trunk: '#7a5638' };
 // the peg that a kite is tied to, with what is left of its line wound round it
 function teePeg() {
   blitSprite(artSprite('teePeg', 16, 30, 8, 24, c => {

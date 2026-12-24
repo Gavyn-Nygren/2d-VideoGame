@@ -3,74 +3,17 @@
 
    The land is a cut through the hill with a strip of its top showing behind the ball (the "lip"), so greens and bunkers
    read as places, not lines. It is painted once in pieces of LK_CH px and kept.
-   A material (C.mats[name]): { lite, mid, dark } the body from top to bottom, seam: colour of its layers, blocks: 0..1 how
-   blocky, soil: colour under the turf or null, turf: { lite, mid, dark, green, greenLite, sand, sandLite, edge }, lip: px of top seen,
-   paint(c, L, x0, y0, S)  extra painting inside the body, over(c, L, ...) after the turf. */
+   A material is C.mats[name] = { lip: px of top seen, pen: what it is drawn as (js/levels/world3/links-drawn.js),
+   over(c, L, a, b): extra painting after the top }. */
 'use strict';
 
-const LK_CH = 480, LKV = { map: new Map(), n: 0, scale: 0, lv: null };
+const LK_CH = 480, LKV = { map: new Map(), n: 0, scale: 0, lv: null, most: 30 }; // (most: pieces kept at once)
 const lkHash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-const lkNoise = (x, s = 0) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), a = lkHash(i, s), b = lkHash(i + 1, s); return a + (b - a) * u; };
-// the top line of a land between two x's, moved down by d
-function lkLine(c, L, a, b, d, go = 'lineTo') { a = Math.max(a, L.x0); b = Math.min(b, L.x1); for (let x = a; ; x += 10) { const X = Math.min(x, b); c[go](X, L.f(X) + (typeof d === 'function' ? d(X) : d)); go = 'lineTo'; if (X >= b) break; } }
-function lkBody(c, L) {
-  const S = L.x1 - L.x0; c.beginPath(); lkLine(c, L, L.x0, L.x1, 0, 'moveTo'); const bot = x => (L.un ? L.un(x) : L.bot), y1 = L.f(L.x1), b1 = bot(L.x1), y0 = L.f(L.x0), b0 = bot(L.x0), r = L.rough === undefined ? 7 : L.rough;
-  for (let y = y1 + 14; y < b1; y += 16) c.lineTo(L.x1 + (lkNoise(y / 26, L.id + 3) - 0.75) * r * 2, y);
-  if (L.un) for (let x = L.x1; x > L.x0; x -= 14) c.lineTo(x, L.un(x) + (lkNoise(x / 22, L.id + 5) - 0.4) * r * 2.4); else { c.lineTo(L.x1, b1); c.lineTo(L.x0, b0); }
-  for (let y = b0; y > y0 + 14; y -= 16) c.lineTo(L.x0 - (lkNoise(y / 26, L.id + 9) - 0.75) * r * 2, y); c.closePath(); return S;
-}
+// how much of the ground's top is seen behind the ball: less on a slope and towards an end
 const lkLip = (L, M, x) => { const s = Math.abs(L.f(x + 6) - L.f(x - 6)) / 12, e = Math.min(x - L.x0, L.x1 - x); return (M.lip === undefined ? 15 : M.lip) * clamp(1.25 - s * 1.1, 0, 1) * clamp(e / 26 + 0.15, 0, 1); };
-function lkPaintLand(c, C, L, x0, y0, S) {
-  const M = C.mats[L.mat], B = Brush, F = M.turf, a = Math.max(L.x0, x0 - 30), b = Math.min(L.x1, x0 + S + 30); if (b <= a) return; let top = 1e9, low = -1e9; for (let x = a; x <= b; x += 20) { const y = L.f(x); top = Math.min(top, y); low = Math.max(low, y); } if (top - 60 > y0 + S || (L.un ? L.un((a + b) / 2) + 80 : L.bot) < y0 && low < y0) { let q = -1e9; if (L.un) for (let x = a; x <= b; x += 30) q = Math.max(q, L.un(x)); if (top - 60 > y0 + S || q + 40 < y0) return; }
-  c.save(); lkBody(c, L); c.save(); c.clip();
-  let t0 = 1e9; for (let x = L.x0; x <= L.x1; x += 40) t0 = Math.min(t0, L.f(x)); const t1 = L.un ? L.botY || (L.botY = Math.max(...L.top.map(p => L.un(p[0])))) : Math.min(L.bot, t0 + 900);
-  const g = c.createLinearGradient(0, t0, 0, t1); g.addColorStop(0, M.lite); g.addColorStop(0.4, M.mid); g.addColorStop(1, M.dark); c.fillStyle = g; c.fillRect(x0 - 2, y0 - 2, S + 4, S + 4);
-  // blocks of stone: a lit face, a shaded foot
-  if (M.blocks) { const gw = M.bw || 74, gh = M.bh || 40; for (let j = Math.floor(y0 / gh) - 1; j <= (y0 + S) / gh; j++) for (let i = Math.floor(x0 / gw) - 1; i <= (x0 + S) / gw; i++) {
-    const h = lkHash(i + L.id * 7, j), u = lkHash(i * 3, j * 5 + L.id), v = lkHash(i * 7 + 1, j * 11), x = (i + (j & 1) * 0.5 + (u - 0.5) * 0.4) * gw, y = (j + (v - 0.5) * 0.35) * gh, w = gw * (0.7 + 0.55 * h), q = gh * (0.72 + 0.4 * u);
-    c.fillStyle = h < 0.5 ? B.a(M.lite, 0.34 * M.blocks * (0.4 + v)) : B.a(M.dark, 0.3 * M.blocks * (0.4 + v)); c.beginPath(); c.moveTo(x + 6 * u, y + 5); c.quadraticCurveTo(x + w * 0.5, y - 5 * v, x + w - 5, y + 4); c.lineTo(x + w, y + q * 0.7); c.quadraticCurveTo(x + w * 0.6, y + q + 5, x + 4, y + q - 3); c.closePath(); c.fill();
-    c.strokeStyle = B.a(M.dark, 0.34 * M.blocks); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 2, y + q * 0.6); c.lineTo(x + 4, y + q - 3); c.quadraticCurveTo(x + w * 0.6, y + q + 5, x + w, y + q * 0.7); c.stroke(); c.strokeStyle = 'rgba(255,248,226,' + 0.3 * M.blocks + ')'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x + 8 * u + 3, y + 5.6); c.quadraticCurveTo(x + w * 0.5, y - 5 * v + 1.4, x + w - 9, y + 4.6); c.stroke();
-  } }
-  // layers, lying level
-  if (M.seam) { c.lineCap = 'round'; for (let k = Math.floor((y0 - 40) / 46); k * 46 < y0 + S + 40; k++) { const h = lkHash(k, 77 + L.id), yy = k * 46 + h * 20; c.strokeStyle = h < 0.5 ? B.a(M.seam, 0.2 + 0.16 * h) : 'rgba(255,246,220,' + (0.1 + 0.12 * h) + ')'; c.lineWidth = 2 + h * 7; c.beginPath(); for (let x = x0 - 20; x <= x0 + S + 20; x += 20) c.lineTo(x, yy + (lkNoise(x / 120, k) - 0.5) * 26); c.stroke(); } }
-  if (M.paint) M.paint(c, L, x0, y0, S);
-  // darker the deeper it goes, and at its two ends
-  for (const [d, al] of [[60, 0.1], [130, 0.1], [240, 0.12], [380, 0.12]]) { c.fillStyle = B.a(M.deep || M.dark, al); c.beginPath(); lkLine(c, L, a, b, x => d + (lkNoise(x / 60, d) - 0.5) * 34, 'moveTo'); c.lineTo(b, y0 + S + 40 + 1e4); c.lineTo(a, y0 + S + 40 + 1e4); c.closePath(); c.fill(); }
-  if (L.x1 < x0 + S + 40) { const q = c.createLinearGradient(L.x1 - 44, 0, L.x1, 0); q.addColorStop(0, 'rgba(255,240,206,0)'); q.addColorStop(1, 'rgba(255,240,206,' + (M.edge === undefined ? 0.4 : M.edge) + ')'); c.fillStyle = q; c.fillRect(L.x1 - 44, y0, 50, S); } if (L.x0 > x0 - 40) { const q = c.createLinearGradient(L.x0, 0, L.x0 + 70, 0); q.addColorStop(0, B.a(M.deep || M.dark, 0.5)); q.addColorStop(1, B.a(M.deep || M.dark, 0)); c.fillStyle = q; c.fillRect(L.x0 - 8, y0, 80, S); }
-  // earth under the turf
-  if (M.soil && F) { c.fillStyle = M.soil; c.beginPath(); lkLine(c, L, a, b, 0, 'moveTo'); for (let x = Math.ceil(b / 9) * 9; x >= a - 9; x -= 9) c.lineTo(x, L.f(x) + 25 + 11 * lkNoise(x / 17, 4) + 6 * lkNoise(x / 5, 8)); c.closePath(); c.fill(); for (let x = Math.ceil(a / 13) * 13; x < b; x += 13) { const h = lkHash(x, 5), y = L.f(x) + 16 + h * 14; c.fillStyle = h < 0.4 ? B.a(M.lite, 0.8) : B.a(M.dark, 0.5); c.beginPath(); c.ellipse(x + h * 9, y, 2 + h * 3.4, 1.6 + h * 2, h, 0, 6.3); c.fill(); } }
-  c.restore();
-  c.strokeStyle = B.a(M.deep || M.dark, 0.85); c.lineWidth = 2.4; c.lineJoin = 'round'; lkBody(c, L); c.stroke();
-  if (F) lkTurf(c, C, L, M, a, b); if (M.over) M.over(c, L, a, b); c.restore();
-}
-function lkTurf(c, C, L, M, a, b) {
-  const F = M.turf, B = Brush, K = { fair: [F.mid, F.lite, F.dark], rough: [F.dark, F.mid, B.dark(F.dark, 0.18)], green: [F.green, F.greenLite, B.dark(F.green, 0.2)], tee: [F.green, F.greenLite, F.dark], sand: [F.sand, F.sandLite, B.dark(F.sand, 0.16)] }, lipAt = x => lkLip(L, M, x);
-  const runs = []; let s = a, k = L.kind(a); for (let x = a; x <= b + 5; x += 5) { const q = x >= b ? null : L.kind(x); if (q !== k) { runs.push([s, Math.min(x, b), k]); s = x; k = q; } }
-  for (const [p, q, kind] of runs) {
-    const P = K[kind]; if (!P) continue; const sand = kind === 'sand', deep = sand ? 24 : kind === 'green' || kind === 'tee' ? 13 : 15;
-    // the top of the ground, going away from us
-    c.fillStyle = P[1]; c.beginPath(); lkLine(c, L, p, q, 1, 'moveTo'); for (let x = q; x >= p; x -= 8) c.lineTo(x, L.f(x) - lipAt(x)); c.lineTo(p, L.f(p) - lipAt(p)); c.closePath(); c.fill();
-    c.save(); c.clip(); // mown stripes, rake lines
-    if (!sand) for (let x = Math.floor(p / 52) * 52; x < q; x += 52) { if (Math.floor(x / 52) & 1) continue; const y = L.f(x); c.fillStyle = B.a(P[0], 0.5); c.beginPath(); c.moveTo(x - 8, y + 40); c.lineTo(x + 44, L.f(x + 52) + 40); c.lineTo(x + 60, L.f(x + 52) - 30); c.lineTo(x + 8, y - 30); c.closePath(); c.fill(); } else for (const d of [-4, -8, -12]) { c.strokeStyle = B.a(P[2], 0.55); c.lineWidth = 1.2; c.beginPath(); lkLine(c, L, p, q, x => d + Math.sin(x / 9) * 1.1, 'moveTo'); c.stroke(); }
-    c.fillStyle = B.a(P[2], 0.34); c.beginPath(); lkLine(c, L, p, q, x => -lipAt(x) + 3, 'moveTo'); for (let x = q; x >= p; x -= 8) c.lineTo(x, L.f(x) - lipAt(x) - 3); c.closePath(); c.fill(); c.restore();
-    // its front edge
-    const under = x => deep + (sand ? 4 * Math.sin(x / 23) : 5 * lkNoise(x / 9, 1) + 4 * lkNoise(x / 4, 2)); c.fillStyle = P[2]; c.beginPath(); lkLine(c, L, p, q, 0, 'moveTo'); for (let x = q; x >= p; x -= 4) c.lineTo(x, L.f(x) + under(x)); c.lineTo(p, L.f(p) + under(p)); c.closePath(); c.fill();
-    c.fillStyle = P[0]; c.beginPath(); lkLine(c, L, p, q, 0, 'moveTo'); for (let x = q; x >= p; x -= 4) c.lineTo(x, L.f(x) + under(x) * 0.62); c.lineTo(p, L.f(p) + under(p) * 0.6); c.closePath(); c.fill();
-    c.strokeStyle = B.lite(P[1], 0.4); c.lineWidth = 1.8; c.beginPath(); lkLine(c, L, p, q, 0.6, 'moveTo'); c.stroke();
-    if (sand) { for (let x = Math.ceil(p / 5) * 5; x < q; x += 5) { const h = lkHash(x, 9); c.fillStyle = h < 0.5 ? B.a(P[2], 0.9) : 'rgba(255,255,255,0.7)'; c.fillRect(x, L.f(x) + 3 + h * 16, 1.6, 1.6); } }
-    else { // blades: hanging over the front, standing along the back
-      c.lineCap = 'round'; const tall = kind === 'rough' ? 1.7 : kind === 'fair' ? 0.8 : 0.35; for (let x = Math.ceil(p / 4) * 4; x < q; x += 4) { const h = lkHash(x, 21), y = L.f(x); if (kind !== 'green' && kind !== 'tee' || h < 0.4) { c.strokeStyle = h < 0.45 ? P[1] : P[0]; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 3); c.quadraticCurveTo(x + (h - 0.5) * 4, y - 2 * tall, x + (h - 0.35) * 8, y - (2 + h * 5) * tall); c.stroke(); }
-        const l = lipAt(x); if (l > 5) { c.strokeStyle = h < 0.5 ? P[0] : P[2]; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y - l + 1); c.quadraticCurveTo(x + (h - 0.5) * 4, y - l - 3 * tall, x + (h - 0.4) * 9, y - l - (3 + h * 7) * (0.4 + tall)); c.stroke(); } }
-      if (kind === 'rough' && F.flowers) B.flowers(c, p + 6, q - 6, x => L.f(x) - lipAt(x) * 0.6, F.flowers, Math.round(p), 46, 0.9);
-    }
-  }
-}
-function lkPiece(C, i, j) {
-  const S = LK_CH, k = Quill.on() ? Math.min(Pictures.finest, Math.max(1, canvas.width / W * 1.13)) : Math.min(Pictures.room > 1 ? 4 : 2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
-  if (Quill.on()) { LKD.piece(c, C, x0, y0, S); return cv; }   // (drawn by hand: links-drawn.js)
-  for (const L of C.lands) if (L.x1 > x0 - 40 && L.x0 < x0 + S + 40) { any = true; lkPaintLand(c, C, L, x0, y0, S); } if (!any) return { none: true };
-  for (const h of C.holes) if (h.cup > x0 - 40 && h.cup < x0 + S + 40) { c.fillStyle = 'rgba(20,40,20,0.35)'; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup + 5, 7.5, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, h.cy - 8, 0, h.cy + 26); g.addColorStop(0, '#1b2b22'); g.addColorStop(1, '#0d1512'); c.fillStyle = g; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.quadraticCurveTo(h.cup, h.cy + 30, h.cup - LK.cup, h.cy + 24); c.closePath(); c.fill(); c.strokeStyle = '#f7f3e4'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(h.cup - LK.cup, h.cy + 24); c.lineTo(h.cup - LK.cup, h.cy - 2); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.stroke(); }
-  return Pictures.still(cv);
+function lkPiece(C, i, j) {   // (drawn by hand: links-drawn.js)
+  const S = LK_CH, k = Math.min(Pictures.finest, Math.max(1, canvas.width / W * 1.13)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S;
+  c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); LKD.piece(c, C, x0, y0, S); return cv;
 }
 // later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
 function lkGet(C, i, j, later) {
@@ -78,14 +21,14 @@ function lkGet(C, i, j, later) {
   if (!p) {
     if (pen && !LKD.any(C, i * S, j * S, S)) p = { none: true };
     if (!p && pen && !Quill._whole) { p = Painters.ask(['lk', i, j, canvas.width].join('|'), () => lkPiece(C, i, j), null, later); if (p === true || !p && Quill.later()) return null; }
-    if (!p) p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > 30) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); }
+    if (!p) p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > LKV.most) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); }
   } p.used = ++LKV.n; return p;
 }
 function lkLands(st) {
   const C = st.C, v = Cam.view(), S = LK_CH; if (LKV.scale !== canvas.width || LKV.lv !== G.level) { LKV.map.clear(); LKV.scale = canvas.width; LKV.lv = G.level; }
   const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (p && !p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
   // while nobody is looking there yet: the next pieces of this hole, one a frame
-  if (!made && LKV.map.size < 28) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d, true); return; } }
+  if (!made && LKV.map.size < 28 && !st.card) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d, true); return; } }
 }
 
 /* ---------- props: painted once, set along the course ---------- */

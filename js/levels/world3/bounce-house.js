@@ -62,9 +62,9 @@ linksCourse('Bounce House', {
   mach: { word: 'pump', tank: 1, fill: 0.8, col: '#ffd23f', icon(c, on) { const s = on ? 4 : 0; c.fillStyle = '#ffd23f'; rrOn(c, -9, 5, 18, 4, 2); c.fill(); rrOn(c, -9, -9 + s, 18, 4, 2); c.fill(); c.strokeStyle = '#fff1b8'; c.lineWidth = 2; c.beginPath(); for (const x of [-6, 0, 6]) { c.moveTo(x, -5 + s); c.lineTo(x + (x ? 0 : 2), 5); } c.stroke(); } },
   trick: { word: 'dive' },
   mats: {
-    lawn: { lite: '#c98f5e', mid: '#9a6444', dark: '#5c3a3e', deep: '#352338', seam: '#74493e', blocks: 0.3, soil: '#6e4634', lip: 17, turf: { lite: '#9fdc62', mid: '#6fc04c', dark: '#3a8a42', green: '#5fc46a', greenLite: '#9bea90', sand: '#f0d694', sandLite: '#fbebbc', flowers: ['#ffffff', '#ffe25a', '#ff8fb0', '#ff9a4a'] } },
-    vinyl: { lite: '#ffd34e', mid: '#f2a93a', dark: '#c9672c', deep: '#c0562a', blocks: 0, lip: 15, turf: { lite: '#ffe27a', mid: '#ffcf3f', dark: '#d98a24', green: '#5fc46a', greenLite: '#9bea90', sand: '#f0d694', sandLite: '#fbebbc' } },
-    cake: { lite: '#ffd7e2', mid: '#ff9fbc', dark: '#d9607e', deep: '#b8486e', blocks: 0, lip: 15, turf: { lite: '#fff7ea', mid: '#ffe9d2', dark: '#e8b89a', green: '#7fdc9a', greenLite: '#b6f5c0', sand: '#f0d694', sandLite: '#fbebbc' } },
+    lawn: { lip: 17 },
+    vinyl: { lip: 15 },
+    cake: { lip: 15 },
   },
   build(C) {
     C.land({ mat: 'lawn', pts: [[0, 1180], [90, 1232], [200, 1248], [900, 1250], [1300, 1250], [1780, 1250], [2040, 1246], [2092, 1262]], surf: [[195, 335, 'tee'], [560, 660, 'rough'], [1300, 1360, 'rough'], [1390, 1700, 'green'], [1880, 2020, 'tee']] });

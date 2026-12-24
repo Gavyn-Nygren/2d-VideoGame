@@ -22,7 +22,7 @@
     Painters.on = true;
     Painters.ask = (key, make, args) => { if (args) return true; if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(key); } return true; };
     Quill._for = G.level; Quill.opens = false; Quill.scouting = true;
-    const L = G.level, all = { back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
+    const L = G.level, all = { far: () => { if (G.lmode && G.lmode.backdrop) G.lmode.backdrop(); }, back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
     const look = () => { for (const k in all) try { ctx.save(); all[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } };
     const V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min, spots = [], was = ctx, far = q => Math.hypot(q[0] + w / 2 - V.x - V.w / 2, q[1] + h / 2 - V.y - V.h / 2);
     if (!(G.lmode && G.lmode.backdrop)) { const n = Backdrop.pick(); if (n) Backdrop.get(n); }

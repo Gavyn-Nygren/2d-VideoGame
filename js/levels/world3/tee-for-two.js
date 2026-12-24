@@ -14,13 +14,13 @@ linksCourse('Tee for Two', {
   mach: { word: 'water', tank: 2.8, fill: 2, col: '#6fd0ff', icon(c, on) { c.fillStyle = on ? '#8fe0ff' : '#5fb8ea'; c.beginPath(); c.moveTo(0, -9); c.quadraticCurveTo(8, 1, 0, 8); c.quadraticCurveTo(-8, 1, 0, -9); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(-2, 2, 1.5, 2.6, 0.4, 0, 6.3); c.fill(); } },
   trick: { word: 'parasol' },
   mats: {
-    land: { lite: '#f3dcb2', mid: '#dcae7c', dark: '#a56e58', deep: '#6b4152', seam: '#9a6450', blocks: 0.9, soil: '#8d5f40', lip: 17, turf: { lite: '#a9dd62', mid: '#83c94c', dark: '#4f9a3f', green: '#6fd06a', greenLite: '#a4ec8b', sand: '#efd591', sandLite: '#fbeab8', flowers: ['#ffffff', '#ffe25a', '#ff9fc2', '#c9a6ff'] },
+    land: { lip: 17,
       pen: { kind: 'earth', col: '#98714a', col2: '#7a573d', deep: '#3a2a2d', stone: '#bda686', layers: [[0.42, 0.36], [1.3, 1], [2, 1.6], [2.6, 2.1]], hang: 'roots', tops: { rough: { flowers: ['#efe7d2', '#d9b04a', '#c98a9c', '#9a86b8'] } } } },
-    quay: { lite: '#c9c3bb', mid: '#a49c9b', dark: '#6f6877', deep: '#3f3a54', seam: '#6a6272', blocks: 1, bw: 54, bh: 30, soil: null, lip: 17, turf: { lite: '#d9b27a', mid: '#c0925c', dark: '#8a6040', green: '#d9b27a', greenLite: '#ecca94', sand: '#efd591', sandLite: '#fbeab8' },
+    quay: { lip: 17,
       pen: { kind: 'masonry', col: '#8d887c', col2: '#6f6b66', deep: '#2f2c36', stone: '#aaa496', cut: { row: 27, plain: true, weeds: 0.2 }, tops: { wood: { w: 24 } } } },
-    cave: { lite: '#8d86b4', mid: '#5f5a8e', dark: '#38345f', deep: '#1f1c40', seam: '#4b4678', blocks: 0.9, bw: 62, bh: 36, soil: null, edge: 0.12, lip: 17, turf: { lite: '#a79fca', mid: '#7f78ab', dark: '#4f4a7c', green: '#5fc49a', greenLite: '#93e6bd', sand: '#d9c79a', sandLite: '#f0e2b8' },
+    cave: { lip: 17,
       pen: { kind: 'cliff', col: '#5f6272', col2: '#4a4b5c', deep: '#1f1e2b', stone: '#868a98', cut: { B: 60, W: 42, tufts: 0.15, lichen: true }, sink: 0.6, tops: { stone: { col: '#757887', dark: '#33344a', w: 46, thick: 9, moss: '#6f8a62' }, green: { leaf: '#6f9470', dark: '#3c5c50', h: 2.8, stripe: 0.2 }, sand: { col: '#b3a88f', lite: '#d3c8ac', dark: '#6f665f' } } } },
-    beach: { lite: '#f3dfa8', mid: '#e2bf82', dark: '#b98a62', deep: '#80564c', seam: '#b88c5e', blocks: 0.35, soil: '#e6c88c', lip: 17, turf: { lite: '#c6dd7c', mid: '#a4c95c', dark: '#74a046', green: '#6fd06a', greenLite: '#a4ec8b', sand: '#efd591', sandLite: '#fbeab8', flowers: ['#ffffff', '#ff9fc2'] },
+    beach: { lip: 17,
       pen: { kind: 'earth', col: '#c4a272', col2: '#a98459', deep: '#5a4238', stone: '#c9b698', layers: [[0.3, 0.3], [2.2, 1.8], [3.4, 2.8], [4.4, 3.6]], sink: 0.7, tops: { fair: { leaf: '#a3a05a', dark: '#66683a', h: 5 }, rough: { leaf: '#a8a262', dark: '#696a3e', h: 14, flowers: ['#efe7d2', '#c98a9c'] } } } },
   },
   build(C) {

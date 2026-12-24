@@ -86,7 +86,7 @@ const LKD = {
 
   // ----- the top of the ground
   turf(c, C, m, L, M, a, b) {
-    if (M.turf === null || M.pen.tops === null) return; const top = x => this.top(M, L.kind(clamp(x, L.x0, L.x1 - 0.01))), runs = []; let s = Math.max(L.x0, a - 60), k = top(s); const e = Math.min(L.x1, b + 60); for (let x = s; x <= e + 4; x += 4) { const q = x >= e ? null : top(x); if (q !== k) { runs.push([s, Math.min(x, e), k]); s = x; k = q; } }
+    if (M.pen.tops === null) return; const top = x => this.top(M, L.kind(clamp(x, L.x0, L.x1 - 0.01))), runs = []; let s = Math.max(L.x0, a - 60), k = top(s); const e = Math.min(L.x1, b + 60); for (let x = s; x <= e + 4; x += 4) { const q = x >= e ? null : top(x); if (q !== k) { runs.push([s, Math.min(x, e), k]); s = x; k = q; } }
     // (runs start a little outside the piece: a bunker, a row of planks has to know where it begins)
     const f = x => L.f(clamp(x, L.x0, L.x1)), lip = x => lkLip(L, M, clamp(x, L.x0, L.x1)), full = (p, q, K) => { let x = p, y = q; while (x > L.x0 && top(x - 2) === K) x -= 4; while (y < L.x1 && top(y + 2) === K) y += 4; return [Math.max(L.x0, x), Math.min(L.x1, y)]; }, o = { L, M, f, lip, top, m };
     for (const [p, q, K] of runs) if (K.as !== 'grass') { const [x0, x1] = full(p, q, K); this[K.as](c, o, K, p, q, x0, x1, a, b); }
