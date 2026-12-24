@@ -81,7 +81,7 @@ const WIZEXAM = {
   bellEvery: 6.5,
   hall: { w: 1100, front: 800, camMax: 140, circle: 200, circleR: 46 },
   eye: { x: 840, y: 330, r: 34 },
-  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20,
+  attackT: 14, every: 1.5, down: 1.5, eyeGoldT: 20, pieEnd: 34,
   wave: { v: 300, h: 34, w: 46, ice: 4, frost: 170 },
   bolt: { v: 330, r: 12, flinch: 1 },
   arm: { warn: 1.1, w: 96, slam: 0.4, reach: 150 },
@@ -1294,7 +1294,8 @@ function wizExEyeStep(st, dt) {
 // (SHIELD). While the Lift holds the eye open nothing comes, and the Lift's own light keeps off what is still in the air
 function wizExPies(st, dt, L, lifting) {
   const ph = st.ph, K = WIZEXAM.pie, H0 = ph.hx, F = WIZEXAM.floor;
-  if (!lifting && (ph.pieT -= dt) <= 0) { ph.pieT = K.every * (ph.eyeGold || wizHasGold(st, 'hall' + ph.round) ? 1.7 : 1); ph.pies.push({ x: clamp(wizExCx(L), H0 + 50, H0 + 420), t: 0, seed: Math.random() * 9 }); Sfx.play('wizExSpit'); }
+  // (after WIZEXAM.pieEnd s at one eye it runs out of ink, so that slow feet reach the lift circle as well)
+  if (!lifting && ph.modeT < WIZEXAM.pieEnd && (ph.pieT -= dt) <= 0) { ph.pieT = K.every * (ph.eyeGold || wizHasGold(st, 'hall' + ph.round) ? 1.7 : 1); ph.pies.push({ x: clamp(wizExCx(L), H0 + 50, H0 + 420), t: 0, seed: Math.random() * 9 }); Sfx.play('wizExSpit'); }
   for (const q of ph.pies) {
     q.t += dt; if (q.t < K.warn) continue; q.dead = true;
     if (Math.abs(wizExCx(L) - q.x) < K.r + 8 && wizExFeet(L) > F - 60 && !lifting) {
