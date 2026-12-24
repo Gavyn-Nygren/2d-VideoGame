@@ -2166,7 +2166,7 @@ const LEVELS = [
   //
   // ----- BEGIN 23-1 Tractor & Trailer (mode 'haytractor', js/levels/world23/tractor-trailer.js) -----
   // One ride to the fair: Pip drives, Bo keeps a real, wobbling load on the wagon. RIDE.course() lays it all out.
-  { name: 'Tractor & Trailer', world: 22, kind: 'team', mode: 'haytractor', recordName: 'Tractor & Trailer 2',
+  { name: 'Tractor & Trailer', world: 22, drawn: true, kind: 'team', mode: 'haytractor', recordName: 'Tractor & Trailer 2',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['ride-gold', 'ride-pump', 'ride-corn', 'ride-storm', 'ride-night'],
     cam: { zoom: 0.8, min: 0.5, look: 0, pad: [200, 100], y: 0.7, leash: false }, theme: { motes: '', life: '' },
     jobs: {
@@ -2184,7 +2184,7 @@ const LEVELS = [
   //
   // ----- BEGIN 23-2 Runaway Pigs (mode 'pigherd', js/levels/world23/runaway-pigs.js) -----
   // Eight greased pigs, each with its own trick: a pig is caught with one hero on each side. PIG.course() builds it all.
-  { name: 'Runaway Pigs', world: 22, kind: 'team', mode: 'pigherd', recordName: 'Runaway Pigs 2',
+  { name: 'Runaway Pigs', world: 22, drawn: true, kind: 'team', mode: 'pigherd', recordName: 'Runaway Pigs 2',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['farm-dawn', 'farm-corn', 'farm-mud', 'farm-town', 'farm-fair'],
     cam: { zoom: 1.3, min: 0.6, look: 110, pad: [150, 100], y: 0.72, leash: false },
     act: { label: 'belly flop' },
@@ -2199,7 +2199,7 @@ const LEVELS = [
   // 23-3 Hot Dog Stand Rush (team, Gavyn's pick; rebuilt December 2026): one night with a hot dog wagon that rolls through
   // the fair. Pip's hot dogs get ketchup, Bo's get mustard; whoever wants both needs a throw to the partner first. The big
   // wheel, a power cut, a runaway wagon, and the biggest hot dog in the world. The map is only its size and the two starts.
-  { name: 'Hot Dog Stand Rush', world: 22, kind: 'team', mode: 'hotdog', recordName: 'Hot Dog Stand Rush 2',
+  { name: 'Hot Dog Stand Rush', world: 22, drawn: true, kind: 'team', mode: 'hotdog', recordName: 'Hot Dog Stand Rush 2',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fair-night', 'fair-dark', 'fair-lake', 'fair-gala'],
     cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
     act: { label: 'grab, throw' },
@@ -2214,7 +2214,7 @@ const LEVELS = [
   // 23-4 Pie-Eating Contest (mode 'pieeat', versus, best of 5, Gavyn's pick; rebuilt December 2026): hold the action to put
   // your face in the pie and ride your breath, spit cherry stones at a face that is up. Five different rounds: four pies
   // each, pies kicked in by goats, one giant pie to dig in, a turning table and two towers. The map is only the two starts.
-  { name: 'Pie-Eating Contest', world: 22, kind: 'versus', mode: 'pieeat',
+  { name: 'Pie-Eating Contest', world: 22, drawn: true, kind: 'versus', mode: 'pieeat',
     big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['pie-noon', 'farm-corn', 'pie-barn', 'pie-ride', 'farm-fair', 'fair-gala'],
     match: { bestOf: 5, roundTime: 60 },
     cam: { zoom: 1, min: 0.6, look: 0, pad: [100, 80], y: 0.6, leash: false },
