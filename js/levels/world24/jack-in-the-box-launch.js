@@ -9,6 +9,8 @@
      C  The Desk      rolling pencils, then a flight under a kite: Pip steers it, Bo swings below
      D  The Cat       lights out: run from a cat as big as a house, and drop a ball of wool on its head
      E  The Rocket    three batteries, a countdown, and up past the planets to the wardrobe
+   Whatever a pair cannot do comes to them after a while: a ruler falls across the gap, the wool sinks, batteries roll down
+   (the box can push them to the rocket), the balloon drifts over.
    JACK has the rules, `goal(st)` says what is to be done now (the arrow and the computer both use it). Drawing: jack-art.js. */
 'use strict';
 
