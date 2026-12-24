@@ -20,7 +20,7 @@ SPY.ventsView = g => {
   const harbour = () => A.pic('38boathouse', 0, 0, [-60, -60, W + 60, H + 60], c => A.boathouse(c), 1.35), marks = { ask: ['?', AMBER], bang: ['!', RED] }, mark = (k, x, y, s) => at(x, y, 0, () => A.pic('38' + k, 0, 0, [-20, -26, 20, 26], c => { N.words(c, marks[k][0], 1.6, 2, 42, INK); N.words(c, marks[k][0], 0, 0, 42, marks[k][1]); }, 1.6), s);
   const pictures = bare(() => {
     const was = G.room; try {
-      for (let k = 0; k < 4; k++) { G.room = k; const L = build(k); A.strips(...ROOMS(L)); A.strips(...DUCTS(L)); if (!k) { A.people(); A.things([]); D.pieces(); mark('ask', 0, 0, 1); mark('bang', 0, 0, 1); } }
+      for (let k = 0; k < 4; k++) { G.room = k; const L = build(k); A.strips(...ROOMS(L)); A.strips(...DUCTS(L)); if (!k) { A.people(); A.things(['#dcf6f2']); D.pieces(); mark('ask', 0, 0, 1); mark('bang', 0, 0, 1); } }
       for (let i = 0; i < 3; i++) chute(i, 0, 0); for (let i = 0; i < 12; i++) for (const s of [0, 1]) side(i, s, 0, 0); ROWS.forEach(q => { if (q.kind === 'plank' || q.kind === 'gap' || q.kind === 'pipe') bars(q, 0, (kind, x, w, left) => D.bar(kind, x, 0, w, left)); }); harbour();
     } finally { G.room = was; }
   });
