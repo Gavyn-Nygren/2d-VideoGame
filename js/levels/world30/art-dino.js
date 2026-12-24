@@ -318,7 +318,7 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
     meteorRock(K.rock.w, K.rock.h); crater(); napArt(); goldStep(K.gap - 2 * K.stoneGap); goldStep(K.vine - 2 * K.stoneGap); for (const i of [1, 2]) { stake(i); leaf(String(i), 0); leaf(String(i), 1); } knot(0); knot(1); pole(); nestArt(1); nestArt(-1); seam(0); seam(1); clubArt(); heart(); rockArt(); for (let i = 0; i < 4; i++) { flyer(i); for (const col of ['#738a56', '#6c6844', '#4a2f34']) runner(col, i); }
     QThings.pool(Quill.WATER.tar); QThings.pool(Quill.WATER.lava); if (ph && ph.c) (ph.land || (ph.land = build(ph))).walk();
     // the animals that are put together from parts, and the clouds of smoke: draw them once out of sight
-    ctx.save(); ctx.translate(-4000, 0); for (const [col, belly, spot] of [['#93a084', '#cfcba0', '#7f8c72'], ['#8d8866', '#c9b682', '#777356']]) DINO.bronto(ctx, 62, { col, belly, spot, t: 0 }); DRIFT(0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) DINO.trike(ctx, Object.assign({ run: 1, mood }, TRI)); ctx.restore();
+    ctx.save(); ctx.translate(-4000, 0); for (const [col, belly, spot] of [['#93a084', '#cfcba0', '#7f8c72'], ['#8d8866', '#c9b682', '#777356']]) DINO.bronto(ctx, 62, { col, belly, spot, t: 0 }); DRIFT(0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) for (const z of [1, 1.19]) DINO.trike(ctx, Object.assign({ run: 1, mood, z }, TRI)); ctx.restore();   // (z: as sharp as the camera comes close)
   }
   return { backdrop, drawBack, mid, top, hud, pictures, treeFern, runner, comet };
 })();

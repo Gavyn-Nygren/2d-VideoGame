@@ -13,6 +13,7 @@ if (!code) { console.log('usage: cut.js <level> [--every=2] [--max=260] [--only=
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', e => console.log('page error:', e.message));
+  page.on('console', m => { if (/ threw /.test(m.text())) console.log(m.text().slice(0, 200)); });   // (a picture that throws is not on the list)
   await page.goto('file://' + path.join(__dirname, '..', '..', 'index.html') + '?lumen=0'); await page.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
   await page.evaluate(c => {
     window.requestAnimationFrame = () => 0; const P = __pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === c), old = artSprite; if (i < 0) throw Error('no level ' + c);
