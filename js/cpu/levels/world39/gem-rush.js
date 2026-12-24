@@ -18,7 +18,7 @@
      Fairness: it reads the other digger's position as it was 0.2 s ago (cpuSeen), never its inputs. */
   const M = () => MODES.gemrush;
   cpuBrain('gemrush', {
-    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; },
+    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; S.goal = null; S.noPlate = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen || st.res) return out;
@@ -46,9 +46,14 @@
       if (!S.plan || S.planT <= 0 || !S.plan.path.length || S.plan.goal.got) {
         const ex = extras(st, id, easy, hard, S);
         S.plan = M().plan(st, id, {
+          keep: S.goal,
           star: easy ? (st.t > 26 ? 0.8 : 0.2) : hard ? 1.25 : st.t > 14 ? 0.8 : 0.3, avoid: !easy, near: !hard, look: hard, route: hard, seen: st.k === 3, skip: q => st.clock - (S.bad.has(q) ? S.bad.get(q) : -99) < 5,
-          pause: easy ? 0.8 : hard ? 0.1 : 0.42, extra: ex, shaft: easy ? 0 : 0.5, fall: easy ? 0 : 0.25,
+          pause: easy ? 0.8 : hard ? 0.1 : 0.32, extra: ex, shaft: easy ? 0 : 0.5, fall: easy ? 0 : 0.25,
         });
+        // in the dark with no gem in sight: on into earth it hasn't seen yet
+        if (!S.plan && st.k === 3) S.plan = M().plan(st, id, { extra: unseen(st, id, here), seen: true, avoid: !easy, skip: q => !q.look, keep: S.goal });
+        if (S.plan && !S.goal) S.stuck = 0;
+        S.goal = S.plan && S.plan.goal;
         S.planT = (easy ? 0.65 : hard ? 0.35 : 0.5) * (0.8 + Math.random() * 0.4);
       }
       // digging into rock (pushed off the planned spot): think again
@@ -67,7 +72,8 @@
         // at the goal: a sabotage dig, or wait on a plate
         const g = pl.goal;
         if (g && g.sab) { if (M().solid(M().cellAt(st, here.r, here.c + g.sab))) { out.act = true; if (g.sab > 0) out.right = true; else out.left = true; } else S.plan = null; }
-        else if (g && g.plate) { center(); S.wait += dt; if (S.wait > 6 || (st.vault && st.vault.open)) { S.plan = null; S.wait = 0; } }
+        else if (g && g.plate) { center(); S.stuck = 0; S.wait += dt; if (S.wait > 4.5 || (st.vault && st.vault.open)) { S.plan = null; S.wait = 0; S.noPlate = st.clock + 7; } }
+        else if (g && g.look) S.plan = null;
         else { center(); S.at += dt; if (S.at > 0.6) { S.at = 0; S.bad.set(g, st.clock); S.plan = null; } } // (there, but it isn't to be had from here)
         return out;
       }
@@ -75,11 +81,13 @@
       const h = step.how || { k: 'side', dc: Math.sign(step.c - here.c) || 1 };
       const dirKey = d => (d > 0 ? 'right' : 'left');
       const kAt = (r, c) => M().cellAt(st, r, c), solid = M().solid;
-      if (easy && S.pause > 0) return out;
+      const up = !P.ground && h.k === 'jump'; // (never half way up a step)
+      const wet = st.stream >= 0 && here.r === st.stream && P.ground; // (the stream of Wet Dig carries off whoever dawdles in it)
+      if (easy && S.pause > 0 && !up && !wet) return out;
       // a person's tiny hesitation after each dig (also keeps two computers from moving as exact mirror images)
-      if (S.wasDig && !P.dig) S.hes = easy ? 0.7 + Math.random() * 0.4 : hard ? 0.05 + Math.random() * 0.13 : 0.32 + Math.random() * 0.3;
+      if (S.wasDig && !P.dig) S.hes = easy ? 0.7 + Math.random() * 0.4 : hard ? 0.05 + Math.random() * 0.13 : 0.24 + Math.random() * 0.24;
       S.wasDig = !!P.dig; S.hes = (S.hes || 0) - dt;
-      if (S.hes > 0) return out;
+      if (S.hes > 0 && !up && !wet) return out;
       // commit to a dig in progress until the cell is open (no flutter)
       if (P.dig && !P.dig.blocked && S.digOut && S.digKey === P.dig.r + ':' + P.dig.c) return Object.assign(out, S.digOut);
       // in the air: drift to the middle of the cell (or keep going for a jump up a step)
@@ -95,7 +103,7 @@
         if (P.ground && Math.abs(off) < 6) out.jump = 'tap';
         out[dirKey(h.dc)] = true;
       } else {
-        if (solid(kAt(here.r, here.c + h.dc))) { dig(); out[dirKey(h.dc)] = true; }
+        if (solid(kAt(here.r, here.c + h.dc)) && !(wet && off * h.dc < 1)) { dig(); out[dirKey(h.dc)] = true; }
         else out[dirKey(h.dc)] = true;
       }
       if (out.act) { S.digOut = { act: true, left: !!out.left, right: !!out.right, down: !!out.down }; const dr = out.down ? 1 : 0, dc = out.left ? -1 : out.right ? 1 : 0; S.digKey = dr && dc ? (solid(kAt(here.r, here.c + dc)) ? here.r + ':' + (here.c + dc) : (here.r + 1) + ':' + (here.c + dc)) : dr ? (here.r + 1) + ':' + here.c : here.r + ':' + (here.c + dc); }
@@ -104,10 +112,15 @@
       return out;
     },
   });
+  // a few spots its lamp hasn't shown it yet, not far off and not above it
+  function unseen(st, id, here) {
+    const L = [], GR = M().GR; for (let r = here.r; r < Math.min(GR.rows - 1, here.r + 5); r++) for (let c = Math.max(1, here.c - 9); c < Math.min(GR.cols - 1, here.c + 10); c++) if (!st.known[id][r][c]) L.push({ r, c, v: 1, look: true, got: false, x: 0, y: 0 });
+    return L;
+  }
   // targets other than gems: a cheap cave-in on the other digger (Normal half the time, Hard always), the vault plate
   function extras(st, id, easy, hard, S) {
     const ex = [], M_ = M(), k = M_.kinds, O = st.pl[1 - id];
-    if (st.vault && !st.vault.open && !easy) {
+    if (st.vault && !st.vault.open && !easy && !(S.noPlate > st.clock)) { // (nobody on the other plate for 4.5 s? It goes for gems a while)
       const [r, c] = st.vault.plates[id === 0 ? 0 : 1];
       ex.push({ r: r - 1, c, v: hard ? 7 : 5, plate: true, got: false, x: 0, y: 0 });
     }

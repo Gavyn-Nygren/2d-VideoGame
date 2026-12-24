@@ -21,7 +21,8 @@
    staircase you can walk back up). No direction digs the way you face. You can't dig straight up. Holding keeps digging.
    GEMS: touch to collect: small 1, big 3, the round's STAR GEM 8 (deep, on the centre line, in a rock-walled pocket with
    one entrance each side). VEINS: runs of 5 gems with a streak of ore between them; all 5 by one digger is worth 3 more.
-   Twice a round the golem sprinkles new small gems into the upper tunnels.
+   Twice a round the golem sprinkles new small gems into the upper tunnels, and whenever a digger has none left in reach
+   it hauls that digger back up to some, or sprinkles a few more for both.
    SABOTAGE: a boulder that lands on a digger BURIES them (1.5 s) and they drop 3 gem points as small gems nearby for
    anyone to grab. Both digging the same cell from opposite sides: CLANG, both bounce back. In a tunnel, the action
    facing the other digger SHOVES them a cell (0.8 s cooldown).
@@ -162,7 +163,7 @@
     }));
     st.t = 0; st.cam = 0; st.falling = []; st.clouds = []; st.floods = []; st.res = null; st.sd = info.suddenDeath ? 0 : -1; st.sdStar = null;
     st.tnt = []; st.blasts = []; st.lava = 0; st.camCut = true; st.drew = false;
-    st.flash = []; st.sprinkled = 0; st.sprinkle = []; st.geyT = 0; st.lit = 0; st.endT = -1; st.chuckle = 0; st.clap = 0;
+    st.flash = []; st.sprinkled = 0; st.sprinkle = []; st.more = -9; st.geyT = 0; st.lit = 0; st.endT = -1; st.chuckle = 0; st.clap = 0;
     st.known = [0, 1].map(() => st.g.map(row => row.map(() => false)));
     K.fx(st);
     for (let id = 0; id < 2; id++) { const o = K.ofx(st, id); o.hatDown = 0; o.sack = 0; }
@@ -491,13 +492,28 @@
       for (let r = top; r < top + 14 && r < NR - 1; r++) for (let c = 1; c < NC / 2; c++) if (cellAt(st, r, c) === E && solid(cellAt(st, r + 1, c)) && cellAt(st, r, NC - 1 - c) === E && solid(cellAt(st, r + 1, NC - 1 - c))) spots.push([r, c]);
       for (let n = 0; n < 3 && spots.length; n++) {
         const [r, c] = spots.splice(Math.floor(Math.random() * spots.length), 1)[0];
-        for (const cc of n < 2 ? [c, NC - 1 - c] : [Math.random() < 0.5 ? c : NC - 1 - c]) if (st.gems.filter(q => q.sprk === st.sprinkled).length < 5) { st.gems.push({ r, c: cc, v: 1, x: (cc + 0.5) * C_, y: (r + 0.5) * C_, got: false, sprk: st.sprinkled, drop: 0.8, fx: cx_(cc), fy: r * C_ - 420, ft: st.clock }); st.total++; }
+        for (const cc of n < 2 ? [c, NC - 1 - c] : [Math.random() < 0.5 ? c : NC - 1 - c]) if (st.gems.filter(q => q.sprk === st.sprinkled).length < 5) shower(st, r, cc);
       }
+      if (st.gems.filter(q => q.sprk === st.sprinkled).length < 3) for (const P of st.pl) handful(st, P); // (hardly any open tunnel in the picture, as at the very bottom)
       st.sprinkle.push({ t: 0 });
       K.msg(st, 'The golem sprinkles more gems!', '#bff8ef', 2);
     }
     for (const s of st.sprinkle) s.t += dt;
     st.sprinkle = st.sprinkle.filter(s => s.t < 1.4);
+  }
+  function shower(st, r, c) { st.gems.push({ r, c, v: 1, x: (c + 0.5) * C_, y: (r + 0.5) * C_, got: false, sprk: st.sprinkled, drop: 0.8, fx: cx_(c), fy: r * C_ - 420, ft: st.clock }); st.total++; }
+  // Two small gems a few steps from a digger, on its own level, each in a nook it can dig its way to
+  function handful(st, P) {
+    const { r, c } = cellOf(P), can = x => { const k = cellAt(st, r, x); return x > 0 && x < NC - 1 && (k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS); }, L = [];
+    for (const d of [-1, 1]) for (let n = 1; n < 9 && can(c + d * n); n++) if (n > 2 && solid(cellAt(st, r + 1, c + d * n)) && cellAt(st, r - 1, c + d * n) !== BOUL && !st.gems.some(q => !q.got && q.r === r && Math.abs(q.c - c - d * n) < 2)) L.push(c + d * n);
+    const any = L.length > 0; for (let n = 0; n < 2 && L.length; n++) { const x = L.splice(Math.floor(Math.random() * L.length), 1)[0]; if (cellAt(st, r, x) !== E) { st.g[r][x] = E; crumbs(st, cx_(x), cy_(r), 6); } shower(st, r, x); for (let i = L.length - 1; i >= 0; i--) if (Math.abs(L[i] - x) < 2) L.splice(i, 1); }
+    return any;
+  }
+  // Shut in a corner without even room for a nook: over to where there is earth to dig, and the gems with it
+  function over(st, P) {
+    const can = (r, c) => { const k = cellAt(st, r, c); return c > 0 && c < NC - 1 && (k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS); }, h = cellOf(P); let best = null;
+    for (let r = Math.max(rowOf(st.cam) + 3, h.r - 8); r <= h.r; r++) for (let c = 2; c < NC - 2; c++) { if (!can(r, c) || !solid(cellAt(st, r + 1, c)) || cellAt(st, r - 1, c) === BOUL) continue; let n = 0; for (const d of [-1, 1]) for (let i = 1; i < 7 && can(r, c + d * i); i++) n++; const v = n - Math.abs(c - h.c) * 0.2; if (n > 5 && (!best || v > best.v)) best = { v, r, c }; }
+    if (!best) return; if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Over you go!', '#bff8ef'); st.more = st.clock - 3;
   }
   function vault(st) {
     const v = st.vault; if (!v || v.open) return;
@@ -509,17 +525,19 @@
       K.msg(st, 'The vault door is open! Race for the star gems!', C.gold, 2.4);
     }
   }
-  // Nothing left to dig for from down here (you can't dig up)? Then the golem hauls that digger back up to gems that still show.
+  // Nothing left to dig for from down here (you can't dig up)? Then the golem hauls that digger back up to gems that still show, or, if there are none, sprinkles a few for both.
   function rescue(st, P, dt) {
     if (st.res || st.sd >= 0 || !P.ground || st.t > GR.roundT - 4) { P.none = 0; return; }
     P.noneT = (P.noneT || P.id * 0.25) - dt; if (P.noneT > 0) return; P.noneT = 0.5; P.none = plan(st, P.id, {}) ? 0 : (P.none || 0) + 0.5; if (P.none < 1.5) return; P.none = 0;
-    const lo = Math.max(st.cam + 80, st.lava > 0 ? st.lava + 150 : 0); let best = null;
+    const lo = Math.max(st.cam + (st.cam < NR * C_ - viewH() ? 80 : 8), st.lava > 0 ? st.lava + 150 : 0); let best = null; // (the picture still creeps down: nothing near its top edge)
     for (const q of st.gems) {
-      if (q.got || q.star || q.drop > 0 || q.y < lo || q.y > P.y + 40) continue;
-      for (const d of [2, -2, 3, -3, 1, -1]) { const c = q.c + d, k = cellAt(st, q.r, c); if (c < 1 || c > NC - 2 || !(k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS) || !solid(cellAt(st, q.r + 1, c)) || cellAt(st, q.r - 1, c) === BOUL || !diggable(cellAt(st, q.r, q.c + Math.sign(d))) && cellAt(st, q.r, q.c + Math.sign(d)) !== E) continue;
+      if (q.got || q.star || q.drop > 0 || q.y < lo || q.y > P.y + 40) continue; const own = cellAt(st, q.r, q.c); if (own !== E && !diggable(own)) continue; // (not the ones shut in rock, those need dynamite)
+      for (const d of [2, -2, 3, -3, 1, -1]) { const c = q.c + d, k = cellAt(st, q.r, c); if (c < 1 || c > NC - 2 || !(k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS) || !solid(cellAt(st, q.r + 1, c)) || cellAt(st, q.r - 1, c) === BOUL) continue;
+        let way = true; for (let i = Math.sign(d); i !== d && way; i += Math.sign(d)) { const w = cellAt(st, q.r, q.c + i); way = w === E || diggable(w) && w !== TNT; } if (!way) continue; // (earth it can dig all the way to the gem)
         const near = st.gems.reduce((a, z) => a + (!z.got && z.r >= q.r && z.r < q.r + 7 && Math.abs(z.c - q.c) < 7 ? z.v : 0), 0), O = st.pl[1 - P.id], v = near + Math.min(4, Math.hypot(O.x - cx_(c), O.y - cy_(q.r)) / 90) - Math.abs(d) * 0.1; if (!best || v > best.v) best = { v, r: q.r, c }; }
     }
     if (best) { if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Up you go!', '#bff8ef'); }
+    else if (st.clock - st.more > 5) { st.more = st.clock; for (const q of st.pl) if (q.lift <= 0 && q.buried <= 0 && !handful(st, q) && q === P) over(st, P); st.sprinkle.push({ t: 0 }); Sfx.play('gemrushSprinkle'); K.msg(st, 'The golem sprinkles more gems!', '#bff8ef', 2); } // (nothing left up there either: a few for both)
   }
   function haul(st, P, best, word, col) { P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 }; Sfx.play('gemrushGolemLift'); say(st, P.x, P.y - 40, word, col, 22); }
   function lift(st, P) {
@@ -550,7 +568,7 @@
   // two diggers in one spot: they nudge each other apart (paint and people both read better so)
   function apart(st, dt) {
     const [a, b] = st.pl, dx = b.x - a.x; if (Math.abs(dx) > GR.w * 0.9 || Math.abs(a.y - b.y) > 20 || a.lift > 0 || b.lift > 0 || a.buried > 0 || b.buried > 0) return;
-    const s = dx > 0 || (dx === 0 && st.round % 2) ? 1 : -1; move(st, a, -s * 60 * dt, 0); move(st, b, s * 60 * dt, 0);
+    const s = dx > 0 || (dx === 0 && st.round % 2) ? 1 : -1; const v = P => (P.dig && !P.dig.blocked ? 0 : 60 * dt); move(st, a, -s * v(a), 0); move(st, b, s * v(b), 0); // (whoever is digging stands firm: else the dig jumps from one cell to the next and starts over)
   }
   function pickups(st) {
     const order = Math.random() < 0.5 ? st.pl : [st.pl[1], st.pl[0]];
@@ -696,7 +714,7 @@
     const targets = st.gems.filter(q => !q.got && !(o.skip && o.skip(q)) && (q.drop || 0) <= 0.3 && q.y > (st.lava ? st.lava + 40 : 0));
     if (o.extra) for (const x of o.extra) targets.push(x);
     const gemAt = new Map();
-    if (o.route) for (const z of st.gems) if (!z.got && !z.star) { gemAt.set(idx(z.r, z.c), z); gemAt.set(idx(fallTo(z.r, z.c), z.c), z); }
+    if (o.route) for (const z of st.gems) if (!z.got && !z.star) { gemAt.set(idx(z.r, z.c), z); if (kind(z.r, z.c) === E) gemAt.set(idx(fallTo(z.r, z.c), z.c), z); } // (one still in the dirt overhead doesn't come down)
     // going deep cuts off what is left above (you can't dig up): sweep the shallow gems first
     let minR = NR;
     for (const q of targets) if (!q.star && !q.plate && !q.sab && q.r < minR && isFinite(dist[idx(fallTo(q.r, q.c), q.c)])) minR = q.r;
@@ -724,7 +742,8 @@
       if (o.contest !== false && od < t * 0.6 && !q.star) v *= 0.5;
       const ideal = Math.max(st.cam / C_ + 11, minR + 3, start.r + 3);
       const deep = Math.max(0, fr - ideal) * (o.sweep === undefined ? 0.15 : o.sweep) * (q.star ? 0.5 : 1);
-      const score = (o.near ? Math.sqrt(v) : v) / (t + 0.6) / (1 + deep);
+      const same = o.keep && (o.keep === q || o.keep.sab && q.sab === o.keep.sab && q.r === o.keep.r && q.c === o.keep.c);   // (stays with what it set out for, unless something clearly better turns up)
+      const score = (o.near ? Math.sqrt(v) : v) / (t + 0.6) / (1 + deep) * (same ? 1.3 : 1);
       if (!best || score > best.score) best = { score, q, end, last, t };
     }
     if (!best) return null;
