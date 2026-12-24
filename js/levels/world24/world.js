@@ -20,7 +20,7 @@ LEVELS.push(
   // Gavyn's pick: "one cranks the key, the other switches the tracks across the floor". One ride through the whole room:
   // Pip winds the engine, Bo lays the track in front of it. RAIL has the room; the map is only its size and two spawns.
   Object.assign({ name: 'Wind-Up Train Ride', world: 23, kind: 'team', mode: 'windtrain', recordName: 'Wind-Up Train Ride 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['rail-rug', 'rail-block', 'rail-book', 'rail-sofa', 'rail-night', 'rail-quilt', 'rail-dawn'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['rail-rug', 'rail-block', 'rail-book', 'rail-sofa', 'rail-night', 'rail-quilt', 'rail-dawn'],
     cam: { zoom: 1, min: 0.4, look: 0, pad: [100, 100], y: 0.55, leash: false },
     jobs: {
       winder: { title: 'Driver', act: 'wind', legend: '<kbd>A</kbd><kbd>D</kbd> run along the roofs <kbd>W</kbd> jump <kbd>S</kbd> duck',
@@ -39,7 +39,7 @@ LEVELS.push(
   // One trip along the toy shelves: Bo drives the box and works its spring, Pip flies off it and punches. The mode builds
   // everything (JACK.fresh); the map is only its size and the two spawns.
   Object.assign({ name: 'Jack-in-the-Box Launch', world: 23, kind: 'team', mode: 'jackbox', recordName: 'Jack-in-the-Box Launch 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil'],
     cam: { zoom: 1.14, min: 0.6, look: 120, pad: [150, 100], y: 0.6, leash: false },
     jobs: {
       jack: { title: 'Jack', act: 'punch', legend: '<kbd>A</kbd><kbd>D</kbd> steer in the air <kbd>W</kbd> jump off',
@@ -57,7 +57,7 @@ LEVELS.push(
   // ----- BEGIN 24-3 Slinky Stairs (mode 'slinky', js/levels/world24/slinky-stairs.js) -----
   // Pip and Bo are the two ends of one slinky, walking down a whole house. The mode builds it all (SLK.course).
   Object.assign({ name: 'Slinky Stairs', world: 23, kind: 'team', mode: 'slinky', recordName: 'Slinky Stairs 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
     cam: { zoom: 1.2, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
     act: { label: 'flip' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer in the air', bo: '<kbd>←</kbd><kbd>→</kbd> steer in the air', pad: 'stick ◀ ▶ steer in the air,' },
@@ -73,7 +73,7 @@ LEVELS.push(
   // then the pillow fight. The towers are real (a small physics engine). Five rounds in five make-believes: castles, ships
   // on a blanket sea, lights out, the floor is lava, the moon. The map is only the two starts.
   Object.assign({ name: 'Pillow Fort Battle', world: 23, kind: 'versus', mode: 'pillowfort',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fort-castle', 'fort-sea', 'fort-dark', 'fort-lava', 'fort-moon'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fort-castle', 'fort-sea', 'fort-dark', 'fort-lava', 'fort-moon'],
     match: { bestOf: 5, roundTime: 60 },
     cam: { zoom: 0.8, min: 0.55, look: 0, pad: [100, 80], y: 0.6, leash: false },
     act: { label: 'throw' },
