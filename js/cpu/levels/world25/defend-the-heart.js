@@ -67,8 +67,12 @@
      outside (S.open), goes on building and fighting there and is ready where it stands; shut in with the person or in a
      wave it stays and guards (S.stay); shut in alone before a wave it breaks out.
      STUCK: the two walk through each other. watch() sees when it gets no further or turns to and fro; giveUp() then leaves
-     that job and that spot alone for a while. Shut out or down a hole it comes home by a pillar of blocks, or digs up
-     through the ceiling, never up through the fort (homeJob); walled in all round, it breaks out.
+     that job and that spot alone for a while.
+     THE WAY HOME: anywhere it can't walk to the heart from (down a hole, on a far tower, shut in a room), wayHome() looks
+     for the quickest way over the whole farm: walking and climbing where the map says so, and besides that a step dug to
+     the side or down, a shaft up through the earth, a pillar of blocks underfoot and, shut in, a block of the fort taken
+     back. It does the first piece of work on that way and looks again. The zombies' lane is a way round, never a place to
+     work. tools/w25/everywhere.js puts it on every spot of 42 messy farms.
      It talks in short bubbles in 1-player mode only, each line now and then at most ("I'll build the wall on this
      side!", "I'll help build your wall too!", "Ready! Stand by the heart and hold down", "One got in!", "Turret up!").
      Team brains always play at full skill. It never changes level state: it only presses buttons. */
@@ -177,10 +181,11 @@
   const pitWanted = S => !isPl(cellAt(RX(S, 17), 15));
 
   /* ---------- the walking map (cpu-nav) ---------- */
-  // only the half we look after and the yard (the whole farm makes a big, slow map); all of it for somebody who has strayed
-  const HALF = [0, 1].map(k => ({ c0: k ? 13 : 1, c1: k ? 46 : 34, r0: 2, r1: 23, flow: true, brake: 1 })), ALL = { c0: 1, c1: 46, r0: 2, r1: 23, flow: true, brake: 1 }, far = [false, false];
+  // only the half we look after and the yard (the whole farm makes a big, slow map); all of it for somebody who has strayed,
+  // or who finds no way home on the half (wide: until when)
+  const HALF = [0, 1].map(k => ({ c0: k ? 13 : 1, c1: k ? 46 : 34, r0: 2, r1: 23, flow: true, brake: 1 })), ALL = { c0: 1, c1: 46, r0: 2, r1: 23, flow: true, brake: 1 }, far = [false, false], wide = [0, 0];
   function navArea(p) {
-    const a = HALF[p.id], c = Math.floor((p.x + p.w / 2) / TT), room = far[p.id] ? 6 : 2; far[p.id] = p.id ? c < a.c0 + room : c > a.c1 - room;
+    const a = HALF[p.id], c = Math.floor((p.x + p.w / 2) / TT), room = far[p.id] ? 6 : 2; far[p.id] = G.time < wide[p.id] || (p.id ? c < a.c0 + room : c > a.c1 - room);
     return far[p.id] ? ALL : a;
   }
   function mapInfo(S, p) {
@@ -509,7 +514,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a), wayHome: (...a) => wayHome(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.air = null; S.rel = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -656,7 +661,7 @@
     return job && Object.assign({ tx: at % W, ty: (at / W) | 0, f: 0, cost: cost[end] }, job);
   }
   function choose(S, st, p, o, info, g, from) {
-    if (!S.back[from.i]) { const j = wayHome(S, st, p, g, from) || homeJob(S, st, p, g, from); if (j) return j; S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
+    if (!S.back[from.i]) { const j = wayHome(S, st, p, g, from) || homeJob(S, st, p, g, from); if (j) return j; if (!far[p.id]) { wide[p.id] = G.time + 12; S.planT = 0; return null; } S.back = new Uint8Array(g.cells.length).fill(1); } // (no way home for now: it does what it can from where it can get to)
     // in a tunnel with the way out blocked by somebody who won't move: straight up from here
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
     if (st.phase === 'wave') return waveJob(S, st, p, o, info, g, from);
