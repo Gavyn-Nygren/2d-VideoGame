@@ -1,6 +1,7 @@
 // World 5: the watch over a simulated game. It draws the level twice a second while somebody plays it and notes everything a
 // person would call a bug: errors, a picture that is empty or left the pen in a wrong state, a hero that is nowhere or stays off
-// the screen, a long time without any progress. The *-people.js tools use it with --watch.
+// the screen, a long time without any progress. The *-people.js tools use it with --watch
+// (--watch --fast: without the drawing, for many games).
 //   const watch = require('./watch'); await watch.on(page);          once, after the page is loaded
 //   const bugs = await watch.take(page);                             after every game: [] or a list of what went wrong
 'use strict';
@@ -43,7 +44,7 @@ exports.on = async (page, o = {}) => {
   const list = []; said.set(page, list);
   page.on('pageerror', e => list.push('ERROR ' + e.message.slice(0, 160)));
   page.on('console', m => { if (m.type() === 'error' || /Lighting is off|painter:/i.test(m.text())) list.push('CONSOLE ' + m.text().slice(0, 160)); });
-  await page.evaluate(install, { every: 0.5, gap: Object.assign({ car: 45, pizza: 45, ice: 150, lava: 60 }, o.gap) });
+  await page.evaluate(install, { every: process.argv.includes('--fast') ? 1e9 : 0.5, gap: Object.assign({ car: 45, pizza: 45, ice: 150, lava: 60 }, o.gap) });
 };
 exports.take = async page => {
   const w = await page.evaluate(() => { const q = window.__watch, r = { bugs: q.bugs, long: q.long, at: q.longAt, cpu: [...window.__pipbo.CPU.errs] }; q.bugs = []; q.long = 0; return r; });
