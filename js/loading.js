@@ -47,7 +47,7 @@ const Loading = {
   },
   // 1: the level, and its first picture
   step1() {
-    this.hide(() => { loadLevel(this.i); G.introT = 0; this.draw(1 / 60); });
+    this.hide(() => { if (this.painters()) { G.manual = false; loadLevel(this.i, 'ready'); } else loadLevel(this.i); G.introT = 0; this.draw(1 / 60); });
     this.next(2);
   },
   // 2: the unseen run, a slice of it between two pictures of the animation
