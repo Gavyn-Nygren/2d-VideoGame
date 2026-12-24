@@ -1134,7 +1134,7 @@ const LEVELS = [
      Gavyn's picks (Nov 2026): 13-1 Pumpkin Patch Roll (team), 13-2 Graveyard Bone Hunt (team), 13-3 Haunted Mansion (team,
      Gavyn's own idea), 13-4 Broomstick Race (versus). Each level's def sits between its own BEGIN/END lines. world: 12 ===== */
   // ----- BEGIN 13-1 Pumpkin Patch Roll (mode 'pumpkin', js/levels/world13/pumpkin-patch-roll.js) -----
-  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
+  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
     // one long roll seen from the side (MODES.pumpkin): the map is only the two spawns, the mode holds the whole way
     jobs: {
       pusher: { title: 'Pusher', act: 'spade', legend: '<kbd>A</kbd><kbd>D</kbd> dig in, push <kbd>W</kbd> hop',
@@ -1152,12 +1152,12 @@ const LEVELS = [
   // ----- END 13-1 Pumpkin Patch Roll -----
   //
   // ----- BEGIN 13-2 Graveyard Bone Hunt (mode 'bonehunt'; its map, rules and texts are all in js/levels/world13/graveyard-bone-hunt.js) -----
-  { name: 'Graveyard Bone Hunt', world: 12, kind: 'team', mode: 'bonehunt' },
+  { name: 'Graveyard Bone Hunt', world: 12, kind: 'team', mode: 'bonehunt', drawn: true },
   // ----- END 13-2 Graveyard Bone Hunt -----
   //
   // ----- BEGIN 13-3 Haunted Mansion (mode 'mansion', js/levels/world13/haunted-mansion.js) -----
   // Gavyn's own idea: a flashlight that wakes ghost platforms, a partner who freezes in the light, portraits that swap players, a ghost race.
-  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
+  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
     // one night through the whole house (MODES.mansion): the map is only the two spawns, the mode holds the way from the garden to the bell
     jobs: {
       light: { title: 'Light keeper', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> light, hold and aim',
@@ -1176,7 +1176,7 @@ const LEVELS = [
   //
   // ----- BEGIN 13-4 Broomstick Race (mode 'broom', js/levels/world13/broomstick-race.js) -----
   // 13-4 Broomstick Race (versus, best of 5, Gavyn's pick): five broom races with spells. The whole def is in the level's file.
-  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', match: { bestOf: 5 } },
+  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', drawn: true, match: { bestOf: 5 } },
   // ----- END 13-4 Broomstick Race -----
   //
   // ===== END World 13 =====
