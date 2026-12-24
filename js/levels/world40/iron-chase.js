@@ -41,7 +41,7 @@ const IRONCHASE = {
   pillars: [4460, 5360, 6260], pillarLen: 200,
   ruins: [3300, 6500],
   chain: { x0: 6900, v: 70, wait: 6, grab: 38, hand: 46 },
-  tow: { v: 300, T: 20, whipVy: 760, topVy: 380 },
+  tow: { v: 300, T: 20, whipVy: 760, topVy: 380, hopVy: 640, hopAt: [34, 160] },
   // the tow's obstacles: [kind, the time (s into the tow) it reaches the front hero]. Kept clear of each whip's arc
   // (a whip every stride, airborne about 0.8 s, 1.2 s with the high jump at the top)
   towStuff: [['rock', 1.6], ['cactus', 4.9], ['arch', 7.4], ['cactus', 10.4], ['cactus', 11.3], ['arch', 13.5], ['rock', 16.6], ['arch', 19.4]],
@@ -99,16 +99,18 @@ function ironChaseCalm(ph, x0, x1) {
   if (ph.stretch === 2) return ph.chain.state !== 'drag' || (x1 > ph.chain.x - 260 && x0 < ph.chain.x + 140);
   return false;
 }
-// a fair landing: every hero can run out of the zone (to a side on screen) in the tell, after a person's reaction time
+// a fair landing: every hero can run out of the zone (to a side that is still on screen when it lands, and with no wall
+// in the way) in the tell, after a person's reaction time, in which they run on the way they were going
 function ironChaseFair(st, x, tell) {
-  const K = IRONCHASE, a = st.cam.x + K.leftPad + PW / 2 + 2, b = st.cam.x + W - K.rightPad - PW / 2 - 2, gy = ironChaseGY();
+  const K = IRONCHASE, a = st.cam.x + (st.ph.camV || 0) * tell + K.leftPad + PW / 2 + 2, b = st.cam.x + W - K.rightPad - PW / 2 - 2, gy = ironChaseGY();
   const L = x - 8, R = x + K.foot.w + 8, run = PHYS.maxRun * Math.max(0.2, tell - 0.5);
   return G.players.every(p => {
     if (!p.alive) return true;
     const cx = p.x + p.w / 2;
     if (cx < L || cx > R) return true;
     if (p.y + p.h <= gy - K.foot.h) return true;
-    return (L >= a && cx - L < run) || (R <= b && R - cx < run);
+    const wall = st.ph.walls.some(w => cx > w.x + K.wallW && L < w.x + K.wallW + PW / 2);
+    return (L >= a && !wall && cx + Math.max(0, p.vx) * 0.3 - L < run) || (R <= b && R - cx - Math.min(0, p.vx) * 0.3 < run);
   });
 }
 function ironChaseStomp(st) {
@@ -225,7 +227,9 @@ function ironChaseStep(st, dt) {
   if (ph.dust.length && ph.dust[0].t > 1.2) ph.dust = ph.dust.filter(d => d.t <= 1.2);
   // the camera: at most the giant's pace, never past the slower hero
   const want = Math.min(ps[0].x, ps[1].x) - K.lead;
+  const was = st.cam.x;
   st.cam.x = Math.max(st.cam.x, Math.min(st.cam.x + K.v * dt, want));
+  ph.camV = (ph.camV || 0) + ((st.cam.x - was) / dt - (ph.camV || 0)) * Math.min(1, dt * 6);   // (px a second, smoothed)
   // the chain
   ironChaseChain(st, dt);
   ironRivetsStep(st, dt);
@@ -367,7 +371,7 @@ function ironChaseTowStep(st, dt) {
     const want = c.x - 30 - lead * 34;
     // ▲ hops (and once, at the top of a whip, a higher lift), ▼ ducks
     const inp = st.idle ? NO_INPUT : p.input;
-    if (p.grounded && (p.pendingJump || inp.jump)) { p.vy = -560; p.grounded = false; p.pendingJump = false; Sfx.play('jump', p.id); }
+    if (p.grounded && (p.pendingJump || inp.jump)) { p.vy = -K.tow.hopVy; p.grounded = false; p.pendingJump = false; Sfx.play('jump', p.id); }
     if (!p.grounded && !p.whipTop && Math.abs(p.vy) < 170 && (p.pendingJump || inp.jump) && p.y + p.h < gy - 90) { p.vy -= K.tow.topVy; p.whipTop = true; p.pendingJump = false; ironPop(st, p.x + p.w / 2, p.y - 6, 'UP!', { size: 12 }); }
     p.pendingJump = false;
     p.vy = Math.min(p.vy + PHYS.g * dt, PHYS.maxFall);
@@ -461,7 +465,7 @@ function ironChaseAsks(st) {
     const q = P[id] || {}, cx = p.x + p.w / 2, w = q.why, once = (k, max) => { const t = n[id]; if (t[k + 'on'] !== ph.t && (t[k + 'at'] === undefined || ph.t - t[k + 'at'] > 0.5)) t[k] = (t[k] || 0) + 1; t[k + 'at'] = ph.t; return t[k] <= max; };
     if (!p.alive || ph.reel) return null;
     if (ph.tow) {
-      for (const o of ph.tow.stuff) { const d = o.x - cx; if (o.kind === 'arch' ? d < 330 && d > -76 : d < 250 && d > 26) return o.kind === 'arch' ? ['down', 'Hold: duck'] : ['jump', 'Hop']; }
+      for (const o of ph.tow.stuff) { const d = o.x - cx; if (o.kind === 'arch' ? d < 330 && d > -76 : d < K.tow.hopAt[1] && d > K.tow.hopAt[0]) return o.kind === 'arch' ? ['down', 'Hold: duck'] : ['jump', 'Hop']; }
       return !p.grounded && !p.whipTop && p.vy < 170 && p.vy > -330 && p.y + p.h < gy - 90 && once('whip', 4) ? ['jump', 'Higher!'] : null;
     }
     const f = ph.feet.find(z => z.state === 'tell' && cx > z.x - 8 && cx < z.x + K.foot.w + 8 && p.y + p.h > gy - K.foot.h);

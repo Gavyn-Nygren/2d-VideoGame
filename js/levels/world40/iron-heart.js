@@ -12,7 +12,7 @@
    between them while the rider is out on the rails (no one can do this leg alone).
    When the rider reaches level k+1 they leapfrog: the rider works the lever at booth k+1 and the old
    controller takes the booth's chain LIFT up (it only runs once the carriage got there) and rides the next leg.
-   Legs 1-3 have a PENDULUM over the route (it swings through at 0.7 past each tick, once the carriage has stopped: jump it). From leg 2 Tick flips
+   Legs 1-3 have a PENDULUM over the route (it swings through at `pend.at` past each tick, once the carriage has stopped: jump it). From leg 2 Tick flips
    a master switch now and then: REVERSE (1 s warning, then the carriage runs backwards for 3 ticks).
    THE CORE (level 4): the gear heart on its spindle. One stands on the ESCAPEMENT PEDAL (every 4th tick it bucks:
    jump on that tick or be thrown off), the other unscrews the spindle NUT (hold the action, 3 s, it only turns while
@@ -29,7 +29,7 @@ const IRONHEART = {
     { j1: 0, c1: 2, j2: 1, c2: 0 },
     { j1: 2, c1: 1, j2: 1, c2: 2 },
   ],
-  zone: 34, liftW: 64, liftUp: 180, pend: { L: 110, A: 0.68, r: 14 }, revEvery: 8, revT: 2,
+  zone: 34, liftW: 64, liftUp: 180, pend: { L: 110, A: 0.8, r: 14, at: 0.8, over: 18, hop: [0.26, 0.58] }, revEvery: 8, revT: 2,
   core: { pedal: 380, pedalW: 76, nut: 620, heart: 620, need: 3, buck: 4, grab: 90, carry: 0.6 },
 };
 // leg geometry: k 0..3; dir +1 runs left to right (booth on the left), -1 right to left
@@ -251,8 +251,8 @@ function ironHeartLevelOf(st, p) {
 /* --- pendulums (legs 2-4) --- */
 function ironHeartPend(st, k) {
   const g = ironHeartLeg(k), P = IRONHEART.pend, ph = st.ph;
-  const px = g.xd + 330 * g.dir, by = g.rows[g.L.j2] - 26, py = by - P.L;
-  const s = ph.tickN + ph.tickT, a = ironHeartGold(st) ? 0.9 : P.A * Math.sin(Math.PI * (s - 0.7));   // through the bottom at 0.7 past each tick (the carriage has stopped)
+  const px = g.xd + 330 * g.dir, by = g.rows[g.L.j2] - P.over, py = by - P.L;
+  const s = ph.tickN + ph.tickT, a = ironHeartGold(st) ? 0.9 : P.A * Math.sin(Math.PI * (s - P.at));   // through the bottom once the carriage has stopped, with time to see it come
   return { px, py, a, bx: px + Math.sin(a) * P.L, by: py + Math.cos(a) * P.L };
 }
 function ironHeartPendulums(st) {
@@ -353,7 +353,7 @@ function ironHeartAsks(st) {
     if (w === 'ctrl') { const y = ironHeartBooth(q.k).y; if (!p.inBooth) return pt(q.x, y - 128, 'Signal lever'); const need = ironHeartGold(st) ? Math.sign(q.need - ph.lever[q.k]) : 0; return need ? [['act', need < 0 ? 'up' : 'down'], 'This rail!'] : !p.input.act ? ['act', 'Hold the lever'] : ph.leg < 2 ? [['act', 'up', 'down'], 'Pick a rail'] : null; }
     if (w === 'board') return c.mode !== 'board' ? null : Math.abs(cx - q.x) > K.carHW ? pt(q.x, ironHeartLeg(ph.leg).y0 - 52, 'Get on') : null;
     if (w === 'lift') { const l = ph.lifts[q.k]; return p.grounded && p.ground === l.solid ? pt(q.x, l.y - 132, 'Stay on') : pt(q.x, -K.lvl * q.k - 132, l.st === 'down' ? 'Get on the lift' : 'Wait for the lift'); }
-    if (w === 'ride') { const g = ironHeartLeg(ph.leg), d = ironHeartPend(st, Math.max(1, ph.leg)); return ph.leg > 0 && !ironHeartGold(st) && Math.abs(c.x - d.px) < 6 && Math.abs(c.y - g.rows[g.L.j2]) < 6 && ph.tickT > 0.32 && ph.tickT < 0.66 ? ['jump', 'Jump!'] : null; }
+    if (w === 'ride') { const g = ironHeartLeg(ph.leg), d = ironHeartPend(st, Math.max(1, ph.leg)); return ph.leg > 0 && !ironHeartGold(st) && Math.abs(c.x - d.px) < 40 && Math.abs(c.y - g.rows[g.L.j2]) < 6 && ph.tickT > K.pend.hop[0] && ph.tickT < K.pend.hop[1] ? ['jump', 'Jump!'] : null; }
     if (w === 'pedal') return p.ground !== ph.pedal && p.grounded ? pt(q.x, y4 - 62, 'Stand on the pedal') : core.tell ? ['jump', 'It bucks: jump!'] : null;
     if (w === 'nut') return Math.abs(cx - q.x) > 34 ? pt(q.x, y4 - 84, 'The nut') : ['act', core.turning ? 'Hold: unscrew it' : 'Hold while ' + NAMES[1 - id] + ' is on the pedal'];
     if (w === 'carry') return Math.abs(cx - C.heart) > C.grab ? pt(q.x, y4 - 60, 'Grab the heart') : ['act', 'Hold together!'];

@@ -20,7 +20,7 @@ IRON_BRAINS.chase = {
       if (f.state !== 'tell' || f.t < bst.react) continue;
       const x0 = f.x - IRONCHASE_CPU.margin, x1 = f.x + K.foot.w + IRONCHASE_CPU.margin;
       if (cx > x0 && cx < x1) {
-        const camL = S.cam.x + K.leftPad + 20, camR = S.cam.x + W - K.rightPad - 20;
+        const camL = S.cam.x + (ph.camV || 0) * (f.tell - f.t) + K.leftPad + 14, camR = S.cam.x + W - K.rightPad - 20;
         const L = x0 - 10, R = x1 + 10;
         const okL = L > camL && !ironChaseCpuInZone(ph, L, f), okR = R < camR && !ironChaseCpuInZone(ph, R, f);
         const left = okL && (!okR || cx - L < R - cx);
@@ -88,7 +88,7 @@ function ironChaseCpuTow(bst, p, ph, out, gy) {
   const ahead = tw.stuff.filter(s => s.x - cx > -80 && s.x - cx < 260);
   const arch = ahead.find(s => s.kind === 'arch' && s.x - cx < 150 + 70);
   if (arch && p.grounded) { out.down = true; bst._jh = 0; return out; }
-  const low = ahead.find(s => s.kind !== 'arch' && s.x - cx > 30 && s.x - cx < 80);
+  const low = ahead.find(s => s.kind !== 'arch' && s.x - cx > 40 && s.x - cx < 135);
   if (low && p.grounded) { ironBrainJump(bst, out, p, 0.25); return ironBrainJumpHold(bst, out); }
   if (!p.grounded && !p.whipTop && Math.abs(p.vy) < 150 && p.y + p.h < gy - 90 && !tw.stuff.some(s => s.kind === 'arch' && s.x - cx > -60 && s.x - cx < 420)) out.jump = 'tap';
   return ironBrainJumpHold(bst, out);
