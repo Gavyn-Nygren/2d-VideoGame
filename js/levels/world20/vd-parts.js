@@ -212,12 +212,19 @@ Object.assign(MODES.dragon, {
   autoStep(st, h, dt) { const Q = VDW(), d = h.to - h.x; h.face = Math.abs(d) > 6 ? Math.sign(d) : 1; const pond = h.x < VDX.pond[1] && h.x > VDX.lip; h.vx = Math.abs(d) > 6 ? h.face * Math.min(290, Math.abs(d) * 6 + 40) : 0; h.x += h.vx * dt; h.vy += 1500 * dt; h.y += h.vy * dt; const g = pond ? Q.home + 12 : Q.f(h.x); if (h.y >= g) { h.y = g; if (pond) { h.vy = -400; FX.splash(h.x, Q.home + 10, 1, '#bfe9ff'); } else { h.vy = 0; h.on = true; } } else h.on = false; if (h.on && h.vx === 0 && st.end.blown && Math.sin(st.t * 6 + h.k) > 0.9) { h.vy = -330; h.on = false; } },
 
   /* ----- one cake, one wish ----- */
+  rockets(st, dt) {
+    const E = st.end, Q = VDW(), X = VDX; if (st.t > (E.fw || 0)) {
+      E.fw = st.t + 0.42; E.n = (E.n || 0) + 1; const x = X.cake + (E.n % 2 ? 1 : -1) * _fxR(60, 430);
+      (E.sky = (E.sky || []).filter(q => q.t < 2.6)).push({ x, x0: x + _fxR(-50, 50), y: Q.f(X.cake) - _fxR(240, 400), y0: Q.f(X.cake) - 60, t: 0, s: E.n });
+    }
+    for (const q of E.sky) { const a = q.t; q.t += dt; if (a < 0.5 && q.t >= 0.5 && !st.goal) Sfx.play('vdBoom'); }
+  },
   party(st, dt) {
-    const X = VDX, Q = VDW(), c = st.c, E = st.end; E.t += st.goal ? 0 : dt; const t = E.t; c.face = -1; c.hat = 1; c.s = approach(c.s, 1, dt * 0.6); c.pose = st.goal ? 0 : 1; if (st.goal) return; c.tx = -100; c.ty = -190; c.hr = -0.05; c.eye = 'happy'; c.arms = '';
+    const X = VDX, Q = VDW(), c = st.c, E = st.end; E.t += st.goal ? 0 : dt; const t = E.t; c.face = -1; c.hat = 1; c.s = approach(c.s, 1, dt * 0.6); c.pose = st.goal ? 0 : 1; if (E.blown) this.rockets(st, dt); if (st.goal) return; c.tx = -100; c.ty = -190; c.hr = -0.05; c.eye = 'happy'; c.arms = '';
     if (t > 0.6 && t < 1.7) { c.eye = 'shut'; c.puff = clamp((t - 0.6) * 1.6, 0, 1); c.ty = -214; c.hr = 0.18; } if (t >= 1.7 && t < 2.3) { c.puff = 0; c.jaw = 0.8; c.glow = 1; c.tx = -112; c.ty = -158; c.hr = -0.2; if (!E.a) { E.a = 1; Sfx.play('vdFire', 0.6); fxShake(0.3); E.lit = 1; FX.boom(X.cake, Q.f(X.cake) - 110, 0.9); Lumen.flash('#ffb050', 0.5); this.moods(st, 'scared', 1); } } else { c.jaw = t > 2.4 && t < 3.4 ? 0.3 + 0.2 * Math.sin(t * 20) : 0; c.glow = 0; }
     if (t > 2.3 && t < 3.6) { c.eye = t < 2.7 ? 'wide' : 'sad'; if (!E.b && t > 2.7) { E.b = 1; this.moods(st, 'joy', 1.4); } }
     if (t > 3.7 && !E.blown) { E.blown = 1; E.lit = 0; Sfx.play('vdPuff'); Sfx.play('vdParty'); FX.smoke(X.cake, Q.f(X.cake) - 130, 14, 'rgba(255,255,255,0.7)', 10); confetti(X.cake, Q.f(X.cake) - 150, 80); this.moods(st, 'joy', 9); this.word('HAPPY BIRTHDAY!', X.cake, Q.f(X.cake) - 210, '#ffe27a', 46); }
-    if (E.blown) { c.arms = 'up'; c.jaw = 0.35; c.tail = 1; if (st.t > (E.fw || 0)) { E.fw = st.t + 0.42; E.n = (E.n || 0) + 1; const x = X.cake + _fxR(-430, 430), y = Q.f(X.cake) - _fxR(230, 400), col = ['#ff6b4a', '#5bd0ff', '#ffd23f', '#9cf06a', '#ff9fd0'][E.n % 5]; FX.ring(x, y, 70, col, 4, 0.5); FX.sparks(x, y, 26, col, null, 1, 330); FX.flash(x, y, 60, col, 0.2); Sfx.play('vdBoom'); } }
+    if (E.blown) { c.arms = 'up'; c.jaw = 0.35; c.tail = 1; }
     if (t > 7.2) { G.slow = 1; levelClear(); }
   },
 

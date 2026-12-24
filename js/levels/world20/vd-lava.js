@@ -45,7 +45,11 @@ const VDF = {
     const st = 32, k = sp.width / (this.LEN + 32), L = this.LEN; for (let x = Math.floor(x0 / st) * st; x < x1; x += st) { const a = Math.max(x, x0), b = Math.min(x + st, x1), w = b - a; if (w < 0.5) continue; const ya = y(a), s = (y(b) - ya) / w, src = (((a - off) % L) + L) % L; ctx.save(); ctx.transform(1, s, 0, 1, a, ya + dy); ctx.drawImage(sp, src * k, 0, (w + 0.7) * k, sp.height, 0, 0, w + 0.7, hgt); ctx.restore(); }
   },
   // ... where it runs in over a pool: seven thin coats, each beginning a little further on, so that no seam shows
-  into(sp, x0, x1, y, off, dy, hgt) { const g = ctx.globalAlpha, n = 7; for (let i = 0; i < n; i++) { const a = x0 + i * 15; if (a >= x1) break; ctx.globalAlpha = g / (n - i); this.slide(sp, a, i < n - 1 ? Math.min(x1, x0 + n * 15) : x1, y, off, dy, hgt); } ctx.globalAlpha = g; },
+  into(sp, x0, x1, y, off, dy, hgt) {
+    const g = ctx.globalAlpha, n = 7, Y = y(x0) + dy; ctx.save(); ctx.beginPath(); ctx.moveTo(x0 - 4, Y - 60); ctx.lineTo(x0 - 4, Y + 58); for (let i = 1; i <= 12; i++) { const x = x0 + i * 11; ctx.lineTo(x, y(x) + dy + 58 + 52 * Math.min(1, i / 4) + 2.4 * Math.sin(i * 2.3)); } ctx.lineTo(x0 + 132, 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Y - 900); ctx.lineTo(x0 - 4, Y - 900); ctx.closePath(); ctx.clip(); // (its dark underside begins as a point)
+    for (let i = 0; i < n; i++) { const a = x0 + i * 7; if (a >= x1) break; ctx.globalAlpha = g / (n - i); this.slide(sp, a, i < n - 1 ? Math.min(x1, x0 + n * 7) : x1, y, off, dy, hgt); }
+    ctx.restore(); ctx.globalAlpha = g;
+  },
   // its upper edge: a hot lip, the pen over it, small tongues that lick up
   lip(x0, x1, y, t, spd) {
     const n1 = Quill.n1, P = [], K = this.K; for (let x = x0; ; x += 10) { const X = Math.min(x, x1); P.push(X, y(X)); if (X >= x1) break; } if (P.length < 4) return; ctx.fillStyle = K.lite; ctx.beginPath(); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1] - 1.4); for (let i = P.length - 2; i >= 0; i -= 2) ctx.lineTo(P[i], P[i + 1] + 4.4 + 3 * n1(7, (P[i] - t * spd) * 0.03)); ctx.fill();
@@ -65,7 +69,7 @@ const VDF = {
     ctx.save(); ctx.lineCap = ctx.lineJoin = 'round'; let from = a; const cuts = Q.ramps.filter(r => r[0] > a - 420 && r[0] < b), source = () => { // where it wells up out of the floor of the den: thin at first
       const P = []; for (let x = x0; x <= x0 + 200; x += 8) P.push(x, Q.f(x) + 98 * Math.pow((x - x0) / 200, 0.6)); ctx.beginPath(); ctx.moveTo(x0, Q.f(x0) - 40); for (let i = 0; i < P.length; i += 2) ctx.lineTo(P[i], P[i + 1]); ctx.lineTo(P[P.length - 2], 1e5); ctx.lineTo(1e5, 1e5); ctx.lineTo(1e5, Q.f(x0) - 400); ctx.lineTo(x0, Q.f(x0) - 400); ctx.closePath(); return P;
     }, part = (p, q, o) => {
-      if (q - p < 1) return; const e = o.over, y = x => { const r = Q.f(x) + w(x), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, o.L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; }, lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 105) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
+      if (q - p < 1) return; const e = o.over, y = x => { const r = Q.f(x) + w(x), u = e === undefined ? 1 : clamp((x - e) / 130, 0, 1); return u < 1 ? r + (this.still(x, o.L, t) - r) * (1 - u * u * (3 - 2 * u)) : r; }, lay = (sp, off, dy, h) => { if (e !== undefined && p < e + 49) this.into(sp, e, q, y, off, dy, h); else this.slide(sp, p, q, y, off, dy, h); }; let S = null; if (o.thin && p < x0 + 200) { ctx.save(); S = source(); ctx.clip(); }
       lay(this.body(), t * 190, -1, 104); if (S) { lay(this.skin(), t * 300, -13, 72); ctx.restore(); Quill.line(ctx, S, 6, this.K.crust, { wob: 0.6, seed: 4, a: 0.3, b: 0.2 }); Quill.line(ctx, S.map((v, i) => (i & 1 ? v - 3 : v)), 1.6, this.K.line, { wob: 0.4, seed: 5, a: 0.3, b: 0.3 }); } this.lip(p, q, y, t, 300); if (!S) lay(this.skin(), t * 300, -13, 72);
     }; let how = { thin: 1 };
     for (const r of cuts) {

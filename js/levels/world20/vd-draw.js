@@ -200,6 +200,26 @@ Object.assign(MODES.dragon, {
     const c = st.c; if (c.clip !== null || !Cam.see(c.x, c.y - 120, 420)) return; const n = st.cake.at === 'back' && st.part !== 'party' ? Math.round(6 + st.got / VDW().max * 15) : st.cake.at === 'arms' ? 8 : 0; c.load = n ? () => VDP.whole(n, n === 8 ? 0 : 0.8, t, 0, 0, 0.62) : null; Cinder.draw(c);
     if (c.y > 0 && c.fly && Math.random() < 0.08) FX.sparks(c.x + 60 * -c.face, c.y - 40, 1, '#ffb04a', 1.57, 1, 60); Lumen.lamp(c.x - 40 * -c.face * -1, c.y - 150, 230, '#ffd8b0', 0.42); if (c.cry && Math.random() < 0.3) { const p = Cinder.head(c); FX.splash(p.x + _fxR(-10, 10), p.y + 6, 0.16, '#bfe9ff'); }
   },
+  // the village's fireworks: a rocket climbs from behind the roofs on a line of sparks, then opens in strokes of the brush that
+  // reach out, bend down and go out from the inside (three kinds: a full flower, a ring round a small heart, a palm)
+  sky(st) {
+    const mid = (a, b, u) => a + (b - a) * u, TWO = [['#e2583c', '#ffb48c'], ['#3f9fd0', '#c4ecff'], ['#e0a62c', '#fff0b4'], ['#6fb84a', '#dcf5a8'], ['#d8709c', '#ffd4e4']];
+    for (const q of st.end.sky || []) {
+      const [col, lite] = TWO[q.s % 5], rnd = Brush.rng(q.s * 7 + 3), kind = q.s % 3;
+      if (q.t < 0.5) { const u = q.t / 0.5, at = v => { const e = 1 - (1 - v) * (1 - v); return [mid(q.x0, q.x, e) + Math.sin(v * 9 + q.s) * 5, mid(q.y0, q.y, e)]; }, P = []; for (let i = 0; i <= 8; i++) P.push(...at(Math.max(0, u - 0.42 * (1 - i / 8)))); Quill.line(ctx, P, 4.4, '#c8743a', { smooth: true, a: 0.9, b: 0.05, wob: 0.8, seed: q.s }); Quill.line(ctx, P.slice(6), 2.2, '#ffe6ac', { smooth: true, a: 0.8, b: 0.05, wob: 0.4, seed: q.s + 1 }); Lumen.lamp(...at(u), 70, '#ffc880', 0.7); continue; }
+      const u = (q.t - 0.5) / 2; if (u >= 1) continue;
+      const n = [22, 18, 9][kind], R = [104, 88, 124][kind], out = 1 - Math.pow(1 - Math.min(1, u * 1.9), 3), gone = clamp((u - 0.3) / 0.7, 0, 1), fall = [46, 30, 92][kind], rays = [], hot = [], tips = [], heart = [];
+      for (let i = 0; i < n; i++) {
+        const a = (i + rnd() * 0.5) / n * 6.283, r = R * (0.82 + rnd() * 0.3), pt = v => { const w = v * out; return [q.x + Math.cos(a) * r * w, q.y + Math.sin(a) * r * w * 0.94 + fall * w * w * u]; }, v0 = kind === 1 ? Math.max(0.62, gone) : 0.1 + 0.9 * gone; if (v0 > 0.97) continue;
+        const L = []; for (let j = 0; j <= 5; j++) L.push(...pt(mid(v0, 1, j / 5))); rays.push(L); hot.push(L.slice(4)); tips.push(pt(1.05), 1.5 + rnd() * 1.7);
+        if (kind === 1 && i % 2 && gone < 0.7) heart.push([...pt(0.12 + 0.3 * gone), ...pt(0.36)]);
+      }
+      const w = [5, 5.6, 8.4][kind] * (1 - 0.55 * u), o = { smooth: true, a: 0.75, b: 0.12, wob: 0.7, seed: q.s, each: true }; ctx.globalAlpha = Math.min(1, (1 - u) * 3.2);
+      Quill.lines(ctx, rays, w, col, o); Quill.lines(ctx, hot, w * 0.42, lite, o); if (heart.length) Quill.lines(ctx, heart, 4, lite, { a: 0.5, b: 0.5, wob: 0.4, seed: q.s + 5, each: true });
+      ctx.fillStyle = lite; ctx.beginPath(); for (let i = 0; i < tips.length; i += 2) { const [x, y] = tips[i], s = tips[i + 1] * (1 - 0.6 * u); ctx.moveTo(x + s, y); ctx.lineTo(x + s * 0.2, y + s * 1.2); ctx.lineTo(x - s, y + s * 0.2); ctx.lineTo(x - s * 0.1, y - s); } ctx.fill(); ctx.globalAlpha = 1;
+      Lumen.lamp(q.x, q.y + fall * 0.3 * u, 200, lite, 0.7 * (1 - u));
+    }
+  },
   // the candles of the cake: each is carried by the paper lantern that its own flame keeps up
   pick(st, t, V) { const Q = VDW(); let n = 0; Q.candles.forEach(([x, y], i) => { if (st.cs[i] || x < V.x - 40 || x > V.x + V.w + 40 || y < V.y - 40 || y > V.y + V.h + 80) return; const b = Math.sin(t * 2 + i) * 3; ctx.save(); ctx.translate(x, y + 13 + b); ctx.rotate(Math.sin(t * 1.5 + i) * 0.07); blitSprite(artSprite('vdSkyL' + i % 5, 40, 60, 20, 87, c => VDP.skylamp(c, i % 5), 1.8), 0, 0); blitSprite(artSprite('vdStick' + i % 5, 14, 34, 7, 30, c => VDP.stick(c, i), 1.8), 0, 0); VDP.flame(0.6, -25, 0.78, t + i); ctx.restore(); if (n++ < 9) Lumen.lamp(x, y - 34 + b, 84, '#ffd890', 0.7); }); },
   // the line the ball will fly along, and Bo's swing
@@ -208,6 +228,7 @@ Object.assign(MODES.dragon, {
   draw() {
     const st = G.mst, V = Cam.view(), t = reduceMotion ? 0 : G.clock, Q = VDW(); if (!Q.land) { Q.land = VDK.land(Q); Q.deco = vdDeco(); } const cx = V.x + V.w / 2, on = (a, b) => b > V.x - 60 && a < V.x + V.w + 60;
     if (on(11650, VDX.lip)) this.race0(st, t, V); if (on(4700, 5000)) this.lift0(st, t);
+    if (st.end.sky) Quill.bare(() => this.sky(st));
     // the wall of the den and the tubes behind the play space is the view itself; what stands there comes first
     for (const d of Q.deco) if (d.x > V.x - 210 && d.x < V.x + V.w + 210 && d.y > V.y - 60 && d.y < V.y + V.h + 420) this.deco(d, t, st); this.sky1(st, t); if (on(10480, 11900)) this.den0(st, t);
     if (on(5900, 7500)) this.pillars(st, t); this.dragonBack = st.c.lava !== null || st.part === 'surf'; if (this.dragonBack) this.dragon0(st, t); if (on(10470, 10560)) this.door0(st);
