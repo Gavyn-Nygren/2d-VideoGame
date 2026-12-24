@@ -88,7 +88,9 @@
     const held = me === 0 && i.act, stuck = me === 1 && h.eep > 0 && h.on, d = stuck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0), max = S.run * (held ? 0.42 : h.glide > 0.5 ? 0.96 : 1); if (d) h.face = d; const a = S.acc * (h.on ? 1 : 0.72) * dt, want = d * max; h.vx = h.push > 0 ? h.vx : h.vx + clamp(want - h.vx, -a, a); if (h.push > 0) h.push -= dt;
     h.buf = i.jumpHit && !held && !stuck ? S.buf : h.buf - dt; h.coy = h.on ? S.coy : h.coy - dt; if (h.on) { h.x += h.on.dx; h.y = h.on.y; } if (stuck) h.vx = 0;
     if (h.buf > 0 && h.coy > 0) { h.vy = -S.jump; h.on = null; h.coy = h.buf = 0; h.cut = false; snd('Jump', me ? 1.12 : 1); st.stats.jumps++; } if (!i.up && h.vy < -260 && !h.on && !h.cut && !h.thrown) { h.vy *= 0.55; h.cut = true; }
-    const y0 = h.y; h.x += h.vx * dt; if (!h.on) { const fl = me === 1 && i.up && h.vy > 0 && !(h.push > 0); h.glide += ((fl ? 1 : 0) - h.glide) * Math.min(1, dt * 9); if (fl && h.vy > S.glide) h.vy += (S.glide - h.vy) * Math.min(1, dt * 14); else h.vy += S.g * dt; h.vy = Math.min(h.vy, S.fall); h.y += h.vy * dt; } else h.glide *= 1 - Math.min(1, dt * 12); if (held && h.on) h.x = clamp(h.x, h.on.x0 + 5, h.on.x1 - 5);
+    const y0 = h.y, was = h.x; h.x += h.vx * dt; if (!h.on) { const fl = me === 1 && i.up && h.vy > 0 && !(h.push > 0); h.glide += ((fl ? 1 : 0) - h.glide) * Math.min(1, dt * 9); if (fl && h.vy > S.glide) h.vy += (S.glide - h.vy) * Math.min(1, dt * 14); else h.vy += S.g * dt; h.vy = Math.min(h.vy, S.fall); h.y += h.vy * dt; } else h.glide *= 1 - Math.min(1, dt * 12); if (held && h.on) h.x = clamp(h.x, h.on.x0 + 5, h.on.x1 - 5);
+    // the masonry under a floor is solid: nobody walks in under the library when its door stands open, or falls into the rock beside a pit
+    for (const p of st.way) if (p.k === 'floor' && !p.top && h.y > p.y + 12) { const l = p.x0 - 12, r = p.x1 + 12; if (was <= l + 0.5 && h.x > l) { h.x = l; h.vx = Math.min(0, h.vx); } else if (was >= r - 0.5 && h.x < r) { h.x = r; h.vx = Math.max(0, h.vx); } }
     const wall = st.gates.findIndex((g, n) => !g && GATEX[n] !== undefined && h.x > GATEX[n] - 24 && h.x < GATEX[n] + 40); if (wall >= 0) { h.x = GATEX[wall] - 24; h.vx = Math.min(0, h.vx); } if (st.boss && st.boss.st !== 'gone') h.x = clamp(h.x, ARENA[0], ARENA[1]); h.x = Math.max(h.x, -380); if (h.x > 12400) h.x = 12400; if (st.race && h.x < 7790) h.x = 7790;
     // on to what is under the feet
     if (h.on && (!solid(h.on) || h.x < h.on.x0 - 9 || h.x > h.on.x1 + 9)) { const next = st.way.find(p => p !== h.on && solid(p) && Math.abs(p.y - h.y) < 9 && h.x >= p.x0 - 9 && h.x <= p.x1 + 9); if (next) { h.on = next; h.y = next.y; h.i = next.i; } else { h.on = null; h.vy = 0; } }
@@ -167,8 +169,10 @@
     const [a, b] = st.h, B = st.boss, boss = B && B.st !== 'gone', q = boss ? 1000 + B.n * 10 : a.i + b.i + (st.race ? 2000 : 0); if (q > st.hp) { st.hp = q; st.ht = 0; st.tries = 0; } st.ht += dt; if (st.ht < (boss ? 26 : (st.tries || 0) > 3 ? 11 : 22)) return;   // (sooner for somebody who tries and falls)
     if (boss) { if (['hide', 'swoop'].includes(B.st)) { st.ht = 6; st.bolt = 1; snd('Thunder'); K().goldHelp(st, 'The lightning shows him!'); daze(st, B); B.t = 8; } return; } st.ht = (st.tries || 0) > 3 ? 0 : 10; const lo = a.i < b.i ? a : b, hi = lo === a ? b : a;
     const carry = (h, x, p, s) => { K().goldHelp(st, s); h.safe = { x, y: p.y, i: p.i }; h.boo = S.boo; h.from = [h.x, h.y]; h.on = null; h.glide = 0; snd('Suck'); };
-    const to = firm(st, hi.i); if (hi.i > lo.i + 1 && hi.on && alive(lo) && to.i > lo.i) { carry(lo, to === hi.on ? hi.x - 18 : mid(to), to, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); return; }
-    if (alive(b) && !B && b.i >= BO - 1 && b.i < FAR && a.i === BO - 1) { carry(b, 7480, st.way[FAR], 'A friendly ghost carries Bo over'); return; }
+    const to = firm(st, hi.i); if (hi.i > lo.i + 1 && hi.on && to.i > lo.i) { carry(lo, to === hi.on ? hi.x - 18 : mid(to), to, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); return; }
+    if (!B && b.i >= BO - 1 && b.i < FAR && a.i === BO - 1) { carry(b, 7480, st.way[FAR], 'A friendly ghost carries Bo over'); return; }
+    const nx = st.way.find(p => p.i > lo.i && ['floor', 'ledge'].includes(p.k)); // four Boos at the same spot: over to the next firm place
+    if ((st.tries || 0) > 3 && !cpuOn(lo.id) && nx && !(nx.i >= LIB && !st.gates[0]) && !(lo.i < FAR && nx.i >= BO)) { carry(lo, mid(nx), nx, 'A friendly ghost carries ' + (lo.id ? 'Bo' : 'Pip') + ' over'); st.tries = 1; return; }
     K().goldHelp(st, 'The sleepy ghosts wake up for you'); for (const p of st.way) if (p.k === 'ghost' && p.i > lo.i && p.i <= hi.i + 4) { p.awake = 12; p.was = true; } for (const s of st.bad) if (s.key) { s.st = 'in'; s.t = 0; s.x0 = s.x; s.y0 = s.y; st.bag++; st.key = 1; snd('Key'); }
   }
   function babies(st, dt) {
@@ -212,10 +216,12 @@
   }
 
   /* ---------- the camera, and the engine's own bodies ---------- */
+  // the one person who plays is never out of the picture, however far ahead the computer is
+  function keep(st, v) { if (!G.cpuOn || G.cpuOn[0] === G.cpuOn[1]) return v; const h = st.h[G.cpuOn[0] ? 1 : 0], X = 480 / v.z - 130, Y = 270 / v.z - 100; v.x = clamp(v.x, h.x - X, h.x + X); v.y = clamp(v.y, h.y - 40 - Y, h.y - 40 + Y); return v; }
   function camGoal(st) {
     const H = st.h, a = H.map(h => [h.x + (h.boo > 0 ? 0 : h.face * 40), h.y - 40]), pts = a.slice(); if (st.bell) { const u = ease(L01((st.bell.t - 0.4) / 2)); return { z: mix(1.02, 0.92, u), x: BELL, y: mix(-2590, -2620, u) }; }
-    if (st.boss && st.boss.st !== 'gone') { const f = Lens.fit(pts, 0.8, 0.86, 260, 200); return { z: f.z, x: clamp(f.x * 0.75 + CX * 0.25, ARENA[0] + 480 / f.z - 60, ARENA[1] - 480 / f.z + 60), y: FY - 184 / f.z }; }
-    const f = Lens.fit(pts, 0.74, 1.12, 235, 180), near = H.map(h => h.y); let y = f.y - 34 / f.z; const lib = H.some(h => h.x > 3500 && h.x < 4560 && h.y < -360); if (lib) { f.z = Math.min(f.z, 0.92); y -= 40; f.x = f.x * 0.55 + 4030 * 0.45; } else if (Math.max(...near) - Math.min(...near) < 200) y = Math.max(...near) - 130 / f.z; return { z: f.z, x: f.x + (lib ? 0 : (H[0].face + H[1].face) * 26), y };
+    if (st.boss && st.boss.st !== 'gone') { const f = Lens.fit(pts, 0.8, 0.86, 260, 200); return keep(st, { z: f.z, x: clamp(f.x * 0.75 + CX * 0.25, ARENA[0] + 480 / f.z - 60, ARENA[1] - 480 / f.z + 60), y: FY - 184 / f.z }); }
+    const f = Lens.fit(pts, 0.74, 1.12, 235, 180), near = H.map(h => h.y); let y = f.y - 34 / f.z; const lib = H.some(h => h.x > 3500 && h.x < 4560 && h.y < -360); if (lib) { f.z = Math.min(f.z, 0.92); y -= 40; f.x = f.x * 0.55 + 4030 * 0.45; } else if (Math.max(...near) - Math.min(...near) < 200) y = Math.max(...near) - 130 / f.z; return keep(st, { z: f.z, x: f.x + (lib ? 0 : (H[0].face + H[1].face) * 26), y });
   }
   function camera(st, dt) { const c = camGoal(st); Lens.free = true; Lens.to(dt, c.z, c.x, c.y, st.boss && st.boss.st !== 'gone' ? 1.7 : 2.5); }
   function mirror(st) { st.h.forEach((h, id) => { const p = G.players[id]; p.x = Lens.sx(h.x) - PW / 2; p.y = Lens.sy(h.y) - PH; p.alive = true; p.grounded = true; p.vy = 0; p.stun = 0; }); }
@@ -244,7 +250,7 @@
     }
     const ga = go(st, a), gb = go(st, b), ia = a.on ? a.on.i : a.i, ib = b.on ? b.on.i : b.i, low = Math.min(ia, ib); Object.assign(p, ga); Object.assign(o, gb);
     // stay together, wait at a door
-    const block = h => !st.gates[0] && h.x > 3395 && h.y < -300 || !st.gates[1] && h.x > 7610; if (block(a) && p.dir > 0) p.dir = 0; if (block(b) && o.dir > 0) o.dir = 0; if (alive(b) && a.on && ia > ib + 2 && a.x > b.x + 200) { p.dir = 0; p.jump = false; p.why = 'wait'; } if (alive(a) && b.on && b.on.k !== 'ghost' && b.on.k !== 'crumb' && ib > ia + 2 && !(ib >= BO && ia < FAR) && Math.hypot(a.x - b.x, a.y - b.y) > 260) { o.dir = 0; o.jump = false; o.why = 'wait'; } if (axe(st, a, p.dir)) { p.dir = 0; p.why = 'axe'; } if (axe(st, b, o.dir)) { o.dir = 0; o.why = 'axe'; }
+    const block = h => !st.gates[0] && h.x > 3395 && h.y < -300 || !st.gates[1] && h.x > 7610; if (block(a) && p.dir > 0) p.dir = 0; if (block(b) && o.dir > 0) o.dir = 0; if (a.on && ia > ib + 2 && a.x > b.x + 200) { p.dir = 0; p.jump = false; p.why = 'wait'; } if (b.on && b.on.k !== 'ghost' && b.on.k !== 'crumb' && ib > ia + 2 && !(ib >= BO && ia < FAR) && Math.hypot(a.x - b.x, a.y - b.y) > 260) { o.dir = 0; o.jump = false; o.why = 'wait'; } if (axe(st, a, p.dir)) { p.dir = 0; p.why = 'axe'; } if (axe(st, b, o.dir)) { o.dir = 0; o.why = 'axe'; }
     // the gap that only the sack crosses: Bo floats over and touches the portrait
     if (ia === BO - 1 && !st.boss && ib <= FAR) { if (a.x > 6810) p.dir = 0; else if (a.on) p.dir = 1; p.jump = false; p.why = 'swap'; p.wait = ''; } if (ib === FAR && ia < BO) { const e = 7540 - b.x - b.vx * 0.07; o.dir = Math.abs(e) < 14 ? 0 : Math.sign(e); o.jump = false; o.why = 'swap'; }
     // the sack

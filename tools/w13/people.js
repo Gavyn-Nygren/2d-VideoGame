@@ -10,7 +10,8 @@
 //   away     puts the pad down for 5 to 14 s now and then       kid      misses every fifth press and presses the wrong thing
 //   reader   knows nothing and does only what the button prompts on the screen say (13-1, 13-3)
 // A run is good when the level ends, no script error is logged, nobody stands still for longer than --quiet seconds (25) while
-// the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s.
+// the person is playing, and the computer never runs against a wall for 4 s or turns round more than 5 times a second for 2 s,
+// and the person's hero is never out of the picture for longer than 1.2 s.
 // With --shots the light and the drawing run too, and pictures are kept every --every seconds of play.
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright');
@@ -65,12 +66,18 @@ const ALL = code === '13-1' || code === '13-3' ? ['good', 'slow', 'wander', 'rus
         const c = G.players[1 - H]; for (let n = 0; n < secs / P.DT && G.mode === 'play'; n++) {
           window.__in = true; R.t += P.DT; if (style === 'reader' && n % 5 === 0 && G.lmode && G.lmode.hud) { window.__in = false; G.clock += 1e-4; ctx.save(); G.lmode.hud(); ctx.restore(); window.__in = true; } R.play(P.DT); G.clock += P.DT; P.step(P.DT); window.__in = false;
           const w = R.where(), busy = G.introT > 0 || matchFrozen() || G.mst && (G.mst.waiting || ['splat', 'moon', 'end', 'start', 'boss'].includes(G.mst.state)); if (w > R.best + 30 || w < R.best - 4000) { R.best = w; R.quiet = 0; } else if (!busy && R.pause <= 0) { R.quiet += P.DT; if (R.quiet > R.worst) { R.worst = R.quiet; R.worstAt = w + ' at ' + Math.round(R.t) + ' s'; } }
+          { // the person's own hero stays in the picture (13-1: both ride one pumpkin)
+            const st = G.mst, h = G.players[H]; let q = null; if (code === '13-3' && st.h) q = [Lens.sx(st.h[H].x), Lens.sy(st.h[H].y - 30)]; else if (code === '13-4' && st.R && st.R[H]) q = [Cam.sx(st.R[H].x), Cam.sy(st.R[H].y)]; else if (code === '13-2' && h.alive && h.grounded) q = [Cam.sx(h.x + h.w / 2), Cam.sy(h.y + h.h / 2)];
+            R.off = q && !busy && (q[0] < 0 || q[0] > 960 || q[1] < 0 || q[1] > 540) ? (R.off || 0) + P.DT : 0; if (R.off > 1.2 && R.off - P.DT <= 1.2) R.notes.push('the person was out of the picture at ' + w + ', ' + Math.round(R.t) + ' s: ' + q.map(Math.round) + (st.h ? ' of ' + st.h.map(k => [k.x | 0, k.y | 0, k.boo > 0 ? 'Boo' : '']).join(' / ') + ', the picture at ' + [Lens.x | 0, Lens.y | 0, Lens.zz.toFixed(2)] : ''));
+          }
           const l = c.input, dir = (l.right ? 1 : 0) - (l.left ? 1 : 0); if (dir && dir !== R.dir) { R.turns.push([R.t, c.x]); R.dir = dir; } while (R.turns.length && R.turns[0][0] < R.t - 2) R.turns.shift(); if (R.turns.length > 10 && !(R.noteT > R.t)) { R.noteT = R.t + 5; R.notes.push('turned ' + R.turns.length + ' times in 2 s at ' + w + ', ' + Math.round(R.t) + ' s: ' + R.turns.map(q => (q[0] % 100).toFixed(2) + '@' + Math.round(q[1])).join(' ')); }
           if (code === '13-2') { if (dir && Math.abs(c.vx) < 8 && c.alive && !busy) R.wall += P.DT; else R.wall = 0; if (R.wall > 4 && R.wall - P.DT <= 4) R.notes.push('ran against something for 4 s at ' + Math.round(c.x) + ',' + Math.round(c.y) + ', ' + Math.round(R.t) + ' s'); }
           G.players.forEach((q, k) => { const up = code === '13-3' && G.mst.h ? !(G.mst.h[k].boo > 0) : q.alive; if (!up && R['up' + k] !== false) { const key = (k === H ? 'person ' : 'computer ') + (code === '13-3' && G.mst.h ? 'way ' + G.mst.h[k].i : Math.round(q.x / P.T / 5) * 5); R.fell[key] = (R.fell[key] || 0) + 1; } R['up' + k] = up; });
+          if (draw && n % 2) { const d2 = P.DT * 2; updateParticles(d2); G.shake = Math.max(0, G.shake - d2); for (const q of G.players) { q.sx += (1 - q.sx) * d2 * 12; q.sy += (1 - q.sy) * d2 * 12; } }   // (what the game's own frame does beside the steps)
+          if (draw && n % 180 === 179) { P.render(0.25); P.render(0.25); }
           const s = CPU.bubbles[1 - H]; if (s && s.t > 0) R.said[s.text] = (R.said[s.text] || 0) + P.DT;
         }
-        if (draw) { for (let k = 0; k < 3; k++) P.render(1 / 60); } return G.mode;
+        return G.mode;
       };
       window.__in = false;
     }, { code, seed, H, style, skill: opt('skill', 'normal'), from: opt('from', '') });
