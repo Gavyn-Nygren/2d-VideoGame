@@ -5,12 +5,13 @@
      DPEN.lowBough / archway / wideTree   what hangs over the way: a bough to toss an egg over, a stone arch, a tree to duck under
      DPEN.slab / vent                  a plate of sinter, the mouth of a hot spring
      DPEN.eggstone                     a stone with an egg scratched into it (a safe spot)
+     DPEN.puffOf(q, u)                 how smoke, dust and fire of js/fx.js look in this world (every level's softOf)
      DPEN.ink(...) live strokes, DPEN.steam, DPEN.jet, DPEN.pond: what moves is drawn anew every frame, on the page itself */
 'use strict';
 
 Object.assign(DPEN, {
-  STEAM: { deep: '#93a8ad', mid: '#c2cfcc', lite: '#e4e8dd', foam: '#fbf8ea', line: '#5a6c70' }, HOT: { deep: '#5f8f93', mid: '#a5c9c4', lite: '#dcebe0', foam: '#fbf9ec', line: '#5d868c' },
-  FIRE: { deep: '#8f2c16', mid: '#d95a1e', lite: '#f6a53c', foam: '#ffe49a', line: '#5a170c' }, ASH: { deep: '#2c2226', mid: '#4d3d3e', lite: '#75605a', foam: '#a08474', line: '#1a1214' }, LAKE: { top: '#b7d2c4', mid: '#5b949c', deep: '#1f4658', foam: '#f7f1dd', line: '#1b323c', a: 0.84 },
+  STEAM: { deep: '#93a8ad', mid: '#c2cfcc', lite: '#e4e8dd', foam: '#fbf8ea', line: '#5a6c70', dry: true }, HOT: { deep: '#5f8f93', mid: '#a5c9c4', lite: '#dcebe0', foam: '#fbf9ec', line: '#5d868c' },
+  FIRE: { deep: '#8f2c16', mid: '#d95a1e', lite: '#f6a53c', foam: '#ffe49a', line: '#5a170c', dry: true }, ASH: { deep: '#2c2226', mid: '#4d3d3e', lite: '#75605a', foam: '#a08474', line: '#1a1214', dry: true }, LAKE: { top: '#b7d2c4', mid: '#5b949c', deep: '#1f4658', foam: '#f7f1dd', line: '#1b323c', a: 0.84 },
 
   // bark and splinters: a broken end of a log at (x, y), facing the viewer to the right
   broken(c, x, y, rx, ry, seed = 1, col = '#c39b68') {
@@ -90,6 +91,19 @@ Object.assign(DPEN, {
   },
   // ---------- live: steam, jets, ponds (ctx, level coordinates)
   bare(fn) { const w = ctx; ctx = Quill.raw(ctx); try { fn(ctx); } finally { ctx = w; } },
+  // ----- smoke, dust and fire that fly about: the kit's soft puffs (js/fx.js) as lumps of ink and paint, in the colours nearest to
+  // what the puff was to be. A puff in a hero's own colour stays soft
+  DUST: { deep: '#8a6a48', mid: '#c09a6c', lite: '#dfc298', foam: '#f4e3c2', line: '#4e3826', dry: true }, SOIL: { deep: '#4a3222', mid: '#7a563a', lite: '#a58058', foam: '#cdac80', line: '#2a1a12', dry: true }, SNOW: { deep: '#7f9bb4', mid: '#b7cfde', lite: '#dfeaf0', foam: '#ffffff', line: '#46607a', dry: true },
+  PUFFS: ['STEAM', 'ASH', 'FIRE', 'DUST', 'SOIL', 'SNOW'], _puff: new Map(), _nth: 0,
+  puffKind(col) {
+    let k = this._puff.get(col); if (k !== undefined) return k; const m = /rgba?\(([^)]+)\)/.exec(col), [r, g, b, a = 1] = m ? m[1].split(',').map(Number) : hexRgb(col) || [255, 255, 255], hi = Math.max(r, g, b), lo = Math.min(r, g, b), L = (r * 3 + g * 5 + b) / 9 / 255, S = hi ? (hi - lo) / hi : 0;
+    const n = b > r + 60 || g > r + 40 ? '' : hi > 215 && S > 0.55 ? 'FIRE' : L > 0.8 && S < 0.25 ? (b >= r + 8 ? 'SNOW' : 'STEAM') : b > r + 12 ? (L > 0.62 ? 'SNOW' : 'ASH') : S < 0.24 ? (L > 0.62 ? 'STEAM' : 'ASH') : L > 0.56 ? 'DUST' : 'SOIL';
+    k = n ? [this[n], Math.min(1, a + 0.12)] : null; if (this._puff.size > 200) this._puff.clear(); this._puff.set(col, k); return k;
+  },
+  puffOf(q, u) {
+    const k = this.puffKind(q.col), r = q.size; if (!k || q.grow < 0) { ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); return; }
+    const i = q.nth || (q.nth = this._nth = this._nth % 997 + 1), z = Math.min(r * 0.72, 30 + r * 0.24); this.bare(() => QWater.foam(q.x, q.y, z * (0.72 + 0.28 * Math.min(1, u * 3)), i, k[0], k[1], i * 2.4 + (1 - u) * (i & 2 ? 0.5 : -0.5)));
+  },
   // steam that rises from (x, y) and thins out. h = how high, w = how wide it starts
   steam(x, y, w, h, t, o = {}) { const n = o.n || 6, K = o.K || this.STEAM, a = o.a === undefined ? 0.6 : o.a; for (let i = 0; i < n; i++) { const q = (hash(i, 37) % 100) / 100, u = ((t * (o.v || 0.35) + i / n + q * 0.1) % 1 + 1) % 1; QWater.foam(x + (q - 0.5) * w + Math.sin(u * 4 + i * 2 + t * 0.4) * w * 0.3 * (0.4 + u) + (o.wind || 0) * u * h, y - u * h, w * (0.3 + 0.6 * u) * (0.8 + q * 0.4), i, K, a * Math.min(1, u * 6) * (1 - u) * (1 - u * 0.3), u * 0.8 + i); } },
   // water that shoots up from (x, y1) to (x, y0), w wide at its foot; it breaks into foam at the top

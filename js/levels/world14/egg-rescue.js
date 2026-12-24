@@ -591,6 +591,7 @@ Object.assign(Sfx.extra, {
 });
 
 MODES.eggrescue = {
+  softOf(q, u) { DPEN.puffOf(q, u); },
   medals: { bronze: 'Bring the egg home to its mother', goals: [{ key: 'time', gold: 200, silver: 330 }, { key: 'mangos', gold: 42, silver: 24, more: true, word: 'mango', words: 'mangos' }, { key: 'drops', gold: 4, silver: 12, word: 'dropped egg' }] },
   medalValues() { const st = G.mst; return { mangos: Pickups.got, drops: st.drops }; },
   stats() { const st = G.mst; return [['Mangos', Pickups.got + ' of ' + Pickups.total], ['Eggs dropped', st.drops], ['Best toss', st.best ? st.best + ' in a row' : 'none']]; },

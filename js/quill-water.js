@@ -6,12 +6,12 @@
      QWater.foam(x, y, r, i, K, a)           a lump of foam, r big (i picks one of six)
      QWater.splash(x, y, w, t, K, o)         where water falls into water: foam that boils up, drops, rings, a breath of mist
      QWater.inPool(q, K, t, V, Y)            light, weeds, stones and little fish in a pool (called by QThings.water)
-   K, the colours: { deep, mid, lite, foam, line }. The painted sheets are made once and slid along, so all this is cheap. */
+   K, the colours: { deep, mid, lite, foam, line } (and dry: true for smoke and dust: no drops fly off its lumps). The painted sheets are made once and slid along, so all this is cheap. */
 'use strict';
 
 const QWater = {
   FALL: { deep: '#54767f', mid: '#8fb1b3', lite: '#cddcd7', foam: '#f7f4e8', line: '#2b444e' },
-  _k: new Map(), id(K) { return K.mid + K.deep; }, h: (i, n) => hash(i, n) % 1000 / 1000,
+  _k: new Map(), id(K) { return K.mid + K.deep + (K.dry ? 'dry' : ''); }, h: (i, n) => hash(i, n) % 1000 / 1000,
   // running water, w wide and 256 long, which goes on below where it began (32 px of it twice, so a slice never meets the seam)
   sheet(w, K) {
     return QThings.pic('flow' + w + this.id(K), w, 288, 0, 0, c => {
@@ -31,7 +31,7 @@ const QWater = {
       const R = Brush.rng(i * 17 + 5), B = [], n = 5 + i % 3; for (let k = 0; k < n; k++) { const a = k / n * 6.28 + R(-0.4, 0.4), q = R(6, 13), r = R(7, 12); const x = Math.cos(a) * q * 1.35, y = Math.sin(a) * q * 0.8; B.push([x, y, r, k]); for (let j = 0; j < 6; j++) { const b = R(0, 6.28), r2 = r * R(0.25, 0.5), d = r * R(0.75, 1.02); B.push([x + Math.cos(b) * d, y + Math.sin(b) * d * 0.9, r2, k + r * 0.3]); } }
       const H = QForm.heap(B, [-38, -36, 76, 62], 2, { mean: 5, big: 0.45, deep: 0.4, dim: 0.4, fine: 0.16, wide: 0.8, warp: [1.2, 7] }), dk = qMix(K.deep, K.mid, 0.45); QForm.wash(c, H, [dk, qMix(dk, K.lite, 0.5), K.lite, qMix(K.lite, K.foam, 0.6), K.foam, hexOf(qMix(K.foam, '#ffffff', 0.4))], { seed: i, grain: 0.09, rag: 0.7, soft: 0.3 });
       const line = rgbaOf(hexOf(qMix(K.line, K.deep, 0.35)), 0.75); for (const [q, d, k] of QForm.creases(B, H, { min: 0.1 })) if (k % 3 && B[k][2] > 3) Quill.line(c, q, 0.9 + 0.5 * d, line, { a: 0.4, b: 0.45, seed: k, wob: 0.2 });
-      for (let k = 0; k < 9; k++) { const a = R(-3.1, 0.1), q = R(23, 33), r = R(0.8, 2); c.fillStyle = hexOf(K.foam); c.beginPath(); c.arc(Math.cos(a) * q, Math.sin(a) * q * 0.9, r, 0, 6.3); c.fill(); c.strokeStyle = line; c.lineWidth = 0.6; c.stroke(); }
+      if (!K.dry) for (let k = 0; k < 9; k++) { const a = R(-3.1, 0.1), q = R(23, 33), r = R(0.8, 2); c.fillStyle = hexOf(K.foam); c.beginPath(); c.arc(Math.cos(a) * q, Math.sin(a) * q * 0.9, r, 0, 6.3); c.fill(); c.strokeStyle = line; c.lineWidth = 0.6; c.stroke(); }
     }, 2);
   },
   foam(x, y, r, i, K, a = 1, turn = 0) { if (r < 1.5) return; const s = r / 24, sp = this.lump(((i % 6) + 6) % 6, K), g = ctx.globalAlpha; ctx.save(); ctx.translate(x, y); if (turn) ctx.rotate(turn); if (i & 1) ctx.scale(-1, 1); ctx.globalAlpha = g * a; ctx.drawImage(sp, -40 * s, -40 * s, 80 * s, 68 * s); ctx.restore(); },

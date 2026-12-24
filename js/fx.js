@@ -13,6 +13,7 @@
      hitStop(secs)                        the game holds its breath (0.04 .. 0.12). Live play only: never in bot tests
      G.slow = 0.4                         slow motion while set (set it back to 1)
    puff(), burst() and confetti() are the old names and still work; they now look like this too.
+   A mode with softOf(q, u) draws the soft puffs of its level itself (q: the particle, u: 1 to 0), in its own style (10-1).
    A particle: { x, y, vx, vy, life, max, col, size, grav, kind, drag, rot, vr, grow }. kinds: dot conf soft spark shard
    ring star word leaf drop flash bub. */
 'use strict';
@@ -146,7 +147,7 @@ function drawParticles() {
   ctx.save(); ctx.lineCap = 'round';
   for (const q of G.particles) {
     const u = clamp(q.life / q.max, 0, 1), k = q.kind;
-    if (k === 'soft') { if (q.late && q.max - q.life < q.late) continue; ctx.globalAlpha = Math.min(1, u * 1.6); const r = q.size; ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); continue; }
+    if (k === 'soft') { if (q.late && q.max - q.life < q.late) continue; ctx.globalAlpha = Math.min(1, u * 1.6); const r = q.size; if (G.lmode && G.lmode.softOf) { G.lmode.softOf(q, u); continue; } ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); continue; }
     ctx.globalAlpha = u; ctx.fillStyle = q.col;
     if (k === 'spark') { const v = Math.hypot(q.vx, q.vy) || 1, l = Math.min(15, v * 0.034) * (0.4 + 0.6 * u); ctx.globalAlpha = Math.min(1, u * 2.2); ctx.strokeStyle = q.col; ctx.lineWidth = q.size * (0.4 + 0.6 * u); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx / v * l, q.y - q.vy / v * l); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.85)'; circle(q.x, q.y, q.size * 0.42 * u + 0.2); ctx.fill(); }
     else if (k === 'ring') { const e = 1 - u * u * u; ctx.globalAlpha = u * 0.9; ctx.strokeStyle = q.col; ctx.lineWidth = Math.max(0.4, q.width * u); ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * e, q.size * e * (q.flat || 1), 0, 0, Math.PI * 2); ctx.stroke(); }

@@ -80,6 +80,7 @@ const TARPITu = {
 };
 
 MODES.tarpit = {
+  softOf(q, u) { DPEN.puffOf(q, u); },
   medals: { bronze: 'Escape the tar jungle together', goals: [{ key: 'time', gold: 130, silver: 210 }, { key: 'amber', gold: 26, silver: 15, more: true, word: 'amber', words: 'pieces of amber' }, { key: 'falls', gold: 2, silver: 7, word: 'fall' }] },
   medalValues() { return { amber: Pickups.got }; },
   stats() { const st = G.mst; return [['Amber', Pickups.got + ' of ' + Pickups.total], ['Pulled out', st.pulls[0] + st.pulls[1]]]; },

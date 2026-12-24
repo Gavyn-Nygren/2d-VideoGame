@@ -131,6 +131,7 @@ const RAPT_COURSES = [null,
 
 /* ---------- the race ---------- */
 MODES.raptor = {
+  softOf(q, u) { DPEN.puffOf(q, u); },
   setup(st) { Object.assign(st, { stat: { hops: [0, 0], eggs: [0, 0], swoops: [0, 0], trips: [0, 0], frogs: [0, 0], best: [null, null], closest: null }, c: null, R: [], t: 0, rex: null, balls: [], herd: [] }); },
   rider: (i, x, y) => ({ id: i, x, y, px: x, v: 0, vy: 0, base: 120, burst: 0, hill: 0, a: 0, on: null, low: false, diving: false, dash: 0, eggs: 1, stun: 0, inv: 0, coy: 0, buf: 0, held: false, glide: 0, cut: false, save: null, sq: 0, run: i * 2, fin: null, tow: 0, streak: 0, streakT: 0, jaw: 0, air: 0, act0: true, jmp0: true, spin: 0, cheer: 0, swoop: 0 }),
   resetRound(n, info) {
