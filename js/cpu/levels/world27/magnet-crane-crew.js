@@ -19,7 +19,7 @@ cpuBrain('magcrane', {
     if (S.part < 2) {
       if (!S.g1) { const cars = S.T.filter(q => !q.dead && !q.locked && (q.kind === 'car' || q.kind === 'van' || q.kind === 'bug') && q.x < 1500), car = cars.includes(h) ? h : cars.find(q => q.kind === 'car') || cars[0]; if (!car) return { x: M.x, y: 380 }; if (h && h !== car) return away(car.x + car.w / 2, 170); if (h === car) return { x: 960, y: Math.abs(M.x - 960) < 50 ? MC.F - 58 - 60 : 380, drop: Math.abs(M.x - 960) < (Math.abs(M.vx) < 12 ? 52 : 34) && Math.abs(M.vx) < 90 && M.y > 440 }; if (car.thrown > 0 || (car.x + 66 > MC.scale[0] && car.x + 66 < MC.scale[1])) return { x: M.x, y: 380 }; return over(car); }
       const wall = S.B.find(b => b.kind !== 'gate' && b.kind !== 'stack' && !b.gone); if (!wall) return { x: M.x, y: 380 }; const ball = thing('ball');
-      if (!ball) return { x: M.x, y: 380 }; if (h && h !== ball) return away(ball.x + ball.w / 2, 170); if (h !== ball) { if (M.x < 1560) return { x: 1760, y: 400 }; return over(ball); }
+      if (!ball) return { x: M.x, y: 380 }; if (h && h !== ball) return away(ball.x + ball.w / 2, 170); if (h !== ball) { if (M.x < 1560 && ball.x > 1560) return { x: 1760, y: 400 }; return over(ball); }
       // back off for a run-up, then full speed into it
       const back = wall.x - 300; if (S.C.x < back + 24 && Math.abs(S.C.v) < 60) S.charge = wall.id; if (S.charge === wall.id && M.x > wall.x - 70 && S.C.v < 60) S.charge = null; return S.charge === wall.id ? { x: wall.x + 200, y: 350, run: 1 } : { x: back, y: 350, tight: true };
     }
@@ -54,6 +54,8 @@ cpuBrain('magcrane', {
       if (!edge && Math.abs(dx) > (feet > MC.F - 8 ? (S.held && M.y > feet - 150 ? load + 40 : 260) : 100)) return run(dx); if (!edge && high && Math.abs(dx) > 100) return run(dx); return out;
     }
     // the crane. Bo is not on board: fetch them (unless they are only hopping off for the strike)
+    // the magnet lies on the edge of a stack with the chain askew: reel it in, that pulls it off
+    if (S.caught > 0.6) st.reel = 0.7; if (st.reel > 0) { st.reel -= dt; out.up = true; return out; }
     let g = w; const off = !aboard && !S.fly, bx = bo.x + 11; if (off && !w.hop && !(S.part === 3 && S.boss && M.x - S.boss.x < 260 && bx < M.x - 500)) {
       // empty hands: right over Bo, who jumps up through the magnet (or beside them, if something stands in its way). With a load: down beside them, where there is room
       const feet = cpuFeet(bo), H = S.held, y = Math.min(feet - (H ? 10 : 62), MC.F - MC.MH - (H ? H.h : 0) + 8), hw = Math.max(MC.MW, H ? H.w : 0) / 2, tall = MC.MH + (H ? H.h : 0), fits = X => !mode.tiles(X - hw, y - 12, hw * 2, tall) && !S.T.some(q => !q.dead && q !== H && mode.over(q, X - hw, y - 12, hw * 2, tall)), side = [hw + 26, -hw - 26, hw + 62, -hw - 62].map(k => bx + k).filter(fits).sort((a, b) => Math.abs(a - M.x) - Math.abs(b - M.x))[0], under = cpuFor(st, 'under', !!H && st.spot !== undefined && Math.abs(bx - st.spot) < hw + 4, dt) > 0.8;
