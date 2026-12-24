@@ -149,9 +149,12 @@ MODES.serpentchase = {
     const b = st.b, s = st.s, out = [], add = (x, y, pr, ref, r = 26) => { const d = x - b.x; if (d > -760 && d < 900) out.push({ x, y, pr, ref, r, d: Math.hypot(d, y - b.y) }); };
     if (s.mode === 'bite' && s.t > 0.7 && s.t < s.T + 0.2 && !s.ow) add(s.mx, s.my, 9, { k: 'mouth' }, 40); if (s.mode === 'tail' && s.t > 0.7 && s.t < 2.7 && !s.ow) add(s.gx, s.gy, 8, { k: 'tail' }); if (s.mode === 'spit' && s.t > 0.8 && !s.ow) add(s.mx, s.my, 5, { k: 'spitter' }, 40);
     for (const g of st.globs) if (!g.hit && g.t > 0.25) add(g.x, g.y, 7, { k: 'glob', g }, 24);
-    for (const e of st.ev) if (Math.abs(e.x - b.x) < 1000) { if (e.t === 'L' && !e.lit) add(e.x, this.fireY(e), 6, { k: 'beacon', e }); if (e.t === 'G' && !e.hit) add(e.x, SS.SL - 330 + 118, 6, { k: 'gland', e }); if (e.t === 'f' && !e.lit) add(e.x, this.h(e.x) - 30, 6, { k: 'raft', e }); if (e.gl && e.up > 0.7 && !e.sink) for (const q of e.gl) if (!q.hit && !q.due) { const [x, y] = this.glowAt(e, q); if (x > b.x - 300) add(x, y, 4, { k: 'glow', e, q }); } }
+    for (const e of st.ev) if (Math.abs(e.x - b.x) < 1000) { if (e.t === 'L' && !e.lit) add(e.x, this.fireY(e), 6, { k: 'beacon', e }); if (e.t === 'G' && !e.hit) add(e.x, SS.SL - 330 + 118, 6, { k: 'gland', e }); if (e.t === 'f' && !e.lit) add(e.x, this.h(e.x) - 30, 6, { k: 'raft', e }); }
+    for (const [x, y, e, q] of this.scales(st)) add(x, y, x < b.x + 200 ? 5.5 : 4, { k: 'glow', e, q }); // (one that is about to be gone comes before a head that spits)
     if (!out.length) return null; const f = G.players[1].face || 1; return out.sort((p, q) => q.pr - p.pr || (p.d - (Math.sign(p.x - b.x) === f ? 140 : 0)) - (q.d - (Math.sign(q.x - b.x) === f ? 140 : 0)))[0];
   },
+  // the golden scales in reach that nobody has hit yet
+  scales(st) { const b = st.b, out = []; for (const e of st.ev) if (e.gl && e.up > 0.7 && !e.sink && Math.abs(e.x - b.x) < 1000) for (const q of e.gl) if (!q.hit && !q.due) { const [x, y] = this.glowAt(e, q); if (x > b.x - 470 && x < b.x + 900) out.push([x, y, e, q]); } return out; },
   glowAt(e, q) { const L = this.loopOf(e), a = Math.PI * q.u, R = L.r + 2; return [e.x - Math.cos(a) * (L.w / 2 + R * 0.4), L.y - Math.sin(a) * (L.H + R * 0.5)]; },
   loopOf(e) { const hi = e.t === 'h', H0 = hi ? 430 : 92, y = this.h(e.x) + 34 + (1 - e.up) * (H0 + 90) + (e.sink || 0) * 420; return { w: hi ? 640 : 300, H: H0, r: hi ? 54 : 40, y }; },
   fireY(e) { return (e.n ? SS.SL - 640 : this.h(e.x) - 226) + 6; },
@@ -162,6 +165,9 @@ MODES.serpentchase = {
   where(st, r) { const s = st.s; if (r.k === 'mouth' || r.k === 'spitter') return [s.mx, s.my]; if (r.k === 'tail') return [s.gx, s.gy]; if (r.k === 'glob') return [r.g.x, r.g.y]; if (r.k === 'beacon') return [r.e.x, this.fireY(r.e)]; if (r.k === 'gland') return [r.e.x, SS.SL - 212]; if (r.k === 'raft') return [r.e.x, this.h(r.e.x) - 30]; return this.glowAt(r.e, r.q); },
   strike(st, a) {
     const r = a.ref, s = st.s, x = a.x, y = a.y, hit = (k, col) => FX.hit(x, y, { k, col });
+    // off its hard head, its tail or a blob the arrow leaps on to a golden scale, if one is in reach: a coil lies across the way while
+    // the head keeps Bo busy, and only the very quick had an arrow left for it
+    if (!s.ow && s.mode === { mouth: 'bite', spitter: 'spit', tail: 'tail' }[r.k] || r.k === 'glob' && !r.g.hit) { const q = this.scales(st).sort((p, q) => Math.hypot(p[0] - x, p[1] - y) - Math.hypot(q[0] - x, q[1] - y))[0]; if (q) { q[3].due = true; st.arrows.push({ hop: 110, x0: x, y0: y, x, y, t: 0, T: clamp(Math.hypot(q[0] - x, q[1] - y) / 1500, 0.22, 0.6), tx: q[0], ty: q[1], ref: { k: 'glow', e: q[2], q: q[3] }, fire: a.fire, flip: Math.sign(q[0] - x) || 1 }); } }
     if (r.k === 'mouth' && s.mode === 'bite' && !s.ow) { hit(1, '#ffd9a0'); s.n--; if (s.n > 0) { s.flinch = 0.4; s.T += 0.7; Sfx.play('ssOw'); FX.word('Once more!', x, y - 120, '#ffe08a', 24); } else { s.ow = 0.01; Sfx.play('ssOw'); FX.word(['Right in the gob!', 'Bull’s-eye!', 'Ha! Eat that!'][st.i3 = ((st.i3 || 0) + 1) % 3], x + 60, y - 150, '#ffe08a', 28); FX.splash(x, y, 1.2, '#d8ffe8'); } }
     else if (r.k === 'spitter' && s.mode === 'spit' && !s.ow) { hit(0.9, '#ffd9a0'); s.ow = 0.01; Sfx.play('ssOw'); FX.word('Shut it!', x, y - 120, '#ffe08a', 26); }
     else if (r.k === 'tail' && s.mode === 'tail' && !s.ow) { hit(1, '#ffe27a'); s.ow = 0.01; st.glow++; Sfx.play('ssScale'); Sfx.play('ssOw'); FX.shards(x, y, 12, ['#ffd447', '#fff6c8']); }
@@ -208,7 +214,7 @@ Object.assign(MODES.serpentchase, {
     for (const e of st.ev) {
       const d = e.x - b.x; if (e.lit) e.lit += dt; if (e.hit) e.hit += dt; if (d > 1500 || d < -1500) continue;
       // loops of the serpent: up when they come near, away when they are past
-      if (e.gl) { if (d < 1150 && !e.sink) e.up = Math.min(1, e.up + dt * 1.7); if (d < -520) e.sink = Math.min(1, (e.sink || 0) + dt * 1.2); if (e.up > 0 && e.up < 1 && Math.random() < dt * 26) FX.splash(e.x + (Math.random() < 0.5 ? -1 : 1) * this.loopOf(e).w / 2, h(e.x), 1, '#eafcff'); }
+      if (e.gl) { if (d < 1150 && !e.sink) e.up = Math.min(1, e.up + dt * 1.7); if (d < -680) e.sink = Math.min(1, (e.sink || 0) + dt * 1.2); if (e.up > 0 && e.up < 1 && Math.random() < dt * 26) FX.splash(e.x + (Math.random() < 0.5 ? -1 : 1) * this.loopOf(e).w / 2, h(e.x), 1, '#eafcff'); }
       if (!e.done) {
         if ((e.t === 'r' || e.t === 'w') && Math.abs(d) < SS.W0[e.t] + 50) { const top = h(e.x) - (e.t === 'r' ? SS.H0.r[e.n] : SS.H0.w), k = Math.abs(d) < SS.W0[e.t] * 0.6 + 40; if (k && b.y > top + 16) { e.done = true; b.vy = -430; b.on = false; b.air = 0.15; b.vx *= 0.62; this.harm(st, 1, e.x - 30, top, 'Crunch!'); } }
         if (e.t === 'l' && e.up > 0.6 && Math.abs(d) < 150) { const L = this.loopOf(e), top = L.y - L.H * Math.sqrt(Math.max(0, 1 - (d / (L.w / 2)) ** 2)) - L.r; if (b.y > top + 30 && Math.abs(d) < 120) { e.done = true; b.vy = -460; b.on = false; b.air = 0.15; b.vx *= 0.7; this.harm(st, 1, b.x + 60, top, 'Bump!'); } }
