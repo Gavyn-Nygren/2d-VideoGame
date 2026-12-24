@@ -16,7 +16,7 @@ const POOL = {
   cache: new Map(),
   pic(place, part, h0, h1) {
     const key = place + part + canvas.width; let q = this.cache.get(key); if (q) return q; for (const k of this.cache.keys()) if (this.cache.size > 5 && !k.startsWith(place)) this.cache.delete(k);
-    const w = part === 'mat' ? 680 : 1800; q = Backdrop.pic(w, h1 - h0, Math.min(2.2, Math.max(1, canvas.width / W) * 1.45), c => { c.translate(w / 2, -h0); this[part][place](c); }); this.cache.set(key, q); return q;
+    const w = part === 'mat' ? 680 : 1800; q = Backdrop.pic(w, h1 - h0, Math.min(Pictures.room > 1 ? 4.6 : 2.2, Math.max(1, canvas.width / W) * 1.5), c => { c.translate(w / 2, -h0); this[part][place](c); }); this.cache.set(key, q); return q;
   },
   floats(place) {
     const F = {

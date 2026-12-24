@@ -227,6 +227,7 @@ function onPadLeft() {
   setTimeout(refreshGlyphs, 0);
 }
 function rumbleIx(ix, strong, weak, ms) {
+  if (Loading.unseen) return;
   try {
     const gp = Array.from(navigator.getGamepads()).find(g => g && g.index === ix);
     const act = gp && gp.vibrationActuator;
@@ -370,6 +371,7 @@ window.addEventListener('keydown', e => {
   if (GAME_KEYS.has(code) && !inMenu) e.preventDefault();
   if (!e.repeat) Sfx.init();
   setKind('kb');
+  if (Loading.on) { e.preventDefault(); return; } // (nothing to press while a level loads)
   // whose key was that? (in 1-player mode both sets of keys are the person's; Enter and Space also work the menus,
   // so there they don't count)
   const set = BIND.findIndex(b => Object.values(b).some(l => l.includes(code)));
