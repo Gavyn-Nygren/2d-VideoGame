@@ -96,7 +96,7 @@ const SIEGEA = {
     if (b.dark) { b.dark = false; const c = b.dk.getContext('2d'); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.drawImage(b.cur, 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = qMix(this.pal(b).wall, '#2a1f24', 0.72); c.fillRect(0, 0, b.dk.width, b.dk.height); c.restore(); }
   },
   cut(c, b, s, big) {
-    const roof = s.m === 'roof', e = roof ? 11 : 0.8; c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(s.x - e, s.y - (roof ? 9 : 0.6), s.w + e * 2, s.h + (roof ? 14 : 1.2)); c.restore(); if (big) return;
+    const roof = s.m === 'roof', e = roof ? 11 : 0.8; c.save(); c.globalCompositeOperation = 'destination-out'; c.fillRect(s.x - e, s.y - (roof ? 13 : 0.6), s.w + e * 2, s.h + (roof ? 18 : 1.2)); c.restore(); if (big) return;
     // the stones next to the hole: broken edges, light on top of what is left
     c.save(); c.globalCompositeOperation = 'source-atop'; c.fillStyle = 'rgba(39,29,27,0.6)'; c.fillRect(s.x - 3, s.y - 3, s.w + 6, 3.4); c.fillRect(s.x - 3.4, s.y, 3.6, s.h); c.fillRect(s.x + s.w - 0.2, s.y, 3.6, s.h); c.fillStyle = 'rgba(255,246,220,0.6)'; c.fillRect(s.x, s.y + s.h, s.w, 2); c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 6; i++) { const h = hash(s.i, i), x = s.x + (h % 100) / 100 * s.w, y = i & 1 ? s.y : s.y + s.h; circleOn(c, x, y, 1.2 + (h >>> 8) % 20 / 10); c.fill(); } c.restore();
   },

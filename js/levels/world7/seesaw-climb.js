@@ -8,7 +8,7 @@
    4 Run!                the tower comes down behind you. Planks tip over chimneys, a grumpy gargoyle throws you over a gap.
    5 The Seesaw Sled     the third plank breaks off, chimney and all, and slides down a long, long roof with both of you on it:
                          both at the back lifts the nose over the chimney pots, both at the front ducks under the footbridges
-                         (and the bridge smacks the tail down behind you: BOING). SEESAW.ride, sledStep() and what draws it.
+                         (and the bridge smacks the tail down behind you: BOING). SEESAW.ride and sledStep().
    6 The Leap            the sled hits the last tower's wall and throws you off, down into the hay.
    A seesaw is a "beam" here: SEESAW_beam() below, surface = seesawSurf(b, x). Its movers follow the players, one each. */
 'use strict';
@@ -53,11 +53,11 @@ const SEESAW_LAND = Land.make(297, 100, m => {
   Object.assign(LV, SEESAW_LAND, {
     mode: 'seesaw', big: true, respawn: 'safe', recordName: 'Seesaw Climb 2', switches: {},
     cam: { zoom: 1.35, min: 0.72, look: 100, pad: [160, 105], y: 0.6 },
-    theme: { scene: 'castledusk', terrain: { base: 'castle', col: '#948a9e', col2: '#756b83', deep: '#2b2036', stone: '#b3a8b8' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#3a1f52', rays: 0.3 } },
+    theme: { scene: 'castledusk', terrain: { base: 'castle', cut: 'masonry', pure: true, cutting: { row: 21, plain: true, gone: 0, weeds: 0.05, moss: '#66753f' }, walls: { castle: { cut: 'masonry', pure: true, cutting: { row: 25, gone: 0, weeds: 0.012, moss: '#55613a' }, col: '#a3917a', col2: '#85745f', deep: '#2c2226', stone: '#b9a68a' } }, col: '#a3937b', col2: '#85755f', deep: '#33282a', stone: '#c4b394', grass: '#cbbb99', grass2: '#8d7b5f', under: '' }, look: { sun: [300, 330], sunCol: '#ffc987', lightTint: '#ffe0b4', shadowTint: '#33222e', rays: 0.3 } },
     tip: 'Jump on the high end to send your partner flying!',
     howTo: ['One stands on the low end, the other jumps on the high end.', 'Jump at the moment of the BOING to fly even higher.', 'On the sliding plank: both to the back to hop, both to the front to duck.'],
     signs: [
-      { x: 18.9 * T, y: 90 * T, text: 'Stand here', post: true, size: 17 },
+      { x: 19.9 * T, y: 90 * T, text: 'Stand\nhere', post: true, size: 16 },
       { x: 39.6 * T, y: 80 * T, text: 'Hop on for\nthe hammer', post: true, size: 16 },
       { x: 58.6 * T, y: 40 * T, text: 'Ring all six!', post: true, size: 17 },
       { x: 273.6 * T, y: 42 * T, text: 'Hay below.\nLeap!', post: true, size: 18 },
@@ -92,134 +92,6 @@ function seesawBeam(st, o) {
   if (b.y === undefined) b.y = b.fl - b.stand;
   b.m = [0, 1].map(() => Movers.add({ kind: 'beam', b, x: 0, y: b.y, w: 30, h: 8, off: true })); st.beams.push(b); return b;
 }
-
-/* ---------- paintings ---------- */
-const SEESAWart = {
-  plank(half) { return c => {
-    const w = half * 2 + 8; Brush.boards(c, -w / 2, 0, w, 11, '#b97a45', 7, { row: 11, nails: 0 }); c.fillStyle = 'rgba(255,232,180,0.5)'; c.fillRect(-w / 2, 0, w, 1.8); c.fillStyle = 'rgba(50,22,30,0.4)'; c.fillRect(-w / 2, 8.6, w, 2.4);
-    for (const s of [-1, 1]) { const X = s * (w / 2 - 25); c.fillStyle = '#3b3446'; rrOn(c, X - 25, -3.4, 50, 6, 3); c.fill(); c.fillStyle = s < 0 ? '#e2574c' : '#4f86d8'; rrOn(c, X - 23.4, -3.6, 46.8, 3.6, 1.8); c.fill(); c.fillStyle = 'rgba(255,255,255,0.45)'; rrOn(c, X - 21, -3.1, 42, 1.2, 0.6); c.fill(); }
-    for (const x of [-half * 0.52, -half * 0.2, half * 0.2, half * 0.52]) { c.fillStyle = '#4a4356'; rrOn(c, x - 4, -1.6, 8, 14, 1.6); c.fill(); c.fillStyle = '#958da3'; c.fillRect(x - 3, -1, 1.4, 12.6); c.fillStyle = '#d9d3e2'; circleOn(c, x, 5.4, 1.6); c.fill(); }
-  }; },
-  stand(h) { return c => {
-    c.fillStyle = 'rgba(26,14,34,0.3)'; c.beginPath(); c.ellipse(0, 1, 27, 4, 0, 0, 6.3); c.fill();
-    Brush.beam(c, -20, 0, -3, -h + 2, 8, '#8a5a35', 3); Brush.beam(c, 20, 0, 3, -h + 2, 8, '#8a5a35', 5); Brush.beam(c, -14, -7, 14, -7, 5, '#7d5230', 6);
-    c.fillStyle = '#3b3446'; circleOn(c, 0, -h + 5, 9); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, -h + 5, 6.6); c.fill(); c.fillStyle = '#fff0b0'; circleOn(c, 1.6, -h + 3, 2.2); c.fill();
-  }; },
-  hay(c) { // 120 wide, 60 high: three bales
-    const bale = (x, y, w, h, s) => { const R = Brush.rng(s); c.fillStyle = '#9a6a24'; rrOn(c, x, y, w, h, 5); c.fill(); c.save(); rrOn(c, x + 1, y + 1, w - 2, h - 2, 5); c.clip(); c.fillStyle = '#dcae4a'; c.fillRect(x, y, w, h); for (let i = 0; i < w * h / 13; i++) { const q = x + R(0, w), z = y + R(0, h), a = R(-0.35, 0.35), l = R(5, 13); c.strokeStyle = R.pick(['#f7dc82', '#eac25c', '#b98534', '#fbe9a8', '#cf9d3e']); c.lineWidth = R(0.8, 1.8); c.beginPath(); c.moveTo(q, z); c.lineTo(q + Math.cos(a) * l, z + Math.sin(a) * l); c.stroke(); } c.fillStyle = 'rgba(60,24,50,0.25)'; c.fillRect(x, y + h * 0.7, w, h * 0.3); c.fillStyle = 'rgba(255,248,210,0.35)'; c.fillRect(x, y, w, 3); c.restore(); for (const k of [0.27, 0.73]) { c.fillStyle = '#a34a34'; c.fillRect(x + w * k - 1.6, y, 3.2, h); c.fillStyle = '#e8836a'; c.fillRect(x + w * k - 0.6, y, 1, h); } for (let i = 0; i < 12; i++) { const q = x + R(0, w); c.strokeStyle = '#eac25c'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(q, y + 1); c.lineTo(q + R(-5, 5), y - R(2, 6)); c.stroke(); } };
-    bale(0, 30, 60, 31, 3); bale(60, 30, 60, 31, 5); bale(8, 0, 52, 30, 7); bale(60, 0, 58, 30, 9);
-  },
-  scaffold(c) { for (const x of [4, 116]) Brush.beam(c, x, 150, x, -34, 8, '#8a5a35', x + 1); Brush.beam(c, 4, 60, 116, 8, 5, '#7d5230', 4); Brush.beam(c, 4, 8, 116, 60, 5, '#7d5230', 5); Brush.beam(c, 0, -30, 120, -30, 6, '#8a5a35', 7); c.fillStyle = '#e2574c'; for (let i = 0; i < 6; i++) { c.fillStyle = i & 1 ? '#fff0d0' : '#e2574c'; c.beginPath(); c.moveTo(8 + i * 18, -27); c.lineTo(26 + i * 18, -27); c.lineTo(17 + i * 18, -14); c.closePath(); c.fill(); } },
-  crane(c) { // its mast at 0, 0; the arm reaches 340 to the left
-    Brush.beam(c, 0, 0, 0, -118, 12, '#8a5a35', 2); Brush.beam(c, -346, -108, 26, -108, 11, '#9c6a40', 3); Brush.beam(c, -4, -62, -74, -106, 8, '#7d5230', 4); Brush.beam(c, 0, -118, -190, -110, 4, '#5b3a24', 5); c.fillStyle = '#3b3446'; circleOn(c, -330, -104, 10); c.fill(); c.fillStyle = '#8d8799'; circleOn(c, -330, -104, 6.5); c.fill(); c.fillStyle = '#3b3446'; circleOn(c, -330, -104, 2.4); c.fill(); Brush.barrel(c, 18, 0, 30, {}, 1); c.fillStyle = '#4a4356'; rrOn(c, -9, -26, 18, 24, 3); c.fill();
-  },
-  sack(c) { // hangs by its neck at 0, 0
-    const g = c.createLinearGradient(-26, 0, 26, 0); g.addColorStop(0, '#7d6238'); g.addColorStop(0.65, '#d8bb80'); g.addColorStop(1, '#a88a55'); c.fillStyle = '#4f3a22'; c.beginPath(); c.moveTo(-7, 0); c.bezierCurveTo(-42, 16, -36, 62, -22, 64); c.lineTo(22, 64); c.bezierCurveTo(36, 62, 42, 16, 7, 0); c.closePath(); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(-6, 2); c.bezierCurveTo(-39, 18, -33, 60, -21, 62); c.lineTo(21, 62); c.bezierCurveTo(33, 60, 39, 18, 6, 2); c.closePath(); c.fill();
-    c.save(); c.clip(); c.strokeStyle = 'rgba(90,64,34,0.35)'; c.lineWidth = 0.8; for (let i = 0; i < 24; i++) { c.beginPath(); c.moveTo(-40, i * 3); c.lineTo(40, i * 3 + 2); c.moveTo(-40 + i * 4, 0); c.lineTo(-42 + i * 4, 66); c.stroke(); } c.restore(); c.fillStyle = '#5b3a24'; c.font = '700 15px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('100', 0, 43); c.strokeStyle = '#8a3a34'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-8, 4); c.lineTo(8, 4); c.stroke(); for (const s of [-1, 1]) { c.fillStyle = '#d8bb80'; c.beginPath(); c.moveTo(0, 1); c.lineTo(s * 13, -11); c.lineTo(s * 4, -9); c.closePath(); c.fill(); }
-  },
-  weight(c) { // the clock's brass weight, by its ring at 0, 0
-    c.strokeStyle = '#6b4a1c'; c.lineWidth = 4; circleOn(c, 0, 5, 6); c.stroke(); const g = c.createLinearGradient(-24, 0, 24, 0); g.addColorStop(0, '#8a5f1e'); g.addColorStop(0.4, '#d9a548'); g.addColorStop(0.66, '#ffeaa0'); g.addColorStop(1, '#a87628'); c.fillStyle = '#5c3e12'; rrOn(c, -25, 10, 50, 74, 9); c.fill(); c.fillStyle = g; rrOn(c, -23, 12, 46, 70, 8); c.fill(); c.fillStyle = 'rgba(92,62,18,0.65)'; for (const y of [22, 68]) c.fillRect(-23, y, 46, 4); c.save(); c.translate(0, 47); CASTLE.crest(c, -1, 13, 'rgba(92,62,18,0.7)'); c.restore();
-  },
-  hammer(c) { // its axle at 0, 0; the arm hangs down 118 with the head at the end
-    Brush.beam(c, 0, -20, 0, 104, 9, '#8a5a35', 3); const g = c.createLinearGradient(0, 92, 0, 126); g.addColorStop(0, '#c9c2d6'); g.addColorStop(0.5, '#7b748b'); g.addColorStop(1, '#4a4558'); c.fillStyle = '#2c2636'; rrOn(c, -35, 90, 70, 36, 6); c.fill(); c.fillStyle = g; rrOn(c, -33, 92, 66, 32, 5); c.fill(); c.fillStyle = '#d9a548'; for (const x of [-26, 20]) c.fillRect(x, 92, 6, 32); c.fillStyle = 'rgba(255,255,255,0.35)'; c.fillRect(-31, 94, 62, 3); c.fillStyle = '#3b3446'; circleOn(c, 0, 0, 13); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, 0, 9); c.fill(); c.fillStyle = '#5c3e12'; circleOn(c, 0, 0, 3.4); c.fill();
-  },
-  bob(c) { // the pendulum's end: a brass disc under a little deck, 96 wide. 0, 0 = the deck's middle, on top
-    const g = c.createRadialGradient(12, 24, 4, 0, 42, 44); g.addColorStop(0, '#fff2b8'); g.addColorStop(0.35, '#e8b85a'); g.addColorStop(1, '#94651f'); c.fillStyle = '#4f340f'; circleOn(c, 0, 42, 42); c.fill(); c.fillStyle = g; circleOn(c, 0, 42, 39.5); c.fill(); c.strokeStyle = 'rgba(92,62,18,0.6)'; c.lineWidth = 2.4; circleOn(c, 0, 42, 30); c.stroke(); c.save(); c.translate(0, 45); CASTLE.crest(c, -1, 18, 'rgba(92,62,18,0.55)'); c.restore(); Brush.boards(c, -48, 0, 96, 12, '#b97a45', 4, { row: 12, nails: 0 }); c.fillStyle = '#ffc53d'; c.fillRect(-48, -1.4, 96, 2.6); for (const x of [-42, 42]) { c.fillStyle = '#3b3446'; rrOn(c, x - 5, -2, 10, 16, 2); c.fill(); c.fillStyle = '#8d8799'; c.fillRect(x - 3.6, -1, 1.6, 14); }
-  },
-  pan(c) { c.fillStyle = '#4f340f'; c.beginPath(); c.moveTo(-43, 0); c.lineTo(43, 0); c.quadraticCurveTo(38, 17, 18, 18); c.lineTo(-18, 18); c.quadraticCurveTo(-38, 17, -43, 0); c.fill(); const g = c.createLinearGradient(-42, 0, 42, 0); g.addColorStop(0, '#94651f'); g.addColorStop(0.62, '#f2c766'); g.addColorStop(1, '#b98431'); c.fillStyle = g; c.beginPath(); c.moveTo(-41, 1); c.lineTo(41, 1); c.quadraticCurveTo(36, 15, 17, 16); c.lineTo(-17, 16); c.quadraticCurveTo(-36, 15, -41, 1); c.fill(); c.fillStyle = '#ffedb0'; rrOn(c, -43, -2.4, 86, 4, 2); c.fill(); c.fillStyle = '#6b4a1c'; for (const x of [-26, 0, 26]) { circleOn(c, x, 8, 2); c.fill(); } },
-  clock(c) { // the back of the great clock face, the sun behind it. radius 205
-    const r = 205; c.fillStyle = '#3a2a3c'; circleOn(c, 0, 0, r + 17); c.fill(); const rim = c.createLinearGradient(-r, r, r, -r); rim.addColorStop(0, '#7a5320'); rim.addColorStop(0.6, '#d9a548'); rim.addColorStop(1, '#fff0b0'); c.strokeStyle = rim; c.lineWidth = 14; circleOn(c, 0, 0, r + 7); c.stroke();
-    const g = c.createRadialGradient(-60, 40, 10, 0, 0, r); g.addColorStop(0, '#fff6cf'); g.addColorStop(0.4, '#ffd58a'); g.addColorStop(0.8, '#f29a62'); g.addColorStop(1, '#c4646a'); c.fillStyle = g; circleOn(c, 0, 0, r); c.fill();
-    c.save(); circleOn(c, 0, 0, r); c.clip(); c.strokeStyle = 'rgba(110,60,60,0.5)'; c.lineWidth = 2.4; for (let i = 0; i < 24; i++) { const a = i * 0.2618; c.beginPath(); c.moveTo(Math.cos(a) * 52, Math.sin(a) * 52); c.lineTo(Math.cos(a) * r, Math.sin(a) * r); c.stroke(); } for (const q of [52, 112, 152]) { c.lineWidth = q === 152 ? 4 : 2.6; circleOn(c, 0, 0, q); c.stroke(); }
-    // panes of coloured glass
-    for (let i = 0; i < 24; i++) { const a = i * 0.2618; c.fillStyle = ['rgba(226,87,76,0.34)', 'rgba(255,214,110,0.12)', 'rgba(79,134,216,0.34)', 'rgba(255,214,110,0.12)'][i % 4]; c.beginPath(); c.arc(0, 0, 151, a + 0.02, a + 0.24); c.arc(0, 0, 113, a + 0.24, a + 0.02, true); c.closePath(); c.fill(); }
-    // the numbers, seen from behind
-    const N = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']; c.fillStyle = '#4c2c3e'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.font = '700 31px Georgia, serif'; N.forEach((s, i) => { const a = -1.5708 - i * 0.5236; c.save(); c.translate(Math.cos(a) * 177, Math.sin(a) * 177); c.rotate(a + 1.5708); c.scale(-1, 1); c.fillText(s, 0, 0); c.restore(); }); c.restore();
-  },
-  hand(l, w) { return c => { c.fillStyle = '#33202f'; c.beginPath(); c.moveTo(-w, 16); c.lineTo(w, 16); c.lineTo(w * 0.6, -l * 0.62); c.lineTo(w * 2, -l * 0.7); c.lineTo(0, -l); c.lineTo(-w * 2, -l * 0.7); c.lineTo(-w * 0.6, -l * 0.62); c.closePath(); c.fill(); circleOn(c, 0, 0, 14); c.fill(); c.fillStyle = '#d9a548'; circleOn(c, 0, 0, 7); c.fill(); }; },
-  frame(c) { // the beams the great bell hangs from, 360 wide
-    Brush.beam(c, -190, 0, 190, 0, 20, '#7d5230', 3); Brush.beam(c, -186, 4, -120, -80, 13, '#6b4426', 4); Brush.beam(c, 186, 4, 120, -80, 13, '#6b4426', 5); Brush.beam(c, -60, -2, -60, -100, 13, '#6b4426', 6); Brush.beam(c, 60, -2, 60, -100, 13, '#6b4426', 7); for (const x of [-150, -60, 60, 150]) { c.fillStyle = '#3b3446'; rrOn(c, x - 6, -13, 12, 26, 2); c.fill(); c.fillStyle = '#a7a1b5'; circleOn(c, x, 0, 2.4); c.fill(); }
-  },
-  glass(c) { // the skylight: 270 wide, its foot at 0, 0 (left end)
-    for (let i = 0; i < 9; i++) { const x = i * 30, u0 = i / 9 * 3.1416, u1 = (i + 1) / 9 * 3.1416, X0 = 135 - Math.cos(u0) * 135, X1 = 135 - Math.cos(u1) * 135, Y0 = -Math.sin(u0) * 58, Y1 = -Math.sin(u1) * 58; for (let k = 0; k < 3; k++) { const a = k / 3, b = (k + 1) / 3; c.fillStyle = ['#ff9d8a', '#ffe08a', '#9fd0ff', '#c9f0b0'][(i + k * 2) % 4]; c.globalAlpha = 0.62; c.beginPath(); c.moveTo(X0, Y0 * a); c.lineTo(X1, Y1 * a); c.lineTo(X1, Y1 * b); c.lineTo(X0, Y0 * b); c.closePath(); c.fill(); c.globalAlpha = 1; c.strokeStyle = '#4a3a52'; c.lineWidth = 2; c.stroke(); } }
-    c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.ellipse(176, -38, 30, 5, 0.3, 0, 6.3); c.fill();
-  },
-  gargoyle(c) { // sits with its feet at 0, 0 and looks left; 58 high
-    const S = '#8f889c', d = Brush.dark(S, 0.45), l = Brush.lite(S, 0.35); c.fillStyle = d; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(s * 9, -38); c.quadraticCurveTo(s * 42, -68, s * 40, -24); c.quadraticCurveTo(s * 31, -32, s * 27, -20); c.quadraticCurveTo(s * 20, -29, s * 14, -15); c.closePath(); c.fill(); c.strokeStyle = l; c.lineWidth = 1; c.beginPath(); c.moveTo(s * 10, -37); c.quadraticCurveTo(s * 30, -52, s * 39, -28); c.stroke(); }
-    const g = c.createLinearGradient(-20, 0, 24, -50); g.addColorStop(0, Brush.dark(S, 0.25)); g.addColorStop(0.6, S); g.addColorStop(1, l); c.fillStyle = d; c.beginPath(); c.ellipse(0, -17, 22, 19, 0, 0, 6.3); c.fill(); c.fillStyle = g; c.beginPath(); c.ellipse(0, -18, 20, 17.4, 0, 0, 6.3); c.fill();
-    for (const s of [-1, 1]) { c.fillStyle = d; c.beginPath(); c.moveTo(s * 8 - 4, -52); c.lineTo(s * 19 - 4, -69); c.lineTo(s * 16 - 4, -45); c.closePath(); c.fill(); } c.fillStyle = d; circleOn(c, -4, -41, 18.4); c.fill(); c.fillStyle = g; circleOn(c, -4, -41.6, 16.8); c.fill();
-    c.fillStyle = '#ffd45c'; for (const s of [-1, 1]) { c.beginPath(); c.moveTo(-5 + s * 2.5, -42); c.lineTo(-5 + s * 13, -48); c.lineTo(-5 + s * 11, -39.6); c.closePath(); c.fill(); } c.fillStyle = '#2c1c2c'; circleOn(c, -12.4, -42.5, 1.9); c.fill(); circleOn(c, 2, -42.5, 1.9); c.fill(); c.strokeStyle = d; c.lineWidth = 2.6; c.beginPath(); c.moveTo(-17, -49); c.lineTo(-7, -44.6); c.moveTo(8, -49); c.lineTo(-2, -44.6); c.stroke();
-    c.fillStyle = '#2c1c2c'; c.beginPath(); c.ellipse(-5, -32.5, 8, 3.4, 0, 0, 6.3); c.fill(); c.fillStyle = '#fff6e2'; for (const x of [-10, 0]) { c.beginPath(); c.moveTo(x - 2, -34.6); c.lineTo(x + 2, -34.6); c.lineTo(x, -29.6); c.closePath(); c.fill(); } for (const s of [-1, 1]) { c.fillStyle = d; rrOn(c, s * 11 - 7, -7, 14, 7.6, 3); c.fill(); c.fillStyle = S; rrOn(c, s * 11 - 6, -7, 12, 5.6, 2.6); c.fill(); }
-    c.fillStyle = 'rgba(110,150,80,0.55)'; for (const [x, y, r] of [[14, -30, 4], [9, -24, 3], [-14, -10, 3.4], [17, -52, 3]]) { circleOn(c, x, y, r); c.fill(); }
-  },
-  roofs(s) { return c => {
-    // a slab of roof and wall, its walking edge at y = 0; what stands on it goes up to -150
-    const w = (s.x1 - s.x0 + 1) * T, h = s.h * T, hall = s.k.startsWith('hall'), blue = s.k === 'blue' || s.k === 'last', col = blue ? '#4f62ac' : '#c4553f';
-    if (hall) { Brush.stones(c, 0, 0, w, h, '#a297ab', 11, { row: 15, moss: 0.8 }); Brush.stones(c, -5, -2, w + 10, 13, '#c4bac8', 12, { row: 12, moss: 0 }); c.fillStyle = 'rgba(30,16,44,0.4)'; c.fillRect(0, 11, w, 4); c.save(); c.translate(6, -2); CASTLE.crenel(c, w - 12, 5, '#9d92a8'); c.restore(); if (s.k === 'hall2') for (const x of [120, 330]) { Brush.beam(c, x, 0, x, -128, 5, '#6b4a36', 3); c.fillStyle = '#ffd873'; circleOn(c, x, -131, 4.6); c.fill(); } return; }
-    // what stands on the ridge: chimneys, dormer windows, a weathercock
-    if (s.k === 'red') { Brush.stones(c, 150, -74, 34, 80, '#b3786a', 4, { row: 9, moss: 0 }); Brush.stones(c, 145, -80, 44, 9, '#d39a86', 5, { row: 9, moss: 0 }); for (const x of [156, 170]) { c.fillStyle = '#7a4a3c'; rrOn(c, x - 4, -92, 11, 14, 2); c.fill(); } for (const x of [64, 292]) dorm(x, '#c4553f'); }
-    if (s.k === 'red2') { for (const x of [226]) dorm(x, '#c4553f'); Brush.beam(c, 60, 0, 60, -96, 4, '#4a4356', 2); c.fillStyle = '#4a4356'; c.beginPath(); c.ellipse(60, -108, 15, 9, 0, 0, 6.3); c.fill(); c.beginPath(); c.moveTo(71, -110); c.lineTo(86, -127); c.lineTo(83, -101); c.closePath(); c.fill(); circleOn(c, 46, -118, 6); c.fill(); c.fillStyle = '#e2574c'; circleOn(c, 45, -125, 3); c.fill(); c.fillStyle = '#ffc53d'; c.beginPath(); c.moveTo(41, -119); c.lineTo(33, -116); c.lineTo(41, -114); c.closePath(); c.fill(); }
-    function dorm(x, rc) { c.fillStyle = '#efd9bd'; c.fillRect(x - 20, -44, 40, 46); c.fillStyle = Brush.dark(rc, 0.35); c.beginPath(); c.moveTo(x - 30, -40); c.lineTo(x, -72); c.lineTo(x + 30, -40); c.closePath(); c.fill(); c.fillStyle = rc; c.beginPath(); c.moveTo(x - 4, -40); c.lineTo(x, -72); c.lineTo(x + 30, -40); c.closePath(); c.fill(); c.save(); c.translate(x, -6); CASTLE.window(c, 17, 27); c.restore(); }
-    Brush.stones(c, 8, 60, w - 16, h - 60, '#a297ab', s.x0, { row: 16, moss: 0.8 }); c.fillStyle = 'rgba(30,14,44,0.5)'; c.fillRect(8, 60, w - 16, 16);
-    CASTLE.roof(c, w, 66, col, s.x0); for (let x = 46; x < w - 30; x += 78) { c.save(); c.translate(x, 178); CASTLE.window(c, 26, 52); c.restore(); }
-    for (let x = 85; x < w - 40; x += 156) { c.save(); c.translate(x, 100); CASTLE.banner(c, 34, 92, blue ? '#3f6fc4' : '#c8453c', blue ? 1 : 0); c.restore(); }
-    Brush.stones(c, 2, 226, w - 4, 15, '#bdb3c2', 6, { row: 13, moss: 0 }); c.fillStyle = 'rgba(30,14,44,0.4)'; c.fillRect(6, 241, w - 12, 6);
-  }; },
-  // a piece of the long roof, 120 wide. 0, 0 = its left edge, at the height of the roof in its middle
-  run(i) { return c => {
-    const R = SEESAW.ride, f = seesawRoof, X = R.x0 + i * 120, Y = f(X + 60), g0 = R.gaps[0], g1 = R.gaps[1], sec = X + 60 < g0[1] ? 0 : X + 60 < g1[1] ? 1 : 2;
-    const from = [R.x0, g0[1], g1[1]][sec], to = [g0[0], g1[0], R.x1 + 4][sec], col = ['#c4553f', '#4b9484', '#4f62ac'][sec], mixA = ['#e8935a', '#a9d3a0', '#8fa4e0'][sec], mixB = ['#6b2c40', '#24505a', '#2e3570'][sec];
-    c.save(); c.beginPath(); c.rect(-0.3, -200, 120.6, 960); c.clip(); c.translate(-X, -Y); const deep = sec === 2 ? 640 : 420; const a = Math.max(from, X), b = Math.min(to, X + 120); if (b <= a) { c.restore(); return; }
-    // what stands on the ridge: windows, flags, a weathercock, washing. A little veiled, so what is in the way stands out
-    const deco = ['dorm', '', 'flags', 'line', '', 'dorm', 'cock', '', 'dorm', 'flags', ''][i % 11], dx = X + 60, dy = f(dx) + 6; if (deco && dx > from + 50 && dx < to - 50 && !R.way.some(w => Math.abs(w[1] - dx) < 150)) {
-      if (deco === 'dorm') { c.fillStyle = '#d9c0ae'; c.fillRect(dx - 24, dy - 50, 48, 60); c.fillStyle = Brush.dark(col, 0.4); c.beginPath(); c.moveTo(dx - 35, dy - 46); c.lineTo(dx, dy - 82); c.lineTo(dx + 35, dy - 46); c.closePath(); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(dx - 5, dy - 46); c.lineTo(dx, dy - 82); c.lineTo(dx + 35, dy - 46); c.closePath(); c.fill(); c.save(); c.translate(dx, dy - 6); CASTLE.window(c, 20, 31); c.restore(); }
-      else if (deco === 'flags') { for (const q of [-50, 50]) { Brush.beam(c, dx + q, f(dx + q) + 8, dx + q, f(dx + q) - 88, 3.6, '#6b4a56', i); c.fillStyle = '#d9a548'; circleOn(c, dx + q, f(dx + q) - 90, 3.6); c.fill(); } const h = x => { const u = (x - dx + 50) / 100; return f(dx - 50) * (1 - u) + f(dx + 50) * u - 84 + Math.sin(u * Math.PI) * 22; }; c.strokeStyle = 'rgba(60,34,50,0.8)'; c.lineWidth = 1.4; c.beginPath(); for (let x = dx - 50; x <= dx + 50; x += 5) c.lineTo(x, h(x)); c.stroke(); for (let k = 0; k < 7; k++) { const x = dx - 42 + k * 14; c.fillStyle = ['#d9705c', '#e8c07a', '#7f9ad0'][k % 3]; c.beginPath(); c.moveTo(x - 6, h(x - 6)); c.lineTo(x + 6, h(x + 6)); c.lineTo(x, h(x) + 15); c.closePath(); c.fill(); } }
-      else if (deco === 'line') { for (const q of [-52, 52]) Brush.beam(c, dx + q, f(dx + q) + 8, dx + q, f(dx + q) - 74, 4, '#6b4a56', i); c.strokeStyle = 'rgba(60,34,50,0.8)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(dx - 52, f(dx - 52) - 70); c.quadraticCurveTo(dx, dy - 62, dx + 52, f(dx + 52) - 70); c.stroke(); for (let k = 0; k < 4; k++) { const x = dx - 34 + k * 22, y = dy - 68 - Math.abs(k - 1.5) * 2; c.fillStyle = ['#efe0d6', '#d9907c', '#efe0d6', '#8fa8cc'][k]; if (k & 1) { rrOn(c, x - 7, y, 14, 25, 2); c.fill(); } else { c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x + 9, y); c.lineTo(x + 7, y + 20); c.lineTo(x + 1.6, y + 20); c.lineTo(x, y + 8); c.lineTo(x - 1.6, y + 20); c.lineTo(x - 7, y + 20); c.closePath(); c.fill(); } } }
-      else { Brush.beam(c, dx, dy, dx, dy - 84, 3.6, '#4a4356', 2); c.fillStyle = '#4a4356'; c.beginPath(); c.moveTo(dx - 24, dy - 87); c.lineTo(dx + 14, dy - 87); c.lineTo(dx + 14, dy - 93); c.lineTo(dx + 27, dy - 85); c.lineTo(dx + 14, dy - 77); c.lineTo(dx + 14, dy - 83); c.lineTo(dx - 24, dy - 83); c.closePath(); c.fill(); c.beginPath(); c.ellipse(dx - 3, dy - 100, 11, 7, 0, 0, 6.3); c.fill(); circleOn(c, dx + 7, dy - 109, 4.6); c.fill(); }
-      c.fillStyle = 'rgba(214,150,170,0.16)'; c.globalCompositeOperation = 'source-atop'; c.fillRect(X, dy - 140, 120, 160); c.globalCompositeOperation = 'source-over';
-    }
-    // the wall under the eaves, softly gone further down
-    const band = (y0, y1, l, r) => { c.beginPath(); c.moveTo(l, f(l) + y0); for (let x = l; x <= r; x += 10) c.lineTo(x, f(x) + y0); c.lineTo(r, f(r) + y0); c.lineTo(r, f(r) + y1); for (let x = r; x >= l; x -= 10) c.lineTo(x, f(x) + y1); c.lineTo(l, f(l) + y1); c.closePath(); };
-    const wa = Math.max(from + 9, X - 1), wb = Math.min(to - 9, X + 121), hang = Math.abs(f(X + 120) - f(X)) + 20;
-    if (wb > wa) {
-      c.save(); band(52, deep, wa, wb); c.clip(); const top = Math.min(f(wa), f(wb)) + 40, h = deep + hang;
-      if (sec === 1) { c.fillStyle = '#e6cfb4'; c.fillRect(wa, top, wb - wa, h); for (let x = Math.floor(X / 60) * 60; x <= X + 120; x += 60) { Brush.beam(c, x, top, x, top + h, 9, '#7d5230', x % 7); Brush.beam(c, x, f(x) + 96, x + 60, f(x + 60) + 172, 7, '#8a5a35', x % 5); } for (const q of [92, 178, 268]) Brush.beam(c, X - 6, f(X - 6) + q, X + 126, f(X + 126) + q, 9, '#7d5230', q); }
-      else Brush.stones(c, wa, top, wb - wa, h, sec ? '#9a94b4' : '#a297ab', 20 + i, { row: 16, moss: 0.7 });
-      if (i % 2 === 0) for (const q of sec === 2 ? [152, 292, 432] : [152, 292]) { c.save(); c.translate(X + 60, f(X + 60) + q); CASTLE.window(c, sec === 1 ? 24 : 28, sec === 1 ? 38 : 56); c.restore(); } else if (sec !== 1) { c.save(); c.translate(X + 60, f(X + 60) + 86); CASTLE.banner(c, 34, 96, sec ? '#3f6fc4' : '#c8453c', sec ? 1 : 0); c.restore(); }
-      c.fillStyle = 'rgba(30,14,44,0.13)'; for (let q = 72; q < 112; q += 8) { band(40, q, wa - 2, wb + 2); c.fill(); } c.restore();
-      c.save(); c.globalCompositeOperation = 'destination-out'; const fd = c.createLinearGradient(0, Y + deep - 150, 0, Y + deep - 10); fd.addColorStop(0, 'rgba(0,0,0,0)'); fd.addColorStop(1, '#000'); c.fillStyle = fd; c.fillRect(X - 2, Y + deep - 150, 124, 360); c.restore();
-    }
-    // the tiles: rows that follow the roof
-    c.save(); band(0, 68, a, b); c.clip(); c.fillStyle = Brush.dark(col, 0.55); c.fillRect(X - 4, Y - 140, 128, 420);
-    for (let j = 6; j >= 0; j--) for (let k = Math.floor(X / 15) - 1; k <= (X + 120) / 15 + 1; k++) { const x = k * 15 + (j & 1 ? 7.5 : 0), y = f(x + 7) + j * 12, r = hash(k, j * 7 + 3), q = Brush.mix(col, r & 1 ? mixA : mixB, (r >>> 4) % 32 / 100); c.fillStyle = Brush.dark(q, 0.45); rrOn(c, x + 0.4, y - 4, 14.2, 18, 6); c.fill(); c.fillStyle = q; rrOn(c, x + 0.9, y - 5, 13.2, 16.6, 6); c.fill(); c.fillStyle = Brush.a(Brush.lite(q, 0.55), 0.5); c.beginPath(); c.ellipse(x + 9.3, y + 5, 3.6, 1.8, 0, 0, 6.3); c.fill(); if (r % 23 === 0) { c.fillStyle = 'rgba(120,150,80,0.55)'; circleOn(c, x + 7, y + 4, 3); c.fill(); } }
-    for (const [y, al] of [[44, 0.16], [56, 0.2]]) { c.fillStyle = `rgba(40,14,50,${al})`; band(y, 70, a, b); c.fill(); } c.restore();
-    for (let k = Math.floor(X / 21) - 1; k <= (X + 120) / 21 + 1; k++) { const x = k * 21; if (x < from - 6 || x > to - 12) continue; const q = Brush.mix(col, '#ffcf9a', 0.1 + hash(k, 9) % 18 / 100), th = Math.atan2(f(x + 21) - f(x), 21); c.save(); c.translate(x, f(x)); c.rotate(th); c.fillStyle = Brush.dark(q, 0.5); rrOn(c, -1, -6, 25, 12, 6); c.fill(); c.fillStyle = q; rrOn(c, 0, -6.4, 23, 9.6, 5); c.fill(); c.fillStyle = 'rgba(255,245,220,0.5)'; rrOn(c, 3, -5.2, 15, 2, 1); c.fill(); c.restore(); }
-    for (const e of [from, to]) if (e > X - 14 && e < X + 134 && e !== R.x1 + 4) { const x = e + (e === from ? 5 : -5); Brush.beam(c, x, f(x) - 5, x, f(x) + 74, 11, '#7d5230', 3); c.fillStyle = '#d9a548'; circleOn(c, x, f(x) + 74, 6); c.fill(); }
-    c.restore();
-  }; },
-  stump(c) { Brush.stones(c, -16, 0, 32, 34, '#b3786a', 17, { row: 9, moss: 0.3 }); Brush.stones(c, -21, -3, 42, 9, '#d39a86', 18, { row: 9, moss: 0 }); c.fillStyle = '#3b3446'; rrOn(c, -25, 31, 50, 7, 3); c.fill(); c.fillStyle = '#a7a1b5'; rrOn(c, -23, 31.6, 46, 2, 1); c.fill(); circleOn(c, 0, 0, 5); c.fillStyle = '#3b3446'; c.fill(); },
-  // three chimney pots in a row, 66 high: 0, 0 = the roof under the middle one
-  pots(c) {
-    Brush.stones(c, -40, -26, 80, 40, '#b3786a', 31, { row: 10, moss: 0.3 }); Brush.stones(c, -45, -31, 90, 9, '#e0ab92', 32, { row: 9, moss: 0 });
-    for (const [x, h] of [[-26, 33], [0, 38], [26, 31]]) { const g = c.createLinearGradient(x - 10, 0, x + 10, 0); g.addColorStop(0, '#9c4a30'); g.addColorStop(0.35, '#f0905e'); g.addColorStop(1, '#8a3e2a'); c.fillStyle = '#5a2a24'; c.beginPath(); c.moveTo(x - 10.6, -29); c.lineTo(x - 8.6, -29 - h); c.lineTo(x + 8.6, -29 - h); c.lineTo(x + 10.6, -29); c.closePath(); c.fill(); c.fillStyle = g; c.beginPath(); c.moveTo(x - 9.4, -30); c.lineTo(x - 7.6, -28 - h); c.lineTo(x + 7.6, -28 - h); c.lineTo(x + 9.4, -30); c.closePath(); c.fill(); c.fillStyle = '#fff0d8'; c.fillRect(x - 8.6, -16 - h, 17.2, 6); c.fillStyle = '#5a2a24'; rrOn(c, x - 11.4, -33 - h, 22.8, 7, 3); c.fill(); c.fillStyle = '#f0905e'; rrOn(c, x - 10.4, -32.6 - h, 20.8, 4.6, 2.2); c.fill(); }
-  },
-  // a covered footbridge from roof to roof, seen from its end: its underside at y = 0, 112 wide
-  bridge(c) {
-    Brush.boards(c, -52, -58, 104, 54, '#c08a52', 12, { row: 10 }); for (const x of [-52, 0, 52]) Brush.beam(c, x, -2, x, -62, 8, '#7d5230', x + 60); Brush.beam(c, -60, -3, 60, -3, 11, '#6b4426', 3); Brush.beam(c, -58, -60, 58, -60, 8, '#7d5230', 4);
-    for (const x of [-26, 26]) { c.fillStyle = '#4c2f20'; rrOn(c, x - 14, -47, 28, 30, 4); c.fill(); const g = c.createLinearGradient(0, -46, 0, -18); g.addColorStop(0, '#fff0b8'); g.addColorStop(1, '#ffb45c'); c.fillStyle = g; rrOn(c, x - 11.6, -44.6, 23.2, 25.2, 3); c.fill(); c.strokeStyle = '#4c2f20'; c.lineWidth = 2; c.beginPath(); c.moveTo(x, -45); c.lineTo(x, -19); c.moveTo(x - 12, -32); c.lineTo(x + 12, -32); c.stroke(); }
-    c.save(); c.translate(0, -92); c.fillStyle = '#6b2c40'; c.beginPath(); c.moveTo(-70, 32); c.lineTo(-46, -6); c.lineTo(46, -6); c.lineTo(70, 32); c.closePath(); c.fill(); c.clip(); for (let j = 3; j >= 0; j--) for (let k = -6; k < 6; k++) { const x = k * 14 + (j & 1 ? 7 : 0), y = -5 + j * 10, r = hash(k + 20, j), q = Brush.mix('#c4553f', r & 1 ? '#e8935a' : '#6b2c40', r % 30 / 100); c.fillStyle = Brush.dark(q, 0.4); rrOn(c, x, y - 3, 13.4, 16, 5); c.fill(); c.fillStyle = q; rrOn(c, x + 0.6, y - 4, 12.2, 14, 5); c.fill(); } c.restore();
-    // a red and white edge: mind your head
-    for (let k = 0; k < 10; k++) { c.fillStyle = k & 1 ? '#fff0d8' : '#e2574c'; c.fillRect(-60 + k * 12, 1.4, 12, 6); } c.strokeStyle = '#4c2f20'; c.lineWidth = 1.4; c.strokeRect(-60, 1.4, 120, 6);
-  },
-  bridgeLegs(c) { for (const x of [-46, 46]) { Brush.beam(c, x, -60, x, 70, 9, '#5f3f3a', x + 50); Brush.beam(c, x, 6, x + (x < 0 ? 26 : -26), -20, 6, '#5f3f3a', x + 51); } },
-  parapet(c) { CASTLE.crenel(c, 62, 9, '#bdb3c2'); Brush.stones(c, -3, -3, 66, 9, '#c4bac8', 10, { row: 9, moss: 0 }); },
-  chimney(c) { Brush.stones(c, 0, 0, 60, 92, '#b3786a', 21, { row: 11, moss: 0.4 }); Brush.stones(c, -6, -3, 72, 13, '#d39a86', 22, { row: 12, moss: 0 }); c.fillStyle = 'rgba(40,14,34,0.4)'; c.fillRect(-2, 10, 64, 4); },
-  cart(c) { // the hay cart's front, 200 wide, its bed's edge at y = 34 below the hay's top. 0, 0 = the hay's top, left end
-    for (const x of [38, 162]) { c.save(); c.translate(x, 44); c.strokeStyle = '#4c2f20'; c.lineWidth = 8; circleOn(c, 0, 0, 22); c.stroke(); c.strokeStyle = '#c98b4e'; c.lineWidth = 4; c.stroke(); for (let i = 0; i < 8; i++) { c.rotate(Math.PI / 4); c.strokeStyle = '#8a5a35'; c.lineWidth = 4; c.beginPath(); c.moveTo(4, 0); c.lineTo(20, 0); c.stroke(); } c.fillStyle = '#ffc53d'; circleOn(c, 0, 0, 5); c.fill(); c.restore(); }
-    Brush.boards(c, -6, 14, 212, 28, '#b56c42', 6, { row: 9.5 }); for (const x of [-4, 66, 132, 198]) Brush.beam(c, x + 2, 46, x + 2, 6, 7, '#8a5a35', x + 9); c.fillStyle = '#e2574c'; for (let i = 0; i < 11; i++) { c.fillStyle = i & 1 ? '#fff0d0' : '#e2574c'; c.beginPath(); c.arc(4 + i * 19.2, 15, 9.6, 0, 3.1416); c.fill(); }
-  },
-  straw(k) { return c => { const R = Brush.rng(k ? 31 : 8), y = k ? 6 : 0; c.fillStyle = k ? '#d8a744' : '#c08f36'; c.beginPath(); c.moveTo(-2, 34); for (let i = 0; i <= 20; i++) c.lineTo(i * 10, y + 7 - Math.sin(i / 20 * 3.14) * 15 + R(-3, 3)); c.lineTo(202, 34); c.closePath(); c.fill(); for (let i = 0; i < 520; i++) { const x = R(0, 200), q = Math.sin(x / 200 * 3.14) * 15, z = y + 7 - q + R(-5, 27 + q), a = R(-0.8, 0.8) - (R() < 0.3 ? 1.5 : 0), l = R(6, 16); c.strokeStyle = R.pick(['#f7dc82', '#eac25c', '#b98534', '#fbe9a8', '#cf9d3e']); c.lineWidth = R(0.9, 2); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, z); c.lineTo(x + Math.cos(a) * l, z + Math.sin(a) * l); c.stroke(); } }; },
-};
 
 MODES.seesaw = {
   legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump' },
@@ -257,31 +129,6 @@ MODES.seesaw = {
     A(1, 43.7, 21.4, 43.7, 21.4); A(1, 52.3, 21.4, 52.3, 21.4); A(3, 43.8, 19, 43.8, 13.6); A(3, 66.2, 9.8, 70.6, 10.4, 30); A(3, 85.5, 11.8, 89.8, 12.6, 30); A(4, 99.4, 8.6, 109, 9.4, 80); A(3, 126, 14.6, 130.4, 15.6, 30); A(9, 279.8, 48, 286, 80);
     for (const [x, y] of [[5210, 594], [5250, 526], [5294, 526], [5330, 610], [6570, 818], [6612, 748], [6660, 732], [6704, 806]]) Pickups.add('gem', x, y); A(3, 180, 21.8, 184.6, 23.6, 30); A(4, 241.4, 28.8, 248, 32, 24);
     this.dress(gy);
-  },
-
-  dress(gy) {
-    const P = (l, x, y, box, key, paint, o) => Props.add(l, x, y, box, 'saw' + key, paint, o), art = SEESAWart, win = (x, y, w, h) => P('back', x * T, y * T, [-w, -h * 1.2, w, h * 0.12 + 6], 'win' + w + h, c => CASTLE.window(c, w, h)), ban = (x, y, w, h, col, who, l = 'back') => P(l, x * T, y * T, [-w / 2 - 12, -8, w / 2 + 12, h + 6], 'ban' + w + col + who, c => CASTLE.banner(c, w, h, col, who), { sway: 1.6 });
-    const tree = (x, y, s, kind, seed, leaf, l = 'back') => P(l, x * T, y * T + 4, [-s * 0.62, -s * 1.15, s * 0.62, 12], 'tree' + kind + s, c => Brush.tree(c, 0, 0, s, { leaf }, seed, kind), { sway: 1 });
-    // 1 the courtyard
-    tree(1, 90, 230, 'oak', 3, '#6f8a4a'); tree(20.4, 90, 170, 'poplar', 5, '#557a4c'); P('back', 4.4 * T, gy + 4, [-150, -210, 150, 10], 'house', c => Brush.house(c, 0, 0, 160, { wall: '#efd6b0', roof: '#a8505a', glass: '#ffd98a' }, 4)); P('back', 12.6 * T, gy + 4, [-110, -170, 110, 10], 'house2', c => Brush.house(c, 0, 0, 128, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffd98a' }, 9));
-    P('mid', 6 * T, 88 * T, [-6, -10, 128, 64], 'hay', art.hay); P('back', 7 * T, 85 * T + 4, [-8, -44, 128, 156], 'scaf', art.scaffold); P('back', 23.4 * T, 80 * T, [-352, -126, 40, 6], 'crane', art.crane);
-    for (const [x, s] of [[17.4, 34], [20.2, 30]]) P('mid', x * T, gy + 2, [-24, -44, 24, 6], 'bar' + s, c => Brush.barrel(c, 0, 0, s)); P('mid', 0.2 * T, gy + 2, [-24, -44, 24, 6], 'crate', c => Brush.crate(c, 0, 0, 34));
-    ban(24, 82, 62, 190, '#c8453c', -1, 'mid'); for (let i = 0; i < 1; i++) P('mid', 21 * T, 80 * T, [-8, -34, 160, 8], 'cren', c => { c.translate(4, 0); CASTLE.crenel(c, 146, 8); });
-    // the way into the tower
-    P('back', 27 * T, 80 * T, [-34, -130, 34, 4], 'arch', c => { c.fillStyle = 'rgba(30,14,40,0.55)'; c.fillRect(-30, -120, 60, 120); });
-    // 2 the clockwork
-    P('back', 46.6 * T, 52.4 * T, [-226, -226, 226, 226], 'clock', art.clock);
-    for (const [x, y] of [[32.5, 69], [31, 56], [31, 35], [58, 31], [31, 24], [59, 22]]) P('back', x * T, y * T, [-40, -156, 40, 12], 'slit' + (x === 32.5), c => { const w = x === 32.5 ? 45 : 30; c.strokeStyle = '#c0b7c4'; c.lineWidth = 7; c.strokeRect(-w, -150, w * 2, 150); c.strokeStyle = '#5f566b'; c.lineWidth = 2; c.strokeRect(-w - 4, -154, w * 2 + 8, 158); c.strokeStyle = 'rgba(58,40,60,0.8)'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -150); c.lineTo(0, 0); for (let k = 1; k < 4; k++) { c.moveTo(-w, -k * 38); c.lineTo(w, -k * 38); } c.stroke(); });
-    win(52, 69, 34, 70); win(41, 79, 34, 66); win(57, 79, 34, 66); ban(46.2, 63, 60, 170, '#3f6fc4', 1); ban(36.6, 49.6, 44, 120, '#c8453c', 0); ban(53.6, 43, 44, 110, '#3f6fc4', 1);
-    for (const [x, y, w] of [[43.4, 80, 40], [50.6, 80, 34], [44.6, 71, 0], [56.4, 60, 0]]) if (w) P('mid', x * T, y * T + 2, [-30, -50, 30, 6], 'cr' + w, c => Brush.crate(c, 0, 0, w)); P('mid', 60.6 * T, 71 * T + 2, [-22, -44, 22, 6], 'oil', c => Brush.barrel(c, 0, 0, 34, { wood: '#6f7f95' }));
-    // 3 the bell hall
-    for (const [x, y0, y1] of [[41.8, 14, 40], [54.2, 14, 40], [29, 62, 80], [48, 62, 71.4]]) P('back', x * T, y0 * T, [-60, -4, 60, (y1 - y0) * T + 4], 'post' + y0 + y1, c => { const h = (y1 - y0) * T; Brush.beam(c, 0, 0, 0, h, 15, '#6b4a3c', 3); for (let y = 70; y < h - 60; y += 210) { Brush.beam(c, 0, y + 46, -46, y, 8, '#5f4236', y); Brush.beam(c, 0, y + 46, 46, y, 8, '#5f4236', y + 1); Brush.beam(c, -54, y - 3, 54, y - 3, 9, '#6b4a3c', y + 2); } });
-    for (const [x, y, l] of [[45.4, 14, 420], [50.6, 14, 520], [37.6, 14, 330]]) P('back', x * T, y * T, [-8, 0, 8, l + 12], 'rope' + l, c => { c.strokeStyle = '#3a2a30'; c.lineWidth = 5; c.beginPath(); c.moveTo(0, 0); c.lineTo(0, l); c.stroke(); c.strokeStyle = '#b8935c'; c.lineWidth = 3; c.setLineDash([5, 3]); c.stroke(); c.setLineDash([]); c.fillStyle = '#c8453c'; rrOn(c, -5, l - 44, 10, 40, 4); c.fill(); c.fillStyle = '#ffd873'; circleOn(c, 0, l, 5); c.fill(); }, { sway: 2 });
-    for (const [x, y, s] of [[34.6, 40, 0.8], [60.8, 40, 1]]) P('mid', x * T, y * T + (x < 40 ? -58 : 2), [-22, -44, 22, 6], 'bl' + s, c => Brush.barrel(c, 0, 0, 34 * s));
-    P('back', 48 * T, 14.4 * T, [-200, -110, 200, 20], 'frame', art.frame); ban(36, 24, 54, 160, '#c8453c', 0); ban(55, 24, 54, 160, '#3f6fc4', 1); win(48, 37, 52, 110); win(40.8, 34.6, 34, 70); win(55.2, 34.6, 34, 70);
-    // 6 the square: houses, tents, trees, lanterns
-    P('back', 280.4 * T, gy + 4, [-160, -230, 160, 10], 'house3', c => Brush.house(c, 0, 0, 176, { wall: '#f0d6b4', roof: '#b5586a', glass: '#ffe28a' }, 7)); P('back', 291.0 * T, gy + 4, [-160, -230, 160, 10], 'house4', c => Brush.house(c, 0, 0, 160, { wall: '#e3c3b0', roof: '#5f62a4', glass: '#ffe28a' }, 11)); tree(286, 90, 210, 'oak', 8, '#6f8a4a'); tree(295.4, 90, 230, 'oak', 12, '#557a4c');
-    P('mid', 292.6 * T, gy + 4, [-70, -120, 70, 8], 'tent', c => Brush.tent(c, 0, 0, 104, { a: '#e2574c', b: '#fff3dc' })); P('mid', 279.6 * T, gy + 2, [-24, -44, 24, 6], 'bar34', c => Brush.barrel(c, 0, 0, 34));
   },
 
   // ---------- launches
@@ -517,100 +364,7 @@ MODES.seesaw = {
     for (const b of st.beams) if (b.dead && !b.sled && b.x > x) Object.assign(b, { dead: false, fy: 0, fv: 0, fa: 0, t: b.home, on: [false, false], slam: null }); if (st.stackDown && x < 101 * T) { st.stackDown = false; this.stack(true); } if (x < 42 * T) st.sky.off = false;
   },
 
-  // ---------- drawing
-  back() {
-    const st = G.mst, t = reduceMotion ? 0 : st.ang, sp = (k, r, n, col, sk) => artSprite('sawg' + k, r * 2 + 8, r * 2 + 8, r + 4, r + 4, c => CASTLE.gear(c, r, n, col, { spokes: sk }), 1.3), put = (s, x, y, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
-    Lumen.look({ day: 1 - st.inn * 0.22, dayCol: st.inn > 0.5 ? '#efdcff' : '#ffffff', rays: 0.3 * (1 - st.inn), haze: 0.06 * (1 - st.inn) });
-    if (st.inn > 0.05) for (const p of G.players) if (p.alive) Lumen.lamp(p.x + PW / 2, p.y + PH / 2, 150, '#ffe0b4', 0.62 * st.inn); // (a little light goes with them, so they are found in the dark tower)
-    Props.draw('back');
-    if (Cam.see(46 * T, 62 * T, 760)) {
-      // the clock's hands, and its wheels behind and beside it
-      const X = 46.6 * T, Y = 52.4 * T; put(artSprite('sawh1', 60, 160, 30, 130, SEESAWart.hand(120, 7), 1.3), X, Y, -t * 0.12 - 0.9); put(artSprite('sawh2', 60, 200, 30, 176, SEESAWart.hand(168, 5), 1.3), X, Y, -t * 0.7);
-      for (const [k, r, n, col, sk, x, y, v] of [['a', 118, 22, '#b98a3e', 6, 34.6, 73.6, 0.35], ['b', 70, 13, '#8d8799', 5, 40.6, 76.6, -0.59], ['c', 92, 17, '#c08a4a', 5, 57.2, 65.4, 0.42], ['d', 52, 10, '#d9a548', 4, 52.6, 67.4, -0.71], ['e', 60, 11, '#8d8799', 5, 31.4, 60.6, 0.6], ['f', 44, 9, '#d9a548', 4, 34.8, 62.4, -0.73], ['c', 92, 17, '#c08a4a', 5, 54.6, 48.6, -0.3]]) if (Cam.see(x * T, y * T, r + 20)) put(sp(k, r, n, col, sk), x * T, y * T, t * v);
-      Lumen.lamp(X, Y, 330, '#ffc27a', 0.8);
-      // the chains the pans hang on
-      CASTLE.chain(59.4 * T, 50.4 * T, 59.4 * T, 71.6 * T, 1.2, '#b98a3e'); CASTLE.chain(60.8 * T, 50.4 * T, 60.8 * T, 71.6 * T, 0.9, '#6b6478'); put(sp('d', 52, 10, '#d9a548', 4), 60.1 * T, 50 * T, -t * 1.5);
-      for (const [x, y] of [[29, 74.6], [44.8, 75], [60.8, 75.6], [36, 57.4], [55.4, 57.6], [30, 45]]) CASTLE.torch(x * T, y * T, 1);
-      if (!Lumen.on() || true) CASTLE.shaft(32.5 * T, 65 * T, 80, 300, 0.5, 1);
-    }
-    if (Cam.see(48 * T, 28 * T, 700)) { for (const [x, y] of [[35, 33.6], [60.4, 33.6], [37, 21], [59, 21]]) CASTLE.torch(x * T, y * T, 1.05); CASTLE.shaft(31 * T, 31 * T, 54, 330, 0.55, 1); CASTLE.shaft(43 * T, 12.6 * T, 200, 520, st.glass ? 0.8 : 0.45, 1, '255,220,170'); Lumen.lamp(43 * T, 14 * T, 260, '#ffd49a', 0.7); }
-    if (st.bats !== undefined && st.bats < 4) { ctx.fillStyle = 'rgba(40,24,50,0.9)'; for (let i = 0; i < 9; i++) { const u = st.bats * (0.7 + i * 0.05), x = 48 * T + Math.sin(i * 2.4 + u * 2.2) * (80 + u * 130), y = 22 * T - 60 - u * 40 + Math.cos(i * 1.7 + u * 3) * 60, f = Math.sin(st.bats * 26 + i) * 6; ctx.beginPath(); ctx.moveTo(x, y); ctx.quadraticCurveTo(x - 7, y - 8 - f, x - 15, y - f); ctx.quadraticCurveTo(x - 9, y + 1 - f * 0.4, x, y + 5); ctx.quadraticCurveTo(x + 9, y + 1 - f * 0.4, x + 15, y - f); ctx.quadraticCurveTo(x + 7, y - 8 - f, x, y); ctx.fill(); } }
-  },
-  beam(b) {
-    if (!Cam.see(b.x, b.y, 320)) return; const pl = artSprite('sawp' + b.half, b.half * 2 + 20, 30, b.half + 10, 8, SEESAWart.plank(b.half), 1.35), ang = Math.atan(b.rise * b.t / b.half) + Math.sin(G.clock * 40) * 0.012 * b.wob;
-    if (b.sled) { // on its chimney, then with the piece of it that broke off
-      const sl = G.mst.sl, th = Math.atan(b.tan || 0), sh = sl.state === 'crack' ? Math.sin(G.clock * 60) * 2 : 0, st = artSprite('sawstump', 60, 60, 30, 8, SEESAWart.stump, 1.35); ctx.save(); ctx.translate(b.x + sh, b.y + 12 + b.fy); if (sl.state === 'go') ctx.rotate(th); if (b.dead) ctx.rotate(-b.fa * 0.6); blitSprite(st, 0, 0); ctx.restore();
-      const a = Math.atan(b.rise * b.t / b.half + (b.tan || 0)) + Math.sin(G.clock * 40) * 0.02 * b.wob; ctx.save(); ctx.translate(b.x + sh, b.y + b.fy); ctx.rotate(a + b.fa); blitSprite(pl, 0, 0); ctx.restore(); return;
-    }
-    if (b.plank) { ctx.save(); ctx.translate(b.x, b.y + 11 + b.fy); if (b.dead) ctx.rotate(b.fa * 0.4); const s = artSprite('sawpost', 44, 640, 22, 4, c => { Brush.stones(c, -13, 6, 26, 630, '#b3786a', 17, { row: 11, moss: 0.4, round: true }); Brush.stones(c, -19, 2, 38, 10, '#d39a86', 18, { row: 10, moss: 0 }); c.fillStyle = '#3b3446'; circleOn(c, 0, 1, 6); c.fill(); }, 1.35); blitSprite(s, 0, 0); ctx.restore(); }
-    else if (!b.dead) blitSprite(artSprite('saws' + b.stand, 60, b.stand + 20, 30, b.stand + 12, SEESAWart.stand(b.stand), 1.35), b.x, b.fl);
-    ctx.save(); ctx.translate(b.x, b.y + b.fy); ctx.rotate(ang + b.fa); blitSprite(pl, 0, 0); ctx.restore();
-  },
-  // the long roof in pieces, and what is in the way
-  roofRun(st) {
-    const sl = st.sl, art = SEESAWart, R = SEESAW.ride, pic = i => artSprite('sawrun' + i, 122, R.x0 + i * 120 + 60 > R.gaps[1][1] ? 830 : 610, 1, 178, art.run(i), 1.35);
-    // (painted ahead of time, one piece now and then, while they are still in the tower)
-    if (st.part >= 1 && st.warm < sl.bits.length && ++st.tick % 14 === 0) pic(st.warm++);
-    if (!Cam.see((R.x0 + R.x1) / 2, 900, 2900)) return;
-    for (const w of sl.way) if (w.k === 'duck' && Cam.see(w.x, w.y - 60, 200) && st.front < w.x) { ctx.save(); ctx.translate(w.x, w.y - 58); blitSprite(artSprite('sawlegs', 130, 150, 65, 66, art.bridgeLegs, 1.35), 0, 0); ctx.restore(); }
-    for (const c of sl.bits) { if (c.state === 'fall' && c.y > 1000) continue; const y = seesawRoof(c.x + 60); if (!Cam.see(c.x + 60, y + 120 + c.y, 420)) continue; ctx.save(); ctx.translate(c.x + 60 + (c.state === 'shake' ? Math.sin(G.clock * 70 + c.x) * 2 : 0), y + c.y); if (c.a) ctx.rotate(c.a); blitSprite(pic(c.i), -60, 0); ctx.restore(); }
-    for (const w of sl.way) {
-      if (!Cam.see(w.x, w.y - 60, 200)) continue; const fall = Math.max(0, st.front - w.x), y = w.y + fall * fall * 0.02;
-      if (w.k === 'pot') { if (w.done !== 2) { ctx.save(); ctx.translate(w.x, y); ctx.rotate(Slope.slope(seesawRoof, w.x) * 0.8); blitSprite(artSprite('sawpots', 100, 100, 50, 80, art.pots, 1.35), 0, 0); ctx.restore(); } else { ctx.save(); ctx.translate(w.x, y); ctx.beginPath(); ctx.rect(-50, -30, 100, 60); ctx.clip(); blitSprite(artSprite('sawpots', 100, 100, 50, 80, art.pots, 1.35), 0, 0); ctx.restore(); } }
-      else { const k = (w.done === 2 || w.hit) && w.t < 1 ? Math.sin(w.t * 34) * 0.08 * (1 - w.t) : 0; ctx.save(); ctx.translate(w.x, y - 58 - (w.hit && w.t < 0.3 ? Math.sin(w.t / 0.3 * 3.14) * 9 : 0)); ctx.rotate(k + (w.done === 2 ? 0.05 : 0)); blitSprite(artSprite('sawbridge', 150, 124, 75, 108, art.bridge, 1.35), 0, 0); ctx.restore(); if (!fall) Lumen.lamp(w.x, w.y - 92, 130, '#ffcf8a', 0.6); }
-    }
-  },
-  draw() {
-    const st = G.mst, art = SEESAWart, sp = (k, w, h, ox, oy, f) => artSprite('saw' + k, w, h, ox, oy, f, 1.35), put = (s, x, y, a = 0) => { ctx.save(); ctx.translate(x, y); if (a) ctx.rotate(a); blitSprite(s, 0, 0); ctx.restore(); };
-    this.roofRun(st);
-    // the falling roofs, in columns
-    for (const c of st.cols) {
-      if (c.state === 'fall' && c.y > 1100) continue; const x = c.x * T, w = c.w * T, y = c.s.y * T, W2 = (c.s.x1 - c.s.x0 + 1) * T, H2 = c.s.h * T; if (!Cam.see(x + w / 2, y + H2 / 2 + c.y, H2 * 1.5 + 200)) continue;
-      const s = sp('roof' + c.s.k, W2 + 24, H2 + 162, 12, 156, art.roofs(c.s)), sh = c.state === 'shake' ? Math.sin(G.clock * 70 + x) * 2 : 0, e0 = c.x === c.s.x0 ? 12 : 0, e1 = c.x + c.w > c.s.x1 ? 12 : 0.4;
-      ctx.save(); ctx.translate(x + w / 2 + sh, y + c.y + (c.state === 'fall' ? H2 / 2 : 0)); if (c.a) ctx.rotate(c.a); if (c.state === 'fall') ctx.translate(0, -H2 / 2); ctx.beginPath(); ctx.rect(-w / 2 - e0, -156, w + e0 + e1, H2 + 162); ctx.clip(); blitSprite(s, c.s.x0 * T - x - w / 2, 0); ctx.restore();
-    }
-    if (!st.stackDown && Cam.see(3060, 430, 200)) blitSprite(sp('chim', 80, 104, 10, 8, art.chimney), 3030, 390);
-    for (const [x, y, id] of [[52, 12, 0], [59, 12, 1], [275.6, 42, 1], [271.7, 42, 0]]) { const up = st.cols.find(c => c.x <= x && c.x + 2 > x); if (up && up.state === 'ok' && Cam.see(x * T, y * T, 200)) { if (y === 42) { ctx.fillStyle = '#6b4a36'; ctx.fillRect(x * T - 2, y * T - 130, 4, 130); ctx.fillStyle = '#ffd873'; circle(x * T, y * T - 132, 5); ctx.fill(); } ctx.save(); ctx.translate(x * T, y * T - 126); HTDart.flag(ctx, G.clock, { x, col: id ? C.bo : C.pip }); ctx.restore(); } }
-    if (Cam.see(276.6 * T, 42 * T, 160) && st.sl.state !== 'end') blitSprite(sp('parap', 74, 44, 6, 34, art.parapet), 275.9 * T, 42 * T);
-    Props.draw('mid');
-    // the skylight
-    if (Cam.see(43.5 * T, 12 * T, 260)) { ctx.fillStyle = '#4a3a52'; if (!st.sky.off) { ctx.fillRect(39 * T, 12 * T, 270, 9); ctx.fillStyle = '#8b7a96'; ctx.fillRect(39 * T, 12 * T, 270, 2.4); if (st.glass) { ctx.strokeStyle = '#4a3a52'; ctx.lineWidth = 3; for (const [a, b] of [[0, -20], [30, -34], [240, -30], [270, -16]]) { ctx.beginPath(); ctx.moveTo(39 * T + a, 12 * T); ctx.lineTo(39 * T + a + 6, 12 * T + b); ctx.stroke(); } } else blitSprite(sp('glass', 274, 66, 2, 62, art.glass), 39 * T, 12 * T); } }
-    // seesaws and what hits them
-    const w1 = st.wts[0], w2 = st.wts[1], rope = (x, y0, y1) => { ctx.strokeStyle = '#4c2f20'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(x, y0); ctx.lineTo(x, y1); ctx.stroke(); ctx.strokeStyle = '#c9a872'; ctx.lineWidth = 1.6; ctx.setLineDash([4, 3]); ctx.stroke(); ctx.setLineDash([]); };
-    if (Cam.see(w1.x, w1.y, 400)) { if (w1.state !== 'fall' && w1.state !== 'down') rope(w1.x, 80 * T - 104, w1.y + 2); put(sp('sack', 90, 84, 45, 14, art.sack), w1.x, w1.y, w1.state === 'up' && !reduceMotion ? Math.sin(G.clock * 1.4) * 0.05 : 0); }
-    if (Cam.see(w2.x, w2.y, 400)) { ctx.fillStyle = '#3b3446'; circle(w2.x, 42.2 * T, 11); ctx.fill(); ctx.fillStyle = '#d9a548'; circle(w2.x, 42.2 * T, 7); ctx.fill(); if (w2.state !== 'fall' && w2.state !== 'down') CASTLE.chain(w2.x, 42.4 * T, w2.x, w2.y + 4, 1); put(sp('wt', 60, 94, 30, 4, art.weight), w2.x, w2.y); }
-    for (const w of st.wts) { const L = w.lever; if (!Cam.see(L.x, L.y, 60)) continue; ctx.save(); ctx.translate(L.x, L.y - 5); ctx.rotate(-0.6 + L.a * 1.2); ctx.fillStyle = '#3b3446'; rr(-3, -34, 6, 34, 2); ctx.fill(); ctx.fillStyle = L.on ? '#8fd957' : '#e2574c'; circle(0, -36, 8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.6)'; circle(2, -39, 2.4); ctx.fill(); ctx.restore(); ctx.fillStyle = '#4a4356'; rr(L.x - 17, L.y - 11, 34, 12, 4); ctx.fill(); ctx.fillStyle = '#8d8799'; rr(L.x - 15, L.y - 10, 30, 3, 1.5); ctx.fill(); }
-    for (const b of st.beams) this.beam(b);
-    // the clock's hammer, its frame, the pendulum, the pans
-    if (Cam.see(33 * T, 74 * T, 420)) { const hx = st.b2.x - 80 - 118 * 0.0, hy = 80 * T - 34 - 24 - 126; put(sp('ham', 80, 156, 40, 24, art.hammer), hx, hy, st.ham.a); ctx.fillStyle = '#3b3446'; }
-    if (Cam.see(49 * T, 68 * T, 460)) { const m = st.pend, x = m.x + 48, y = m.y; ctx.save(); ctx.translate(49 * T, 62 * T); ctx.rotate(-st.pa); ctx.fillStyle = '#5c3e12'; ctx.fillRect(-5, 0, 10, 284); ctx.fillStyle = '#d9a548'; ctx.fillRect(-3.4, 0, 6.8, 284); ctx.fillStyle = '#ffedb0'; ctx.fillRect(1, 0, 1.6, 284); ctx.restore(); ctx.fillStyle = '#3b3446'; circle(49 * T, 62 * T + 4, 12); ctx.fill(); ctx.fillStyle = '#d9a548'; circle(49 * T, 62 * T + 4, 7); ctx.fill(); put(sp('bob', 104, 92, 52, 4, art.bob), x, y); }
-    for (const m of st.pans) if (!m.off && Cam.see(m.x + 43, m.y, 90)) { ctx.strokeStyle = '#8a6a30'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(m.x + 6, m.y); ctx.lineTo(m.x + 43, m.y - 44); ctx.lineTo(m.x + 80, m.y); ctx.stroke(); put(sp('pan', 92, 26, 46, 4, art.pan), m.x + 43, m.y); }
-    // bells
-    if (Cam.see(48 * T, 27 * T, 760)) {
-      for (const b of st.bells) { ctx.strokeStyle = '#6b4a36'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x + (b.x > 1440 ? 40 : -40), 15 * T); ctx.lineTo(b.x, b.y - 26); ctx.stroke(); put(sp('bell' + (b.rung ? 1 : 0), 64, 64, 32, 6, c => CASTLE.bell(c, 50, b.rung ? '#ffc53d' : '#8d8799')), b.x, b.y - 26, b.a * 0.5); if (b.rung) Lumen.lamp(b.x, b.y, 90, '#ffd06a', 0.5); else if (st.bells.find(q => !q.rung) === b) { ctx.strokeStyle = `rgba(255,224,138,${0.5 + 0.4 * Math.sin(G.clock * 5)})`; ctx.lineWidth = 2.5; circle(b.x, b.y, 38 + Math.sin(G.clock * 5) * 3); ctx.stroke(); } }
-      const g = st.gb; if (g.state === 'hang' || g.state === 'sway') CASTLE.chain(48 * T, 14.4 * T, g.x, g.y + 6, 1.6, '#8d8799'); put(sp('great', 220, 226, 110, 14, c => CASTLE.bell(c, 190, '#c98f3a')), g.x, g.y, g.a + g.rot);
-    }
-    // the gargoyle
-    if (!st.stackDown && Cam.see(st.garg.x, st.garg.y, 160)) { const g = st.garg, on = g.state === 'sit' && st.gw > 0 ? Math.sin(G.clock * 50) * 0.05 : 0; put(sp('garg', 96, 84, 48, 76, art.gargoyle), g.x, g.y, g.a + on); }
-    // the hay cart, its back half
-    if (Cam.see(SEESAW.hay.x + 100, SEESAW.gy, 400)) { put(sp('straw0', 220, 66, 8, 26, art.straw(0)), SEESAW.hay.x, SEESAW.hay.top); this.crowd(st); }
-    Pickups.draw();
-  },
-  // townsfolk round the cart: they wait, look up, and cheer
-  crowd(st) {
-    const t = G.clock, up = st.leap[0] || st.leap[1], x0 = SEESAW.hay.x, gy = SEESAW.gy; for (let i = 0; i < 8; i++) {
-      const x = x0 + [-88, -56, -24, 232, 262, 290, 322, 352][i], j = st.done ? Math.abs(Math.sin(t * 7 + i * 1.3)) * 16 : up ? Math.abs(Math.sin(t * 5 + i)) * 4 : Math.sin(t * 1.4 + i) * 0.8, s = 0.9 + (i % 3) * 0.1, col = ['#7c5aa8', '#4f9a7a', '#d9a548', '#a8505a', '#5f86b8', '#8a9a4a', '#b86a9a', '#4a7a9a'][i], f = x < x0 ? 1 : -1; ctx.save(); ctx.translate(x, gy - j); ctx.scale(s * f, s);
-      ctx.fillStyle = 'rgba(26,14,34,0.25)'; ctx.beginPath(); ctx.ellipse(0, j / s + 1, 12, 3, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = Brush.dark(col, 0.3); rr(-10, -26, 20, 26, 7); ctx.fill(); ctx.fillStyle = col; rr(-9, -26, 17, 25, 7); ctx.fill(); ctx.fillStyle = '#f3cfa4'; circle(0, -34, 10); ctx.fill(); ctx.fillStyle = ['#8a5a35', '#e8c86a', '#4a3a44'][i % 3]; if (i & 1) { ctx.beginPath(); ctx.arc(0, -36, 10.4, 3.1, 6.3); ctx.fill(); } else { ctx.fillStyle = Brush.lite(col, 0.2); ctx.beginPath(); ctx.moveTo(-12, -39); ctx.lineTo(1, -56); ctx.lineTo(12, -39); ctx.closePath(); ctx.fill(); }
-      ctx.fillStyle = '#2a1a2c'; const ey = up || st.done ? -37 : -34; circle(3, ey, 1.5); ctx.fill(); circle(-2.6, ey, 1.5); ctx.fill(); if (!up && !st.done) { ctx.strokeStyle = '#2a1a2c'; ctx.lineWidth = 1.1; ctx.beginPath(); ctx.arc(0.4, -31.4, 2.6, 0.3, 2.8); ctx.stroke(); } if (up || st.done) { ctx.beginPath(); ctx.ellipse(0.6, -30.4, 2.4, st.done ? 2.6 : 1.8, 0, 0, 6.3); ctx.fill(); }
-      ctx.strokeStyle = Brush.dark(col, 0.15); ctx.lineWidth = 4.4; ctx.lineCap = 'round'; ctx.beginPath(); for (const d of [-1, 1]) { ctx.moveTo(d * 8, -20); if (st.done) ctx.lineTo(d * 15, -38 + Math.sin(t * 9 + i + d) * 3); else ctx.lineTo(d * 11, -9); } ctx.stroke(); ctx.restore();
-    }
-    for (let i = 0; i < 9; i++) { const u = i / 8, x = 278.6 * T + u * 15.6 * T, y = gy - 148 + Math.sin(u * 3.14) * 34; if (i) { ctx.strokeStyle = 'rgba(60,34,50,0.8)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(x - 15.6 * T / 8, gy - 148 + Math.sin((i - 1) / 8 * 3.14) * 34); ctx.lineTo(x, y); ctx.stroke(); } ctx.fillStyle = ['#ff9d6a', '#ffd873', '#8fd0ff'][i % 3]; ctx.beginPath(); ctx.ellipse(x, y + 13, 8, 10, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,230,0.75)'; ctx.beginPath(); ctx.ellipse(x, y + 14, 4, 6, 0, 0, 6.3); ctx.fill(); if (i & 1) Lumen.lamp(x, y + 13, 110, '#ffcf8a', 0.6); }
-  },
-  drawTop() {
-    const st = G.mst; if (Cam.see(SEESAW.hay.x + 100, SEESAW.gy, 400)) { blitSprite(artSprite('sawstraw1', 220, 66, 8, 26, SEESAWart.straw(1), 1.35), SEESAW.hay.x, SEESAW.hay.top + 3); blitSprite(artSprite('sawcart', 230, 90, 12, 8, SEESAWart.cart, 1.35), SEESAW.hay.x, SEESAW.hay.top); }
-    // a wheel close to the lens in the clockwork
-    if (Cam.on && st.inn > 0.05 && Cam.see(46 * T, 66 * T, 520)) { const t = reduceMotion ? 0 : st.ang; ctx.save(); ctx.globalAlpha = 0.92 * st.inn; ctx.translate(28.4 * T, 82.7 * T); ctx.rotate(t * 0.3); blitSprite(artSprite('sawfront', 176, 176, 88, 88, c => CASTLE.gear(c, 84, 15, '#4a3a4c', { spokes: 5 }), 1.3), 0, 0); ctx.restore(); }
-  },
+  // (what it looks like: seesaw-art.js)
   hud() {
     const st = G.mst, ps = G.players; HUD.count(0, c => { c.scale(1.05, 1.05); PICKUP_ART.gem(c, 0); }, Pickups.got, Pickups.total); if (G.mode !== 'play') return;
     if (st.part === 2 && st.gb.state === 'hang') HUD.count(1, c => { c.translate(0, -9); c.scale(0.36, 0.36); CASTLE.bell(c, 50, '#ffc53d'); }, st.bells.filter(b => b.rung).length, st.bells.length);
