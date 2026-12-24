@@ -234,7 +234,7 @@ function ironThumbAsks(st) {
     if (h.s !== 'up') return h.s === 'tuck' && h.tuckT > K.tuckMax - 0.5 ? ['down', 'Let go, or it cramps!'] : null;
     if (o.s === 'rear') return ['jump', 'Juke!'];
     if (o.s === 'flat' || o.s === 'cramp' || o.stam <= 0) return ironThumbGap(ph) <= K.reach ? ['act', 'Pin it!'] : [id ? 'left' : 'right', 'Lean in!'];
-    return ph.round === 1 && ph.rt < 7 || h.restT > 8 ? ['act', 'Slam'] : null;
+    return ph.round === 1 && ph.rt < 7 || h.restT > 3.5 ? ironThumbGap(ph) <= K.reach ? ['act', 'Slam'] : [id ? 'left' : 'right', 'Lean in!'] : null;
   });
 }
 function ironThumbHero(st, p) {

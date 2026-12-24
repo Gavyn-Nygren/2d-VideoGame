@@ -206,7 +206,10 @@ function ironChaseStep(st, dt) {
     if (wl && ps[1 - p.id].y + ps[1 - p.id].h > gy - K.wallH + 10 && p.x + p.w > wl.x + K.wallW) { p.x = wl.x + K.wallW - p.w; p.vx = Math.min(0, p.vx); }
     if (was && !p.grounded && p.vy < -300) ph.jumpAt[p.id] = ph.t;
     // the screen edges (the camera never pushes; it waits for the slower hero)
-    if (p.x < st.cam.x + K.leftPad) { p.x = st.cam.x + K.leftPad; p.vx = Math.max(0, p.vx); }
+    if (p.x < st.cam.x + K.leftPad) {
+      p.x = st.cam.x + K.leftPad; p.vx = Math.max(0, p.vx);
+      if (ph.walls.some(q => p.x + p.w > q.x + 1 && p.x < q.x + K.wallW - 1) && p.y + p.h > gy - K.wallH + 4) { p.y = gy - K.wallH - p.h; p.vy = 0; }   // (never into a wall: up on top of it)
+    }
     if (p.x + p.w > st.cam.x + W - K.rightPad) { p.x = st.cam.x + W - K.rightPad - p.w; p.vx = Math.min(0, p.vx); }
     // down a crack
     if (p.y + p.h > gy + 40 && p.alive) {

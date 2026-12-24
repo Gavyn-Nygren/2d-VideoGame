@@ -37,7 +37,7 @@ const IRONLEG = {
   // plates (ramps): [x at the bottom, the ledge it starts on, vent (0 none, 1 puffs on odd strides, 2 on even)]
   plates: [[-270, 0, 0], [-60, 1, 0], [-260, 3, 1], [-74, 4, 0], [-260, 6, 0], [-76, 7, 2], [-260, 9, 0], [-260, 11, 1], [-60, 12, 0]],
   // the stations, by the ledge they start from
-  blocks: [{ from: 2, rest: 110, end: 196, w: 60, h: 75, lever: 170 }, { from: 8, rest: 80, end: 196, w: 60, h: 75, lever: 170 }],
+  blocks: [{ from: 2, rest: 110, end: 196, w: 60, h: 75, lever: 142 }, { from: 8, rest: 80, end: 196, w: 60, h: 75, lever: 142 }],
   pistons: [{ from: 5, a: 100, b: 170, w: 60, h0: 30, lever: 66 }, { from: 10, a: 100, b: 170, w: 60, h0: 30, lever: 66 }],
   knee: { ledge: 6, gate: -70, gateW: 16, gateH: 110, lever: -128 },
   ring: { ledge: 13, x0: 130, x1: 290 },
@@ -54,7 +54,7 @@ const ironLegTellT = st => (ironHasGold(st, 'leg') ? IRONLEG.goldTell : IRONLEG.
 function ironLegSetup(st, L) {
   const ph = st.ph, K = IRONLEG;
   ph.first = L.def.first || 0;
-  ph.t = 0; ph.sc = 0.4; ph.strides = 0; ph.theta = 0; ph.swinging = false; ph.told = false;
+  ph.t = 0; ph.waitAt = [0, 0]; ph.asked = [false, false]; ph.sc = 0.4; ph.strides = 0; ph.theta = 0; ph.swinging = false; ph.told = false;
   ph.plateList = K.plates.map((_, i) => ironLegPlate(i));
   ph.blocks = K.blocks.map((b, i) => Object.assign({ i, x: b.rest, dx: 0, braced: -1, done: false, clamped: false }, b));
   ph.pistons = K.pistons.map((q, i) => Object.assign({ i, ha: q.h0, hb: q.h0, locked: false, done: false }, q));
@@ -150,11 +150,11 @@ function ironLegStep(st, dt) {
     const was = p.grounded;
     ironBody(p, dt, ph.solids, { partner: true, ctl: ironLegCtl });
     // falls: a long drop is a Clang (slid off a plate and down past the ledge below)
-    if (was && !p.grounded) ph.fallFrom[p.id] = p.y + p.h;
+    if (was && !p.grounded) { ph.fallFrom[p.id] = p.y + p.h; ph.asked[p.id] = p.dropT > 0 && (ironLegPlan(st)[p.id] || {}).why === 'drop'; }   // (climbing down as they were told to is no fall)
     if (!p.grounded && p.vy < 0) ph.fallFrom[p.id] = Math.min(ph.fallFrom[p.id], p.y + p.h);
     if (!was && p.grounded) {
       const drop = p.y + p.h - ph.fallFrom[p.id];
-      if (drop > K.storey * 1.45 && !p.onPartner) { if (ironClang(st, p, { still: true, kind: 'fall', word: 'CLANG!' }) && ironMiss(st, 'leg') >= IRON.goldAfter) ironLegGold(st); }
+      if (drop > K.storey * 1.45 && !p.onPartner && !ph.asked[p.id]) { if (ironClang(st, p, { still: true, kind: 'fall', word: 'CLANG!' }) && ironMiss(st, 'leg') >= IRON.goldAfter) ironLegGold(st); }
     }
     if (p.grounded) ph.fallFrom[p.id] = p.y + p.h;
     if (p.grounded && p.ground && p.ground.kind === 'ledge' && p.ground.ledge !== ph.ledgeOf[p.id]) {
@@ -391,12 +391,12 @@ function ironLegPlan(st) {
     if (ahead && l === lo + 1) {
       const sl = ironLegStation(ph, lo, o);
       if (sl.kind === 'block' && !sl.b.clamped) out[id] = { why: 'lever', x: sl.b.lever, tap: 'act', say: 'Pull the clamp lever! (' + ironKey(id, 'act') + ')' };
-      else if (sl.kind === 'block') out[id] = { why: 'wait', x: ironLegWaitX(ph, l) };
+      else if (sl.kind === 'block') out[id] = { why: 'wait', x: ironLegWaitX(ph, l, p) };
       else if (sl.kind === 'piston' && !sl.q.locked) out[id] = { why: 'lever', x: sl.q.lever, tap: 'act', say: 'Pull the lever! (' + ironKey(id, 'act') + ')' };
       else if (sl.kind === 'piston') out[id] = { why: 'wait', x: sl.q.lever - 40 };
-      else if (sl.kind === 'ramp') out[id] = { why: 'wait', x: ironLegWaitX(ph, l) };
-    } else if (ahead && l >= lo + 2) out[id] = { why: 'drop', x: ironLegDropX(l, cx), say: 'Too far ahead! Hold ' + ironKey(id, 'down') + ' to drop back down to ' + NAMES[1 - id] + '.' };
-    else if (ahead) out[id] = { why: 'wait', x: ironLegWaitX(ph, l), say: 'Wait for ' + NAMES[1 - id] + '.' };
+      else if (sl.kind === 'ramp') out[id] = { why: 'wait', x: ironLegWaitX(ph, l, p) };
+    } else if (ahead && l >= lo + 2) out[id] = { why: 'drop', x: ironLegDropX(ph, l, p), say: 'Too far ahead! Hold ' + ironKey(id, 'down') + ' to drop back down to ' + NAMES[1 - id] + '.' };
+    else if (ahead) out[id] = { why: 'wait', x: ironLegWaitX(ph, l, p), say: 'Wait for ' + NAMES[1 - id] + '.' };
     // the knee: the one through holds the lever for the other
     if (l === K.knee.ledge && L[1 - id] === l) {
       const through = q => q.x + q.w / 2 < K.knee.gate - 4;
@@ -407,17 +407,23 @@ function ironLegPlan(st) {
   }
   return out;
 }
-// where to wait on a ledge (out of the way, not on a crow)
 // where to drop from ledge l to the ledge below (over both, clear of the ramps and pistons that come up from below)
-function ironLegDropX(l, cx) {
-  const K = IRONLEG, a = ironLegLedge(l), b = ironLegLedge(l - 1), x0 = Math.max(a[1], b[1]) + 16, x1 = Math.min(a[2], b[2]) - 16;
+// (whoever stands at the foot of a ramp can't get past it: straight down there, past the ledges below that don't reach so far)
+function ironLegDropX(ph, l, p) {
+  const K = IRONLEG, cx = p.x + p.w / 2, pl = ironLegFoot(ph, l, p); if (pl) return pl.x0 - 32;
+  const a = ironLegLedge(l), b = ironLegLedge(l - 1), x0 = Math.max(a[1], b[1]) + 16, x1 = Math.min(a[2], b[2]) - 16;
   const no = K.plates.filter(q => q[1] === l - 1).map(q => [q[0] - 20, q[0] + K.plateDX + 20])
     .concat(K.pistons.filter(q => q.from === l || q.from === l - 1).map(q => [q.a - 30, q.b + q.w + 30]), K.blocks.filter(q => q.from === l).map(q => [q.rest - 16, q.end + q.w + 16]));
   let best = (x0 + x1) / 2, bd = 1e9;
   for (let x = x0; x <= x1; x += 4) if (!no.some(([r0, r1]) => x > r0 && x < r1) && Math.abs(x - cx) < bd) { best = x; bd = Math.abs(x - cx); }
   return best;
 }
-function ironLegWaitX(ph, l) {
+// the ramp that starts on ledge l, if the hero is still in front of it or on it
+function ironLegFoot(ph, l, p) { return ph.plateList.find(q => q.from === l && (p.x + p.w / 2 < q.x0 + 40 || p.ground && p.ground.kind === 'plate' && p.ground.plate === q.i)); }
+// where to wait on a ledge (out of the way, not on a crow)
+function ironLegWaitX(ph, l, p) {
+  const pl = ironLegFoot(ph, l, p); if (pl) return pl.x0 - 32;   // (short of the next ramp's foot: whoever walks on into it slides back again and again)
+  const b = ph.blocks.find(q => q.from === l); if (b) return b.end + b.w + 16;   // (behind the block, where it doesn't push anybody about)
   const [, x0, x1] = ironLegLedge(l);
   return clamp((x0 + x1) / 2, x0 + 30, x1 - 30);
 }
@@ -428,6 +434,7 @@ function ironLegAsks(st) {
   if (ph.ring.t >= 0) return null;
   return G.players.map((p, id) => {
     const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, y = p.ground && p.ground.kind === 'ledge' ? ironLegLedge(p.ground.ledge)[0] : p.y + p.h, pt = (x, yy, text) => { IS.point(x, yy, { id, text }); return null; };
+    if (w !== 'wait') ph.waitAt[id] = ph.t;   // (who is ahead learns why nothing happens, but not at every short wait)
     if (!p.alive || !p.grounded) return null;
     if (p.ground && p.ground.kind === 'plate') return learn && !p.sliding ? ['right', 'Run!'] : null;
     const due = q.plate && ph.vents.find(v => v.plate === q.plate.i && (v.state !== 'idle' || (q.plate.vent === 1 ? ph.strides % 2 === 1 : ph.strides % 2 === 0)));
@@ -438,7 +445,7 @@ function ironLegAsks(st) {
       return learn ? pt(q.plate.x0 + 6, y - 66, 'Wait for the swing') : null;
     }
     if (w === 'brace') { const b = ph.blocks.find(z => z.from === ph.ledgeOf[id]); return b && (Math.abs(cx - b.x - b.w) < 34 || Math.abs(cx - b.x) < 34) && p.ground !== b.solid ? ['act', b.braced === id ? 'Keep holding it' : 'Hold the block'] : pt(q.x, y - 90, 'Hold it here'); }
-    if (w === 'hop') return ['jump', 'Up!'];
+    if (w === 'hop') return ['jump', 'Hold: jump up'];
     if (w === 'climb') { const b = ph.blocks.find(z => z.from === ph.ledgeOf[id]); return b.braced >= 0 || b.clamped ? pt(b.x + b.w / 2, y - 112, 'Climb the block') : null; }
     if (w === 'lever') return Math.abs(cx - q.x) < 30 ? ['act', 'Pull'] : pt(q.x, y - 74, 'Lever');
     if (w === 'ride') { const z = ph.pistons.find(v => v.from === ph.ledgeOf[id]); return !z || p.ground !== z.sa ? pt(q.x, y - 78, 'Stand on A') : z.ha >= K.storey - 3 ? ['left', 'Step off'] : learn || z.ha <= z.h0 ? pt(q.x, y - 84, 'Stay on it') : null; }
@@ -449,6 +456,7 @@ function ironLegAsks(st) {
     if (w === 'through') return ph.gateSolid.off ? ['left', 'Through!'] : null;
     if (w === 'drop') return Math.abs(cx - q.x) < 20 && p.ground && p.ground.kind === 'ledge' ? ['down', 'Hold: climb down'] : pt(q.x, y - 40, 'Back to ' + NAMES[1 - id]);
     if (w === 'ring' && ironLegStation(ph, ph.ledgeOf[id], p).kind === 'ring' && (cx < K.ring.x0 || cx > K.ring.x1)) return pt(210, y - 60, 'Both of you');
+    if (w === 'wait' && ph.t - ph.waitAt[id] > 1.6) return pt(q.x, y - 74, 'Wait for ' + NAMES[1 - id]);
     return null;
   });
 }

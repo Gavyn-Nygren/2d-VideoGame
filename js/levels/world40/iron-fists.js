@@ -404,7 +404,7 @@ function ironFistPlan(st) {
     if (E.st === 'stuck' || E.st === 'dazed') {
       const A = ph.arm;
       if (id !== E.tgt && A && E.st === 'stuck') out[id] = { why: 'pull', x: A.ex, hold: 'act', onElbow: !!(p.grounded && p.ground === A.elbow), say: 'Up its arm to the elbow! Hold ' + ironKey(id, 'act') + ': pull the pin!' };
-      else out[id] = { why: 'watch', x: ironFistClearX(lk, E, side), say: 'Keep the eye on you, off the arm!' };
+      else out[id] = { why: 'watch', x: ironFistWatchX(lk, E, side, A), say: 'Keep the eye on you, off the arm!' };
       continue;
     }
     if (id === decoy) {
@@ -424,6 +424,13 @@ function ironFistPlan(st) {
 function ironFistClearX(lk, E, side) {
   return ironFistInZone(lk, (E.st === 'hunt' ? lk.x : E.sx) - side * 118);
 }
+// where it stands while the partner is on the arm: far enough off for the eye to leave the arm alone (beyond the elbow
+// where the fist came down close to the edge)
+function ironFistWatchX(lk, E, side, A) {
+  const x = ironFistClearX(lk, E, side); return !A || Math.abs(x - A.sx) > IRONFIST.eye.see + 30 ? x : ironFistInZone(lk, A.ex + side * (IRONFIST.elbowW / 2 + IRONFIST.eye.see + 24));
+}
+// is a hero at x in the way there: would the eye on them see (and shrug off) whoever climbs the arm?
+function ironFistInWay(A, x) { const m = IRONFIST.eye.see + 26, a = Math.min(A.sx, A.ex) - m, b = Math.max(A.sx, A.ex) + m; return x > a && x < b; }
 // the nearest place to x on the floor (or the plate) this lock stands on
 function ironFistInZone(lk, x) {
   const K = IRONFIST;
@@ -448,6 +455,7 @@ function ironFistAsks(st) {
     if (w === 'lure') return Math.abs(cx - lk.x) > K.snapR - 18 || p.y + p.h < lk.y - 60 ? pt(lk.x, lk.y - 136, 'Taunt it here') : E.tgt === id && ph.lockOn === id ? null : E.st === 'hunt' || E.st === 'back' ? ['act', 'Taunt!'] : null;
     if (w === 'clear') return Math.abs(cx - E.sx) < K.hitR + 24 ? [q.x < cx ? 'left' : 'right', 'Get off!'] : null;
     if (w === 'pull') { const A = ph.arm; return q.onElbow || Math.abs(cx - A.ex) < 44 && p.y + p.h <= A.ey + 2 ? ['act', 'Hold: pull the pin'] : A.solids.includes(p.ground) || p.y + p.h < A.fist.y0 - 4 ? pt(q.x, A.ey - 84, 'To the elbow!') : pt(A.sx, A.fist.y0 - 44, 'Up onto the fist!'); }
+    if (w === 'watch') return E.st === 'stuck' && ph.arm && ironFistInWay(ph.arm, cx) ? [q.x < cx ? 'left' : 'right', 'Lead the eye away'] : null;
     if (w === 'ready') return learn && Math.abs(cx - q.x) > 60 ? pt(q.x, lk.y - 60, 'Wait here') : null;
     return null;
   });

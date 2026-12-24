@@ -85,7 +85,11 @@ function ironHeartSetup(st, L) {
 }
 
 /* --- the clock --- */
-function ironHeartCtl(p, dt) { control(p, dt); p.dropT = 0; }
+// (on a keyboard up and jump are one key: whoever holds the lever moves it with that key and doesn't hop)
+function ironHeartCtl(p, dt) {
+  const real = p.input; if (p.inBooth && real.act) { p.input = Object.assign({}, real, { jump: false, up: false }); p.pendingJump = false; }
+  try { control(p, dt); } finally { p.input = real; p.dropT = 0; }
+}
 function ironHeartStep(st, dt) {
   const ph = st.ph, ps = G.players;
   ph.t += dt;
@@ -239,7 +243,7 @@ function ironHeartLever(st) {
     const was = ph['in' + p.id] || {};
     const k = ironHeartLevelOf(st, p), b = k < 4 ? ironHeartBooth(k) : null;
     const inB = b && p.alive && p.grounded && !ph.aboard[p.id] && Math.abs(p.x + p.w / 2 - b.lever) < K.zone && Math.abs(p.y + p.h - b.y) < 4;
-    const up = !!p.input.up, dn = !!p.input.down;
+    const up = !!(p.input.up || p.input.jump), dn = !!p.input.down;
     if (inB && p.input.act) {
       if (up && !was.up && ph.lever[k] > 0) { ph.lever[k]--; Sfx.play('ironheartLeverNotch'); }
       if (dn && !was.dn && ph.lever[k] < 2) { ph.lever[k]++; Sfx.play('ironheartLeverNotch'); }

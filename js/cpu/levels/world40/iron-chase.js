@@ -44,6 +44,7 @@ IRON_BRAINS.chase = {
       if (r && r.x < x + 60) { x = r.x; if (p.grounded && Math.abs(r.x - cx) < 40 && r.y < p.y) ironBrainJump(bst, out, p, 0.3); }
     }
     // never walk into a shadow or under a pillar about to fall
+    const wish = x;
     if (x != null) {
       for (const f of ph.feet) {
         if (f.state === 'air') continue;
@@ -59,9 +60,10 @@ IRON_BRAINS.chase = {
       }
     }
     if (x != null) ironBrainSeek(out, p, x, 6);
-    // not right on top of the partner for long: it falls back a step (a step aside when they stand still)
+    // not right on top of the partner for long: it falls back a step (a step aside when they stand still;
+    // but not while a shadow or a pillar keeps it here: it would step to and fro)
     const gap = cx - cpuCx(o);
-    bst.near = P.why === 'run' && o.alive && p.grounded && Math.abs(gap) < (bst.ease ? 40 : 26) ? (bst.near || 0) + dt : 0;
+    bst.near = P.why === 'run' && x === wish && o.alive && p.grounded && Math.abs(gap) < (bst.ease ? 40 : 26) ? (bst.near || 0) + dt : 0;
     bst.ease = bst.near > 0.35 + p.id * 0.3;
     if (bst.ease) { out.left = out.right = false; if (Math.abs(o.vx) < 40) out[gap < 0 || gap === 0 && p.id ? 'left' : 'right'] = true; }
     if (hold === 'act') out.act = true;
