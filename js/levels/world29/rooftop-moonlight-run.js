@@ -92,7 +92,7 @@
     turn(st, dt0);
     if (!st.waiting) {
       hooksGo(st, dt);
-      if (st.state === 'go') { for (const h of st.h) walk(st, h, dt, live); if (live) { board(st); blast(st, dt); zip(st); } } else if (st.state === 'bell') bell(st, dt, live); else if (st.state === 'fly') fly(st, dt, live); else if (st.state === 'float') float(st, dt); else if (st.state === 'tower') tower(st, dt, live); else if (st.state === 'topple') topple(st, dt, live); else finale(st, dt);
+      if (st.state === 'go') { for (const h of st.h) walk(st, h, dt, live); held(st); if (live) { board(st); blast(st, dt); zip(st); } } else if (st.state === 'bell') bell(st, dt, live); else if (st.state === 'fly') fly(st, dt, live); else if (st.state === 'float') float(st, dt); else if (st.state === 'tower') tower(st, dt, live); else if (st.state === 'topple') topple(st, dt, live); else finale(st, dt);
       if (live) take(st);
     }
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
@@ -171,8 +171,12 @@
   /* ---------- when it goes wrong ---------- */
   const nextRoof = (st, x) => roofs(st).find(r => r.x0 > x) || roofs(st)[roofs(st).length - 1];
   function throwTo(st, h, r, x, o = {}) { h.toss = { t: 0, T: o.T || S.toss, x0: h.x, y0: h.y, x1: x, y1: top(r, x), up: o.up || 130, r }; h.rope = null; h.air = true; h.duck = false; h.vx = 0; }
+  // the roof nobody gets past on foot: the bell's until it has rung, the rocket's until it has flown. (Whoever falls three times is
+  // put on the next roof, and past the rocket that is the castle's: there the end never came)
+  const gate = st => (st.part > 3 ? null : st.log.done || st.part > 1 ? st.c.rocket.r : st.c.bell.r);
+  const held = st => { const g = gate(st); if (g) for (const h of st.h) if (!h.toss && !h.seat && h.x > g.x1 + 60) throwTo(st, h, g, g.x0 + 200 + h.id * 60, { T: 1, up: 240 }); };
   function fallen(st, h) {
-    h.fails++; st.stats.whoops++; if (st.log2) st.log2.push('p' + (st.part + 1) + ' r' + h.on.i + ' ' + ['pip', 'bo'][h.id] + '@' + Math.round(h.x - h.on.x1)); Sfx.play('rfBoing', h.id); FX.dust(h.x, h.y, 0, 12); K.pop(st, h.x, h.y - 60, ['BOING!', 'Whoops!', 'BOING!'][h.fails % 3], '#ffffff', 28); rumble(h.id, 0.4, 0.4, 160); const r = h.on; if (h.fails === 2 && !h.gold) { h.gold = true; K.goldHelp(st, (h.id ? 'Bo' : 'Pip') + ' gets a golden rope: it lets go by itself!'); } if (h.fails > 2) { const n = nextRoof(st, r.x1 - 1); throwTo(st, h, n, n.x0 + 70, { T: 1.15, up: 220 }); } else throwTo(st, h, r, Math.max(r.x0 + 40, r.x1 - 90)); h.bounce = true;
+    h.fails++; st.stats.whoops++; if (st.log2) st.log2.push('p' + (st.part + 1) + ' r' + h.on.i + ' ' + ['pip', 'bo'][h.id] + '@' + Math.round(h.x - h.on.x1)); Sfx.play('rfBoing', h.id); FX.dust(h.x, h.y, 0, 12); K.pop(st, h.x, h.y - 60, ['BOING!', 'Whoops!', 'BOING!'][h.fails % 3], '#ffffff', 28); rumble(h.id, 0.4, 0.4, 160); const r = h.on; if (h.fails === 2 && !h.gold) { h.gold = true; K.goldHelp(st, (h.id ? 'Bo' : 'Pip') + ' gets a golden rope: it lets go by itself!'); } if (h.fails > 2 && h.x > (r.x0 + r.x1) / 2 && r !== gate(st)) { const n = nextRoof(st, r.x1 - 1); throwTo(st, h, n, n.x0 + 70, { T: 1.15, up: 220 }); } else throwTo(st, h, r, h.x < r.x0 ? r.x0 + 60 : Math.max(r.x0 + 40, r.x1 - 90)); h.bounce = true;
   }
   function tossed(st, h, dt) { const q = h.toss; q.t += dt; const u = clamp(q.t / q.T, 0, 1); h.x = q.x0 + (q.x1 - q.x0) * u; h.y = q.y0 + (q.y1 - q.y0) * u - Math.sin(u * Math.PI) * q.up; h.vx = (q.x1 - q.x0) / q.T; h.vy = u < 0.5 ? -200 : 200; if (u >= 1) { h.toss = null; h.vy = 0; h.vx = Math.min(h.vx, 200); h.on = q.r; h.y = top(q.r, h.x); h.air = false; h.inv = 0.6; h.land = st.clock; h.bounce = false; FX.dust(h.x, h.y, 0, 9); Sfx.play('rfLand', 1); } }
   function zip(st) { const a = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = st.h[1 - a.id]; if (a.x - b.x > S.leash && !a.air && !b.toss && !b.seat && !a.on.gone) { b.lag = (b.lag || 0) + DT; if (b.lag > 0.9) { b.lag = 0; st.stats.zips++; Sfx.play('rfHook', b.id); K.pop(st, b.x, b.y - 70, 'ZIP!', PCOL[b.id], 28); throwTo(st, b, a.on, Math.max(a.on.x0 + 20, a.x - 70), { T: 0.8, up: 190 }); } } else b.lag = 0; }
