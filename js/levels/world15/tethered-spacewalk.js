@@ -220,7 +220,7 @@ MODES.spacewalk = {
     }
     if (Math.random() < dt * 60) fxAdd({ kind: 'soft', x: c.x - 40 + Math.random() * 20, y: c.y + (Math.random() - 0.5) * 90, vx: c.v * 0.3 - 200 * Math.random(), vy: (Math.random() - 0.5) * 60, life: 0.9, size: 2 + Math.random() * 4, col: Math.random() < 0.5 ? 'rgba(190,242,255,0.8)' : 'rgba(255,255,255,0.8)', grav: 0 });
     if (Math.floor(c.t * 1.4) !== Math.floor((c.t - dt) * 1.4)) Sfx.play('swWhoosh'); Cam.lead = { x: c.x + 420, y: c.y };
-    if (c.x >= A.x1) { st.phase = 'walk'; st.home = true; Cam.lead = null; Cam.cfg.pad = [230, 170]; st.gone = { x: c.x, y: c.y, t: 0 }; if (!G.manual && !reduceMotion) { G.slow = 0.35; st.slowT = 0.7; } Sfx.play('swGo'); FX.word('LET GO!', c.x, c.y - 100, '#ffd98a', 38); H.forEach(h => { h.vx = 300; h.vy = clamp((510 - h.y) * 0.9, -120, 120); h.stun = 0; h.fuel = 1; h.auto = false; }); st.ck = st.grips.filter(g => g.net).slice(0, 2); HUD.chapter('Dawn Station', 'Catch the net, then wake her up'); }
+    if (c.x >= A.x1) { st.phase = 'walk'; st.home = true; Cam.lead = null; Cam.cfg.pad = [230, 170]; st.gone = { x: c.x, y: c.y, t: 0 }; if (!G.manual && !reduceMotion) { G.slow = 0.35; st.slowT = 0.7; } Sfx.play('swGo'); FX.word('LET GO!', c.x - 40, c.y + 130, '#ffd98a', 38); H.forEach(h => { h.vx = 300; h.vy = clamp((510 - h.y) * 0.9, -120, 120); h.stun = 0; h.fuel = 1; h.auto = false; }); st.ck = st.grips.filter(g => g.net).slice(0, 2); HUD.chapter('Dawn Station', 'Catch the net, then wake her up'); }
   },
   dawnUp(st) { st.phase = 'dawn'; st.end = 0; st.lit.dawn = 0.01; st.sunTo = 1; st.H.forEach(h => (h.auto = true)); HUD.chapter('Good morning!', 'Both stations are awake'); Cam.show(SPWALK.ring.x - 560, 110, 1120, 760, 9); },
 
