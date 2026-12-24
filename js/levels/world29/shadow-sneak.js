@@ -495,7 +495,7 @@
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; sils(st); ctx.clearRect(0, 0, W, H); backdrop(st); return true; },
     draw() { const st = G.mst; if (!st.h) return; const dk = dark(st), al = st.alarm && !st.fly, z = st.zone; Lumen.look({ day: (z === 'hall' ? 0.86 : z === 'tower' ? 0.72 : 0.84) + (al ? 0.08 : 0) - (z === 'garden' || z === 'moat' ? dk * 0.26 : 0) + (st.fly ? 0.1 : 0), dayCol: al ? (z === 'garden' || z === 'moat' ? '#f2eae2' : '#ffeade') : z === 'garden' || z === 'moat' ? '#d8e8ee' : '#ffe6d0', sun: SNK.MOONAT, sunCol: '#ece6c8', rays: z === 'garden' || z === 'moat' ? 0.22 : 0, mist: z === 'garden' ? 0.16 : 0, mistCol: '#a8dcd0', shadowTint: '#141826' }); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); K.words(st); },
     hud() { const st = G.mst; if (st.h) hud(st); },
     stats() {
       const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Gold coins', value: st.got + ' of ' + st.total }, { label: 'Caught', value: String(s.caught) }, { label: 'Baskets on heads', value: String(s.baskets) }];

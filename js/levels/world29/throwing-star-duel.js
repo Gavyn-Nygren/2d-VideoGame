@@ -94,7 +94,7 @@
   const drop = (st, P) => { if (!st.posts || P.leap) return 0; return Math.min(1, st.posts[P.k][P.post].sink) * 34; };
   const feet = (st, P) => FL - P.h + drop(st, P);
   const bounds = (st, k) => { const [lo, hi] = SD.side[k], b = st.course.kind === 'summit' ? st.broke * SD.fallW + (st.crack > 0 ? SD.fallW : 0) : 0; return k ? [lo, hi - b] : [lo + b, hi]; };
-  const say = (st, P, word, col, size) => { st.pops = st.pops.filter(q => q.of !== P.k); K.pop(st, P.x, feet(st, P) - 118, word, col, size); st.pops[st.pops.length - 1].of = P.k; };   // (one word at a time over each of them)
+  const say = (st, P, word, col, size) => { st.pops = st.pops.filter(q => q.of !== P.k); K.pop(st, P.x, feet(st, P) - 164, word, col, size); st.pops[st.pops.length - 1].of = P.k; };   // (one word at a time over each of them)
 
   /* ---------- the middle of the arena ---------- */
   const gongH = (st, ahead = 0) => SD.gongMid + SD.gongAmp * Math.cos((st.rt + ahead) / 4.4 * TAU);
@@ -126,7 +126,7 @@
   function tickPlace(st, dt, live) {
     const kind = st.course.kind;
     for (const q of st.culms) { q.t += dt; if (q.grow < 1) q.grow = Math.min(1, q.grow + dt * 2.2); }
-    if (live && kind === 'grove') for (const [at, odd] of [[15, 0], [28, 1]]) if (st.rt >= at && st.rt - dt < at) { for (const q of st.culms) if (q.cut && (q.i === 1 + odd || q.i === 2 - odd || q.i === (odd ? 3 : 0))) { q.cut = 0; q.grow = 0; q.t = 9; FX.dust(q.x, FL, 0, 8); } Sfx.play('starduelSprout'); K.pop(st, MID, FL - 190, 'Sproing!', '#d8f090', 28); }
+    if (live && kind === 'grove') for (const [at, odd] of [[15, 0], [28, 1]]) if (st.rt >= at && st.rt - dt < at) { for (const q of st.culms) if (q.cut && (q.i === 1 + odd || q.i === 2 - odd || q.i === (odd ? 3 : 0))) { q.cut = 0; q.grow = 0; q.t = 9; FX.dust(q.x, FL, 0, 8); } Sfx.play('starduelSprout'); K.pop(st, MID, FL - 90, 'Sproing!', '#d8f090', 28); }
     for (const b of st.bits) b.t += dt; if (st.bits.length && st.bits[0].t > 1.6) st.bits.shift();
     if (st.gongHit > 0) st.gongHit = Math.max(0, st.gongHit - dt * 1.2); st.gongV += (-st.gongA * 34 - st.gongV * 1.7) * dt; st.gongA += st.gongV * dt; if (st.gulp > 0) st.gulp = Math.max(0, st.gulp - dt * 3);
     if (!live || st.res) return;
@@ -300,10 +300,10 @@
     const k = st.course.kind, t = st.t;
     if (k === 'grove' || k === 'hall') blitSprite(DUA[k](), 0, FL);
     if (k === 'grove') {
-      const CH = DUA.CH, seg = (p, y0, y1) => part(p, -150, -y1, 300, y1 - y0);   // (the stalk between two heights)
-      for (const q of st.culms) { const p = DUA.culm(q.i), g = q.grow, top = q.cut === 2 ? SD.laneY[1] + 6 : q.cut === 1 ? SD.laneY[0] + 6 : CH + 24; ctx.save(); ctx.translate(q.x, FL + 6); if (g < 1) { const e = 1 - Math.pow(1 - g, 3); ctx.scale(1, e * (1 + 0.12 * Math.sin(g * 9) * (1 - g))); } ctx.rotate(q.cut ? 0 : Math.sin(t * 1.2 + q.i * 1.7) * 0.008); seg(p, -8, top); if (q.cut) blitSprite(DUA.stump(), 0, -top); ctx.restore(); }
+      const CH = DUA.CH, seg = (p, y0, y1) => part(p, -230, -y1, 460, y1 - y0);   // (the stalk between two heights)
+      for (const q of st.culms) { const p = DUA.culm(q.i), g = q.grow, top = q.cut === 2 ? SD.laneY[1] + 6 : q.cut === 1 ? SD.laneY[0] + 6 : CH + 56; ctx.save(); ctx.translate(q.x, FL + 6); if (g < 1) { const e = 1 - Math.pow(1 - g, 3); ctx.scale(1, e * (1 + 0.12 * Math.sin(g * 9) * (1 - g))); } ctx.rotate(q.cut ? 0 : Math.sin(t * 1.2 + q.i * 1.7) * 0.008); seg(p, -8, top); if (q.cut) blitSprite(DUA.stump(), 0, -top); ctx.restore(); }
       if (st.bits.length) { ctx.save(); ctx.beginPath(); ctx.rect(MID - 1400, FL - 1400, 2800, 1416); ctx.clip(); }   // (its leaves lie on the grass, not in the earth below)
-      for (const b of st.bits) { const u = b.t, y0 = FL - b.y + 6, y1 = b.stump ? SD.laneY[0] + 6 : CH + 24, v = Math.max(0, u - 0.08), w = Math.max(0, u - 0.06); ctx.save(); ctx.globalAlpha = clamp((1.6 - u) / 0.4, 0, 1); ctx.translate(b.x + b.dir * (Math.min(u, 0.12) * 80 + Math.max(0, u - 0.12) * 60), b.y + 4 + Math.min(FL - b.y, v * v * 420)); ctx.rotate(b.dir * Math.min(1.5, w * w * 2.6)); ctx.translate(0, y0); seg(DUA.culm(b.seed), y0, y1); ctx.restore(); }
+      for (const b of st.bits) { const u = b.t, y0 = FL - b.y + 6, y1 = b.stump ? SD.laneY[0] + 6 : CH + 56, v = Math.max(0, u - 0.08), w = Math.max(0, u - 0.06); ctx.save(); ctx.globalAlpha = clamp((1.6 - u) / 0.4, 0, 1); ctx.translate(b.x + b.dir * (Math.min(u, 0.12) * 80 + Math.max(0, u - 0.12) * 60), b.y + 4 + Math.min(FL - b.y, v * v * 420)); ctx.rotate(b.dir * Math.min(1.5, w * w * 2.6)); ctx.translate(0, y0); seg(DUA.culm(b.seed), y0, y1); ctx.restore(); }
       if (st.bits.length) ctx.restore();
     }
     if (k === 'hall') { // the gong on its two ropes

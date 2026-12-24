@@ -158,7 +158,7 @@
     const f = h.vx >= 0 ? 1 : -1, a = h.a * f, good = a > S.relA && a < S.relB && h.w * f > 0; h.rope = null; h.last = q; h.lastT = st.clock; h.air = true; h.coy = 0; if (q.k === 'kite') { q.ph = 'off'; q.t = 0; } if (good) { const o = st.h[1 - h.id]; h.good = st.clock; if (st.clock - (o.good || -9) < 0.8 && Math.abs(o.x - h.x) < 420) together(st, h, o); h.vx *= 1.1; h.vy = Math.min(h.vy, -120) - 130; st.stats.perfect++; h.spin = 1; h.spinT = st.clock; Sfx.play('rfPerfect', st.stats.perfect % 5); K.pop(st, h.x + 70, h.y - 60, 'Perfect!', '#ffe07a', 24); FX.sparks(h.x, h.y - 14, 9, '#ffe07a', Math.PI, 1.2, 200); } else { h.vy -= 50; Sfx.play('rfWhoosh'); }
   }
   function together(st, h, o) { // both let go at the right moment: every lantern around them lights up
-    const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2; h.good = o.good = -9; st.stats.team++; Sfx.play('rfTeam'); FX.ring(x, y, 300, '#ffe6a8', 8, 0.6); K.pop(st, x + 190, y - 110, 'TOGETHER!', '#ffd24a', 40); st.fw.push({ x: clamp(Cam.sx(x) + 60, 140, W - 140), y: 130, t: 0.08, c: '#ffc24a', r: 170 }); for (const q of st.c.lamps) if (!q.lit && Math.hypot(q.x - x, q.y - y) < 330) light(st, q);
+    const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2; h.good = o.good = -9; st.stats.team++; Sfx.play('rfTeam'); FX.ring(x, y, 300, '#ffe6a8', 8, 0.6); st.pops = st.pops.filter(q => q.s !== 'Perfect!'); K.pop(st, x + 190, y - 110, 'TOGETHER!', '#ffd24a', 40); st.fw.push({ x: clamp(Cam.sx(x) + 60, 140, W - 140), y: 130, t: 0.08, c: '#ffc24a', r: 170 }); for (const q of st.c.lamps) if (!q.lit && Math.hypot(q.x - x, q.y - y) < 330) light(st, q);
   }
   function hooksGo(st, dt) {
     for (const q of st.c.hooks) {
@@ -408,7 +408,7 @@
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
     pictures() { for (const q of album(build())) q.fn(); for (let i = 0; i < 6; i++) { ROOF.lamp(true, i); ROOF.lamp(false, i); } },
     draw() { const st = G.mst; if (!st.h) return; const p = Math.max(0, st.part); Lumen.look({ day: [0.9, 0.86, 0.94, 0.88, 0.94, 0.96][p] + 0.06 * ROOF.lit, dayCol: ['#e0e4ff', '#d8fff0', '#ffe8f0', '#ffe4d4', '#e4e8ff', '#e8eaff'][p], sun: p < 4 ? ROOF.MOONAT : [480, 220], sunCol: '#fff4dc', rays: 0.12, haze: 0.05, mist: p === 1 ? 0.12 : 0, mistCol: '#a8dcc0', shadowTint: '#141040', deep: 0.25 }); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); K.words(st); },
     hud() { const st = G.mst; if (st.h) hud(st); },
     stats() { const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Sky lanterns', value: st.lit + ' of ' + st.total }, { label: 'Whoops', value: String(s.whoops) }, { label: 'Perfect swings', value: s.perfect + ' of ' + s.hooks }]; if (s.team) out.push({ label: 'Swings together', value: String(s.team) }); out.push(s.leaps === 2 ? '★ Both leaped off the falling pagoda!' : s.phew ? 'Close calls at the edge: ' + s.phew : 'The monk is still awake.'); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out; },
   };

@@ -85,13 +85,13 @@
   /* ---------- the start ---------- */
   function start(st) {
     const R = build(); st.road = R; st.items = R.items; st.evs = R.stars.map(q => Object.assign({}, q)); st.total = R.items.reduce((n, q) => n + (q.k === 'bao' ? 1 : q.k === 'gold' ? 5 : q.k === 'gong' ? 3 : 0), 0);
-    Object.assign(st, { clock: 0, ease: 0, state: 'top', z: 240, x: 0, y: 0, vy: 0, v: 0, vx: 0, tilt: 0, bump: 0, boost: 0, stop: 0, inv: 0, air: false, got: 0, baskets: S.baskets, gold: 0, sinceS: 0, place: -1, was: -1, mix: 1, bell: 0, bellT: -9, throwers: [], stars: [], debris: [], boss: null, fly: null, lipT: -9, brake: false, look: 0, wheel: 0, whirl: 0, meter: 0, camX: 0, wind: 0, pl: [{ act: 'none' }, { act: 'none' }], plT: 0, waiting: false });
+    Object.assign(st, { clock: 0, asked: null, ease: 0, state: 'top', z: 240, x: 0, y: 0, vy: 0, v: 0, vx: 0, tilt: 0, bump: 0, boost: 0, stop: 0, inv: 0, air: false, got: 0, baskets: S.baskets, gold: 0, sinceS: 0, place: -1, was: -1, mix: 1, bell: 0, bellT: -9, throwers: [], stars: [], debris: [], boss: null, fly: null, lipT: -9, brake: false, look: 0, wheel: 0, whirl: 0, meter: 0, camX: 0, wind: 0, pl: [{ act: 'none' }, { act: 'none' }], plT: 0, waiting: false });
     STREET.view(R, 240, 0); st.bo = { dir: 'R', face: 1, cutT: -9, cd: 0, duck: false, dizzy: 0, hop: 0 }; st.pip = { bellT: -9, turn: 0 };
   }
   // a floating word. Only one at a time in one place: a small one gives way to a bigger one that is still there
   function pop(st, x, y, s, col, size = 18) {
-    y = Math.max(y, 30 + size * 0.6); const w = q => q.s.length * q.size * 0.26, close = q => q.t < 1 && Math.abs(q.y - q.t * 30 - y) < (q.size + size) * 0.62 && Math.abs(q.x - x) < w(q) + s.length * size * 0.26;
-    if (st.pops.some(q => close(q) && q.size > size && q.t < 0.7)) return; st.pops = st.pops.filter(q => !close(q)); K.pop(st, x, y, s, col, size);
+    y = Math.max(y, (st.boss ? 140 : 30) + size * 0.6); const w = (s, size) => s.length * size * (s === s.toUpperCase() ? 0.35 : 0.27), close = q => q.t < 1.3 && (st.boss && y < 250 && q.y < 250 || Math.abs(q.y - q.t * 30 - y) < (q.size + size) * 0.62 && Math.abs(q.x - x) < w(q.s, q.size) + w(s, size));   // (over Big Crow there is room for one word)
+    if (st.pops.some(q => close(q) && q.size >= size && q.t < (q.size > size ? 1.1 : 0.5))) return; st.pops = st.pops.filter(q => !close(q)); K.pop(st, x, y, s, col, size);
   }
   const say = (st, X, s, col = '#ffffff', size = 26, dy = 0) => { const p = STREET.at(st.z, st.x + X, st.y + 210); if (p) pop(st, clamp(p.X, 120, W - 120), p.Y - 12 - size * 0.4 - dy, s, col, size); };
   const spot = (z, x, y) => STREET.at(z, x, y) || { X: W / 2, Y: H, s: 1, d: 440 };
@@ -440,7 +440,7 @@
       const full = st.meter >= S.meter, w = 150 * z; pill(12 + 78 * z, y, w, 26 * z, 'left'); text('Whirl', 12 + 90 * z, y + 13.5 * z, 13 * z, full ? '#9fe8ff' : C.paper, 'left', 'body'); for (let i = 0; i < S.meter; i++) { ctx.fillStyle = st.whirl > 0 ? (i < st.whirl / S.whirl * S.meter ? '#9fe8ff' : 'rgba(255,255,255,0.18)') : i < st.meter ? (full && Math.sin(st.clock * 9) > 0 ? '#ffffff' : PCOL[1]) : 'rgba(255,255,255,0.18)'; circle(12 + (138 + i * 14.5) * z, y + 13 * z, 4.8 * z); ctx.fill(); } }
     if (st.boss && st.boss.mode !== 'in' && st.boss.mode !== 'out') { const w = 250, x = W / 2 - w / 2; pill(x - 14, 62, w + 28, 30); text('Big Crow', x + 4, 77.5, 14, C.paper, 'left', 'body'); for (let i = 0; i < 3; i++) { ctx.fillStyle = i < st.boss.hp ? '#ff6a4a' : 'rgba(255,255,255,0.18)'; rr(x + 90 + i * 54, 71, 46, 12, 5); ctx.fill(); } }
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150); if (G.introT > 0 || st.waiting || !'go duel'.includes(st.state)) return;
-    const p = spot(st.z, st.x, st.y), a = plan(st, 0), b = plan(st, 1), ask = (id, what, str) => HUD.prompt(id, what, str, { at: id ? [p.X, p.Y - 268] : [clamp(p.X + (p.X > W / 2 ? -190 : 190), 110, W - 110), p.Y - 34] }), last = END - st.z < st.v * 1.4;
+    const p = spot(st.z, st.x, st.y), a = plan(st, 0), b = plan(st, 1), ask = (id, what, str) => { if (id) st.asked = { x: p.X, y: p.Y - 268, w: 38 + str.length * 5.4, at: st.clock }; HUD.prompt(id, what, str, { at: id ? [p.X, p.Y - 268] : [clamp(p.X + (p.X > W / 2 ? -190 : 190), 110, W - 110), p.Y - 34] }); }, last = END - st.z < st.v * 1.4;
     if (a.act === 'bump') ask(0, a.x > st.x ? 'right' : 'left', 'BUMP HIM!'); else if (last || (a.lip && a.lipIn < 0.75 && a.lipIn > -0.05)) ask(0, 'jump', last ? 'Leap, both!' : 'Hop at the edge!'); else if (a.low && a.low.t < 0.62 && !st.air && Math.abs(a.x - st.x) < 60) ask(0, 'jump', 'Hop!'); else if (a.bell && st.bell <= 0) ask(0, 'act', 'Ring!'); else if (a.bad && a.bad.t < 1.05 && Math.abs(a.x - st.x) > 30) ask(0, a.x > st.x ? 'right' : 'left', 'Steer!'); else if (st.place === 0 && st.z < 2600 && Math.abs(a.x - st.x) > 70) ask(0, a.x > st.x ? 'right' : 'left', 'Steer');
     if (last) ask(1, 'jump', 'Leap!'); else if (st.meter >= S.meter && st.whirl <= 0 && (st.throwers.length || st.boss)) ask(1, 'act', 'WHIRLWIND!'); else if (st.whirl <= 0 && b.act === 'bar' && b.t < 0.8) ask(1, b.t < 0.34 ? 'up' : 'down', b.t < 0.34 ? 'Cut it!' : 'Duck!'); else if (st.whirl <= 0 && b.act === 'cut' && b.t < 0.42) ask(1, KEYS[b.d], b.nice ? (b.q.k === 'gong' ? 'Gong!' : 'Cut it!') : 'Cut!');
   }
@@ -459,7 +459,7 @@
     step(dt) { const st = G.mst; if (G.players[1].pendingJump) st.bo.hopT = st.clock; tick(st, dt); for (const p of G.players) p.pendingJump = p.pendingAct = false; },
     backdrop() { const st = G.mst; return !!st.road; },
     draw() { const st = G.mst; if (!st.road) return; const q = PL[Math.max(0, st.mix < 0.5 && st.was >= 0 ? st.was : st.place)].look; Lumen.look(st.fly && st.fly.feast ? { deep: 0.1, bevel: 0.24, shadow: 0.2, vignette: 0.16, day: 0.94, dayCol: '#fdeede', sun: [480, 60], sunCol: '#f0cc9c', rays: 0, mist: 0, shadowTint: '#1c1428' } : q); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.road) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.road) return; K.drawParts(st, 0); K.words(st, st.asked && st.clock - st.asked.at < 0.2 && st.asked); },
     hud() { const st = G.mst; if (st.road) hud(st); },
     stats() {
       const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Dumplings', value: st.got + ' of ' + st.total }, { label: 'Stars sent back', value: s.good + ' of ' + s.thrown }, { label: 'Baskets lost', value: String(s.spills) }];

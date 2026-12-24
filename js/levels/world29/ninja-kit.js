@@ -72,6 +72,9 @@ const NINJA = (() => {
 
   /* ---------- effects ---------- */
   K.fx = st => { st.parts = []; st.pops = []; st.hints = [null, null]; st.msg = null; st.hinted = {}; };
+  // the floating words, each whole in the picture however near the edge it began
+  // (box { x, y, w }: somebody's prompt, its tip and half its width. Words step aside from it)
+  K.words = (st, box) => { const m = ctx.getTransform(), top = -m.f / m.d, L = -m.e / m.a, R = L + ctx.canvas.width / m.a; for (const q of st.pops) { const h = Math.min((R - L) / 2, q.s.length * q.size * 0.3 + 12); if (q.x < L - h * 0.5 || q.x > R + h * 0.5) continue; const x = q.x, y = q.y; q.y = Math.max(y, top + q.size * 0.8 + q.t * 30); if (box && Math.abs(q.y - q.t * 30 - box.y + 45) < 24 + q.size * 0.6 && Math.abs(x - box.x) < box.w + h) q.x = box.x + (x < box.x ? -1 : 1) * (box.w + h); q.x = clamp(q.x, L + h, R - h); wordPop(q); q.x = x; q.y = y; } };
   K.pop = (st, x, y, s, col, size) => { y = wordRoom(st.pops.map(q => ({ s: q.s, x: q.x, y: q.y - q.t * 30, size: q.size, t: q.t })), s, x, y, size || 18); st.pops.push({ x, y, s, col: col || '#ffffff', size: size || 18, t: 0 }); if (st.pops.length > 10) st.pops.shift(); };
   K.part = (st, x, y, vx, vy, life, col, size, grav, kind) => {
     if (st.parts.length > 300) st.parts.shift();
