@@ -54,13 +54,13 @@ SPY.climbView = g => {
   });
 
   /* ---------- the tower ---------- */
-  const guardMarks = (st, f, y, t) => { for (const e of GUARDS) if (e.f === f) { const q = guardAt(st, e); if (q.ph === 'walk') continue; const look = q.ph === 'look', k = look ? 1 : q.u; ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * k; at(q.x, y - 68, 0, () => put(look ? 'eyes1' : 'eyes0'), 1 + (look ? 0.02 * Math.sin(t * 16) : (1 - k) * 0.14)); ctx.restore(); at(q.x + 4, y - 116, look ? Math.sin(t * 20) * 0.07 : 0, () => put(look ? 'bang' : 'ask'), look ? 1.05 : 0.6 + k * 0.4); Lumen.lamp(q.x, y - 70, 170, '#ffe08a', 0.7 * k); } };
+  const guardMarks = (st, f, y, t, hw) => { for (const e of GUARDS) if (e.f === f) { const q = guardAt(st, e); if (q.ph === 'walk') continue; const look = q.ph === 'look', k = look ? 1 : q.u; ctx.save(); ctx.globalAlpha = 0.35 + 0.65 * k; const x0 = Math.max(q.x - 104, 6 - hw), x1 = Math.min(q.x + 104, hw - 6), z = 1 + (look ? 0.02 * Math.sin(t * 16) : (1 - k) * 0.14); at((x0 + x1) / 2, y - 68, 0, () => put(look ? 'eyes1' : 'eyes0'), z * (x1 - x0) / 208, z); ctx.restore(); at(q.x + 4, y - 116, look ? Math.sin(t * 20) * 0.07 : 0, () => put(look ? 'bang' : 'ask'), look ? 1.05 : 0.6 + k * 0.4); Lumen.lamp(q.x, y - 70, 170, '#ffe08a', 0.7 * k); } };
   const tower = bare((st, v, t) => {
     const lo = -(v.y + v.h), hi = -v.y; if (lo < 150) put('street');
     for (let f = Math.max(1, Math.floor(lo / 144)); f * 144 < Math.min(hi, ROOF - 30); f++) {
       const h = f * 144, p = partOf(h + 10), hw = PART[Math.min(4, p)].hw, y = -h, V = f % 7; if (p === 1 || h > CLOCK.h0 && h + 144 < CLOCK.h1) continue; put('floor' + hw + V, 0, y);
       for (const e of GUARDS) if (e.f === f) { const q = guardAt(st, e), look = q.ph !== 'walk'; ctx.save(); ctx.beginPath(); ctx.rect(-hw, y - 132, hw * 2, 130); ctx.clip(); if (look) { ctx.fillStyle = `rgba(255,232,164,${(q.ph === 'look' ? 0.34 : 0.1 + 0.16 * q.u).toFixed(2)})`; ctx.fillRect(q.x - 104, y - 132, 208, 130); } A.goon(q.x, y - 7, { s: 1.55, face: q.dir, t: st.clock, pose: look ? 'look' : 'walk', torch: look ? 0 : true, v: f }); ctx.restore(); }
-      put('glass' + hw + V, 0, y); guardMarks(st, f, y, t); if ((f * 7) % 3 === 0) Lumen.lamp(((f * 97) % (hw * 1.4)) - hw * 0.7, y - 90, 150, '#ffd79a', 0.4);
+      put('glass' + hw + V, 0, y); guardMarks(st, f, y, t, hw); if ((f * 7) % 3 === 0) Lumen.lamp(((f * 97) % (hw * 1.4)) - hw * 0.7, y - 90, 150, '#ffd79a', 0.4);
     }
     if (seen(v, 1296, 2448)) tank(st, v, t); if (seen(v, CLOCK.h0, CLOCK.h1)) put('dial', 0, -CLOCK.h);
     for (let f = Math.max(1, Math.floor(lo / 144)); f * 144 < Math.min(hi, ROOF); f++) { const p = partOf(f * 144 + 10); if (p < 5) { put('edge', PART[p].hw, -f * 144); put('edge2', -PART[p].hw, -f * 144); } }
@@ -86,7 +86,9 @@ SPY.climbView = g => {
   }
   function letters(st, t) {
     const e = st.sg; for (const h of [2448, 2848, 3248]) put('mast', 0, -h); put('feed', 0, -2448); put('sheave', 0, -PIV);
-    CH.forEach(([ch, h], i) => {
+    const loose = CH.findIndex(q => q[0] === 'E'), order = CH.map((q, i) => i); if (e && e.broke) order.push(...order.splice(loose, 1)); // (once it is off, it swings in front of the others)
+    order.forEach(i => {
+      const [ch, h] = CH[i];
       let x = 0, y = -h, a = 0, off = Math.sin(t * 2.6 + i * 1.7) < -0.82 || Math.sin(t * 31 + i) < -0.96;
       if (ch === 'E' && e) { a = -e.th; x = e.x + (e.broke ? 0 : e.sh || 0); y = -e.h; if (e.broke) { wire([-1, 1].map(s => [s * 14, -PIV, x + Math.cos(a) * s * 58 + Math.sin(a) * 110, y + Math.sin(a) * s * 58 - Math.cos(a) * 110]), 3.4, '#a8a498'); at(0, -PIV, e.th * 6 + e.L * 0.05, () => put('sheave')); } off = e.broke && Math.sin(t * 40) > 0.5; }
       if (ch === 'E' && !e) { const k = st.ag.some(q => q.h > 2960) ? 0.5 + 0.5 * Math.sin(t * 6) : 0; A.shine(0, y, 200, 0.22 * k); } at(x, y, a, () => put('letter' + ch + (off ? 0 : 1))); if (!off) { A.shine(x, y, 260, 0.24, '#ff5a70'); Lumen.lamp(x, y, 300, '#ff5a70', 0.75); } if (ch === 'E' && !(e && e.broke)) for (const s of [-1, 1]) at(x + s * 60, y - 122, s * 0.3 + (e ? Math.sin(t * 50) * 0.2 : 0), () => put('shoe'));
@@ -95,7 +97,7 @@ SPY.climbView = g => {
   function clock(st, t) {
     const b = st.bg, n = b ? b.n : 0, k = b ? b.k : 0, y = -CLOCK.h, r = CLOCK.r, m = b ? 0 : -0.16 - 0.02 * Math.sin(t * 2);
     at(0, y, 0, () => { put('clock'); for (let i = 0; i < n; i++) { const a = i * TAU / 12 - Math.PI / 2, x = Math.cos(a) * r * 0.62, q = Math.sin(a) * r * 0.62; A.shine(x, q, 24, 0.7, '#ff8a5a'); put('lamp', x, q); } at(0, 0, m * 0.12, () => put('hand0')); at(0, 0, m + Math.sin(t * 40) * k * 0.02, () => put('hand1')); }, 1 + k * 0.012);
-    if (b && n < 12) { const u = L01(b.t / S.bongT), q = r + 26 + u * 70; A.ring(0, y, q, q, u < 0.26 ? RED : '#f4f0dc', { a: 1 - u * 0.5, rot: n }); } Lumen.lamp(0, y, 460, '#ffd890', 0.9); if (k > 0) A.shine(0, y, r * 1.3, 0.6 * k, '#ffe6b0');
+    if (b && n < 12) { const u = L01(b.t / S.bongT), q = r + 26 + u * 70; A.ring(0, y, q, q, u < 0.26 ? RED : '#f4f0dc', { a: 1 - u * 0.5, rot: n }); } Lumen.lamp(0, y, 460, '#ffd890', 0.5); if (k > 0) A.shine(0, y, r * 1.3, 0.34 * k, '#ffe6b0');
   }
   const cutArc = (D, k) => { ctx.lineCap = 'round'; for (const [w, col] of [[8, 'rgba(255,240,190,0.35)'], [3.2, '#fffdf2']]) { ctx.strokeStyle = col; ctx.lineWidth = w; for (const s of [0, Math.PI]) { ctx.beginPath(); ctx.arc(0, D, 46, s - Math.PI / 2, s - Math.PI / 2 + k * Math.PI); ctx.stroke(); } } };
   function crown(st, t) {
@@ -103,8 +105,11 @@ SPY.climbView = g => {
     const k = st.state === 'in' ? 1 : st.cut || 0; if (st.state === 'in') { ctx.fillStyle = 'rgba(20,14,22,0.5)'; circle(0, D, 45); ctx.fill(); const u = L01(st.endT / 0.5); if (u < 1) at(0, D + u * u * 60, u * 2, () => put('disc'), 1, 1 - u * 0.7); }
     if (k > 0) cutArc(D, k); if (st.state === 'cut') { A.ring(0, D, 46, 46, '#f4f0dc', { a: 0.5 }); for (const a of st.ag) if (!a.clamp) { const q = 23 + Math.sin(t * 5) * 2; A.ring(a.id ? 62 : -62, D, q, q, PCOL[a.id], { rot: t }); } }
   }
+  function line(st, a) { // the rope from the rim of the hole down to the hands; let go, it swings back and hangs straight
+    const x = a.id ? 7 : -7, y = -DOME - 40; if (!a.down) { cord(x, y, a.x, -a.h - 34, 5); return; } const dx = a.x - x, dy = -a.h - 34 - y, t = st.endT - 1.85 - a.id * 0.45, th = Math.atan2(dx, dy) * Math.cos(t * 5.2) * Math.exp(-t * 1.9), l = Math.hypot(dx, dy); cord(x, y, x + Math.sin(th) * l, y + Math.cos(th) * l, 3);
+  }
   function inDome(st) { // down the ropes, seen through the glass
-    if (st.state !== 'in') return; ctx.save(); circle(0, -DOME, DR - 6); ctx.clip(); for (const a of st.ag) if (a.st === 'drop') { Quill.bare(() => wire([[a.id ? 7 : -7, -DOME - 40, a.x, -a.h - 30]], 2.2, CORD)); Lens.hero(a.id, a.x, -a.h + 32, a.down ? { s: 1.5, face: a.id ? -1 : 1, pose: 'crouch', mood: 'wow' } : { s: 1.5, face: a.id ? -1 : 1, pose: 'hang', air: true, hands: [[-4, -46], [5, -44]], mood: 'happy' }); } ctx.restore();
+    if (st.state !== 'in') return; ctx.save(); circle(0, -DOME, DR - 6); ctx.clip(); for (const a of st.ag) if (a.st === 'drop') { Quill.bare(() => line(st, a)); Lens.hero(a.id, a.x, -a.h + 32, a.down ? { s: 1.5, face: a.id ? -1 : 1, pose: 'crouch', mood: 'wow' } : { s: 1.5, face: a.id ? -1 : 1, pose: 'hang', air: true, hands: [[-4, -46], [5, -44]], mood: 'happy' }); } ctx.restore();
   }
 
   /* ---------- the light from the street, the rope, the two of them ---------- */
@@ -163,7 +168,7 @@ SPY.climbView = g => {
     const t = st.clock, s = st.state, end = s === 'fly' || s === 'cut' || s === 'in'; Lens.flow(st.camX, st.camY); st.pl = plan(st);
     Lens.layer(1, st.camX, st.camY, v => { if (end) heli(st, t); tower(st, v, t); inDome(st); beams(st, v); letters2(st, v, t); marks(st, st.pl, t); if (s !== 'cut' && s !== 'in' || st.cy > -ROOF) express(st, v, t); if (s === 'ride' || s === 'spotted' && st.cr) heli(st, t); if (st.sg && st.sg.on || s !== 'ride') rope(st); for (const a of st.ag) agent(st, a, t); if (st.cr && s === 'ride') nets(st, t); falling(st, t); for (const a of st.ag) Lumen.lamp(a.x, -a.h, 190, '#fff0d8', 0.4); if (s === 'spotted') caught(st, t); });
     const hh = -st.cy; Quill.bare(() => {
-      if (hh > 3300 && hh < 4900 || hh > 6200 && s === 'ride') Lens.layer(1.4, st.camX, st.camY, v => { for (const [h, x, a] of [[3800, -900, 0.9], [4060, 260, 0.8], [6900, 300, 0.85], [9300, -940, 0.85], [11800, 320, 0.8], [14200, -920, 0.8]]) { const y = LY(h, 1.4); if (y > v.y + v.h + 270 || y < v.y - 170) continue; ctx.save(); ctx.globalAlpha = a; put('bank' + (x > 0 ? 1 : 0), x + Math.sin(t * 0.2 + x) * 40, y); ctx.restore(); } });
+      if (hh > 3300 && hh < 4900 || hh > 6200 && s === 'ride') Lens.layer(1.4, st.camX, st.camY, v => { /* (close by, to the left and right of the tower: never over the two of them) */ for (const [h, x, a] of [[3800, -1290, 0.9], [4060, 260, 0.8], [6900, 300, 0.85], [9300, -1310, 0.85], [11800, 320, 0.8], [14200, -1300, 0.8]]) { const y = LY(h, 1.4); if (y > v.y + v.h + 270 || y < v.y - 170) continue; ctx.save(); ctx.globalAlpha = a; put('bank' + (x > 0 ? 1 : 0), x + Math.sin(t * 0.2 + x) * 40, y); ctx.restore(); } });
       if (s === 'ride' && st.cr.v > 80) { ctx.strokeStyle = 'rgba(226,240,240,0.2)'; ctx.lineCap = 'round'; for (let i = 0; i < 22; i++) { const x = (i * 97) % 960, y = ((i * 131 + t * 1500) % 760) - 120; if (Math.abs(x - 480) < 200) continue; ctx.lineWidth = 1 + i % 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x, y + 60 + (i % 4) * 26); ctx.stroke(); } }
     });
   };

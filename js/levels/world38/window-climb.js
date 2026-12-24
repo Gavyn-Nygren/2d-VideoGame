@@ -24,7 +24,7 @@
 
 (() => {
   const K = SPY, A = () => K.art, TAU = Math.PI * 2, L01 = v => clamp(v, 0, 1), rnd = (a, b) => a + Math.random() * (b - a), ease = v => v * v * (3 - 2 * v);
-  const S = { climb: 196, rope: 262, grav: 1500, pump: 1500, damp: 0.12, reel: 120, slip: 170, stickT: 0.22, spotLight: 60, spotGuard: 80, drain: 9, goldSlow: 0.6, tell: 0.95, look: 1.5, sharkT: 1.35, sharkR: 74, burstTell: 1.6, burstT: 2.4, bongT: 1.75, signT: 7.6, cutT: 2.6, idleWait: 20, goldT: 180, silverT: 290, back: 1.35, slow: 0.45, intel: 26, hp: 5 };
+  const S = { climb: 196, rope: 262, grav: 1500, pump: 1500, damp: 0.12, reel: 120, slip: 170, stickT: 0.22, spotLight: 60, spotGuard: 80, drain: 9, goldSlow: 0.6, tell: 0.95, look: 1.5, sharkT: 1.35, sharkR: 74, burstTell: 1.6, burstT: 2.4, bongT: 1.75, signT: 7.6, cutT: 2.6, idleWait: 20, goldT: 180, silverT: 290, back: 1.35, slow: 0.45, intel: 26, hp: 5, room: 46, shuffle: 64 };
   const PART = [{ h: 0, hw: 352, n: 'The Lower Floors', s: 'Clamp when a light comes' }, { h: 1296, hw: 320, n: 'The Aquarium', s: 'Something is hungry in there' }, { h: 2448, hw: 320, n: 'The Neon Sign', s: 'One clamps, one swings' }, { h: 3888, hw: 256, n: 'Midnight', s: 'Clamp on every stroke of the clock' }, { h: 5040, hw: 256, n: 'The Express', s: 'Lean together to steer' }];
   const RB = 5092, RL = 9900, ROOF = RB + RL + 108, DOME = ROOF + 214, DR = 176, play = (n, ...a) => Sfx.play('spyclimb' + n, ...a);
   // what no cup holds on: [x0, x1, h0, h1, kind]. 'band's block the way up, the strips between them are the swings
@@ -68,7 +68,7 @@
     if (!st.ag) return; K.track(st); st.waiting = st.state === 'go' && K.idle(st, dt, S.idleWait); const live = G.introT <= 0 && !st.waiting; st.clock += dt; if (!G.manual) G.slow = st.slow > 0 ? S.slow : 1; if (st.slow > 0) st.slow -= dt;
     if (live) {
       st.T += dt; if (st.radioDue != null && (st.radioDue -= dt) <= 0) { st.radioDue = null; K.control(st, K.STORY.spyclimb); }
-      if (st.state === 'go') { for (const a of st.ag) agent(st, a, dt); tether(st); lights(st, dt); guards(st, dt); shark(st, dt); burst(st, dt); sign(st, dt); bong(st, dt); parts(st); st.spot = Math.max(0, st.spot - S.drain * dt); if (st.spot >= 100) { st.state = 'spotted'; st.endT = 0; st.stats.spotted++; Sfx.play('spyAlarm'); Sfx.play('spyHey'); play('Shutter'); bad(st, (st.ag[0].x + st.ag[1].x) / 2, st.ag[0].h, 'Spotted!'); } }
+      if (st.state === 'go') { for (const a of st.ag) agent(st, a, dt); apart(st, dt); tether(st); lights(st, dt); guards(st, dt); shark(st, dt); burst(st, dt); sign(st, dt); bong(st, dt); parts(st); st.spot = Math.max(0, st.spot - S.drain * dt); if (st.spot >= 100) { st.state = 'spotted'; st.endT = 0; st.stats.spotted++; Sfx.play('spyAlarm'); Sfx.play('spyHey'); play('Shutter'); bad(st, (st.ag[0].x + st.ag[1].x) / 2, st.ag[0].h, 'Spotted!'); } }
       else if (st.state === 'spotted') { st.endT += dt; if (st.endT > S.back) { place(st); st.state = 'go'; } }
       else if (st.state === 'ride') ride(st, dt); else if (st.state === 'fly') fly(st, dt); else if (st.state === 'cut') cut(st, dt); else if (st.state === 'in') endStep(st, dt);
       pickups(st);
@@ -106,6 +106,11 @@
   }
   function tether(st) { const [a, b] = st.ag, d = dist(a, b); if (d <= S.rope + 6 || a.st === 'hang' || b.st === 'hang' || st.sg && st.sg.on) return; const k = (d - S.rope) / d, [u, v] = a.h > b.h ? [b, a] : [a, b]; if (!u.clamp) { u.x += (v.x - u.x) * k; u.h += (v.h - u.h) * k; } }
 
+  function apart(st, dt) { // two on the same pane: whoever has a hand free shuffles aside, so that nobody hides behind the other
+    const [a, b] = st.ag, d = dist(a, b); if (d >= S.room || a.st !== 'climb' || b.st !== 'climb' || st.sg && st.sg.on) return; const k = S.shuffle * (1 - d / S.room) * dt, s = a.x <= b.x ? -1 : 1;
+    for (const [g, m] of [[a, s], [b, -s]]) { const x = g.x + m * k; if (!g.clamp && Math.abs(x) < hwAt(g.h) - 24 && good(st, x + m * 15, g.h)) g.x = x; }
+  }
+
   /* ---------- what watches ---------- */
   const lightAt = (q, t) => ({ x: q.x + q.ax * Math.sin(q.w * t + q.ph), h: q.h + q.ah * Math.sin(q.w * 0.66 * t + q.ph * 1.7), rx: 84, ry: 74 }), inside = (e, a, m = 0) => ((a.x - e.x) / (e.rx + m)) ** 2 + ((a.h - e.h) / (e.ry + m)) ** 2 < 1;
   const spots = (st, dt, v, a) => { st.spot += v * dt * (st.gold ? S.goldSlow : 1); st.lit[a.id] = true; };
@@ -126,7 +131,7 @@
     const b = st.bu, was = b.t; b.t += dt; const at = v => was < v && b.t >= v; if (b.t < S.burstTell) { if (Math.random() < dt * 9) { Lens.kick(rnd(-4, 4), rnd(-3, 3)); st.cracks.push({ x: rnd(-150, 150), h: rnd(2290, 2410), r: rnd(40, 80), a: rnd(0, 6) }); play('CrackSmall'); } return; }
     if (at(S.burstTell)) { st.leak = true; play('Burst'); Sfx.play('spyAlarm'); hitStop(0.12); Lens.kick(0, 26); Lens.punch(0.08); st.slow = 0.5; fx(st, 0, 2350, (X, Y) => { FX.boom(X, Y, 1.2); FX.splash(X, Y, 2.4); FX.shards(X, Y, 60, ['#dffcff', '#9fe6f0', '#ffffff'], 620); }); for (let i = 0; i < 16; i++) st.fall.push({ k: 'fish', x: rnd(-120, 120), h: 2350, vx: rnd(-420, 420), vh: rnd(80, 560), a: 0, va: rnd(-6, 6), t: 0, n: i % 5 }); st.fall.push({ k: 'shark', x: -40, h: 2330, vx: 330, vh: 480, a: 0, va: 1.1, t: 0 }); }
     if (b.t > S.burstTell + 0.12 && b.t < S.burstTell + S.burstT - 0.7) for (const a of st.ag) if (a.st === 'climb' && !a.clamp && a.h < 2350) slip(st, a, 'Splash!', true);
-    if (b.t > S.burstTell + S.burstT && !b.end) { b.end = true; word(st, 0, Math.max(st.ag[0].h, st.ag[1].h) + 90, 'So much for quiet...', '#dff8ff', 24); }
+    if (b.t > S.burstTell + S.burstT && !b.end) { b.end = true; if (!st.seen[2]) st.hush = st.clock + 1.3; word(st, 0, Math.max(st.ag[0].h, st.ag[1].h) + 90, 'So much for quiet...', '#dff8ff', 24); }
   }
 
   /* ---------- the letter that comes off ---------- */
@@ -153,7 +158,7 @@
   /* ---------- terraces ---------- */
   function parts(st) {
     const lo = Math.min(st.ag[0].h, st.ag[1].h), hi = Math.max(st.ag[0].h, st.ag[1].h); while (st.cp < 4 && lo > PART[st.cp + 1].h + 24) { st.cp++; st.stats.roomT.push(G.time); st.spot = 0; st.bad = Math.max(0, st.bad - 1); Sfx.play('spySting'); fx(st, 0, PART[st.cp].h, (X, Y) => FX.ring(X, Y, 300, '#ffe9a0', 6, 0.5)); }
-    const p = Math.min(4, partOf(hi)); if (!st.seen[p] && hi > PART[p].h + (p ? 24 : 0)) { st.seen[p] = true; HUD.chapter(PART[p].n, PART[p].s); }
+    const p = Math.min(4, partOf(hi)); if (!st.seen[p] && hi > PART[p].h + (p ? 24 : 0) && !(st.clock < st.hush)) { st.seen[p] = true; HUD.chapter(PART[p].n, PART[p].s); }
     if (st.cp === 4 && st.ag.every(a => a.st === 'climb' && Math.abs(a.x) < 118 && a.h > 5058)) startRide(st, st.rideAt || 0);
   }
 
@@ -265,7 +270,7 @@
     for (const g of free) {
       const q = out[g.id], o = partner(st, g), T = goalOf(st, g), ahead = left(st, o) - left(st, g), wait = ahead > (g.wt ? 100 : 160) && !(o.st === 'slide'); if (wait !== !!g.wt) { g.wt = wait; g.wtAt = st.T; }
       if (wait) { q.x = g.x; q.h = g.h; q.why = 'wait'; if (dist(g, o) > 206 && st.T - g.wtAt > 1.6 || g.bk) { g.bk = dist(g, o) > 150; if (g.bk && far(field(st, o.x, o.h, 48), g.x, g.h) > 40) g.bk = false; if (g.bk) [q.x, q.h] = head(st, g, o.x, o.h); } continue; } g.bk = false;
-      q.x = T.x; q.h = T.h; if (T.n > 4 && g.h < 4860) { q.x = g.id ? 64 : -64; }
+      q.x = T.x; q.h = T.h; if (T.n > 4 && g.h < 4860) { q.x = g.id ? 64 : -64; } else if (T.n < 5 && dist(g, T) > 190) q.x += g.id ? 26 : -26; // (side by side as long as there is room)
     }
     // the next envelope: one goes for it, the other one stays in reach. Who was meant to and doesn't leaves it to the other
     { let E = st.env; const lo = Math.min(a.h, b.h), hi = Math.max(a.h, b.h), ok = g => free.includes(g) && g.st === 'climb', near = n => n.h < RB && n.h > hi - 90 && n.h < lo + 230; if (E && (st.got[E.i] || !near(INTEL[E.i]) || !ok(st.ag[E.id]) || !ok(st.ag[1 - E.id]) || st.T - E.t > 9)) { if (!st.got[E.i] && st.T - E.t > 9) st.skip = Object.assign({}, st.skip, { [E.i]: st.T + 20 }); E = st.env = null; }

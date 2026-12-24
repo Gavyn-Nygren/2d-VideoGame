@@ -65,6 +65,8 @@
         if (!isLight && P.hack != null && !st.hack) out.act = 'tap';
         return out;
       }
+      // (somebody waits at the fan already: line up behind them, not on top of them)
+      if (P.why === 'waitFan' && Math.hypot(b.x - m.cx(tc), b.y - m.cy(tr)) < 14 && off > 33 && off < 43) return out;
       // never stop inside a steam vent
       const inSteam = m.chAt(st, here.c, here.r) === 's';
       // pacing: the one ahead waits (the light stays within about 150 px of the hacker, and the hacker never crawls

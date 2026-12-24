@@ -34,7 +34,7 @@
 (() => {
   const K = SPY, TAU = Math.PI * 2;
   const S = {
-    Z: 40, crawl: 128, crawlH: 114, creep: 38, ramp: 0.35, boomV: 78, climb: 110, fall: 270, brake: 90, turn: 11, leash: 520,
+    Z: 40, crawl: 128, crawlH: 114, creep: 38, ramp: 0.35, boomV: 78, climb: 110, fall: 270, brake: 90, turn: 11, leash: 520, room: 38,
     cone: 200, coneA: 0.5, strobeEvery: 4, strobeT: 0.3, arrows: [3, 4, 4, 4], closeArrows: 2,
     noiseGrate: 55, noiseBoom: 25, noiseYow: 15, noiseWrong: 12, noiseRat: 10, drain: 9, goldGuard: 0.5, goldRead: 3,
     fanStop: 5, failStop: 2.2, steamPer: 3.2, steamOn: 0.8, hiss: 0.6, snifV: 78, snifFast: 32, goldSnif: 0.8, cutT: 6,
@@ -421,9 +421,10 @@
     if (!w.x && !w.y) { a.holdT = 0; a.v = 0; return; }
     a.holdT += dt;
     const hot = st.fire && st.fire.on, full = hot ? S.fire.run : isLight ? S.crawl : S.crawlH, sp = S.creep + (full - S.creep) * Math.min(1, a.holdT / (hot ? 0.12 : S.ramp));
+    // (nobody crawls over the other's back: who comes up close behind in the same duct goes slower until there is room)
+    const o = partnerOf(st, a), [ux, uy] = a.dir, gap = (o.x - a.x) * ux + (o.y - a.y) * uy, trail = !hot && o.v > 0 && o.dir[0] === ux && o.dir[1] === uy && Math.abs((o.x - a.x) * uy) + Math.abs((o.y - a.y) * ux) < 6 && (gap > 0 || gap === 0 && !isLight) && gap < S.room;
     a.v = sp;
-    let step = sp * dt;
-    const o = partnerOf(st, a);
+    let step = sp * dt * (trail ? 0.55 + 0.4 * gap / S.room : 1);
     const tryAxis = (dx, dy) => {
       const cc = cellOf(a.x, a.y), mx = cx(cc.c), my = cy(cc.r);
       if (dx) {
@@ -491,6 +492,8 @@
     // a panel
     for (const p of st.L.panels) if (!p.done && cellOf(a.x, a.y).c === p.hc && cellOf(a.x, a.y).r === p.hr && Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) < 12) {
       if (p.kind === 'close' && !doorAt(st, st.L.doors[p.target].c, st.L.doors[p.target].r).open) continue;
+      // (a door is never shut in the partner's face: nothing on their side opens it again)
+      if (p.kind === 'close' && !bothPast(st, p)) { if (!(st.waitT > G.time)) { st.waitT = G.time + 1.5; word(st, a.x, a.y - 26, 'Wait for ' + ['Pip', 'Bo'][1 - a.id] + '!', '#ffd0c8', 20); } continue; }
       st.hack = { who: a.id, p: p.id, i: 0 }; Sfx.play('spyventsScreenOn'); return;
     }
   }
@@ -522,7 +525,7 @@
       f.ang += (f.stopT > 0 ? 0.6 : 14) * dt;
     }
   }
-  function hackStep(st) { if (st.hack) { const p = st.L.panels[st.hack.p], a = st.ag[st.hack.who]; if (Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) > 14) st.hack = null; } }
+  function hackStep(st) { if (st.hack) { const p = st.L.panels[st.hack.p], a = st.ag[st.hack.who]; if (Math.hypot(a.x - cx(p.hc), a.y - cy(p.hr)) > 14 || p.kind === 'close' && !bothPast(st, p)) st.hack = null; } }
   function lights(st, dt) {
     const lt = st.ag[st.lightId];
     for (const p of st.L.panels) if (inCone(st, p.px, p.py)) st.litT[p.id] = st.T;
@@ -812,8 +815,9 @@
       } else if (s.t === 'fan') {
         const f = L.fans[s.f], other = partnerOf(st, a);
         // go while there's still time to get through before it spins again (from the waiting cell, at a crawl)
-        const need = 2 * Z / (isLight ? S.crawl : S.crawlH) + 0.35, fresh = f.stopT > need;
-        const otherReady = atCell(other, s.wc, s.wr, 30) || other.x > cx(s.wc) || other.step > a.step;
+        const need = (2 * Z + clamp(cx(s.wc) - a.x, 0, Z)) / (isLight ? S.crawl : S.crawlH) + 0.35, fresh = f.stopT > need;
+        // (ready: at the fan, or in line one cell behind whoever is)
+        const otherReady = atCell(other, s.wc, s.wr, Z + 6) || other.x > cx(s.wc) || other.step > a.step;
         if (a.x < cx(s.wc) + 2 && !(fresh && otherReady)) { P.to = [s.wc, s.wr]; P.why = 'waitFan'; P.wait = true; }
         else { P.to = [s.ac, s.ar]; P.why = 'rush'; }
         P.fan = f.id;
