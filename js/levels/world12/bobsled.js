@@ -71,7 +71,7 @@ const sldSlide = (b, lean, drift, T, dt) => { const tube = sldTube(b.z), G = tub
 MODES.bobsled = {
   medals: { bronze: 'Reach the stadium', goals: [{ key: 'gems', gold: 205, silver: 128, more: true, word: 'crystal' }] },
   medalValues() { return { gems: G.mst.gems }; },
-  stats() { const st = G.mst; return [{ label: 'Crystals', values: [st.gems] }, { label: 'Your time', values: [st.time.toFixed(2) + ' s'] }, { label: 'Crashes', values: [st.crashes] }, { label: 'Snowball hits', values: [st.bops] }]; },
+  stats() { const st = G.mst; return [{ label: 'Crystals', value: String(st.gems) }, { label: 'Your time', value: st.time.toFixed(2) + ' s' }, { label: 'Crashes', value: String(st.crashes) }, { label: 'Snowball hits', value: String(st.bops) }]; },
   setup(st) { const T = SLD_ALL.get(); GAMES.hide(); Object.assign(st, { T: 0, tr: T, items: T.items.map(q => Object.assign({}, q)), gems: 0, crashes: 0, bops: 0, time: 0, ph: 'push', part: -1, balls: [], loose: [], fails: {}, chain: 0, chT: 0, end: 0, push: [[-9, 0], [-9, 0]], yeti: null, roll: 0, cam: 0, shake: 0 }); st.b = { z: 8, v: 2.6, a: 0, w: 0, hop: [9, 9], duck: [0, 0], dizzy: [0, 0], look: [0, 0], cd: 0, boost: 0, ch: 0, drift: 0, air: 0, crash: 0, in: [0, 0], lean: [0, 0], safe: 0, tilt: 0, kick: 0 }; for (const b of T.bends) b.c = 0; GAMES.look(W / 2, H / 2, 1, Infinity); },
   lean(st) { const b = st.b; return b.lean[0] * (b.dizzy[0] > 0 ? 0 : 1) + b.lean[1] * (b.dizzy[1] > 0 ? 0 : 1); },
   step(dt) {

@@ -19,17 +19,17 @@
    corner points round it (route). If its keys are down but it hardly moves for 0.4 s, it sidesteps for a moment.
    It sees the puck and the other skater a little late (cpuLag): easy reacts slowly, sometimes hesitates, misjudges
    its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts in
-   about 0.13 s and only shoots at clear chances. It never reads hidden state: only what is on the ice. Speech bubbles
+   about 0.3 s and mostly shoots at clear chances. It never reads hidden state: only what is on the ice. Speech bubbles
    (1-player mode only) after goals, never while the person is away (noIdleStop turns off the core's own check). The level has no idle pause, so it keeps playing when the person walks away
    (noIdleStop): rounds end at the bell and a match against nobody plays out (the computer wins). */
 (() => {
   const SK = { // per skill: reaction lag (s), shot margin wanted (px), poke chance per look, slapshot chance, hesitation
     // chance per s, how far ahead it leads a loose puck, how hard it chases
     // seeBot: the chance it shoots round the goalie this time (otherwise it just shoots at the net, like a beginner)
-    // range: the farthest it shoots from (px); back: it gets goal-side on defence (easy just chases the puck)
-    easy: { lag: 0.7, margin: 2, poke: 0.15, slap: 0.1, hesitate: 0.8, lead: 0.4, chase: 0.55, seeBot: 0.15, range: 450, back: false },
-    normal: { lag: 0.22, margin: 5, poke: 0.7, slap: 0.3, hesitate: 0.08, lead: 0.8, chase: 0.95, seeBot: 0.6, range: 360, back: true },
-    hard: { lag: 0.13, margin: 7, poke: 0.95, slap: 0.45, hesitate: 0, lead: 1, chase: 1, seeBot: 1, range: 340, back: true },
+    // range: the farthest it shoots from (px); back: the chance it gets goal-side when it has to defend (easy just goes for the puck)
+    easy: { lag: 0.9, margin: 0, poke: 0.07, slap: 0.06, hesitate: 1.6, lead: 0.25, chase: 0.33, seeBot: 0.05, range: 470, back: 0 },
+    normal: { lag: 0.55, margin: 2.5, poke: 0.27, slap: 0.2, hesitate: 0.5, lead: 0.5, chase: 0.62, seeBot: 0.3, range: 410, back: 0.4 },
+    hard: { lag: 0.3, margin: 5, poke: 0.5, slap: 0.35, hesitate: 0.15, lead: 0.8, chase: 0.8, seeBot: 0.6, range: 360, back: 0.7 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   const A = () => MODES.hockey.test, Rk = () => A().HOCKEY_RINK;
@@ -279,6 +279,7 @@
     if ((me.x - gl) * dir > -95) skateTo(out, me, gl - dir * 170, R.cy + S.side * 80, true, push);
   }
   function defend(S, out, st, P, me, q, view, sk, info) {
+    if (S.back == null) S.back = Math.random() < sk.back; // (made up once per attack: get goal-side, or just go for the puck)
     const R = Rk(), gl = R.gl[me.id], N = { x: gl, y: R.cy };
     const lagK = info.skill >= 0.9 ? 0.18 : 0.1;
     const qx = q.x + q.vx * lagK, qy = q.y + q.vy * lagK;
@@ -287,7 +288,7 @@
     const lane = Math.abs((me.x - N.x) * -uy + (me.y - N.y) * ux); // how far off the puck-to-net line
     const goalSide = mn < qn - 10 && lane < 55;
     const d = Math.hypot(qx - me.x, qy - me.y);
-    if (goalSide || d < 60 || !sk.back) {
+    if (goalSide || d < 60 || !S.back) {
       skateTo(out, me, qx, qy, true);
       const face = Math.abs(angD(me.a, Math.atan2(q.y - me.y, q.x - me.x)));
       if (d < P.pokeReach + P.pokeR + 6 && face < 0.6 && me.cd <= 0 && (S.pokeLook = (S.pokeLook || 0) - info.dt) <= 0) {
@@ -379,6 +380,7 @@
         const threat = Math.hypot(carried.x - R.gl[me.id], carried.y - R.cy);
         if (threat < 380 || ft > 0.9) free = null; else carried = null;
       }
+      if (!carried) S.back = null;
       if (carried) defend(S, out, st, P, me, carried, view, sk, info);
       else if (free) {
         // a slow chaser on easy, now and then
