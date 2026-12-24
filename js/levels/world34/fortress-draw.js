@@ -45,9 +45,11 @@
     },
     // things that move for the eye only
     look(st, dt) {
-      const g = st.gi, h = st.hand, X = IFR.seat * T, Y0 = IFR.y(12); let to = [X - 150, Y0 - 190, 0.05], sp = 7; if (st.part >= 6) {
-        if (g.mode === 'sleep') to = [X - 170, Y0 - 246, 0]; else if (g.mode === 'aim') { to = [g.tx, IFR.y(13.6) - 330 + Math.sin(g.t * 9) * 5, 0.12]; sp = 12; } else if (!h.off || g.mode === 'fall') { to = [g.mode === 'fall' ? g.tx : h.x + h.w / 2, g.mode === 'fall' ? IFR.y(13.6) : h.y, 0]; sp = 60; } else if (g.mode === 'hurt') { to = [X - 70, Y0 - 470, 0.6]; sp = 8; } else if (g.mode === 'inhale' || g.mode === 'blow') to = [X - 170, Y0 - 240, 0]; else if (g.mode === 'beaten') { to = [X - 160, Y0 - 62, 0.2]; sp = 3; } else if (g.mode === 'wake') to = [X - 240, Y0 - 420, -0.5];
-        const q = st.hd || (st.hd = to.slice()); for (let i = 0; i < 3; i++) q[i] += (to[i] - q[i]) * Math.min(1, dt * sp);
+      // the hand: where it is, how it is turned, and 1 = it points back to him (it lies on his own knee)
+      const g = st.gi, h = st.hand, X = IFR.seat * T, Y0 = IFR.y(12); let to = [X - 92, Y0 - 206, 0.12, 1], sp = 7;
+      if (st.part >= 6) {
+        if (g.mode === 'aim') { to = [g.tx, IFR.y(13.6) - 330 + Math.sin(g.t * 9) * 5, 0.12, 0]; sp = 12; } else if (!h.off || g.mode === 'fall') { to = [g.mode === 'fall' ? g.tx : h.x + h.w / 2, g.mode === 'fall' ? IFR.y(13.6) : h.y, 0, 0]; sp = 60; } else if (g.mode === 'hurt') { to = [X - 84, Y0 - 470, -0.5, 1]; sp = 8; } else if (g.mode === 'beaten') { to = [X - 160, Y0 - 62, 0.2, 0]; sp = 3; } else if (g.mode === 'wake') to = [X - 240, Y0 - 420, -0.5, 0];
+        const q = st.hd || (st.hd = to.slice()); for (let i = 0; i < 4; i++) q[i] += (to[i] - q[i]) * Math.min(1, dt * sp);
       }
       if (st.gi.mode === 'hurt' && g.cuts >= 3 || g.mode === 'beaten') st.chT = Math.min(1, (st.chT || 0) + dt * 2.2);
       const V = Cam.view(), up = V.x + V.w / 2 > 86 * T ? 1 : 0; st.bk = st.bk === undefined ? up : clamp(st.bk + (up ? dt : -dt) * 0.55, 0, 1);
@@ -73,7 +75,7 @@
       if (see(200 * T, IFR.y(28), 1900)) { const L = st.land || (st.land = Slope.make({ f: x => IFR.at(x - IFR.x0), x0: 140 * T, x1: 256.4 * T, from: 153 * T, to: 256 * T, look: 'fortice', depth: 520, id: 'ifride' })); L.draw(Cam.view(), Math.max(1, Cam.art() * 0.94)); }
       this.drawFace(st, see, t); Props.draw('mid');
       for (const [x, y, k, f] of st.men) if (see(x, y - 30, 80)) { const u = Math.sin(t * (2 + k * 0.23) + k * 2 + x), hop = k === 1 || k === 3 ? Math.max(0, u) * 4 : 0; put('man' + k + (u > 0 ? 'b' : ''), x, y - hop, { flip: f < 0 }); }
-      for (const s of st.stuck) if (see(s.x, s.y, 40)) put('stuck', s.x, s.y + 2, { rot: s.r + Math.sin(Math.max(0, 0.4 - s.t) * 60) * 0.12, a: clamp(9 - s.t, 0, 1) });
+      for (const s of st.stuck) { if (s.on !== undefined && st.ram.on) [s.x, s.y] = this.ramPt(st, s.on); if (see(s.x, s.y, 40)) put('stuck', s.x, s.y + 2, { rot: s.r + Math.sin(Math.max(0, 0.4 - s.t) * 60) * 0.12, a: clamp(9 - s.t, 0, 1) }); }   // (what hit the ram goes with it)
       for (const s of st.steps) if (see(s.x, s.y, 80)) put('step' + (s.off ? 0 : 1), s.x + 36, s.y, { flip: s.i & 1 });
       this.drawLift(st, see, t); this.drawCat(st, see, t); this.drawGates(st, see, t); this.drawRam(st, see, t);
       for (const b of st.blocks) {
@@ -115,7 +117,7 @@
     },
     drawHall(st, see, t) {
       if (Quill.scouting) Props.draw('hall');   // (his tables are drawn only once they are in there)
-      if (!see(280 * T, IFR.y(26), 900) || st.part < 5) return; const g = st.gi, h = st.hand, X = IFR.seat * T, Y0 = IFR.y(12), p = G.players.filter(p => p.alive).sort((a, b) => b.x - a.x)[0], hd = st.hd || [X - 170, Y0 - 246, 0], cut = st.chT || 0, k = st.ket, calm = g.mode === 'sleep' || g.mode === 'idle' || g.mode === 'wake', scared = g.mode === 'hurt' || g.mode === 'beaten';
+      if (!see(280 * T, IFR.y(26), 900) || st.part < 5) return; const g = st.gi, h = st.hand, X = IFR.seat * T, Y0 = IFR.y(12), p = G.players.filter(p => p.alive).sort((a, b) => b.x - a.x)[0], hd = st.hd || [X - 92, Y0 - 206, 0.12, 1], cut = st.chT || 0, k = st.ket, calm = g.mode === 'sleep' || g.mode === 'idle' || g.mode === 'wake', scared = g.mode === 'hurt' || g.mode === 'beaten';
       // somebody is always eating at his tables
       for (const [x, i] of [[264.4, 0], [266.6, 1], [273.2, 2], [275.6, 3]]) F.frostling(x * T, Y0 - 30 + (calm || scared ? 0 : 20), { dir: i & 1 ? -1 : 1, a: 0, t: t * 1.3 + i, eek: scared, eat: calm }); Props.draw('hall');
       const cx = X - 14, hang = IFR.y(37.2); if (!cut) for (const q of [-1, 0, 1]) this.chain(cx + q * 14, hang - 96, cx + q * 14, IFR.y(40) + 4);
@@ -132,7 +134,7 @@
     },
 
     drawTop() {
-      const st = G.mst, [pip, bo] = G.players, t = reduceMotion ? 0 : G.clock, V = Cam.view(), g = st.gi, k = st.ket; if (k.show) put('kettlef', k.x, k.y, { rot: k.a || 0 });
+      const st = G.mst, [pip, bo] = G.players, t = reduceMotion ? 0 : G.clock, V = Cam.view(), g = st.gi, k = st.ket; SeaPen.fx(D.P.ice, (x, y) => (x > 168 * T && x < 256 * T ? y > IFR.at(x - IFR.x0) : tile(Math.floor(x / T), Math.floor(y / T)) === '#')); if (k.show) put('kettlef', k.x, k.y, { rot: k.a || 0 });
       // the axe in Pip's hand, and the ones in the air
       for (const a of st.axes) { const u = clamp(a.t / a.d, 0, 1), at = v => [a.x0 + (a.x1 - a.x0) * v, a.y0 + (a.y1 - a.y0) * v - Math.sin(v * 3.14) * (a.back ? 26 : 12)]; for (let i = 3; i >= 0; i--) { const v = clamp(u - i * 0.06, 0, 1), [x, y] = at(v); if (i && v <= 0) continue; put('axe', x, y, { rot: a.a - i * 0.5, a: i ? 0.2 : 1 }); } }
       if (pip.alive && !st.axes.some(a => !a.stay) && !st.air[0] && !st.ket.in[0]) { const f = pip.face || 1, sw = st.throwT > 0 ? st.throwT / 0.24 : 0; put('axe', pip.x + 11 + f * 14, pip.y + pip.h - 9, { rot: f * (0.32 - sw * 1.6), flip: f < 0 }); }
@@ -154,6 +156,6 @@
       Props.draw('front'); if (!(st.part >= 6 && !st.win)) NORSE.snow(V, G.clock * (st.ram.on ? 1.8 : 1) + 7);
     },
     // everything that shows only later: the painters get to it in good time
-    pictures() { F.scenes(); if (Quill.scouting) for (const n of ['w34shore', 'w34keep']) Backdrop.get(n); for (const k in F.P) F.sp(k); },
+    pictures() { F.scenes(); if (Quill.scouting) for (const n of ['w34shore', 'w34keep']) Backdrop.get(n); for (const k in F.P) F.sp(k); SeaPen.lumps(SeaPen.spray(D.P.ice)); },
   });
 })();

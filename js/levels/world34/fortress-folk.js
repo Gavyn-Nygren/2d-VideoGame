@@ -133,7 +133,7 @@
   pen('hlid', [-34, -28, 34, 26], c => { skin(c, D.d('M-29 2 C-22 -24 22 -24 29 0 C20 18 -18 20 -29 2 Z'), { seed: 7, w: 2 }); Quill.lines(c, [[-27, 4, -8, 15, 12, 14, 28, 2], [-18, -6, 0, -13, 18, -7]], 2.6, COLD, { smooth: true }); });
   F.giant = {
     // both pieces from the shoulder to the wrist, the elbow out to the side; a little longer when it has to be
-    arm(sx, sy, hx, hy, out, s = 1) { const L1 = 250 * s, L2 = 262 * s, r = Math.hypot(hx - sx, hy - sy), k = Math.max(1, r / (L1 + L2 - 6)), d = Math.max(Math.abs(L1 - L2) + 30, r), a = Math.atan2(hy - sy, hx - sx), l1 = L1 * k, l2 = L2 * k, b = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) * out, ex = sx + Math.cos(a + b) * l1, ey = sy + Math.sin(a + b) * l1; F.put('hupper', sx, sy, { rot: a + b, sx: s * k, sy: s }); F.put('hfore', ex, ey, { rot: Math.atan2(hy - ey, hx - ex), sx: s * k, sy: s }); },
+    arm(sx, sy, hx, hy, out, s = 1) { const L1 = 250 * s, L2 = 262 * s, r = Math.hypot(hx - sx, hy - sy), k = Math.max(1, r / (L1 + L2 - 6)), d = Math.max(Math.abs(L1 - L2) + 30, r), a = Math.atan2(hy - sy, hx - sx), l1 = L1 * k, l2 = L2 * k, b = Math.acos(clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)) * (out || (Math.cos(a) * 0.35 > Math.sin(a) ? -1 : 1)), ex = sx + Math.cos(a + b) * l1, ey = sy + Math.sin(a + b) * l1; F.put('hupper', sx, sy, { rot: a + b, sx: s * k, sy: s }); F.put('hfore', ex, ey, { rot: Math.atan2(hy - ey, hx - ex), sx: s * k, sy: s }); },
     // where something fixed to his chest is now, the hip being at x, y - 170
     at(x, y, g, px, py) { const a = g.ln || 0, X = px, Y = py + 170; return [x + X * Math.cos(a) - Y * Math.sin(a), y - 170 + X * Math.sin(a) + Y * Math.cos(a)]; },
     draw(x, y, o) {
@@ -148,7 +148,11 @@
       if (sleep) for (let i = 0; i < 3; i++) { const u = (t * 0.35 + i / 3) % 1; ctx.globalAlpha = Math.sin(u * 3.14); text('z', X - 90 - u * 60, Y - 130 - u * 90, 26 + u * 26, '#e4ebe6', 'center'); ctx.globalAlpha = 1; }
       return [X - 40 + Math.sin(-lean) * -38, Y - 34];
     },
-    // the near arm and the hand on the end of it, over everything he sits on
-    reach(x, y, o) { const [hx, hy, tilt = 0] = o.hand, [sx, sy] = this.at(x, y, o.g, -124, -366); this.arm(sx, sy, hx + 82, hy + 4, hx < x - 300 ? 1 : -1); F.put('hpad', sx - 4, sy + 2, { rot: o.g.ln || 0 }); F.put('hhand', hx, hy, { rot: tilt + (o.shake ? Math.sin(o.t * 60) * 0.05 : 0) }); },
+    // The near arm and the hand on the end of it, over everything he sits on. The elbow is always on the outside, never across his
+    // chest: a short way to the hand is an arm bent towards us (smaller), and where the hand lies on his own knee it points back to him
+    reach(x, y, o) {
+      const [hx, hy, tilt = 0, back = 0] = o.hand, [sx, sy] = this.at(x, y, o.g, -124, -366), f = 1 - 2 * back, wx = hx + 82 * f, wy = hy + 4, d = Math.hypot(wx - sx, wy - sy); this.arm(sx, sy, wx, wy, 0, clamp(0.62 + (d - 200) * 0.0016, 0.62, 1));
+      F.put('hpad', sx - 4, sy + 2, { rot: o.g.ln || 0 }); F.put('hhand', hx, hy, { rot: tilt + (o.shake ? Math.sin(o.t * 60) * 0.05 : 0), sx: Math.sign(f || 1) * Math.max(0.12, Math.abs(f)) });
+    },
   };
 })();

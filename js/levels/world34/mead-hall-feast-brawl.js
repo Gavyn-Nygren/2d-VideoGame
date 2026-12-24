@@ -185,7 +185,8 @@ MODES.meadhall = {
     for (const k of ['pick', 'cool', 'bonk', 'thr', 'safe', 'buf']) p[k] = Math.max(0, p[k] - dt); p.sway += (-p.vx * 0.0011 - p.sway) * Math.min(1, dt * 7); if (tap) p.buf = 0.14; if ((p.koT -= dt) < 0 && p.ko > 0) { p.ko--; p.koT = 9; }
     if (p.grab) return; if (p.h > 0 || p.vh > 0) { p.vh -= 1500 * dt; p.h = Math.max(0, p.h + p.vh * dt); if (p.h <= 0) { p.vh = 0; if (p.kd > 0) { FX.dust(p.x, MH.Y(p.z), 1, 7, 'rgba(255,230,190,0.7)'); Sfx.play('mhBarrel'); if (p.ko >= 3 && !p.bar) this.barrel(st, id); } } }
     if (p.kd > 0) { p.kd -= dt; p.vx *= Math.exp(-dt * (p.h > 0 ? 0.6 : 6)); } else { const v = p.bar ? 215 : 335, w = p.bar ? 0.8 : 1.35; p.vx += (i.x * v - p.vx) * Math.min(1, dt * 13); p.vz += (i.z * w - p.vz) * Math.min(1, dt * 13); if (i.x) p.face = i.x; } if (p.kd > 0) p.vz *= Math.exp(-dt * 5);
-    const V = Cam.view(), L = Math.max(st.flow === 'walk' ? 60 : A.x0 + 20, V.x + 34), R = Math.min(st.flow === 'fight' ? (A.tx ? A.tx - 330 : A.x1 - 20) : 1e9, V.x + V.w - 34); p.x += p.vx * dt; if (p.x < L) p.x = Math.min(L, p.x + 500 * dt); if (p.x > R) p.x = Math.max(R, p.x - 500 * dt); p.z = clamp(p.z + p.vz * dt, 0.03, 1); p.run += (Math.abs(p.vx) + Math.abs(p.vz) * 200) * dt;
+    const V = Cam.view(), L = Math.max(st.flow === 'walk' ? 60 : A.x0 + 20, V.x + 34), R = Math.min(st.flow === 'fight' ? (A.tx ? A.tx - 330 : A.x1 - 20) : 1e9, V.x + V.w - 34); p.x += p.vx * dt; if (p.x < L) p.x = Math.min(L, p.x + Math.max(500, (L - p.x) * 4) * dt - Math.min(0, p.vx * dt)); if (p.x > R) p.x = Math.max(R, p.x - Math.max(500, (p.x - R) * 4) * dt - Math.max(0, p.vx * dt));   // (whoever is out of the picture comes back into it, whatever is pressed)
+    p.z = clamp(p.z + p.vz * dt, 0.03, 1); p.run += (Math.abs(p.vx) + Math.abs(p.vz) * 200) * dt;
     if (p.bar) { p.bar -= dt; p.spin = (p.spin || 0) + p.vx * dt / 40; for (const v of st.vk) if (!v.ok && v.k === 'n' && v.h < 5 && Math.abs(v.x - p.x) < 50 && Math.abs(v.z - p.z) < 0.16 && Math.abs(p.vx) > 120 && v.m !== 'dz') this.knock(st, v, Math.sign(p.vx)); if (p.bar <= 0) this.free(st, p); return; }
     if (p.kd > 0) return;
     // food goes on the head by itself
@@ -196,6 +197,12 @@ MODES.meadhall = {
     // the action
     const D = st.dish, near = D && !D.fly && D.x === D.x1 && Math.abs(p.x - D.x) < 175 && Math.abs(p.z - D.z) < 0.42; p.lift = near && i.act ? Math.min(1, p.lift + dt * 5) : 0; if (D) D.on[id] = p.lift > 0.5 ? 1 : 0; if (near) { p.buf = 0; p.act = 'lift'; return; }
     const act = p.act = this.what(st, id); p.held = i.act ? p.held + dt : 0; if (act === 'throw') { if (p.buf > 0 && p.cool <= 0) { p.buf = 0; this.toss(st, id); } else if (p.held > 0.34 && this.mark(st, p)) this.toss(st, id); } else if (p.buf > 0 && p.bonk <= 0.06) { p.buf = 0; this.bonk(st, id); } void o;
+  },
+  // two friends don't stand inside each other: whoever comes too close is gently shoved aside, both of them, half each.
+  // One right behind the other makes room to the back and to the front (at the end of the hall there is no other way)
+  elbows(st, dt) {
+    const [a, b] = st.pl; if ([a, b].some(p => p.kd > 0 || p.grab || p.h > 6)) return; const X = b.x - a.x, Z = (b.z - a.z) * 300, d = Math.hypot(X, Z), r = a.bar || b.bar ? 60 : 46; if (d >= r) return;
+    const k = Math.min(1, (r - d) / 20) * 190 * dt / 2, side = Math.abs(X) > 5, ux = side ? X / d : 0, uz = side ? Z / d : Z < 0 || !Z && a.z > 0.5 ? -1 : 1; a.x -= ux * k; b.x += ux * k; a.z = clamp(a.z - uz * k / 300, 0.03, 1); b.z = clamp(b.z + uz * k / 300, 0.03, 1);
   },
   // what the action would do right now
   what(st, id) {
@@ -350,9 +357,9 @@ MODES.meadhall = {
   step(dt) {
     const st = G.mst; st.t += dt; if (st.slowT > 0 && (st.slowT -= dt) <= 0) G.slow = 1; st.veil = st.cut ? st.veil : Math.max(0, st.veil - dt * 2.6); st.cheer = Math.max(0, (st.cheer || 0) - dt); if (st.gong) st.gong += dt; const A = this.area(st), H = st.pl; for (const q of st.bits) { q.t += dt; q.vy += 1200 * dt; q.x += q.vx * dt; q.y += q.vy * dt; q.r += q.vr * dt; } st.bits = st.bits.filter(q => q.t < q.end);
     if (st.cut) { st.cut += dt; if (st.cut > 0.7) st.veil = Math.min(1, st.veil + dt * 5); for (const p of H) if (p.h > 0) p.h = Math.max(0, p.h - 200 * dt); if (st.cut > 1.1) this.cp(st); this.film(st, dt); this.seat(st); return; }
-    if (st.win) { this.finish(st, dt); if (G.mode !== 'play') return; this.trolls(st, dt); this.brawl(st, dt); this.film(st, dt); this.seat(st); return; }
+    if (st.win) { this.finish(st, dt); if (G.mode !== 'play') return; this.elbows(st, dt); this.trolls(st, dt); this.brawl(st, dt); this.film(st, dt); this.seat(st); return; }
     if (st.flow === 'ride') { this.ride(st, dt); this.brawl(st, dt); }
-    else { H.forEach((p, i) => this.cook(st, i, dt)); this.shots(st, dt); this.brawl(st, dt); if (st.flow === 'fight') { this.things(st, dt); if (st.tr) this.trolls(st, dt); else this.waves(st, dt); } else { const m = Math.max(H[0].x, H[1].x); if (m > (A.k === 'ride' ? A.x0 + 40 : A.x0 + 270)) this.enter(st); } }
+    else { H.forEach((p, i) => this.cook(st, i, dt)); this.elbows(st, dt); this.shots(st, dt); this.brawl(st, dt); if (st.flow === 'fight') { this.things(st, dt); if (st.tr) this.trolls(st, dt); else this.waves(st, dt); } else { const m = Math.max(H[0].x, H[1].x); if (m > (A.k === 'ride' ? A.x0 + 40 : A.x0 + 270)) this.enter(st); } }
     const w = id => ({ lift: 'lift', free: 'free', net: 'let go', bat: 'bat', throw: 'throw', bonk: 'bonk' }[H[id].act] || 'bonk'); setActWords(st.flow === 'ride' ? ['hop', 'hop'] : st.flow === 'walk' && !st.a ? ['throw', 'throw'] : [w(0), w(1)]); const L = st.cold > 0.5 ? 'cold' : 'warm'; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0 }, L === 'cold' ? { dayCol: '#d3def4', bloom: 0.34, sat: 1.12, vignette: 0.42 } : { dayCol: '#ffe2b8', bloom: 0.3, sat: 1.1, vignette: 0.34 })); }
     this.film(st, dt); this.seat(st); for (const p of G.players) p.pendingAct = p.pendingJump = false;
   },

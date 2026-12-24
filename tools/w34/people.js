@@ -4,6 +4,7 @@
 //
 // Usage: node tools/w34/people.js <34-1|34-2|34-3|34-4> [--styles=good,slow,...] [--as=0,1] [--seeds=1,2] [--max=420]
 //                                 [--skill=easy|normal|hard]  (the opponent in 34-4)  [--trace=2] [--shots=dir]
+//                                 [--fast]  (all runs on one page, several times as fast: to hunt for rare faults)
 // --shots draws the level once a simulated second (so an error in the drawing counts too) and saves a sheet of small
 // pictures per run. Without it nothing is drawn and a run takes a few seconds.
 //
@@ -20,12 +21,13 @@
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place, or makes no headway for 40 s
 // (90 s beside somebody who is away or stays behind). "turned" is how often the computer went the other way (5 px or more) within 4 s: more
-// than about 8 looks like trembling.
+// than about 8 looks like trembling. "out of the picture" adds up how long each hero was outside of it, and "on one spot" how long
+// the two stood so close that one hid the other (34-2 and 34-3); neither makes a run bad.
 'use strict';
 const path = require('path'), fs = require('fs');
 const { chromium } = require('playwright');
 const args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const code = args.find(a => !a.startsWith('--')), shots = opt('shots', '');
+const code = args.find(a => !a.startsWith('--')), shots = opt('shots', ''), fast = args.includes('--fast');
 if (!code) { console.log('usage: people.js <level code> [--styles=] [--as=] [--seeds=] [--max=] [--skill=] [--trace=] [--shots=]'); process.exit(1); }
 const runs = opt('runs', ''), list = []; // --runs=good0s1,slow1s2 picks runs one by one
 if (runs) for (const r of runs.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
@@ -40,11 +42,11 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
     const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
     let a = gen(1); const b = gen(12345); window.__step = false; window.__seed = n => { a = gen((n >>> 0) || 1); }; Math.random = () => (window.__step ? a() : b());
   });
-  let bad = 0;
+  let bad = 0, opened = false;
   for (const [style, as, seed] of list) {
-    // a new page for every run: nothing is left over from the one before, so a run repeats exactly
-    errors.length = 0; const t0 = Date.now(); await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
-    await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
+    // a new page for every run: nothing is left over from the one before, so a run repeats exactly (not with --fast)
+    errors.length = 0; const t0 = Date.now(); if (!fast || !opened) await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + '?lumen=' + (shots ? 1 : 0));
+    await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); opened = true;
     const r = await page.evaluate(async ({ code, style, as, seed, maxT, skill, trace, shots }) => {
       const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), R = Math.random;
       window.requestAnimationFrame = () => 0; __seed(seed * 7919 + as * 131 + style.length * 17); __step = true; P.K3D.noRender = true; document.getElementById('overlay').style.display = 'none';
@@ -94,6 +96,8 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
         meadhall: () => [st.flow, st.a, st.wave, st.fed, Math.floor((st.rx || 0) / 200), st.tr ? st.tr.ph + ':' + st.tr.food : '', st.win ? 1 : 0].join(),
         longshiprace: () => [G.match.round, G.match.wins, Math.floor(st.P[0].x / 200), Math.floor(st.P[1].x / 200), Math.floor((st.t || 0) / 10)].join() }[mode];
       const best = new Set(); let n = 0, since = 0, stall = 0, where = '', idle = 0, idleMax = 0, idleAt = 0, odd = '', dir = 0, shake = 0, shakeAt = 0, turn = 0; const turns = []; const lines = [], steps = Math.round(maxT / DT), pics = shots ? Object.assign(document.createElement('canvas'), { width: 320 * 6, height: 180 * 6 }) : null, pc = pics && pics.getContext('2d'); let shot = 0;
+      // where they are on the picture: px from its left and upper edge
+      const spot = id => { const V = Cam.view(), [x, y] = mode === 'meadhall' ? [st.pl[id].x, MH.Y(st.pl[id].z) - st.pl[id].h - 40] : mode === 'longshiprace' ? [st.P[id].x, st.P[id].y - 60] : mode === 'serpentchase' && !id ? [st.b.x - 90, st.b.y - 40] : [at(id)[0], at(id)[1] + 13]; return [(x - V.x) * Cam.z, (y - V.y) * Cam.z]; }, out = [0, 0], outAt = [0, 0], outIn = {}; let near = 0, nearT = 0;
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 120 && n < steps && G.mode === 'play'; k++, n++) {
           cpuApply(me, person() || {}); P.step(DT); G.clock += DT; if (shots && n % 4 === 3) { __step = false; P.updateParticles(1 / 30); __step = true; }
@@ -101,19 +105,20 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
           const l = CPU.last[1 - as]; if (l.left || l.right || l.jump || l.act || l.down || l.up) idle = 0; else { idle += DT; if (idle > idleMax) { idleMax = idle; idleAt = n * DT; } }
           const X = mode === 'serpentchase' ? (as ? 0 : st.o.rx) : mode === 'longshiprace' ? 0 : at(1 - as)[0], d = Math.abs(X - turn) < 5 ? 0 : Math.sign(X - turn); if (d) turn = X; if (d && d !== dir) { if (dir) { turns.push(n * DT); while (turns[0] < n * DT - 4) turns.shift(); if (turns.length > shake) { shake = turns.length; shakeAt = n * DT; } } dir = d; }
           for (const p of G.players) if (!isFinite(p.x + p.y) || Math.abs(p.x) > 1e5 || Math.abs(p.y) > 1e5) odd = odd || `${p.id ? 'Bo' : 'Pip'} at ${p.x},${p.y} after ${(n * DT).toFixed(1)}s`;
-          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify([0, 1].map(k => at(k).map(Math.round))) + (mode === 'meadhall' ? ' ' + st.pl.map(z => z.act + '/' + (z.k || '')).join(' ') : ''));
+          for (const id of [0, 1]) { const [x, y] = spot(id); if (x < -8 || y < -8 || x > W + 8 || y > H + 8) { out[id] += DT; outAt[id] = outAt[id] || n * DT; const w = mode === 'icefort' ? st.part : mode === 'meadhall' ? st.a : ''; outIn[w] = (outIn[w] || 0) + DT; } } if (mode === 'icefort' || mode === 'meadhall') { const [a, b] = [spot(0), spot(1)]; if (Math.abs(a[0] - b[0]) < 14 && Math.abs(a[1] - b[1]) < (mode === 'meadhall' ? 24 : 10)) { nearT += DT; if (nearT > near) near = nearT; } else nearT = 0; }
+          if (trace && n % Math.round(trace / DT) === 0) lines.push((n * DT).toFixed(1) + ' ' + key + ' ' + JSON.stringify([0, 1].map(k => at(k).map(Math.round))) + ' in the picture ' + JSON.stringify([0, 1].map(k => spot(k).map(Math.round))) + (mode === 'meadhall' ? ' ' + st.pl.map(z => z.act + '/' + (z.k || '')).join(' ') : ''));
         }
         if (shots) { __step = false; for (const h of [HUD.line, HUD.title]) if (h) h.t += 1; P.render(1 / 30); __step = true; // (what is written stays as long as in play)
           const sec = Math.round(n * DT); if (sec % shots.every === shots.off && shot < 36) { pc.drawImage(canvas, (shot % 6) * 320, Math.floor(shot / 6) * 180, 320, 180); shot++; } }
         await new Promise(r => setTimeout(r, 0));
       }
       if (shots) for (let k = 0; k < 60; k++) if (k % 20 === 0) P.render(1 / 30); HUD.prompt = was; HUD.point = wasP; __step = false; const res = G.results[i];
-      return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: G.lmode.medalValues && G.lmode.medalValues(), versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify([0, 1].map(k => at(k).map(Math.round))), lines, pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
+      return { ok: !!res, t: Math.round(n * DT), falls: res && res.falls, medal: res && res.medal && ['none', 'Bronze', 'Silver', 'Gold'][res.medal.tier], stats: G.lmode.medalValues && G.lmode.medalValues(), versus: res && res.kind === 'versus' ? ['Pip', 'Bo'][res.winner] + ' ' + (res.rounds || []).join('-') : '', stall: Math.round(stall), where, idleMax: Math.round(idleMax), shake, shakeAt: Math.round(shakeAt), idleAt: Math.round(idleAt), odd, errs: [...CPU.errs], end: far() + ' ' + JSON.stringify([0, 1].map(k => at(k).map(Math.round))), lines, out: out.map((v, id) => (v > 0.5 ? `${id ? 'Bo' : 'Pip'} out of the picture ${v.toFixed(1)}s (from ${outAt[id].toFixed(0)}s)` : '')).filter(Boolean).join(', ') + (Object.keys(outIn).length ? ' part ' + Object.entries(outIn).map(e => e[0] + ':' + e[1].toFixed(1)).join(' ') : ''), near: Math.round(near), pic: shots ? pics.toDataURL('image/jpeg', 0.86) : '' };
     }, { code, style, as, seed, maxT: +opt('max', 420), skill: opt('skill', 'normal'), trace: +opt('trace', 0), shots: shots ? { every: +opt('every', 5), off: seed % Math.min(3, +opt('every', 5)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n'));
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
     const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'away' || style === 'tail' ? 90 : 40) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++;
-    console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s) | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
+    console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s, computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.out ? ', ' + r.out : ''}${r.near > 1 ? `, on one spot ${r.near}s` : ''} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   console.log(`${code}: ${list.length - bad} of ${list.length} runs without a fault`); await browser.close(); process.exitCode = bad ? 1 : 0;
 })().catch(e => { console.error(e); process.exit(1); });
