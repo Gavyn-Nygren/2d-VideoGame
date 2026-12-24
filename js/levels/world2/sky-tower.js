@@ -69,7 +69,7 @@ MODES.skytower = {
     Object.assign(st, {
       n: 1, X: [0], ids: ['lobby'], mode: 'arrive', t: 0, clock: 0, load: null, held: [false, false], heldT: [0, 0], perfect: 0, combo: 0, best: 0, sway: 0, jx: 0, jv: 0, sq: 0, joy: 0,
       roof: Movers.add({ kind: 'roof', x: SK.cx - 120, y: SK.gy - 78, w: 240, h: 12 }), ledge: [0, 1, 2].map(() => Movers.add({ kind: 'ledge', x: 0, y: 0, w: 240, h: 10, off: true })),
-      wasG: [true, true], vx0: [0, 0], wind: { t: 4, k: 0, dir: 1, warn: 0 }, storm: 0, cloud: null, sats: [], satT: 3, ape: null, friend: 0, debris: [], eve: 0, side: 1, lit: 0, low: false, pop: 0, flat: null,
+      wasG: [true, true], vx0: [0, 0], tap: [-9, -9], jw: [false, false], wind: { t: 4, k: 0, dir: 1, warn: 0 }, storm: 0, cloud: null, sats: [], satT: 3, ape: null, friend: 0, debris: [], eve: 0, side: 1, lit: 0, low: false, pop: 0, flat: null,
     });
     this.next(st); this.dress(); Cam.lock({ x: 0, y: 14, w: 64 * T, h: 90 * T - 14 });
   },
@@ -129,10 +129,11 @@ MODES.skytower = {
   // ---------- what the roof does to the heroes
   roofStep(st, dt) {
     const kind = this.roofOf(st), r = this.ry(st); st.low = st.n > SK.apeAt; for (const p of G.players) {
+      if (p.input.jump && !st.jw[p.id]) st.tap[p.id] = st.clock; st.jw[p.id] = p.input.jump;   // (a tap on the way down counts for the next bounce)
       if (!p.alive || st.held[p.id]) { st.wasG[p.id] = false; continue; } const on = p.grounded && p.onMover === st.roof, was = st.wasG[p.id];
       if (st.low && !p.grounded) { if (was && p.vy < -500) p.vy *= 0.74; p.vy -= PHYS.g * 0.55 * dt; }
       if (on) {
-        if (kind === 'bounce') { p.vy = p.input.jump ? -815 : -520; p.grounded = false; p.coyote = 0; st.jv += (Math.random() - 0.5) * 10; if (!was) { Sfx.play('skBoing', p.id); FX.ring(this.mid(p), r, 30, '#ff8fd0', 3, 0.3); } }
+        if (kind === 'bounce') { p.vy = p.input.jump || st.clock - st.tap[p.id] < 0.32 ? -815 : -520; p.grounded = false; p.coyote = 0; st.jv += (Math.random() - 0.5) * 10; if (!was) { Sfx.play('skBoing', p.id); FX.ring(this.mid(p), r, 30, '#ff8fd0', 3, 0.3); } }
         if (kind === 'ice') p.vx = st.vx0[p.id] + clamp(p.vx - st.vx0[p.id], -520 * dt, 520 * dt); if (kind === 'belt') moveX(p, 62 * dt, true); if (kind === 'pool') { p.vx = clamp(p.vx, -130, 130); if (!was) FX.splash(this.mid(p), r - 9, 0.7, '#a8e4f8'); else if (Math.abs(p.vx) > 60 && Math.random() < dt * 9) FX.splash(this.mid(p), r - 8, 0.25, '#a8e4f8'); }
       } else if (kind === 'fan' && !p.grounded && p.input.jump && Math.abs(this.mid(p) - this.tx(st)) < 126 && this.feet(p) < r && this.feet(p) > r - 170) { p.vy = Math.max(-300, p.vy - (PHYS.g + 700) * dt); if (Math.random() < dt * 14) FX.smoke(this.mid(p), this.feet(p), 1, 'rgba(235,244,255,0.5)', 5); }
       st.wasG[p.id] = p.grounded || (kind === 'bounce' && on);
@@ -147,7 +148,8 @@ MODES.skytower = {
     if (st.mode === 'end') { this.endStep(st, dt); return; } if (st.mode === 'land' && st.t > 0.62) { if (st.n === SK.apeAt && !st.friend) this.apeStart(st); else this.next(st); return; } if (!L) return;
     if (st.mode === 'arrive') { const e = Math.min(1, st.t / 1.05), k = 1 - Math.pow(1 - e, 3), x0 = SK.cx + st.side * 560, x1 = this.swingMid(st) + st.side * L.A, was = L.x; L.x = x0 + (x1 - x0) * k; L.v = (L.x - was) / dt; L.up = 0; if (e >= 1) { st.mode = 'swing'; L.v = 0; st.t = 0; } }
     else if (st.mode === 'swing') {
-      const c = this.swingMid(st), d = L.x - c, one = st.held[0] !== st.held[1] ? (st.held[0] ? 0 : 1) : -1; let a = -L.w * L.w * d; if (one >= 0) { const p = G.players[one], m = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0); a += m * 400; L.v *= 1 - dt * 0.12; if (m && Math.random() < dt * 3) Sfx.play('byMotor'); } else { const A2 = d * d + L.v * L.v / (L.w * L.w); L.v *= 1 + clamp((L.A * L.A - A2) / (L.A * L.A), -1, 1) * dt * 0.9; } L.v += a * dt; L.x += L.v * dt; if (Math.abs(d) > L.A + 60) { L.x = c + Math.sign(d) * (L.A + 60); L.v *= -0.2; }
+      // (hanging alone: pushes against the swing slow it down; pushed at the wrong moment it swings no wider than it came)
+      const c = this.swingMid(st), d = L.x - c, one = st.held[0] !== st.held[1] ? (st.held[0] ? 0 : 1) : -1; let a = -L.w * L.w * d; if (one >= 0) { const p = G.players[one], m = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), far = Math.hypot(d, L.v / L.w) > L.A; a += m * (far && m * L.v > 0 ? 60 : 400); L.v *= 1 - dt * (far ? 0.6 : 0.12); if (m && Math.random() < dt * 3) Sfx.play('byMotor'); } else { const A2 = d * d + L.v * L.v / (L.w * L.w); L.v *= 1 + clamp((L.A * L.A - A2) / (L.A * L.A), -1, 1) * dt * 0.9; } L.v += a * dt; L.x += L.v * dt; if (Math.abs(d) > L.A + 60) { L.x = c + Math.sign(d) * (L.A + 60); L.v *= -0.2; }
       const want = one >= 0 ? this.sideOf(st, one) * 0.07 : 0; L.tilt += (want - L.tilt) * dt * 5; L.up = st.ape && st.ape.mode !== 'dizzy' ? -360 : approach(L.up, 0, dt * 420);
       for (const p of G.players) {
         const id = p.id; if (st.held[id]) { st.heldT[id] += dt; if (p.input.down || !p.alive || p.stun > 0) { this.letGo(st, p); continue; } } else if (p.alive && p.stun <= 0 && !p.grounded && L.up > -20 && !(st.noGrab && st.noGrab[id] > 0)) { const ex = this.cordX(st, id), ey = this.cordY(st); if (Math.abs(this.mid(p) - ex) < 13 && p.y < ey + 3 && p.y > ey - SK.cord) { st.held[id] = true; st.heldT[id] = 0; Sfx.play('skGrab', id); FX.glint(ex, ey); rumble(id, 0.3, 0.3, 60); L.hit = 1; } }

@@ -10,7 +10,7 @@
    Every round is another room with another crown and another danger (CROWN.rooms):
      1 The Gate Yard    the Heavy Crown (slow, low jumps)      guns that aim at the wearer; kettledrums; a drawbridge
      2 The Great Hall   the Feather Crown (hold ▲ to float)    suits of armour on the march; steam from the organs; chandeliers
-     3 The Slime Cellar the Frog Crown (it hops by itself)     slime that rises; barrels float up on it
+     3 The Slime Cellar the Frog Crown (it hops by itself)     slime that rises; barrels and a loose crown float up on it
      4 The Clock Tower  the Rocket Crown (jump again in the air)  the clock's cuckoo; planks on a big wheel
      5 The Royal Roof   the Dragon Crown (a trail of fire)     a dragon that burns whole rows of planks away
    Everything is in level pixels (40 x 22 tiles a room). The pictures are in crown-keep-art.js (CKart: what holds each plank up is
@@ -109,6 +109,8 @@ MODES.crownkeep = {
     let nx = c.x + c.vx * dt; if (this.at(nx + Math.sign(c.vx) * 11, c.y) === '#' || nx < 24 || nx > CROWN.cols * T - 24) { c.vx *= -0.6; nx = c.x; } c.x = nx;
     const y0 = c.y + 9, y1 = y0 + c.vy * dt; let top = null; if (c.vy > 0) { const ty = Math.floor(y1 / T), ch = this.at(c.x, y1); if ((ch === '#' || ch === '=') && y0 <= ty * T + 2) top = ty * T; for (const m of Movers.list) if (!m.off && c.x > m.x && c.x < m.x + m.w && y0 <= m.y + 5 && y1 >= m.y) top = m.y; }
     if (top !== null) { c.y = top - 9; if (c.vy > 90) { c.vy *= -0.5; c.vx *= 0.75; Sfx.play('ckClink'); FX.glint(c.x, c.y); } else { c.vy = 0; c.vx *= Math.pow(0.02, dt); } } else c.y = y1 - 9;
+    // it floats: the slime carries it up, where you can jump out for it, instead of swallowing it
+    const S = st.cellar; if (S && S.y < 580 && c.y > S.y - 9) { if (c.vy > 90) { FX.splash(c.x, S.y, 0.5, '#b8f060'); Sfx.play('ckBlorp'); } c.y = Math.max(S.y - 9, c.y - 260 * dt); c.vy = 0; c.vx *= Math.pow(0.3, dt); }
     if (c.y > CROWN.rows * T + 30 || (c.y > 632 && !st.room.open)) { this.home(st); return; }
     // who touches it first has it
     const on = G.players.filter(p => p.alive && p.stun <= 0 && c.lock[p.id] <= 0 && rectHit(p, c.x - 14, c.y - 12, 28, 23)); if (on.length) this.take(st, on.length === 2 && Math.hypot(on[1].x + PW / 2 - c.x, on[1].y + PH / 2 - c.y) < Math.hypot(on[0].x + PW / 2 - c.x, on[0].y + PH / 2 - c.y) ? on[1] : on.length === 2 && Math.random() < 0.5 ? on[1] : on[0]);

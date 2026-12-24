@@ -1,7 +1,9 @@
 #!/usr/bin/env node
 // World 2 beside a simulated person: every run is another person, who plays from start to end with the computer as partner
 // (2-4: against it). The people see late, stand a little off, rest, wander, rush or fool about; they play Pip and Bo in turn.
-//   node tools/w2/people.js <2-2|2-3|2-4> [--runs=10] [--from=1] [--kind=good,slow,kid,rush,wander] [--log] [--shots=dir] [--max=600] [--no-light] [--why="js"] (prints that with every fault)
+// Three more kinds are no players at all: none (never touches a key), mash (any keys, all the time), hold-left (or right, up, down, jump:
+// that key, all level long). A team level doesn't end with them, so for them only faults count; --max=120 is enough. In 2-4 look at who wins.
+//   node tools/w2/people.js <2-2|2-3|2-4> [--runs=10] [--from=1] [--kind=good,slow,kid,rush,wander] [--opp=easy|normal|hard] [--log] [--shots=dir] [--max=600] [--no-light] [--why="js"] (prints that with every fault)
 // A run is clean when the level was finished, nothing threw or was written to the console as an error, no position went wrong,
 // the light stayed on, no picture came out blank, and the partner never left the person waiting (see `watch` of each level).
 // Prints a line for every run and at the end how many clean runs there were in a row.
@@ -11,15 +13,15 @@ const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); 
 const code = args.find(a => !a.startsWith('--')), runs = +opt('runs', 10), from = +opt('from', 1), kinds = opt('kind', 'good,slow,kid,rush,wander').split(','), max = +opt('max', 600), shots = opt('shots', ''), light = !args.includes('--no-light');
 
 // in the page: who the person is, what they do, and what must not happen
-function setup({ code, seed, kind, seat, file }) {
+function setup({ code, seed, kind, seat, opp }) {
   window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; let s0 = (seed * 7919) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
   const P = window.__pipbo, G = P.G, R = Math.random, r = (a, b) => a + (b - a) * R();
-  const K = { good: { lag: r(0.16, 0.24), err: 5, tol: 13, rest: 0.02, silly: 0 }, slow: { lag: r(0.34, 0.5), err: 9, tol: 15, rest: 0.16, silly: 0 }, kid: { lag: r(0.28, 0.4), err: 15, tol: 22, rest: 0.05, silly: 0.22 }, rush: { lag: r(0.16, 0.24), err: 9, tol: 34, rest: 0, silly: 0.03, rush: true }, wander: { lag: r(0.22, 0.32), err: 8, tol: 15, rest: 0.05, silly: 0.05, wander: true } }[kind];
+  const K = { good: { lag: r(0.16, 0.24), err: 5, tol: 13, rest: 0.02, silly: 0 }, slow: { lag: r(0.34, 0.5), err: 9, tol: 15, rest: 0.16, silly: 0 }, kid: { lag: r(0.28, 0.4), err: 15, tol: 22, rest: 0.05, silly: 0.22 }, rush: { lag: r(0.16, 0.24), err: 9, tol: 34, rest: 0, silly: 0.03, rush: true }, wander: { lag: r(0.22, 0.32), err: 8, tol: 15, rest: 0.05, silly: 0.05, wander: true } }[kind] || { lag: 0.2, err: 9, tol: 15, rest: 0, silly: 0, keys: kind === 'none' ? () => ({}) : kind === 'mash' ? (() => { let t = 0, o = {}; return dt => { if ((t -= dt) <= 0) { t = r(0.06, 0.5); o = {}; for (const k of ['left', 'right', 'up', 'down', 'jump']) o[k] = R() < 0.35; } return o; }; })() : () => ({ [kind.slice(5)]: true, jump: /up|jump/.test(kind) }) };
   const M = { seen: [], rest: 0, odd: 0, was: false }, S = window.__S = { bad: [], note: {}, words: {} }, bad = s => { if (S.bad.length < 8 && !S.bad.includes(s)) { S.bad.push(s); if (window.__why) S.bad.push('why: ' + JSON.stringify((0, eval)(window.__why))); } }, L = window.__people[code]({ P, G, R, r, K, M, S, bad, seat });
-  G.manual = true; G.cpuOn = [seat !== 0, seat !== 1]; P.loadLevel(P.LEVELS.findIndex((l, k) => P.levelCode(k) === code)); G.introT = 0; if (G.interstitial) G.interstitial = null;
+  G.manual = true; if (opp) CPU.cfg.skill = opp; G.cpuOn = [seat !== 0, seat !== 1]; P.loadLevel(P.LEVELS.findIndex((l, k) => P.levelCode(k) === code)); G.introT = 0; if (G.interstitial) G.interstitial = null;
   const press = dt => {
     const p = G.players[seat], i = p.input; let o = {}; M.seen.push(L.see(p)); while (M.seen.length > K.lag * 120) M.seen.shift();
-    if (M.rest > 0) { M.rest -= dt; if (L.wake && L.wake(p, M.seen[0])) M.rest = 0; } else if (M.odd > 0) { M.odd -= dt; o = M.oddO; } else { if (R() < K.rest * dt) M.rest = r(0.8, 3); if (R() < K.silly * dt) { M.odd = r(0.2, 0.7); M.oddO = { left: R() < 0.4, right: R() < 0.4, jump: R() < 0.5, down: R() < 0.12 }; } o = L.act(p, M.seen[0], dt) || {}; }
+    if (K.keys) o = K.keys(dt); else if (M.rest > 0) { M.rest -= dt; if (L.wake && L.wake(p, M.seen[0])) M.rest = 0; } else if (M.odd > 0) { M.odd -= dt; o = M.oddO; } else { if (R() < K.rest * dt) M.rest = r(0.8, 3); if (R() < K.silly * dt) { M.odd = r(0.2, 0.7); M.oddO = { left: R() < 0.4, right: R() < 0.4, jump: R() < 0.5, down: R() < 0.12 }; } o = L.act(p, M.seen[0], dt) || {}; }
     for (const k of ['left', 'right', 'up', 'down', 'jump', 'act']) if (k in i || o[k]) i[k] = !!o[k]; if (i.left && i.right) i.right = false; if (i.jump && !p.prevJump) p.pendingJump = true; p.prevJump = i.jump;
   };
   window.__go = until => {
@@ -38,7 +40,7 @@ const LEVELS_OF = {
     return {
       see: p => { const st = G.mst, L = st.load; return { L: L && { x: m().cordX(st, seat), v: L.v, up: L.up }, mode: st.mode, cloud: st.cloud && { mode: st.cloud.mode, x: m().tx(st) + (st.cloud.tx || 0) }, sats: st.sats.map(s => ({ x: s.x, d: s.d, low: s.dy > -40 })), ape: st.ape && { mode: st.ape.mode, t: st.ape.t, own: st.ape.hits % 2, x: m().tx(st) + st.ape.paws[st.ape.hits % 2].x, y: st.ape.paws[st.ape.hits % 2].y, sw: m().tx(st) + st.ape.paws[st.ape.sw || 0].x, dir: st.ape.dir } }; },
       act(p, s, dt) {
-        const st = G.mst, o = {}, top = m().tx(st), x = mid(p), hop = () => { if (p.grounded && !M.was) { o.jump = true; M.hold = r(0.16, 0.34); } }; if (!p.alive) return o; if (!p.grounded) { M.hold -= dt; o.jump = M.hold > 0 || (m().roofOf(st) === 'fan' && !st.ape); } M.was = p.input.jump && p.grounded;
+        const st = G.mst, o = {}, top = m().tx(st), x = mid(p), hop = () => { if (p.grounded && !M.was) { o.jump = true; M.hold = r(0.16, 0.34); } }; if (!p.alive) return o; if (!p.grounded) { M.hold -= dt; o.jump = M.hold > 0 || (/fan|bounce/.test(m().roofOf(st)) && !st.ape); } M.was = p.input.jump && p.grounded;
         if (st.held[seat]) { if (K.err < 14 && s.L && st.mode === 'swing' && !st.held[1 - seat]) { const u = (top - s.L.x + m().sideOf(st, seat) * SK.mark) * 2 - s.L.v; if (Math.abs(u) > 60) o[u > 0 ? 'right' : 'left'] = true; } return o; }
         const a = s.ape; if (a && a.mode !== 'dizzy' && a.mode !== 'hat') {
           if (a.mode === 'aim' || a.mode === 'slam') { if (seat !== a.own) { if (a.y < -150) go(o, p, a.x > top ? a.x - 100 : a.x + 100, 8); else if (K.wander || K.rush) go(o, p, top + Math.sin(G.time * 1.7) * 90, 12); } else go(o, p, a.x > top ? a.x - 92 : a.x + 92, 10); return o; }
@@ -125,9 +127,9 @@ const LEVELS_OF = {
   const run = async i => {
     const seed = i * 31 + 7, kind = kinds[(i - 1) % kinds.length], seat = (i >> 1) + (i & 1) & 1 ? 0 : 1, page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = [];
     page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 260))); page.on('console', m => { const t = m.text(); if (m.type() === 'error' || /Lighting is off|is not defined|^Light of/.test(t)) errs.push(t.slice(0, 260)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (light ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(`window.__people = { '${code}': ${LEVELS_OF[code].toString()} }`); await page.evaluate(w => { window.__why = w; }, opt('why', '')); await page.evaluate(setup, { code, seed, kind, seat });
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (light ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(`window.__people = { '${code}': ${LEVELS_OF[code].toString()} }`); await page.evaluate(w => { window.__why = w; }, opt('why', '')); await page.evaluate(setup, { code, seed, kind, seat, opp: opt('opp', '') });
     let q; for (let s = 4; s <= max; s += 4) { q = await page.evaluate(s => { const q = window.__go(s); window.__draw(); return q; }, s); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${String(i).padStart(2, '0')}-${String(s).padStart(3, '0')}.jpg`), Buffer.from((await page.evaluate(() => window.__shot())).split(',')[1], 'base64')); } if (q.mode !== 'play' && q.mode !== 'round') break; if (errs.length) break; }
-    const S = await page.evaluate(() => window.__S), bad = [...S.bad, ...errs]; if (q.mode === 'play' || q.mode === 'round') bad.push('not finished: ' + q.at); out[i - from] = !bad.length;
+    const S = await page.evaluate(() => window.__S), bad = [...S.bad, ...errs]; if ((q.mode === 'play' || q.mode === 'round') && kind in { good: 1, slow: 1, kid: 1, rush: 1, wander: 1 }) bad.push('not finished: ' + q.at); out[i - from] = !bad.length;
     console.log(`${code} run ${String(i).padStart(2)} ${kind.padEnd(6)} plays ${seat ? 'Bo ' : 'Pip'} ${bad.length ? 'FAULT' : 'clean'} ${q.mode} ${q.t.toFixed(0)} s, falls ${q.falls}, ${JSON.stringify(S.note)}${bad.length ? '\n    ' + bad.join('\n    ') : ''}`); await page.close();
   };
   const list = Array.from({ length: runs }, (_, k) => from + k), work = async () => { while (list.length) await run(list.shift()); }; await Promise.all([work(), work(), work()]); await browser.close();

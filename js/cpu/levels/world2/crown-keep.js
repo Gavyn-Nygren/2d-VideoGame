@@ -19,6 +19,11 @@
   cpuBrain('crownkeep', {
     reset(st) { st.round = -1; },
     think(st, p, o, dt, info) {
+      // you stand in its way on a narrow plank: it hops over you instead of leaning on you
+      const out = this.plan(st, p, o, dt, info), d = o.x - p.x, block = p.grounded && o.alive && Math.abs(d) < PW + 4 && Math.abs(o.y - p.y) < 12 && Math.abs(p.vx) < 40 && (d > 0 ? out.right : out.left); st.push = block ? (st.push || 0) + dt : 0;
+      if (st.push > 0.3) out.jump = !CPU.last[p.id].jump; return out;
+    },
+    plan(st, p, o, dt, info) {
       const out = {}, g = G.mst, c = g.cr; if (!c || !p.alive || info.intro) return out;
       if (st.round !== G.match.history.length) { st.round = G.match.history.length; Object.assign(st, { spot: null, plan: 0, hes: 0, go: 0.12 + Math.random() * 0.25, fly: false, aimX: 0, nav: null, seen: new Map(), said: 0 }); cpuLagReset(st, 'o'); }
       if (info.frozen) return out; st.go -= dt; if (st.go > 0) return out;
@@ -27,7 +32,10 @@
       if (g.cellar) { const y = g.cellar.warn || g.cellar.up > 0 ? 425 : 582; opt.avoid = (tx, ty) => (ty + 1) * T > y; opt.key = 's' + y; }
       const s = cpuLag(st, 'o', { x: cx(o), f: feet(o), vx: o.vx, vy: o.vy, g: o.grounded, alive: o.alive }, sk.lag), ox = s.x + s.vx * sk.lag * 0.7, of = s.f, dx = ox - me, dy = of - mf, press = () => !CPU.last[p.id].jump;
       if (p.stun > 0) return out; if (st.hes > 0) { st.hes -= dt; return out; } if (p.grounded && cpuChance(sk.dawdle, dt)) st.hes = 0.25 + Math.random() * 0.45;
-      const nav = (x, f) => { if (p.onMover && !p.tileGround) { if (f > mf + 40 && p.onMover.thin) { out.down = true; return out; } cpuSteer(out, p, x, 4); if (f < mf - 30 || Math.abs(x - me) > 40) out.jump = press(); return out; }
+      const nav = (x, f, now) => {
+        // while it takes a run-up it stays with the place it set out for: a new one at every step (you float about, the crown rocks) and it walked off the edge without the jump, time and again
+        const N = st.nav, run = !now && N && N.cur && N.cur.kind === 'run' && p.grounded && st.goal && (st.goalT += dt) < 1.2; if (run) { x = st.goal.x; f = st.goal.f; } else { st.goal = { x, f }; st.goalT = 0; }
+        if (p.onMover && !p.tileGround) { if (f > mf + 40 && p.onMover.thin) { out.down = true; return out; } cpuSteer(out, p, x, 4); if (f < mf - 30 || Math.abs(x - me) > 40) out.jump = press(); return out; }
         // no way there just now (the dragon has burnt the planks between): as near as it gets, ready to climb when they are back
         st.lost = (st.lost || 0) - dt; if (st.lost > 0 && st.lostQ) return Object.assign(out, cpuNav(st, p, st.lostQ.x, st.lostQ.feet, opt)); const r = Object.assign(out, cpuNav(st, p, x, f, opt));
         if (st.nav.status === 'noPath' && p.grounded) { const v = q => Math.abs(q.x - x) + Math.abs(q.feet - f) * 1.8, L = spots(st).filter((q, i) => i % 3 === 0 && !(opt.avoid && opt.avoid(0, q.feet / T - 1))).sort((a, b) => v(a) - v(b)); st.lost = 0.8; const ok = []; for (const q of L) if (cpuNavReach(p, q.x, q.feet, opt) < Infinity && ok.push(q) > 5) break; const far = ok.filter(q => Math.abs(q.x - me) > 40); st.lostQ = Math.abs((ok[0] || p).x - me) < 60 && far.length ? far[(Math.random() * far.length) | 0] : ok[0] || null; } return r; }; // (once there it paces up and down)
@@ -37,14 +45,14 @@
       for (const z of g.zones) {
         if (!inZone(z, me, mf) && !inZone(z, me + p.vx * 0.25, mf)) continue; if (!st.seen.has(z)) st.seen.set(z, Math.random() < sk.wary); if (!st.seen.get(z) || z.t0 - z.t < sk.lag) continue;
         if (z.x1 - z.x0 < 300) { const d = me < (z.x0 + z.x1) / 2 ? -1 : 1, wall = d < 0 ? z.x0 < 60 : z.x1 > 1140; out.left = wall ? d > 0 : d < 0; out.right = !out.left; if (p.grounded && z.t < 0.18) out.jump = press(); return out; }
-        if (frog) break; const free = spots(st).filter(q => !inZone(z, q.x, q.feet)), b = free.reduce((a, q) => { const v = Math.abs(q.x - me) + Math.abs(q.feet - mf) * 1.4 + (q.feet > mf ? 0 : 20); return !a || v < a.v ? { q, v } : a; }, null); if (b) { if (!p.grounded && p.vy > 0 && k.kind === 'rocket' && mine && g.boost[p.id]) out.jump = press(); return nav(b.q.x, b.q.feet); }
+        if (frog) break; const free = spots(st).filter(q => !inZone(z, q.x, q.feet)), b = free.reduce((a, q) => { const v = Math.abs(q.x - me) + Math.abs(q.feet - mf) * 1.4 + (q.feet > mf ? 0 : 20); return !a || v < a.v ? { q, v } : a; }, null); if (b) { if (!p.grounded && p.vy > 0 && k.kind === 'rocket' && mine && g.boost[p.id]) out.jump = press(); return nav(b.q.x, b.q.feet, true); }
       }
       // fire on the way: over it
       if (!mine && p.grounded && g.fires.length) { const d = Math.sign(p.vx), f = g.fires.find(q => Math.abs(q.y - mf) < 8 && (q.x - me) * d > 0 && Math.abs(q.x - me) < 48); if (f && !st.seen.has(f)) st.seen.set(f, Math.random() < sk.wary); if (f && st.seen.get(f)) { out.left = d < 0; out.right = d > 0; out.jump = press(); return out; } }
       // the crown is loose
       if (c.by === null) {
-        // it rides on a mover (a plank of the wheel, a chandelier, a barrel): wait at the best place beside it and jump across
-        const ride = c.fly > 0 ? null : Movers.list.find(m => !m.off && c.x > m.x - 2 && c.x < m.x + m.w + 2 && Math.abs(c.y + 9 - m.y) < 7);
+        // it rides on a mover (a plank of the wheel, a chandelier, a barrel) or floats on the slime: wait at the best place beside it and jump across
+        const ride = c.fly > 0 ? null : Movers.list.find(m => !m.off && c.x > m.x - 2 && c.x < m.x + m.w + 2 && Math.abs(c.y + 9 - m.y) < 7) || (g.cellar && g.cellar.y < 575 && c.y > g.cellar.y - 16 ? g.cellar : null);
         if (ride && p.onMover !== ride) {
           st.rideT = (st.rideT || 0) - dt; if (!st.ride || st.rideT <= 0) { st.rideT = 0.45; const v = q => Math.abs(q.x - c.x) + Math.abs(q.feet - c.y) * 0.5 + (q.feet > c.y + 104 ? 420 : 0) + Math.hypot(q.x - me, q.feet - mf) * 0.12; st.ride = spots(st).filter(q => !opt.avoid || !opt.avoid(0, q.feet / T - 1)).reduce((a, q) => (!a || v(q) < v(a) ? q : a), null); }
           const up = mf - c.y - 9; if (!p.grounded && Math.abs(c.x - me) < 190 && up < 110) { cpuSeek(out, p, c.x, 4); out.jump = p.vy < 0; return out; }
