@@ -22,13 +22,15 @@
     Painters.on = true;
     Painters.ask = (key, make, args) => { if (args) return true; if (!jobs.has(key)) { jobs.set(key, { make, force: Quill._force, pure: Quill.pure }); names.push(key); } return true; };
     Quill._for = G.level; Quill.opens = false; Quill.scouting = true;
-    const L = G.level, all = { back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
+    const L = G.level, own = G.lmode && G.lmode.backdrop, all = { sky: () => own && hook('backdrop'), back: () => drawHook('back'), things: () => { L.plates.forEach(drawPlate); L.flags.forEach(drawFlag); if (L.door) drawDoor(L.door); if (L.key) drawKey(L.key); }, draw: () => drawHook('draw'), top: () => drawHook('drawTop') };   // (as render() does. Boards with words on them are measured with the page's letters: the page paints those)
     const look = () => { for (const k in all) try { ctx.save(); all[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } };
     const V = Cam.view(), w = W / Cam.cfg.min, h = H / Cam.cfg.min, spots = [], was = ctx, far = q => Math.hypot(q[0] + w / 2 - V.x - V.w / 2, q[1] + h / 2 - V.y - V.h / 2);
-    if (!(G.lmode && G.lmode.backdrop)) { const n = Backdrop.pick(); if (n) Backdrop.get(n); }
+    if (!own) { const n = Backdrop.pick(); if (n) Backdrop.get(n); }
     if (Cam.on) { for (let y = 0; y < Cam.mapH(); y += h) for (let x = 0; x < Cam.mapW(); x += w) spots.push([x, y]); spots.sort((a, b) => far(a) - far(b)); spots.unshift([Cam.x, Cam.y]); } else spots.push([0, 0]);
     ctx = Quill.none.getContext('2d');
-    spots.forEach(([x, y], i) => { if (Cam.on) { Cam.x = x; Cam.y = y; Cam.z = i ? Cam.cfg.min : Cam.z; } look(); if (!i) Backdrop.soon(); });
+    spots.forEach(([x, y], i) => { if (Cam.on) { Cam.x = x; Cam.y = y; Cam.z = i ? Cam.cfg.min : Cam.z; } look(); if (!i) { Backdrop.soon(); delete all.sky; } });
+    // (a level whose later parts have other skies and other land asks for their pictures in a hook of its own)
+    try { drawHook('pictures'); } catch (e) { console.warn('painter: pictures: ' + e.message); }
     ctx = was; Quill.scouting = false;
     return names;
   };
@@ -41,9 +43,15 @@
     const more = {}; for (const k in cv) if (Object.prototype.hasOwnProperty.call(cv, k) && typeof cv[k] === 'number') more[k] = cv[k];
     const out = cv.transferToImageBitmap(); postMessage({ gen: q.gen, key: q.key, cv: out, more }, [out]);
   };
-  S.onmessage = e => {
-    const m = e.data;
+  // nothing is written before the page's letters are here (or do not come)
+  let lettered, ready = new Promise(r => { lettered = r; });
+  const letters = list => Promise.all(list.map(f => { const face = new FontFace(f.family, `url(${f.url})`, { weight: f.weight, style: f.style, unicodeRange: f.range || 'U+0-10FFFF' }); S.fonts.add(face); return face.load().catch(() => 0); }));
+  const work = m => {
     if (m.load) load(m); else if (m.go) { gen = m.go.gen; postMessage({ gen, list: list(m.go) }); }
     else if (m.paint && m.paint.gen === gen) try { paint(m.paint); } catch (x) { postMessage({ gen, key: m.paint.key, why: x.message }); }
+  };
+  S.onmessage = e => {
+    const m = e.data; if (m.fonts) { letters(m.fonts).then(lettered, lettered); return; } if (m.load) setTimeout(lettered, 3000);
+    if (m.load) work(m); else ready = ready.then(() => work(m));
   };
 })();

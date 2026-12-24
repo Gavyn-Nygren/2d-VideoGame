@@ -1,9 +1,9 @@
-/* Pip & Bo - 2-3 Robo Pong (rebuilt Dec 2026): Pip and Bo, each on a hover board with a big bat, against Robo, who runs a
-   toy factory. Pip guards the top half, Bo the bottom half (their halves overlap a little in the middle).
+/* Pip & Bo - 2-3 Robo Pong (rebuilt Dec 2026): Pip and Bo on a works cart with two lifts, each with a big bat, against Robo, who
+   runs a toy factory. Pip guards the top half, Bo the bottom half (their halves overlap a little in the middle).
 
    Four courts with a chase between them:
      1 The Toy Workshop   a plain rally, then a wall of toy bricks, then crates on chains
-     2 The Brick Bakery   gongs, then stamping hammers, then two balls
+     2 The Brick Bakery   shift bells, then steam rams, then two balls
      3 The Test Lab       a pair of portals, then fans, then the lights go out
      4 The Roof           Mega Robo: two giant hands to crack, rockets to hit back, and one giant ball to push home
    Behind Robo hang three lamps: every ball past him breaks one, and the court changes. Behind Pip and Bo hang five; lose
@@ -13,10 +13,12 @@
    the middle turns to GOLD, and Robo can't stop that one. Moving while you hit bends the ball.
 
    All court positions are in px from the court's own left edge (RP.x0(c)); the balls, bricks and the rest live in G.mst.
-   The pictures are in robo-pong-art.js (RPart), the computer partner in js/cpu/levels/world2/robo-pong.js. */
+   The pictures are in robo-pong-art.js (RPart) and robo-pong-robo.js (RoboArt), the places in js/backdrops/world2-pong-drawn.js,
+   the computer partner in js/cpu/levels/world2/robo-pong.js. */
 'use strict';
 
 const RP = {
+  paint: ['#b4503f', '#c99a3e', '#4f7a86', '#64885a', '#b9735a'],   // the toy blocks
   cw: 960, run: 4000, h: 600, x0: c => c * 4960,
   top: 84, bot: 548, mid: 316, over: 30,           // the walls, the line between the halves, how far a bat may cross it
   cart: 58, face: 96, padH: 78, padV: 560, padA: 7000,
@@ -25,16 +27,16 @@ const RP = {
   swing: 0.17, cool: 0.46,                         // secs a swing counts, and until the next one
   runV: 640, ours: 5, his: 3,
   name: ['The Toy Workshop', 'The Brick Bakery', 'The Test Lab', 'The Roof'],
-  sub: ['Pip has the top half, Bo the bottom', 'Mind the hammers', 'Nothing flies straight in here', 'He has built something big'],
+  sub: ['Pip has the top half, Bo the bottom', 'Mind the steam rams', 'Nothing flies straight in here', 'He has built something big'],
   // how well he plays, court by court: px he misreads a plain ball by, more for a steep one, how fast he slides, how sharp he aims
   ai: [{ err: 34, steep: 36, v: 325, sharp: 0.3 }, { err: 33, steep: 36, v: 340, sharp: 0.4 }, { err: 32, steep: 35, v: 355, sharp: 0.5 }],
 };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Robo Pong'); for (const k of ['pong', 'medals', 'switches', 'signs', 'rooms', 'title']) delete LV[k];
   Object.assign(LV, {
-    mode: 'robopong', ownStep: true, noTiles: true, big: true, noFalls: true, recordName: 'Robo Pong 2', outfit: 'pongers', kind: 'team', scenes: ['toyshop', 'bakery', 'testlab', 'roofnight'],
+    mode: 'robopong', drawn: true, ownStep: true, noTiles: true, big: true, noFalls: true, recordName: 'Robo Pong 2', outfit: 'pongers', kind: 'team', scenes: ['toyshop', 'bakery', 'testlab', 'roofnight'],
     map: (() => { const w = Math.ceil((RP.x0(3) + RP.cw) / T), row = '.'.repeat(w), m = Array(20).fill(row); m[10] = '.12' + '.'.repeat(w - 3); return m; })(),
-    cam: { zoom: 1, min: 0.9, leash: false }, theme: { scene: 'toyshop', look: { day: 1, sun: [150, 90], sunCol: '#ffe9b0', rays: 0.3, bloom: 0.3 } },
+    cam: { zoom: 1, min: 0.9, leash: false }, theme: { scene: 'toyshop', look: { day: 1.04, sun: [150, 90], sunCol: '#ffe9b0', rays: 0.24, bloom: 0.2 } },
     music: 'blocks', tip: 'Keep the ball away from your lamps, and break all of Robo’s.',
     legend: { pip: '<kbd>W</kbd><kbd>S</kbd> up and down <kbd>D</kbd> swing', bo: '<kbd>↑</kbd><kbd>↓</kbd> up and down <kbd>→</kbd> swing' },
     howTo: ['Swing just as the ball arrives: SMASH!', 'Meet it together in the middle: a golden ball Robo can’t stop'],
@@ -63,6 +65,7 @@ Object.assign(Sfx.extra, {
   rpHa() { for (let i = 0; i < 4; i++) this.tone(220 - i * 14, 0.1, 'square', 0.05, 160 - i * 10, i * 0.13); },
   rpEek() { this.tone(500, 0.4, 'square', 0.05, 1200); this.tone(740, 0.3, 'square', 0.03, 1700, 0.05); },
   rpRev() { this.tone(80, 0.9, 'sawtooth', 0.08, 330); this.noise(0.9, { f: 300, to: 1800, vol: 0.06 }); },
+  rpLoad() { this.tone(96, 0.12, 'triangle', 0.05, 52); this.noise(0.07, { f: 520, to: 140, vol: 0.035 }); },
   rpBonk() { this.tone(150, 0.16, 'square', 0.08, 70); this.noise(0.1, { f: 900, to: 200, vol: 0.1 }); },
   rpRise() { this.tone(44, 1.8, 'sawtooth', 0.12, 88); this.noise(1.8, { f: 160, to: 640, vol: 0.12 }); },
   rpRoar() { this.tone(98, 0.8, 'sawtooth', 0.13, 62); this.tone(147, 0.7, 'square', 0.06, 80); this.noise(0.6, { f: 700, to: 160, vol: 0.12 }); },
@@ -91,9 +94,9 @@ MODES.robopong = {
 
   // ---------- the courts: what stands in them after n of his lamps are broken
   arena(st) {
-    const k = st.c * 3 + st.n; Object.assign(st, { bricks: [], crates: [], gongs: [], hammers: [], portals: null, fans: [], grow: 0, darkOn: 0 });
+    if (st.c === st._oc && st.bricks) st.old = { bricks: st.bricks, crates: st.crates, gongs: st.gongs, hammers: st.hammers, portals: st.portals, fans: st.fans }; else st.old = null; st._oc = st.c; Object.assign(st, { bricks: [], crates: [], gongs: [], hammers: [], portals: null, fans: [], grow: 0, darkOn: 0 });
     if (st.c > 2) return; const c = st.c, n = st.n;
-    if (c === 0 && n === 1) { const cols = ['#ff7a5c', '#ffb84a', '#5cc2e0', '#7fd08a', '#ff9dbb'], cap = { 3: 'big', 9: 'twin', 14: 'glue', 6: 'big' }; for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) { const id = i * 9 + j; st.bricks.push({ x: 470 + i * 34, y: RP.top + 6 + j * 50.4, w: 32, h: 48, hp: 1, col: cols[(i * 2 + j) % 5], cap: cap[id] || null, a: 0 }); } }
+    if (c === 0 && n === 1) { const cols = RP.paint, cap = { 3: 'big', 9: 'twin', 14: 'glue', 6: 'big' }; for (let i = 0; i < 2; i++) for (let j = 0; j < 9; j++) { const id = i * 9 + j; st.bricks.push({ x: 470 + i * 34, y: RP.top + 6 + j * 50.4, w: 32, h: 48, hp: 1, col: cols[(i * 2 + j) % 5], cap: cap[id] || null, a: 0 }); } }
     if (c === 0 && n === 2) st.crates = [{ x: 420, w: 62, h: 62, a: 1.3, v: 0.9, y: 0 }, { x: 560, w: 62, h: 62, a: 3.9, v: 0.9, y: 0 }];
     if (c === 1) { if (n < 2) st.gongs = (n ? [[480, 316, 34]] : [[400, 190, 30], [560, 316, 34], [400, 442, 30]]).map(([x, y, r]) => ({ x, y, r, hit: 0 })); if (n >= 1) st.hammers = (n > 1 ? [[480, -1, 0]] : [[370, -1, 0], [590, 1, 1.7]]).map(([x, s, o]) => ({ x, s, o, w: 74, len: 120, d: 0 })); }
     if (c === 2) { if (n === 0) st.portals = { r: 46, a: { x: 420, y: 316 }, b: { x: 580, y: 316 } }; if (n === 1) st.fans = [{ x: 330, w: 120, s: 1 }, { x: 540, w: 120, s: -1 }]; if (n === 2) { st.darkOn = 1; st.gongs = [[480, 200, 30], [480, 432, 30]].map(([x, y, r]) => ({ x, y, r, hit: 0 })); Sfx.play('rpDark'); } }
@@ -103,7 +106,7 @@ MODES.robopong = {
     for (const q of st.crates) { const y = RP.mid - q.h / 2 + Math.sin(t * q.v + q.a) * 170; q.vy = (y - q.y) / dt; q.y = y; }
     for (const q of st.gongs) q.hit = Math.max(0, q.hit - dt * 2.4);
     // a hammer: waits, shivers, drops, rests, goes home
-    for (const q of st.hammers) { const u = (t + q.o) % 3.4, was = q.d; q.d = u < 1.5 ? 0 : u < 2 ? 0.05 + Math.sin(t * 60) * 0.02 : u < 2.14 ? (u - 2) / 0.14 : u < 2.5 ? 1 : 1 - (u - 2.5) / 0.9; if (was < 0.97 && q.d >= 0.97) { Sfx.play('rpStomp'); const y = q.s < 0 ? RP.top + q.len + 100 : RP.bot - q.len - 100; FX.dust(this.wx(st, q.x), y, 0, 8, 'rgba(255,220,170,0.7)'); Cam.kick(0, q.s < 0 ? 5 : -5); } }
+    for (const q of st.hammers) { const u = (t + q.o) % 3.4, was = q.d; q.d = u < 1.5 ? 0 : u < 2 ? 0.05 + Math.sin(t * 60) * 0.02 : u < 2.14 ? (u - 2) / 0.14 : u < 2.5 ? 1 : 1 - (u - 2.5) / 0.9; if (was < 0.97 && q.d >= 0.97) { Sfx.play('rpStomp'); const y = q.s < 0 ? RP.top + 34 : RP.bot - 34; for (const s of [-1, 1]) FX.smoke(this.wx(st, q.x + s * 44), y, 3, 'rgba(236,226,214,0.6)', 10); Cam.kick(0, q.s < 0 ? 5 : -5); } }
     if (st.portals) { st.portals.a.y = RP.mid + Math.sin(t * 0.7) * 150; st.portals.b.y = RP.mid - Math.sin(t * 0.7) * 150; }
   },
   // the solid boxes of the moment: { x, y, w, h, q, kind }
@@ -115,18 +118,18 @@ MODES.robopong = {
   // ---------- the run between two courts: lanes with bolts to grab and stacks of bricks to dodge or smash
   course(c) {
     let s = 77 + c * 31; const R = (a, b) => { s = (s * 1103515245 + 12345) % 2147483648; return a + (b - a) * (s / 2147483648); }, r = { bolts: [], walls: [] }, X = RP.x0(c) + RP.cw;
-    for (let i = 0; i < 9; i++) { const x = X + 360 + i * 390; for (const k of [0, 1]) { const lo = k ? RP.mid : RP.top, up = R(0, 1) < 0.5, solid = i % 4 === 2; if ((i + k) % 5 === 3) continue; const h = solid ? RP.mid - RP.top : 124; r.walls.push({ x: x + k * 70, y: solid || up ? lo : lo + 232 - h, w: 46, h, k, solid, hp: 1, col: R(0, 5) | 0, a: 0 }); } }
+    for (let i = 0; i < 9; i++) { const x = X + 360 + i * 390; for (const k of [0, 1]) { const lo = k ? RP.mid : RP.top, up = R(0, 1) < 0.5, solid = i % 4 === 2; if ((i + k) % 5 === 3) continue; const h = solid ? RP.mid - RP.top : 124; r.walls.push({ x: x + k * 70, y: solid || up ? lo : lo + 232 - h, w: 46, h, k, solid, up: up && !solid, hp: 1, col: R(0, 5) | 0, d: 0, v: 0 }); } }
     for (let i = 0; i < 14; i++) for (const k of [0, 1]) { const x = X + 250 + i * 262, lo = k ? RP.mid : RP.top, w = r.walls.find(q => q.k === k && !q.solid && Math.abs(q.x - x) < 150); r.bolts.push({ x, y: w ? (w.y === lo ? lo + 178 : lo + 54) : lo + 116 + Math.sin(i * 0.9 + k * 2 + c) * 66, k, got: 0 }); }
     return r;
   },
   // both heroes on their boards
   place(st, dt) {
-    G.players.forEach((p, k) => { const q = st.pads[k], x = st.hx - PW / 2 - 4 + (k ? 5 : -5), y = q.y - 13; p.vx = 0; p.vy = 0; p.x = x; p.y = y; p.grounded = true; p.face = 1; p.hide = true; p.pendingJump = false; p.jumpBuf = 0; });
+    G.players.forEach((p, k) => { const q = st.pads[k], x = st.hx - 17 - PW / 2, y = q.y + (k ? 28 : 0) - PH; p.vx = 0; p.vy = 0; p.x = x; p.y = y; p.grounded = true; p.face = 1; p.hide = true; p.pendingJump = false; p.jumpBuf = 0; });
   },
   cam(st, dt, cut) {
     const L = st.look, b = st.balls[0], X = RP.x0(st.c); let x, w = 960, y = 45;
     if (st.ph === 'chase') { x = st.hx - 170 + st.v * 0.2; w = 980; }
-    else { const tx = b && st.ph === 'play' ? clamp((b.x - 480) / 480, -1, 1) * 9 : 0, ty = b && st.ph === 'play' ? clamp((b.y - RP.mid) / 230, -1, 1) * 8 : 0; L.x += (tx - L.x) * Math.min(1, dt * 3); L.y += (ty - L.y) * Math.min(1, dt * 3); x = X + L.x; y += L.y; w = 960; if (st.zoomT > 0) { w = 720; x = X + 240; y = clamp(st.robo.y - 200, 45, 180); } if (st.c === 3 && st.mega && st.mega.zoom) { w = 860; x = X + 100; y = 90; } }
+    else { const tx = b && st.ph === 'play' ? clamp((b.x - 480) / 480, -1, 1) * 9 : 0, ty = b && st.ph === 'play' ? clamp((b.y - RP.mid) / 230, -1, 1) * 8 : 0; L.x += (tx - L.x) * Math.min(1, dt * 3); L.y += (ty - L.y) * Math.min(1, dt * 3); x = X + L.x; y += L.y; w = 960; if (st.ph === 'break') { const u = clamp((st.t - 0.2) / 0.9, 0, 1); x += 190 * u * u * (3 - 2 * u); } if (st.zoomT > 0) { w = 720; x = X + 240; y = clamp(st.robo.y - 200, 45, 180); } if (st.c === 3 && st.mega && st.mega.zoom) { w = 860; x = X + 100; y = 90; } }
     const h = w * H / W; Cam.shot = { x, y: clamp(y, 0, RP.h - h), w, h, t: 9 }; if (cut) { Cam.cx = x + w / 2; Cam.cy = Cam.shot.y + h / 2; Cam._z = W / w; }
   },
 
@@ -139,7 +142,7 @@ MODES.robopong = {
     else if (st.ph === 'play') { this.fly(st, dt); if (st.ph === 'play' && !st.balls.length) this.go(st, 'serve'); }
     else if (st.ph === 'point') { this.fly(st, dt); if (st.t > (st.big ? 2 : 1.1)) { st.big = false; if (st.next) { st.next = false; st.n = Math.max(st.n, RP.his - st.his); this.arena(st); } if (st.his <= 0) this.breakOut(st); else if (st.ours <= 0) this.loseCourt(st); else this.go(st, st.balls.length ? 'play' : 'serve'); } }
     else if (st.ph === 'lost') { if (st.t > 2.3) { st.ours = RP.ours; if (st.c < 3) { st.his = Math.min(RP.his, st.his + 1); this.arena(st); this.go(st, 'serve'); } else { this.go(st, 'mega'); st.mega.wait = 1; for (const h of st.mega.hands) if (h.hp > 0) h.hp = Math.min(h.max, h.hp + 2); } } }
-    else if (st.ph === 'break') { if (st.t > 1.9) { this.go(st, 'chase'); st.v = 60; Sfx.play('rpRev'); HUD.chapter('After him!', 'Grab the bolts, dodge or smash the bricks'); } }
+    else if (st.ph === 'break') { if (st.t > 2) { this.go(st, 'chase'); st.v = 60; Sfx.play('rpRev'); HUD.chapter('After him!', 'Grab the nuts, dodge or smash what he drops'); } }
     else if (st.ph === 'chase') this.chase(st, dt);
     else if (st.ph === 'mega') this.megaStep(st, dt);
     else if (st.ph === 'end') { if (st.t > 3.4 && !st.done) { st.done = true; levelClear(); return; } }
@@ -195,7 +198,7 @@ MODES.robopong = {
     }
     if (st.c === 3) return this.megaBall(st, b, px);
     // Robo
-    const R = st.robo, f = RP.robo; if (b.vx > 0 && b.x + r >= f && px + r < f + 14 && Math.abs(b.y - R.y) <= R.h / 2 + r * 0.8 && R.dizzy <= 0) { if (b.gold) { R.dizzy = 1.6; R.spin = 1; this.mood(st, 'dizzy', 1.6); FX.hit(this.wx(st, b.x), b.y, { k: 1.2, col: '#ffd447' }); FX.word('CLANG!', this.wx(st, f), R.y - 80, '#ffd447', 26); } else { this.roboHit(st, b); return false; } }
+    const R = st.robo, f = RP.robo; if (b.vx > 0 && b.x + r >= f && px + r < f + 14 && Math.abs(b.y - R.y) <= R.h / 2 + r * 0.8 && R.dizzy <= 0) { if (b.gold) { R.dizzy = 1.6; R.spin = 1; this.mood(st, 'dizzy', 1.6); FX.hit(this.wx(st, b.x), b.y, { k: 1.2, col: '#ffd447' }); FX.word('CLANG!', this.wx(st, f), R.y + 96, '#ffd447', 26); } else { this.roboHit(st, b); return false; } }
     if (b.x > RP.goal) { this.point(st, b); return true; }
     if (b.x < 34) { this.missed(st, b); return true; }
     return false;
@@ -223,7 +226,7 @@ MODES.robopong = {
   },
   // past Robo: one of his lamps breaks and the court changes
   point(st, b) {
-    st.balls = st.balls.filter(o => o !== b); const x = this.wx(st, RP.goal), y = this.lampY(st.his - 1); st.his--; Sfx.play('rpLamp'); FX.boom(x, y, 0.9); FX.shards(x, y, 22, ['#ffe08a', '#ffffff', '#ff7a5c', '#8fd8ff'], 420); FX.hit(x - 10, b.y, { k: 1.4, col: '#ffe08a' }); Lumen.flash('#fff0c0', 0.5); fxShake(0.35); hitStop(0.09); rumble(0, 0.3, 0.6, 200); rumble(1, 0.3, 0.6, 200);
+    st.balls = st.balls.filter(o => o !== b); const x = this.wx(st, RP.goal), y = this.lampY(st.his - 1); st.his--; Sfx.play('rpLamp'); FX.boom(x, y, 0.9); FX.shards(x, y, 22, ['#ffe9a8', '#eef4dc', '#c79a45', '#a8d890'], 420); FX.hit(x - 10, b.y, { k: 1.4, col: '#ffe08a' }); Lumen.flash('#fff0c0', 0.5); fxShake(0.35); hitStop(0.09); rumble(0, 0.3, 0.6, 200); rumble(1, 0.3, 0.6, 200);
     st.zoomT = 0.9; this.mood(st, st.his ? 'angry' : 'shock', 2.2); this.say(st, st.his === 2 ? 'My lamp!' : st.his === 1 ? 'Stop that!' : 'NOOO!', 1.8); st.robo.hurt = (st.robo.hurt || 0) + 1; st.balls = []; st.caps = []; st.big = true; this.go(st, 'point'); if (st.his > 0) st.next = true;
     for (const q of st.pads) q.cheer = 1.6;
   },
@@ -235,7 +238,7 @@ MODES.robopong = {
   crosses(b, x) { const lo = RP.top + RP.r, sp = RP.bot - RP.r - lo; if (Math.abs(b.vx) < 1) return { y: b.y, t: 9, n: 0 }; const t = Math.max(0, (x - b.x) / b.vx), u = b.y + b.vy * t + b.cv * 0.5 * t * t * 0.6 - lo; let y = (u % (2 * sp) + 2 * sp) % (2 * sp); if (y > sp) y = 2 * sp - y; return { y: y + lo, t, n: Math.floor(Math.abs(u) / sp + (u < 0 ? 1 : 0)) }; },
   robot(st, dt) {
     const R = st.robo, A = RP.ai[Math.min(2, st.c)]; R.mt -= dt; R.sayT -= dt; if (R.mt <= 0) R.mood = st.his === 1 ? 'angry' : 'smug'; R.hit = Math.max(0, R.hit - dt * 4); R.dizzy -= dt; R.glue -= dt; R.spin = Math.max(0, R.spin - dt * 0.9);
-    if (st.c === 3 || st.ph === 'chase') return; if (st.ph === 'break') { R.y += (RP.mid - R.y) * Math.min(1, dt * 4); R.x = RP.robo + (st.t > 1 ? (st.t - 1) * (st.t - 1) * 900 : Math.sin(st.t * 50) * 3); return; } R.x += (RP.robo - R.x) * Math.min(1, dt * 6);
+    if (st.c === 3 || st.ph === 'chase') return; if (st.ph === 'break') { R.y += (RP.mid - R.y) * Math.min(1, dt * 4); R.vy = 0; const u = clamp(st.t / 0.9, 0, 1), v = Math.max(0, st.t - 1); R.x = RP.robo - 70 * u * (2 - u) + v * v * 1500; if (R.x > RP.robo + 8 && !st.burst) this.burst(st); return; } R.x += (RP.robo - R.x) * Math.min(1, dt * 6);
     let to = RP.mid + Math.sin(st.time * 1.3) * 40, best = null; if (st.ph === 'play') for (const b of st.balls) if (b.vx > 0) { const a = this.crosses(b, RP.robo - RP.r); if (!best || a.t < best.a.t) best = { b, a }; }
     if (best) {
       const { b, a } = best; if (R.id !== b.id) { R.id = b.id; const g = (Math.random() + Math.random() + Math.random() - 1.5) * 2 / 1.5, lvl = clamp(1 + (0.86 - st.form) * 4, 0.7, 2.6) * (1 + (RP.his - st.his) * -0.06); R.err = b.first ? g * 8 : g * (A.err + A.steep * Math.abs(b.vy / b.vx) + 12 * a.n) * (b.hot ? 1.9 : 1) * lvl * (1 + Math.min(16, st.rally) * 0.05); }
@@ -252,17 +255,25 @@ MODES.robopong = {
   },
 
   // ---------- he runs
-  breakOut(st) { this.go(st, 'break'); this.say(st, 'You will never catch me!', 1.9); this.mood(st, 'shock', 4); Sfx.play('rpEek'); st.balls = []; st.caps = []; st.beaten++; const x = this.wx(st, RP.cw - 10); for (let i = 0; i < 3; i++) FX.boom(x, 180 + i * 140, 1); FX.shards(x, RP.mid, 40, ['#ff7a5c', '#ffb84a', '#5cc2e0', '#7fd08a'], 560); fxShake(0.5); Sfx.play('rpBoom'); },
+  breakOut(st) { this.go(st, 'break'); this.say(st, 'You will never catch me!', 1.9); this.mood(st, 'shock', 4); Sfx.play('rpEek'); st.balls = []; st.caps = []; st.beaten++; st.burst = false; const n = st.n; st.n = 9; this.arena(st); st.n = n; },
+  // his cart goes through the wall at the end of the court
+  burst(st) { st.burst = true; const x = this.wx(st, 984); for (let i = 0; i < 3; i++) FX.smoke(x, 180 + i * 140, 5, 'rgba(226,212,190,0.7)', 18); FX.shards(x, RP.mid, 44, [['#96704a', '#7a5638', '#c9a06a'], ['#8f5544', '#a5614b', '#5b3730'], ['#c4dcd2', '#4b615e', '#eaf6ea']][st.c], 560); fxShake(0.5); Cam.kick(8, 0); Sfx.play('rpBoom'); },
   chase(st, dt) {
     const R = st.robo, end = RP.x0(st.c + 1) + RP.cart, d = end - st.hx, run = st.runs[st.c]; st.v = Math.min(approach(st.v, RP.runV, 520 * dt), Math.sqrt(Math.max(0, 2 * 700 * d)) + 30); st.hx = Math.min(end, st.hx + st.v * dt);
-    R.x = st.hx + 640 + Math.sin(st.t * 1.7) * 50 - RP.x0(st.c); if (R.x > RP.step0()) R.x = RP.step0(); R.y = RP.mid + Math.sin(st.t * 2.3) * 120; if (st.t % 3 < dt && d > 1200) this.say(st, ['Catch me!', 'Mind the bricks!', 'Whee!'][Math.floor(st.t / 3) % 3], 1.3);
+    // (he starts well ahead: he drives on at his own speed until they have caught up with him)
+    R.x = Math.max(st.hx + 640 + Math.sin(st.t * 1.7) * 50 - RP.x0(st.c), R.x + 330 * dt); if (R.x > RP.step0()) R.x = RP.step0(); this.drops(st, run, dt); R.y = RP.mid + Math.sin(st.t * 2.3) * 120; if (st.t % 3 < dt && d > 1200) this.say(st, ['Catch me!', 'Mind your heads!', 'Whee!'][Math.floor(st.t / 3) % 3], 1.3);
     for (const q of st.pads) {
       const fx = st.hx + RP.face - RP.cart + q.sx, h = this.half(q);
       for (const b of run.bolts) if (!b.got && b.k === q.k && Math.abs(b.x - fx + 14) < 34 && Math.abs(b.y - q.y) < h + 12) { b.got = 1; st.bolts++; q.run = (q.run || 0) + 1; Sfx.play('rpBolt', 1 + Math.min(12, q.run) * 0.05); FX.glint(b.x, b.y, '#fff2b0'); FX.word('+1', b.x, b.y - 14, '#ffd447', 15); }
-      for (const w of run.walls) { if (w.hp <= 0 || w.k !== q.k) continue; if (fx < w.x || fx > w.x + w.w + 26 || q.y + h <= w.y + 5 || q.y - h >= w.y + w.h - 5) continue; w.hp = 0; const x = w.x + 20, cols = ['#ff7a5c', '#ffb84a', '#5cc2e0', '#7fd08a', '#ff9dbb'], smash = q.sw < RP.swing + 0.07;
-        FX.shards(x, q.y, smash ? 26 : 14, [cols[w.col], '#ffffff', cols[(w.col + 2) % 5]], smash ? 560 : 300); if (smash) { st.smashes++; Sfx.play('rpSmash'); FX.word('SMASH!', x + 30, q.y - 50, '#ffd447', 24); st.bolts += 2; FX.word('+2', x + 30, q.y + 30, '#ffd447', 17); Cam.kick(-6, 0); hitStop(0.03); } else { q.stun = 0.6; q.run = 0; const l = Math.min(3, st.bolts); st.bolts -= l; Sfx.play('rpBonk'); FX.word('BONK!', x, q.y - 50, '#ff8a7a', 24); if (l) FX.word('-' + l, x, q.y + 34, '#ff8a7a', 17); Cam.kick(-10, 0); fxShake(0.2); rumble(q.k, 0.5, 0.4, 180); } }
+      for (const w of run.walls) { if (w.hp <= 0 || w.k !== q.k || w.d < 0.4) continue; if (fx < w.x || fx > w.x + w.w + 26 || q.y + h <= w.y + 5 || q.y - h >= w.y + w.h - 5) continue; w.hp = 0; const x = w.x + 20, cols = [RP.paint, ['#d8b480', '#e3c592', '#c99c6c', '#b98a5c', '#e8d0a4'], ['#7f9086', '#97a4a2', '#6d8c82', '#d8a63c', '#5d6a68']][x > RPart.gate(st.c) ? Math.min(2, st.c + 1) : st.c], smash = q.sw < RP.swing + 0.07;
+        FX.shards(x, q.y, smash ? 26 : 14, [cols[w.col], '#efe2c2', cols[(w.col + 2) % 5]], smash ? 560 : 300); if (smash) { st.smashes++; Sfx.play('rpSmash'); FX.word('SMASH!', x + 60, q.y - 50, '#ffd447', 24); st.bolts += 2; FX.word('+2', x + 30, q.y + 30, '#ffd447', 17); Cam.kick(-6, 0); hitStop(0.03); } else { q.stun = 0.6; q.run = 0; const l = Math.min(3, st.bolts); st.bolts -= l; Sfx.play('rpBonk'); FX.word('BONK!', x, q.y - 50, '#ff8a7a', 24); if (l) FX.word('-' + l, x, q.y + 34, '#ff8a7a', 17); Cam.kick(-10, 0); fxShake(0.2); rumble(q.k, 0.5, 0.4, 180); } }
     }
     if (d < 1) { st.c++; st.n = 0; st.his = RP.his; st.ours = RP.ours; st.v = 0; st.hx = end; st.told = false; R.x = RP.robo; R.y = RP.mid; R.hurt = 0; R.red = false; this.arena(st); this.go(st, 'in'); this.mood(st, 'smug', 3); this.say(st, st.c === 3 ? '' : ['', 'Welcome to my kitchen!', 'Try THIS one!'][st.c] || '', 2); }
+  },
+
+  // the loads wait up under the ceiling and under the gallery; he lets them down behind him
+  drops(st, run, dt) {
+    const x = RP.x0(st.c) + st.robo.x + 130; for (const w of run.walls) { if (w.d >= 1 || x < w.x + 46) continue; w.v += 5.2 * dt; w.d += w.v * dt; if (w.d >= 1) { w.d = 1; if (Cam.see(w.x, w.y + w.h, 60)) { if (!w.up) FX.dust(w.x + 23, w.y + w.h, 0, 6, 'rgba(226,206,176,0.7)'); Sfx.play('rpLoad'); } } }
   },
 
   // ---------- court 4: Mega Robo. Two hands to crack (they play like two bats), rockets to send back, then the giant ball
@@ -294,15 +305,15 @@ MODES.robopong = {
       if (M.k >= 1) { this.mph(st, 'boom'); Sfx.play('rpGold'); M.zoom = true; if (!G.manual) G.slow = 0.35; FX.word('TOGETHER!', this.wx(st, 560), 200, '#ffd447', 44); } return;
     }
     if (M.ph === 'boom') {
-      const X = this.wx(st, 800); M.bx = Math.min(800, M.bx + dt * 520); if (M.t > 0.5 && !M.b1) { M.b1 = true; Sfx.play('rpBoom'); FX.boom(X, RP.mid, 2.4); Lumen.flash('#fff4d0', 1); fxShake(0.9); FX.shards(X, RP.mid, 60, ['#c6cbe0', '#ff7a5c', '#ffd447', '#5cc2e0'], 720); G.slow = 1; }
+      const X = this.wx(st, 800); M.bx = Math.min(800, M.bx + dt * 520); if (M.t > 0.5 && !M.b1) { M.b1 = true; Sfx.play('rpBoom'); FX.boom(X, RP.mid, 2.4); Lumen.flash('#fff4d0', 1); fxShake(0.9); FX.shards(X, RP.mid, 60, ['#8a9a98', '#b8863c', '#5d5a5c', '#a8483a'], 720); G.slow = 1; }
       if (M.t > 0.5) { M.y = Math.pow(Math.max(0, M.t - 1), 2) * 190; if (Math.floor(M.t * 6) !== Math.floor((M.t - dt) * 6) && M.t < 2.7) { FX.boom(X + (Math.random() - 0.5) * 220, 130 + Math.random() * 340, 0.7 + Math.random() * 0.6); fxShake(0.35); if (Math.floor(M.t * 6) % 3 === 0) Sfx.play('rpCrack'); } }
       st.hx += (RP.x0(3) + 300 - st.hx) * Math.min(1, dt * 2); if (M.t > 2.8) { this.mph(st, 'flag'); st.robo.x = 700; st.robo.y = -40; M.zoom = false; }
     } else if (M.ph === 'flag') {
-      const R = st.robo; R.y = Math.min(430, R.y + dt * 210); this.mood(st, 'sad', 9); st.hx += (RP.x0(3) + 300 - st.hx) * Math.min(1, dt * 2); if (R.y >= 430 && !M.said) { M.said = true; this.say(st, 'Okay, okay! You win!', 5); Sfx.play('win'); for (let i = 0; i < 70; i++) confetti(this.wx(st, 200 + Math.random() * 560), 60 + Math.random() * 80); this.go(st, 'end'); for (const q of st.pads) q.cheer = 5; }
+      const R = st.robo; R.y = Math.min(502, R.y + dt * 210); this.mood(st, 'sad', 9); st.hx += (RP.x0(3) + 300 - st.hx) * Math.min(1, dt * 2); if (R.y >= 502 && !M.said) { M.said = true; this.say(st, 'Okay, okay! You win!', 5); Sfx.play('win'); for (let i = 0; i < 70; i++) confetti(this.wx(st, 200 + Math.random() * 560), 60 + Math.random() * 80); this.go(st, 'end'); for (const q of st.pads) q.cheer = 5; }
     }
   },
   // a ball out of his mouth
-  spit(st, n) { const M = st.mega; M.mouth = 1; const to = (st.serveTo++ % 2 ? 210 : 420), s = RP.v0 * 0.86, a = Math.atan2(to - 180, 690); st.balls.push({ x: 780, y: 182, vx: -Math.cos(a) * s, vy: Math.sin(a) * s, sp: s, cv: 0, hot: 0, gold: 0, red: 0, first: true, last: -1, still: 0, port: 0, trail: [], id: Math.random() }); st.rally = 0; Sfx.play('serve'); FX.smoke(this.wx(st, 790), 184, 5, 'rgba(255,240,220,0.7)', 9); },
+  spit(st, n) { const M = st.mega; M.mouth = 1; const to = (st.serveTo++ % 2 ? 210 : 420), s = RP.v0 * 0.86, a = Math.atan2(to - 204, 690); st.balls.push({ x: 780, y: 204, vx: -Math.cos(a) * s, vy: Math.sin(a) * s, sp: s, cv: 0, hot: 0, gold: 0, red: 0, first: true, last: -1, still: 0, port: 0, trail: [], id: Math.random() }); st.rally = 0; Sfx.play('serve'); FX.smoke(this.wx(st, 790), 206, 5, 'rgba(255,240,220,0.7)', 9); },
   rockets(st, dt) {
     const M = st.mega; for (const r of M.rock) {
       r.t += dt; if (r.back) { const h = r.back, a = Math.atan2(h.y - r.y, h.x + 20 - r.x), v = 640; r.vx = Math.cos(a) * v; r.vy = Math.sin(a) * v; if (r.x > h.x - 26) { r.gone = true; FX.boom(this.wx(st, r.x), r.y, 1.1); fxShake(0.3); this.crack(st, h, 3); } if (h.hp <= 0) r.gone = true; }
@@ -311,8 +322,8 @@ MODES.robopong = {
     } M.rock = M.rock.filter(r => !r.gone);
   },
   crack(st, h, d) {
-    if (h.hp <= 0) return; h.hp -= d; h.hit = 1; st.mega.hitT = 1; const x = this.wx(st, h.x + 40); Sfx.play('rpCrack'); FX.shards(x, h.y, 6 + d * 3, ['#c6cbe0', '#8b92b2', '#ffd447'], 320); if (h.hp > 0) return;
-    h.hp = 0; h.dead = 0.001; st.mega.roar = 1; Sfx.play('rpBoom'); FX.boom(x, h.y, 1.7); FX.shards(x, h.y, 40, ['#c6cbe0', '#8b92b2', '#ff7a5c', '#ffd447'], 620); Lumen.flash('#ffe9c0', 0.6); fxShake(0.6); hitStop(0.1); FX.word('CRASH!', x, h.y - 60, '#ffd447', 34); Cam.kick(-8, 0);
+    if (h.hp <= 0) return; h.hp -= d; h.hit = 1; st.mega.hitT = 1; const x = this.wx(st, h.x + 40); Sfx.play('rpCrack'); FX.shards(x, h.y, 6 + d * 3, ['#8a9a98', '#5d6a6c', '#e0b040'], 320); if (h.hp > 0) return;
+    h.hp = 0; h.dead = 0.001; st.mega.roar = 1; Sfx.play('rpBoom'); FX.boom(x, h.y, 1.7); FX.shards(x, h.y, 40, ['#8a9a98', '#5d6a6c', '#a8483a', '#e0b040'], 620); Lumen.flash('#ffe9c0', 0.6); fxShake(0.6); hitStop(0.1); FX.word('CRASH!', x, h.y - 60, '#ffd447', 34); Cam.kick(-8, 0);
   },
   megaBall(st, b, px) {
     const M = st.mega, r = RP.r; if (b.x < 34) { this.missed(st, b); return true; }
@@ -325,4 +336,4 @@ MODES.robopong = {
 };
 RP.step0 = () => 4960 + RP.robo;
 
-for (const h of ['backdrop', 'back', 'draw', 'drawTop', 'hud']) MODES.robopong[h] = function () { return RPart[h](G.mst); };
+for (const h of ['backdrop', 'back', 'draw', 'drawTop', 'hud']) MODES.robopong[h] = function () { return Quill.bare(() => RPart[h](G.mst)); };

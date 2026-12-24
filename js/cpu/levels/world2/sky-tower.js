@@ -1,6 +1,7 @@
 /* Pip & Bo - Computer partner: 2-2 Sky Tower (js/levels/world2/sky-tower.js).
    It waits on its own mark, works out where its cord will be while it is up in the air, and jumps when the cord comes past.
-   Hanging alone it pushes against the swing. It steps out of the way of lightning, hands and space junk. */
+   Hanging alone it pushes against the swing, and when that takes you a while it brings your cord over to where you stand.
+   It steps out of the way of lightning, hands and space junk. */
 'use strict';
 
 (() => {
@@ -16,7 +17,12 @@
   }
   function think(st, p, o, dt) {
     const G0 = G.mst, id = p.id, m = M(), L = G0.load, r = m.ry(G0), top = m.tx(G0), cx = cpuCx(p), kind = m.roofOf(G0), tap = out => { if (!CPU.last[id].jump || kind === 'bounce' || kind === 'fan') out.jump = true; return out; };
-    if (G0.held[id]) { const out = {}; if (L && !G0.held[1 - id] && G0.mode === 'swing') { const u = (top - L.x) * 2.6 - L.v; if (u < -24) out.left = true; else if (u > 24) out.right = true; } return out; }
+    if (G0.held[id]) {
+      const out = {}; st.hang = (st.hang || 0) + dt; if (!L || G0.held[1 - id] || G0.mode !== 'swing') return out;
+      // you stand a little beside your mark and can't get at the cord: bring it to you (so little that the storey still sits well)
+      const off = cpuCx(o) - top - m.sideOf(G0, 1 - id) * SK.mark, lean = st.hang > 1.6 && Math.abs(off) < 44 ? clamp(off, -16, 16) : 0, u = (top + lean - L.x) * 2.6 - L.v, tol = lean ? 12 : 24; if (u < -tol) out.left = true; else if (u > tol) out.right = true; return out;
+    }
+    st.hang = 0;
     if (G0.ape) return ape(st, p, dt, G0, m, r, top, cx);
     const home = top + (L ? m.sideOf(G0, id) : id ? 1 : -1) * SK.mark, out = go(st, p, home, 4); if (!p.grounded && kind !== 'bounce') out.jump = p.vy < 0 || kind === 'fan';
     // lightning, and things that fly past

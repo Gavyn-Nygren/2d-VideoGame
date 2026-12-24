@@ -114,7 +114,7 @@ const Quill = {
     if (best < 0 || !this._spots.length) return;
     const g = ctx, was = [Cam.x, Cam.y, Cam.z], pen = this._live, [x, y] = this._spots[best]; this._wait = this._made = 0; this._until = performance.now() + (card ? 22 : 0);
     ctx = this.none.getContext('2d'); Cam.x = x; Cam.y = y; Cam.z = Cam.cfg.min; this.scouting = true;
-    try { if (this._sky) Backdrop.soon(); else for (const k of ['back', 'draw', 'drawTop']) drawHook(k); } finally { this.scouting = false; ctx = g; [Cam.x, Cam.y, Cam.z] = was; this._live = pen; }
+    try { if (this._sky) { Backdrop.soon(); drawHook('pictures'); } else for (const k of ['back', 'draw', 'drawTop']) drawHook(k); } finally { this.scouting = false; ctx = g; [Cam.x, Cam.y, Cam.z] = was; this._live = pen; this.none.width = 1; } // (none is empty again: a speck of colour on it showed as grey boxes in the sky)
     if (!this._wait) { if (this._sky) this._sky = false; else this._spots.splice(best, 1); }
   },
 

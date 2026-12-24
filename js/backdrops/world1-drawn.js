@@ -83,7 +83,7 @@ DrawnKit.sheep = (t, x, y, s, k) => { const g = Math.sin(t * 0.5 + k) > 0 ? 1 : 
 // ---------- pieces the next three scenes share
 Object.assign(DrawnKit, {
   // a whole painted sky as one picture, for the skies that fade in while a level goes on. a = how strong
-  skyIn(key, a, stops, o) { if (a <= 0) return; const sp = artSprite('qsky' + key, W, H, 0, 0, c => DrawnKit.pure(() => QB.sky(Quill.raw(c), W, H, stops, o))()), g = ctx.globalAlpha; ctx.globalAlpha = g * Math.min(1, a); ctx.drawImage(sp, 0, 0, W, H); ctx.globalAlpha = g; },
+  skyIn(key, a, stops, o) { if (a <= 0) return; const sp = artSprite('qsky' + key, W, H, 0, 0, c => DrawnKit.pure(() => QB.sky(Quill.raw(c), W, H, stops, o))()), g = ctx.globalAlpha; ctx.globalAlpha = g * Math.min(1, a); if (sp !== Quill.none) ctx.drawImage(sp, 0, 0, W, H); else if (!Quill.scouting) { const q = ctx.createLinearGradient(0, 0, 0, H); for (const [k, col] of stops) q.addColorStop(k, col); ctx.fillStyle = q; ctx.fillRect(0, 0, W, H); } /* (still being painted: its colours, not the last picture on the screen) */ ctx.globalAlpha = g; },
   cloudPic(key, w, pal, seed) { return artSprite('qcl' + key, w * 1.3, w * 0.7, w * 0.65, w * 0.62, c => DrawnKit.pure(() => QB.cloud(Quill.raw(c), 0, 0, w, pal, seed))()); },
   // an old barn: gable end to the front, its long roof going off to the left. s = about its height
   barn(c, x, y, s, wall = '#9a4a38', roof = '#6f5a4c') {
