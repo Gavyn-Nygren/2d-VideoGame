@@ -9,7 +9,7 @@
    dances around one spot, in 4-2 only when it turns again and again. (Never in 4-4: there it costs it matches. 4-3 and
    4-4 also keep its face still for a short step back: W4.look in drawn.js.)
    Easy is for young kids and first tries: when it is ahead in rounds against a person it takes a breather now and then
-   (a second or so on the spot), twice as often with two rounds of lead. Level again, it plays on as before.
+   (a second or so on the spot; in 4-3 never longer than 2.5 s: st.fidget), twice as often with two rounds of lead. Level again, it plays on as before.
    (loaded after the brains it wraps) */
 for (const key of ['koth', 'snow', 'potato', 'paint']) {
   const brain = CPU.brains[key], think = brain.think, calm = key === 'koth' || key === 'potato';
@@ -18,7 +18,7 @@ for (const key of ['koth', 'snow', 'potato', 'paint']) {
     const F = st.feet || (st.feet = { dir: 0, off: 9, turns: 0 });
     const M = G.match, lead = M && M.phase === 'live' && !info.partnerCpu && info.skill < 0.5 ? M.wins[p.id] - M.wins[1 - p.id] : 0;
     if (lead <= 0) F.rest = 0;
-    else if (F.rest > 0) { F.rest -= dt; if (p.grounded && !out.act) return {}; }
+    else if (F.rest > 0) { F.rest -= dt; if (p.grounded && !out.act && !st.fidget) return {}; }
     else if (cpuChance(0.35 * lead, dt)) F.rest = 0.6 + Math.random() * 0.8;
     F.off += dt; F.turns = Math.max(0, F.turns - dt / 0.8); if (!d || out.aim) return out;
     if (p.grounded && d * p.vx < -20) { out.left = out.right = false; return out; }

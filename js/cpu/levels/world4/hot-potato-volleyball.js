@@ -297,8 +297,13 @@
         st.show = (st.show === undefined ? 1.6 : st.show) - dt;
         if (st.show <= 0) { st.show = 0.9 + Math.random() * 1.8; if (Math.random() < 0.55 && p.grounded && mst.pots.every(q => !q.alive || (potSide(q.x) !== k && (q.hover || q.vx * fwd > 0)))) st.toes = 0.06; else st.shift = (Math.random() - 0.5) * 90; }
         if (st.toes > 0) { st.toes -= dt; out.jump = true; }
+        // (never a statue: after 2.5 s on one spot it walks a few steps whatever else it had in mind)
+        if (st.spot === undefined || Math.hypot(p.x - st.spot, p.y - st.spotY) > 8) { st.spot = p.x; st.spotY = p.y; st.still = 0; } else st.still += dt;
+        if (st.still > 2.5 && !st.fidget) { st.fidget = true; st.dawT = 0; st.show = 1.2 + Math.random(); st.shift = (cpuCx(p) > mid ? -1 : 1) * (25 + Math.random() * 30); }
+        if (st.still < 0.5) st.fidget = false;
         tx = mid + (st.shift || 0);
-        if (st.dawT > 0) { st.dawT -= dt; tx = cpuCx(p); }
+        if (st.fidget) { /* on its way */ }
+        else if (st.dawT > 0) { st.dawT -= dt; tx = cpuCx(p); }
         else if (cpuChance(sk.dawdle, dt)) st.dawT = 0.2 + Math.random() * 0.5;
       }
       const lim0 = k === 0 ? KK.left + PW / 2 + 1 : KK.netX + KK.netHalf + PW / 2 + 1;
