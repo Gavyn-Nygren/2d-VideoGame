@@ -12,6 +12,7 @@
 // line says how many different ones there were: runs that repeat each other prove nothing).
 // (17-3 Waterfall Climb: ahead climbs on without holding tight, crowd climbs to the computer, back climbs down)
 // Usage: node tools/w17/people.js [mode,mode] [--styles=lag,slow] [--human-is=0,1] [--seeds=1] [--max=420] [--log=T0:T1:EVERY] [--expr="st.k"] [--draw=5: also draws the level every 5 s]
+//        [--shots=<folder> --every=10: with the light on, a picture of the screen every 10 s of play]
 // Prints how it ended, the falls and where they were ({ column: times }), how often the computer turned round on its feet within a quarter of a second (jitter, per
 // minute) and every spot where it stood in the same place for more than 12 s while the person was playing. --turns: where it turned round like that.
 'use strict';
@@ -28,8 +29,10 @@ const who = opt('human-is', '0,1').split(',').map(Number), seeds = opt('seeds', 
 const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0'), draw = +opt('draw', 0);
 
 (async () => {
-  const browser = await chromium.launch();
+  const shots = opt('shots', ''), every = shots ? +opt('every', 10) : 0; if (shots) require('fs').mkdirSync(shots, { recursive: true });
+  const browser = await chromium.launch(shots ? { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] } : {});
   const page = await browser.newPage({ viewport: { width: 1100, height: 640 } });
+  if (shots) await page.exposeFunction('__shoot', name => page.screenshot({ path: path.join(shots, name + '.jpg'), type: 'jpeg', quality: 80 }).then(() => 1));
   const errs = [], ways = new Set(); let runs = 0, cleared = 0;
   page.on('pageerror', e => errs.push(String(e)));
   page.on('console', m => (m.type() === 'error' || /Lighting is off|is not defined/.test(m.text())) && errs.push(m.text()));
@@ -40,11 +43,12 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
     Math.random = () => r();
     window.requestAnimationFrame = () => 0;
   });
-  await page.goto('file://' + path.resolve(__dirname, '../../index.html'));
+  await page.goto('file://' + path.resolve(__dirname, '../../index.html') + (shots ? '?lumen=1' : ''));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.G);
+  if (shots) await page.evaluate(() => { document.getElementById('overlay').style.display = 'none'; const b = document.getElementById('boot'); if (b) b.remove(); });
   for (const mode of modes) for (const style of styles) for (const hid of who) for (const seed of seeds) {
     errs.length = 0;
-    const r = await page.evaluate(async ({ mode, style: name, hid, seed, maxT, log, expr, draw }) => {
+    const r = await page.evaluate(async ({ mode, style: name, hid, seed, maxT, log, expr, draw, every }) => {
       const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex(l => l.mode === mode), R = Math.random, DT = P.DT, KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'];
       window.__seed(seed * 104729 + hid * 77);
       G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear();
@@ -119,12 +123,13 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
           if (Math.hypot(C.x - ax, C.y - ay) > 26) { if (still > 12) spots.push(`${(now - still).toFixed(0)}-${now.toFixed(0)} s at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}, person at ${at().split(' | ')[hid]}`); ax = C.x; ay = C.y; still = 0; } else still += DT;
           if (now >= log[0] && now <= log[1] && n % Math.round(log[2] / DT) === 0) { const st = G.mst; void st; out.push(now.toFixed(2) + ' ' + at() + ' ' + JSON.stringify(eval(expr))); }
         }
+        if (every && Math.floor(n * DT / every) > Math.floor((n - 480) * DT / every)) { for (let k = 0; k < 4; k++) P.render(1 / 20); await window.__shoot(`${mode}-${name}-${hid ? 'Bo' : 'Pip'}-s${seed}-${String(Math.round(n * DT)).padStart(4, '0')}`); }
         await new Promise(q => setTimeout(q, 0));
       }
       if (still > 12) spots.push(`from ${(n * DT - still).toFixed(0)} s on at ${(ax / T).toFixed(1)},${(ay / T).toFixed(1)}`);
       P.CPU.filter = null; B.think = think; const res = G.results[i];
       return { time: res ? Math.round(res.time) : 0, falls: G.falls || (G.mst && G.mst.falls) || 0, out, at: at(), spots, drops, jitter: turns / (n * DT / 60), where, sum, said: [...said] };
-    }, { mode, style, hid, seed, maxT, log, expr, draw });
+    }, { mode, style, hid, seed, maxT, log, expr, draw, every });
     console.log(`${mode.padEnd(10)}${style.padEnd(6)} person ${['Pip', 'Bo '][hid]} s${seed} ` + (r.time ? `CLEARED ${r.time} s` : `NOT DONE, at the end ${r.at}`) + `, falls ${r.falls} (person ${JSON.stringify(r.drops[hid]).replace(/"/g, '')}, computer ${JSON.stringify(r.drops[1 - hid]).replace(/"/g, '')}), jitter ${r.jitter.toFixed(1)}` + (errs.length ? '  ERR ' + errs[0].slice(0, 200) : ''));
     runs++; if (r.time && !errs.length) cleared++; ways.add(mode + style + hid + r.sum);
     if (args.includes('--turns')) console.log('   turns: ' + Object.entries(r.where).sort((a, b) => b[1] - a[1]).slice(0, 8).map(([k, v]) => v + ' at ' + k).join(', '));
