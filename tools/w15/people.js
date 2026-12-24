@@ -8,6 +8,7 @@
 //   good     quick and sensible                    slow      sees everything late, often looks away
 //   waits    does nothing until it is asked to     wanders   goes the wrong way now and then
 //   rush     never waits for its friend            mash      presses things for no reason
+//   --trace   a line every so many secs, --show="st.b.a" adds the value of any expression to it (G, P, st)
 //   --stuck   secs without getting on after which a run is given up and its last moments are printed (100)
 //   --who     which hero the person is (0 Pip, 1 Bo)      --from    a line of code run first (G, P, st), to start further on
 //   --shots   a picture every --every seconds of play     --http    play over http, so that the painters do the painting
@@ -18,7 +19,7 @@ const { chromium } = require('playwright');
 const args = process.argv.slice(2), code = args.find(a => !a.startsWith('--')) || '15-1';
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const root = path.resolve(__dirname, '../..'), styles = opt('styles', 'good,slow,waits,wanders,rush,mash').split(','), who = opt('who', '0,1').split(',').map(Number), seeds = opt('seeds', '1').split(',').map(Number);
-const max = +opt('max', 900), trace = +opt('trace', 0), from = opt('from', ''), shots = opt('shots', ''), every = +opt('every', 12), stuck = +opt('stuck', 100), skill = opt('skill', 'normal');
+const max = +opt('max', 900), trace = +opt('trace', 0), from = opt('from', ''), shots = opt('shots', ''), every = +opt('every', 12), stuck = +opt('stuck', 100), show = opt('show', ''), skill = opt('skill', 'normal');
 
 // ---------- everything below runs in the page
 function people() {
@@ -119,15 +120,19 @@ function people() {
     // ----- 15-4: runs to the side the next world is on and jumps when it looks right
     race(st, said) {
       const c = st.c, r = st.R[this.id], m = this.m, o = {}, s = this.s; if (!c || !r) return o; const q = c.pl[r.pi]; if (r.mode === 'hole') { m.h = m.h === undefined ? rnd(0.4, 1.1) : m.h; if (r.hole.t / PHOP.hole.T > m.h) o.up = !this.last.up; return o; } m.h = undefined;
-      if (r.mode === 'air') { const nx = c.byCi[Math.min(c.n, r.reach + 1)]; if (r.air > 0.5 && nx) { if (nx.x - r.x > 60) o.right = true; else if (nx.x - r.x < -60) o.left = true; if (r.air > 0.9 && r.jets > 0 && R() < 0.12) { o.act = true; o.up = nx.y < r.y - 40; o.down = nx.y > r.y + 40; } } return o; }
+      // in the air it leans towards the next world, and uses a jet when it is not getting any nearer
+      if (r.mode === 'air') { m.air = 1; const nx = c.byCi[Math.min(c.n, Math.max(r.reach, c.pl[r.from].ci) + 1)]; if (nx && r.air > 0.45) { const dx = nx.cx - r.x, dy = nx.cy - r.y, d = Math.hypot(dx, dy) || 1, v = (r.vx * dx + r.vy * dy) / d; if (d > nx.r + 90 && Math.abs(dx) > 50) o[dx > 0 ? 'right' : 'left'] = true; if (r.jets > 0 && v < 70 && R() > s.miss && !this.last.act) { o.act = true; o.right = dx > 40; o.left = dx < -40; o.up = dy < -40; o.down = dy > 40; } } return o; }
       if (r.mode !== 'ground') return o; if (q.path) return R() < 0.01 ? { up: true } : {}; if (q.ci >= c.n) { const d = phopWrap(c.rocketA - r.a); return { right: d > 0, left: d < 0 }; }
-      const nx = c.byCi[Math.min(c.n, q.ci + 1)], a = Math.atan2(nx.y - q.cy, nx.x - q.cx), d = phopWrap(a - r.a); m.gt = (m.gt || 0) + 0.08; if (m.pi !== q.i) { m.pi = q.i; m.gt = 0; m.off = rnd(-0.3, 0.3) * (1 + s.miss * 4); } if (Math.abs(d) > 0.12) o[d > 0 ? 'right' : 'left'] = true; if (Math.abs(phopWrap(d + m.off)) < 0.26 && (m.gt > this.s.patience[0] * 0.3)) o.up = !this.last.up; else if (m.gt > 7) { o.up = !this.last.up; if (R() < 0.05) o.act = true; } return o;
+      // on the ground: round to the side the next world is on; a jump goes on in the way it runs. After a miss it tries another angle
+      const nx = c.byCi[Math.min(c.n, q.ci + 1)], D = Math.hypot(nx.cx - q.cx, nx.cy - q.cy), a = Math.atan2(nx.cy - q.cy, nx.cx - q.cx), d = phopWrap(a - r.a); if (m.pi !== q.i || m.air) { m.off = (m.pi === q.i ? rnd(-0.4, 0.4) : rnd(-0.12, 0.12)) * (1 + s.miss * 2); m.pi = q.i; m.gt = m.air = 0; m.dir = Math.sign(d) || 1; } m.gt = (m.gt || 0) + 0.08;
+      if (Math.abs(d) > 1.2) m.dir = Math.sign(d); o[m.dir > 0 ? 'right' : 'left'] = true; const lead = r.s / (q.r + 15) * s.lag, e = phopWrap(a - r.a - lead - Math.atan2(r.s, PHOP.jump) + m.off); if (Math.abs(e) < Math.asin(Math.min(1, (nx.r + 50) / D)) * 0.7) o.up = !this.last.up; else if (e * m.dir < -0.5 && Math.abs(d) < 1.2) m.dir = -m.dir; if (m.gt > 7) { o.up = !this.last.up; m.gt = 4; }
+      const by = q.goo.some(g => { const z = phopWrap(g.a - r.a - lead) * m.dir * (q.r + 15); return g.hot && z > 0 && z < g.w * q.r + 45; }); if (by && Math.abs(r.s) > 100 && R() > s.miss) o.up = !this.last.up; return o; // (over the lava)
     }
   }
   window.__Person = Person;
 }
 
-async function play([code, human, style, seed, max, trace, skill, from, chunk, stuck]) {
+async function play([code, human, style, seed, max, trace, skill, from, chunk, stuck, show]) {
   const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code), wait = ms => new Promise(r => setTimeout(r, ms));
   let W = window.__run; if (!W) {
     window.__seed(seed * 7919 + human * 31 + style.length * 101 + style.charCodeAt(0)); window.__inStep = true; G.manual = true; P.CPU.errs.clear(); P.CPU.skillOf = [skill, skill]; P.CPU.filter = null; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0; document.getElementById('overlay').style.display = 'none'; if (from) new Function('G', 'P', 'st', from)(G, P, G.mst);
@@ -138,11 +143,11 @@ async function play([code, human, style, seed, max, trace, skill, from, chunk, s
   const H = G.players[human], A = G.players[1 - human], inp = H.input, end = Math.min(max, W.t + chunk); let busy = performance.now();
   while (W.t < end && G.mode === 'play' && W.t - W.bestT < stuck) {
     window.__inStep = true; const b = P.CPU.bubbles[A.id], said = b && b.t > 0 ? b.text : ''; if (said && W.said[W.said.length - 1] !== said) W.said.push(said);
-    const k = G.introT > 0 || (G.match && G.match.phase !== 'play' && G.match.phase !== 'go') ? {} : W.p.keys(G.mst, said, P.DT); for (const z in inp) inp[z] = false;
+    const k = G.introT > 0 || (G.match && ['intro', 'ready', 'end', 'over'].includes(G.match.phase)) ? {} : W.p.keys(G.mst, said, P.DT); for (const z in inp) inp[z] = false;
     inp.left = !!k.left && !k.right; inp.right = !!k.right && !k.left; inp.down = !!k.down; inp.up = inp.jump = !!k.up; inp.act = !!k.act; if (inp.jump && !H.prevJump) H.pendingJump = true; H.prevJump = inp.jump; if (inp.act && !H.prevAct) H.pendingAct = true; H.prevAct = inp.act; P.CPU.idle[human] = 0;
     P.step(P.DT); window.__inStep = false; W.t += P.DT; W.n++;
     if (W.n % 12 === 0) { const st = G.mst, v = W.prog(st); if (v > W.best + 25) { const d = W.t - W.bestT; if (d > W.stall) { W.stall = d; W.where = Math.round(W.best); W.stallT = W.bestT; } W.best = v; W.bestT = W.t; } }
-    if (W.n % Math.round((trace || 0.5) / P.DT) === 0) { if (!trace && W.log.length > 14) W.log.shift(); const st = G.mst, f = q => Math.round(q.x) + ',' + Math.round(q.y); W.log.push(W.t.toFixed(1) + ' ' + (code === '15-3' ? 'b ' + f(st.b) + ' v ' + Math.round(st.b.vx) + ' on ' + st.b.on + ' hold ' + (st.k.hold ? st.k.hold.k : '-') + (st.k.held ? '*' : '') + ' claw ' + f(st.k) + ' worm ' + st.worm.m + st.worm.fed + ' oops ' + st.oops : code === '15-4' ? st.R.map(r => r.mode + ' ' + r.pi + ' ' + Math.round(r.prog)).join(' | ') : st.H.map(h => f(h) + (h.g && h.g.x ? '#' + h.g.n : h.g !== undefined && code === '15-2' ? (h.g > 0 ? 'v' : '^') : '')).join('  ') + (code === '15-1' ? ' ' + st.phase + ' hail ' + st.hail.toFixed(1) : ' zaps ' + st.zaps + (st.H.some(h => h.out) ? ' out' : ''))) + ' keys ' + Object.keys(k).filter(z => k[z]).join('') + (said ? ' "' + said + '"' : '')); }
+    if (W.n % Math.round((trace || 0.5) / P.DT) === 0) { if (!trace && W.log.length > 14) W.log.shift(); const st = G.mst, f = q => Math.round(q.x) + ',' + Math.round(q.y); W.log.push(W.t.toFixed(1) + ' ' + (code === '15-3' ? 'b ' + f(st.b) + ' v ' + Math.round(st.b.vx) + ' on ' + st.b.on + ' hold ' + (st.k.hold ? st.k.hold.k : '-') + (st.k.held ? '*' : '') + ' claw ' + f(st.k) + ' worm ' + st.worm.m + st.worm.fed + ' oops ' + st.oops : code === '15-4' ? st.R.map(r => r.mode + ' ' + r.pi + ' ' + Math.round(r.prog)).join(' | ') : st.H.map(h => f(h) + (h.g && h.g.x ? '#' + h.g.n : h.g !== undefined && code === '15-2' ? (h.g > 0 ? 'v' : '^') : '')).join('  ') + (code === '15-1' ? ' ' + st.phase + ' hail ' + st.hail.toFixed(1) : ' zaps ' + st.zaps + (st.H.some(h => h.out) ? ' out' : ''))) + ' keys ' + Object.keys(k).filter(z => k[z]).join('') + (said ? ' "' + said + '"' : '') + (show ? '  ' + JSON.stringify(new Function('G', 'P', 'st', 'return ' + show)(G, P, st)) : '')); }
     if (performance.now() - busy > 40) { await wait(0); busy = performance.now(); }
   }
   const d = W.t - W.bestT; if (d > W.stall) { W.stall = d; W.where = Math.round(W.best); W.stallT = W.bestT; }
@@ -157,7 +162,7 @@ async function play([code, human, style, seed, max, trace, skill, from, chunk, s
   await p.addInitScript(() => { const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; let seeded = gen(1); const other = gen(12345); window.__inStep = false; window.__seed = n => { seeded = gen((n >>> 0) || 1); }; Math.random = () => (window.__inStep ? seeded() : other()); });
   await p.goto(url); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G); await p.evaluate(people); if (shots) fs.mkdirSync(shots, { recursive: true });
   for (const seed of seeds) for (const style of styles) for (const human of who) {
-    errors.length = 0; await p.evaluate(() => { window.__run = null; }); let r, k = 0; do { r = await p.evaluate(play, [code, human, style, seed, max, trace, skill, from, shots ? every : 60, stuck]); if (shots) await p.screenshot({ path: path.join(shots, `${code}-${style}${human}-${seed}-${String(k++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 80 }); } while (!r.done);
+    errors.length = 0; await p.evaluate(() => { window.__run = null; }); let r, k = 0; do { r = await p.evaluate(play, [code, human, style, seed, max, trace, skill, from, shots ? every : 60, stuck, show]); if (shots) await p.screenshot({ path: path.join(shots, `${code}-${style}${human}-${seed}-${String(k++).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 80 }); } while (!r.done);
     const ok = r.res && !errors.length && !r.errs.length; n++; if (!ok) bad++; if (r.log.length) console.log(r.log.join('\n'));
     console.log(`${code} ${['Pip', 'Bo '][human]} ${style.padEnd(8)} s${seed} ${ok ? 'OK ' : 'BAD'} ${r.res ? (r.res.kind === 'versus' ? 'winner ' + ['Pip', 'Bo'][r.res.winner] + ' ' + (r.res.rounds || []).join('-') : (r.res.medal || '') + ' ' + Math.round(r.res.time) + 's') : (r.t < max ? 'STUCK' : 'NOT FINISHED') + ' at ' + Math.round(r.t) + 's'}  longest stop ${r.stall.toFixed(0)}s at ${r.where} (t ${Math.round(r.stallT)})  ${r.res && r.res.stats ? JSON.stringify(r.res.stats) : ''}${r.said.length ? '  says: ' + r.said.join(' | ') : ''}${errors.length ? '  ERRORS ' + [...new Set(errors)].slice(0, 3).join(' || ') : ''}${r.errs.length ? '  CPU ' + r.errs.join(',') : ''}`);
   }

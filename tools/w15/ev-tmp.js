@@ -1,3 +1,0 @@
-const { chromium } = require('playwright');
-(async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log('ERR', String(e.stack).slice(0, 400))); await p.goto('file:///home/user/2d-videogame/index.html'); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G);
-  console.log(JSON.stringify(await p.evaluate(([code, js]) => { const P = window.__pipbo, G = P.G; const i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); G.manual = true; P.loadLevel(i); G.introT = 0; return new Function('G', 'P', 'st', js)(G, P, G.mst); }, [process.argv[2], process.argv[3]]), null, 1)); await b.close(); })();
