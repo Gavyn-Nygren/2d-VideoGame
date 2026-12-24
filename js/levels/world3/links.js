@@ -109,7 +109,7 @@ function lkWorld(C, w, dt, press) {
 }
 
 /* ---------- the ball ---------- */
-const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, last: 0, hcd: 0, boing: 0, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
+const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, last: 0, hcd: 0, boing: 0, sx: x, sy: y, still: 0, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
 const LK_IDLE = { ax: 0, ay: 0, trick: false };
 let lkWork = 0;                       // sub-steps run so far (the computer players keep their thinking inside a budget)
 // the ball meets a line with a round edge; (u0x, u0y) and (u1x, u1y): how fast its two ends move
@@ -167,8 +167,10 @@ function lkBall(C, w, b, dt, c, ev) {
   if (b.ground) { const f = b.surf.roll * (b.top > 0 ? 0.6 : b.top < 0 ? 1.7 : 1) * dt, v = b.vx * -b.ny + b.vy * b.nx, k = Math.abs(v) <= f ? 0 : 1 - f / Math.abs(v); b.vx *= k; b.vy *= k; }
   b.rot += b.vx * dt / LK.r;
   if (b.ground && Math.hypot(b.vx, b.vy) < 26) b.rest += dt; else b.rest = 0;
-  if (b.fly > LK.flyMax) return b.ground ? 'rest' : 'out';
-  return b.rest > LK.rest ? 'rest' : null;
+  // (wedged between two things it touches no ground, but it lies still all the same)
+  if (Math.abs(b.x - b.sx) + Math.abs(b.y - b.sy) > 7 || b.jet) { b.sx = b.x; b.sy = b.y; b.still = 0; } else b.still += dt;
+  if (b.fly > LK.flyMax) return b.ground || b.still > 0.3 ? 'rest' : 'out';
+  return b.rest > LK.rest || b.still > 1 ? 'rest' : null;
 }
 // play a shot out on a copy of the world. pts: collects the path. plan(b, w, t) -> wishes with .mach (else nobody helps)
 function lkSim(C, w0, b0, o = {}) {

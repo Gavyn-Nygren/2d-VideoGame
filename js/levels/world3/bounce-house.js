@@ -105,7 +105,7 @@ linksCourse('Bounce House', {
       b.x = q.x + Math.cos(a) * BH_MUZ; b.y = q.y + Math.sin(a) * BH_MUZ; b.vx = Math.cos(a) * q.v; b.vy = Math.sin(a) * q.v; b.dir = b.vx < 0 ? -1 : 1; b.shot = b.gun; b.gun = 0; b.gcd = 0.7; if (ev) C.onFire(b, q, a); return 1;
     }
     if (b.x > 6880 && b.x < 8010 && b.gcd <= 0) for (const q of BH_GUNS) if (Math.abs(b.x - q.x) < 62 && Math.abs(b.y - q.y + 6) < 62) { b.gun = q.i + 1; b.gt = 0; b.fly = Math.min(b.fly, 6); if (ev) C.onLoad(b, q); return true; }
-    if (b.x > BHP.x0 && b.x < BHP.x1 && b.y > BHP.top) { b.fly = Math.min(b.fly, 8); b.rest = 0; if (b.y > 1176) b.vx += Math.sign(BHP.cx - b.x) * 260 * dt; else if (w.v[4] >= BHP.need) b.vx += 330 * dt; } // (in the palace nobody counts the seconds)
+    if (b.x > BHP.x0 && b.x < BHP.x1 && b.y > BHP.top) { b.fly = Math.min(b.fly, 8); b.rest = b.still = 0; if (b.y > 1176) b.vx += Math.sign(BHP.cx - b.x) * 260 * dt; else if (w.v[4] >= BHP.need) b.vx += 330 * dt; } // (in the palace nobody counts the seconds)
     b.dive = c.trick && !b.ground && b.fly > 0.1 ? 1 : 0; return b.dive ? 2.4 : 1;
   },
   // how the computer works the pump and the dive. 0: pop at the landing, dive onto the cushions; 1: pop, no diving;
