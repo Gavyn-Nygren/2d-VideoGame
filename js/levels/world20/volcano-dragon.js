@@ -72,7 +72,7 @@ MODES.dragon = {
       cake: { at: 'cart', x: X.cart, y: Q.f(X.cart) - 58 }, home: { s: 0 }, ret: 0, bridge: { on: false, front: X.bridge[0], cut: 0 }, lift: { y: Q.f(X.lift + 20) - 2, want: 0, v: 0, on: false, ev: 0, still: 0 },
       tub: { k: 0, hp: [4, 5, 3], pil: [0, 0, 0], s: 'sit', t: 0, n: 0, barrel: null, bT: 0, foam: 0 }, tee: { k: 0, on: false, a: 0.6, p: 0, up: 1, ch: false, hitT: 0, bridge: 0, lift: 0, gong: 0, shots: 0, bat: 0 }, den: { hp: 9, open: 0, t: 0, s: '', drop: 0 }, race: { leg: 0, go: 0, lift: [0, 0] }, end: { t: 0, blown: 0 },
     });
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); for (const [a, b, y] of Q.lavas) Pools.add({ x: a - 14, y, w: b - a + 28, h: 420, kind: 'lava' });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); for (const [a, b, y] of Q.lavas) Pools.add({ x: a - 14, y, w: b - a + 28, h: 420, kind: 'lava' }); Pools.add({ x: X.lip + 2, y: Q.home + 14, w: X.pond[1] - X.lip, h: 232, kind: 'water' });
     this.layout(st); this.jumpTo(st, part); this.camera(st, 0, true); this.mirror(st);
   },
   hero0(k, x) { const y = VDW().f(x); return { k, x, y, vx: 0, vy: 0, face: 1, on: true, plat: null, coy: 0, buf: 0, sh: 0, shT: 9, sw: 0, hit: false, stun: 0, safeT: 0, mood: '', moodT: 0, mode: 'walk', t: 0, safe: [x, y], soot: 0, rot: 0, sq: 0, cheer: 0, slow: 1, trick: 0, spill: 0, boost: 0, tuck: 0, air: false, airT: 0 }; },

@@ -343,7 +343,7 @@ const VD_SKY = (() => {
   ];
 })();
 // where one view ends and the next begins there stands a pier of rock, so tall that nobody sees both at once: [x, its rock, how deep it stands in the ground, how wide, plants]
-const VD_EDGE = [[3260, 1, 150, 350, '#6d7a48'], [5160, 2, 16, 350], [7566, 3, 16, 230], [10492, 4, 16, 350, '#4a6e48'], [11930, 6, 90, 350], [19720, 7, 70, 350], [27310, 8, 90, 350, '#3c5540']];
+const VD_EDGE = [[3260, 1, 150, 350, '#6d7a48'], [5160, 2, 16, 222], [7566, 3, 16, 150], [10492, 4, 16, 350, '#4a6e48'], [11930, 6, 90, 350], [19720, 7, 70, 350], [27310, 8, 90, 350, '#3c5540']];
 
 Object.assign(VDV, {
   // the mountain as it is on the level's card (js/previews/world20.js)
@@ -372,7 +372,13 @@ Object.assign(VDV, {
     });
     if (o.wash && o.wash[1] > 0.01) { ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = tMix('#ffffff', o.wash[0], o.wash[1]); ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = 'source-over'; } ctx.restore();
   },
-  // the pier at VD_EDGE[i], its foot in the ground
-  pier(i) { const [x, k, , wd, leaf] = VD_EDGE[i], t = VDL.PLACES[k].t; return artSprite('vdPier' + i, 470, 1130, 235, 1110, c => { const g = Quill.raw(c), u = Quill.pure; Quill.pure = true; this.tower(g, 0, 16, wd, 1100, { cols: [t.deep, hexOf(qMix(t.deep, t.col2, 0.6)), t.col2, t.col, hexOf(qMix(t.stone, '#ffe9c8', 0.16))], ink: hexOf(Quill.inkOf(t.deep)), seed: 60 + i, B: 58, leaf, trees: k === 4 || k === 1 ? 54 : 0, trunk: '#40362f' }); Quill.pure = u; }); },
+  // the pier at VD_EDGE[i], its foot in the ground. At the mouth of his den the half of it that is inside has the colours of the cave
+  pier(i) {
+    const [x, k, , wd, leaf] = VD_EDGE[i], hw = Math.round(wd * 0.92 + 30), one = (g, k, green) => { const t = VDL.PLACES[k].t; this.tower(g, 0, 16, wd, 1100, { cols: [t.deep, hexOf(qMix(t.deep, t.col2, 0.6)), t.col2, t.col, hexOf(qMix(t.stone, '#ffe9c8', 0.16))], ink: hexOf(Quill.inkOf(t.deep)), seed: 60 + i, B: 58, leaf: green ? leaf : undefined, trees: green && (k === 4 || k === 1) ? 54 : 0, trunk: '#40362f' }); };
+    return artSprite('vdPier' + i, hw * 2, 1130, hw, 1110, c => {
+      const g = Quill.raw(c), u = Quill.pure; Quill.pure = true; if (x !== 10492) one(g, k, true); else for (const s of [0, 1]) { g.save(); g.beginPath(); g.rect(s ? 0 : -hw, -1110, hw, 1130); g.clip(); one(g, s ? 5 : k, !s); g.restore(); }
+      if (x === 10492) { const d = g.createLinearGradient(-90, 0, 90, 0); d.addColorStop(0, 'rgba(20,14,16,0)'); d.addColorStop(0.5, 'rgba(20,14,16,0.75)'); d.addColorStop(1, 'rgba(20,14,16,0)'); g.globalCompositeOperation = 'source-atop'; g.fillStyle = d; g.fillRect(-90, -1110, 180, 1130); g.globalCompositeOperation = 'source-over'; } Quill.pure = u;
+    });
+  },
 });
 KEPT.push(VDV.kept); Pictures.stores.push(() => { let n = 0; for (const q of VDV.kept.values()) n += q.cv.width * q.cv.height; return n; });

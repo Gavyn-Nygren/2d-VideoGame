@@ -9,7 +9,7 @@
    The parts by x are in VDX. */
 'use strict';
 
-const VDX = { cart: 620, bold: 3500, bridge: [3562, 4420], lift: 4768, liftW: 192, cliff: 4968, liftTop: 2510, tub: 5600, bank: 7420, chain: 8640, winch: 9070, gong: [10340, 1470], guard: 9910, door: 10490, table: 10960, bed: 11240, tail: 11530, slide: 11760, g1: 19700, g2: 27300, g3: 34700, lip: 34940, pond: [35330, 35960], cake: 36560, end: 37400 };
+const VDX = { cart: 620, bold: 3500, bridge: [3562, 4420], lift: 4768, liftW: 192, cliff: 4968, liftTop: 2510, tub: 5600, bank: 7420, chain: 8668, winch: 9125, gong: [10290, 1466], guard: 9910, door: 10490, table: 10960, bed: 11240, tail: 11530, slide: 11760, g1: 19700, g2: 27300, g3: 34700, lip: 34940, pond: [35330, 35960], cake: 36560, end: 37400 };
 
 let _vdw = null;
 const VDW = () => _vdw || (_vdw = vdCourse());
@@ -48,12 +48,12 @@ function vdCourse() {
   Q.slope = x => Math.atan2(Q.f(x + 7) - Q.f(x - 7), 14); Q.up = up; Q.down = down;
   Q.lavas = [[3566, 4412, 4420], [5994, 6252, 2740], [6608, 6872, 2740], [7148, 7412, 2740], [7724, 8552, 2960]];
   Q.tees = [{ x: 7620, ring: [0] }, { x: 8780, ring: [1] }, { x: 9240, ring: [2] }];
-  Q.rings = [{ x: 8060, y: 2230, a: -0.12, v: 1010 }, { x: 8905, y: 2150, a: -1.42, v: 1060 }, { x: 9560, y: 1560, a: -0.62, v: 1080 }];
+  Q.rings = [{ x: 8060, y: 2230, a: -0.12, v: 1010 }, { x: 8838, y: 2150, a: -1.36, v: 1060 }, { x: 9560, y: 1560, a: -0.62, v: 1080 }];
   Q.gates = [X.g1, X.g2, X.g3];
   // candles: they fell off the cake on his way home, and lie all along the race
   const C = Q.candles = [], line = (n, xa, xb, h, arc = 0, base) => { for (let k = 0; k < n; k++) { const u = n > 1 ? k / (n - 1) : 0.5, x = xa + (xb - xa) * u; C.push([x, (base === undefined ? Q.f(x) : base) - h - Math.sin(u * Math.PI) * arc]); } };
   line(3, 860, 1160, 26); line(3, 1660, 1860, 26, 50); line(4, 2080, 2560, 26); line(3, 2720, 3000, 84); line(3, 3700, 4280, 30, 40, 3910); for (const [x, y] of [[4800, 3560], [4930, 3330], [4800, 3060], [4930, 2820]]) C.push([x, y]);
-  line(3, 5120, 5420, 26, 40); line(2, 5720, 5830, 90); line(2, 6340, 6440, 90); line(2, 6940, 7010, 90); line(3, 7480, 7580, 26); line(3, 7860, 8300, 0, 60, 2290); line(2, 8860, 8915, 0, 0, 2030); line(3, 9320, 9480, 26); line(3, 9680, 10000, 0, 40, 1400); line(3, 10560, 10780, 26);
+  line(3, 5120, 5420, 26, 40); line(2, 5720, 5830, 90); line(2, 6340, 6440, 90); line(2, 6940, 7010, 90); line(3, 7480, 7580, 26); line(3, 7860, 8300, 0, 60, 2290); C.push([8878, 1962], [9064, 1690]); line(3, 9320, 9480, 26); line(3, 9680, 10000, 0, 40, 1400); line(3, 10560, 10780, 26);
   Q.ramps.forEach(([a, b], k) => { const m = k === Q.ramps.length - 1 ? 7 : 4; for (let j = 0; j < m; j++) { const u = (j + 0.6) / m; C.push([a - 20 + (b - a + 60) * u, Q.f(a - 4) - 66 - Math.sin(u * Math.PI) * (k === Q.ramps.length - 1 ? 110 : 46)]); } });
   for (const it of Q.items) if (it.k === 'rock' && (it.x | 0) % 3 === 0) line(1, it.x, it.x, 104); Q.max = C.length;
   return Q;
