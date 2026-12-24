@@ -37,7 +37,7 @@
   const GUARDS = [{ f: 2, x0: 40, x1: 250, per: 6.4, off: 3 }, { f: 4, x0: 200, x1: 300, per: 5.6, off: 1 }, { f: 7, x0: -270, x1: -90, per: 6, off: 2.4 }, { f: 28, x0: -190, x1: -40, per: 6, off: 2 }, { f: 33, x0: 20, x1: 200, per: 5.6, off: 0.5 }, { f: 34, x0: -200, x1: -20, per: 6.4, off: 4 }];
   const CLOCK = { h: 4400, r: 214, h0: 4150, h1: 4650 }, PIV = 3880, SIGN = { h: 3156, w: 150, H: 232 };
   // on the express: d = px above the start; pole = a flag from one side to past the middle, win = a window that opens (x), net = the gunner aims
-  const RIDE = []; { let d = 900, q = 1; const R = [['pole', 1], ['pole', -1], ['win', -120], ['pole', 1], ['net'], ['win', 120], ['pole', -1], ['net'], ['net'], ['pole', 1], ['win', 0], ['pole', -1], ['net'], ['pole', 1], ['win', 120], ['net'], ['pole', -1]]; for (const [k, v] of R) { RIDE.push({ k, d, side: k === 'pole' ? v : 0, x: k === 'win' ? v : 0, n: q++ }); d += k === 'net' ? 430 : 540; } }
+  const RIDE = []; { let d = 900, q = 1; const R = [['pole', 1], ['pole', -1], ['win', -120], ['pole', 1], ['net'], ['win', 120], ['pole', -1], ['net'], ['net'], ['pole', 1], ['win', 0], ['pole', -1], ['net'], ['pole', 1], ['win', 120], ['net'], ['pole', -1]]; for (const [k, v] of R) { RIDE.push({ k, d, side: k === 'pole' ? v : 0, x: k === 'win' ? v : 0, n: q++ }); d += k === 'net' ? 430 : k === 'win' && !v ? 680 : 540; } } // (more way after the window in the middle: the lift must cross the whole shaft)
   const REST = [0, 3300, 6500]; // where the express starts again
   const INTEL = [[-240, 420], [180, 620], [40, 770], [-200, 1130], [250, 1500], [-220, 1690], [-44, 1850], [180, 2230], [200, 2620], [0, 2680], [-200, 2960], [-250, 3056], [0, 3205], [-150, 4020], [0, 4330], [150, 4560], [-120, 4800]].map(([x, h]) => ({ x, h })); for (const [x, d] of [[0, 640], [-140, 960], [140, 1500], [140, 2060], [-140, 2580], [130, 4100], [-140, 5000], [140, 6500], [0, 9500]]) INTEL.push({ x, h: RB + d + 46 });
 
@@ -288,7 +288,7 @@
   }
   function planRide(st, out) {
     const c = st.cr, next = RIDE.filter(o => !c.hits[o.n] && o.k !== 'net' && o.d - c.d > -10 && o.d - c.d < 1300).slice(0, 2), [p, p2] = next, side = (o, x) => (!o ? x : o.k === 'pole' ? -o.side * 150 : o.x > 20 ? Math.min(x, -70) : o.x < -20 ? Math.max(x, 70) : x >= 0 ? 172 : -172); let tx = c.x, why = '', best = p ? p.d - c.d : 1e9;
-    if (best < 660) { tx = side(p, p2 && p.k === 'win' ? side(p2, c.x) : c.x); why = 'lean'; }
+    if (best < 660) { tx = side(p, p2 && p.k === 'win' && (p.x || best > p2.d - p.d) ? side(p2, c.x) : c.x); why = 'lean'; }
     const n = st.nets.find(k => !k.done); if (n && Math.abs(tx - n.x) < 124 && best > 190) { const l = n.x - 126, r = n.x + 126, w = p ? side(p, tx) : tx; tx = l < -176 ? r : r > 176 ? l : Math.abs(w - l) < Math.abs(w - r) ? l : r; why = 'net'; }
     if (!why) INTEL.forEach((e, i) => { const g = e.h - RB - c.d; if (!st.got[i] && g > 0 && g < 420) tx = clamp(e.x, -150, 150); });
     c.want = tx; const f = clamp((tx - c.x) / 60 - c.vx / 260, -1, 1); for (const q of out) { q.o = clamp(f * 78 + (q.id ? 24 : -24), -92, 92); q.why = why; q.dir = Math.abs(tx - c.x) > 40 ? Math.sign(tx - c.x) : 0; } return out;

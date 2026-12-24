@@ -95,7 +95,7 @@ SPY.ventsView = g => {
   }
 
   // it is dark in there: a shade over the cells of the ducts, with a hole wherever there is light
-  const shade = {};
+  const shade = {}; LOST.push(() => { shade.g = null; }); // (a new canvas after the graphics chip has started again)
   function darkness(st) {
     const k = 0.5, d = shade.g || (shade.g = Object.assign(document.createElement('canvas'), { width: W * k, height: H * k }).getContext('2d')), ox = st.camX, oy = st.camY, lt = st.ag[st.lightId], hk = st.ag[st.hackId];
     d.setTransform(k, 0, 0, k, 0, 0); d.globalCompositeOperation = 'source-over'; d.clearRect(0, 0, W, H); d.fillStyle = st.k === 2 ? 'rgba(12,9,16,0.7)' : 'rgba(5,10,24,0.7)'; d.fillRect(0, 0, W, H); d.globalCompositeOperation = 'destination-out';
