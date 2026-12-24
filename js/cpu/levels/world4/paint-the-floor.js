@@ -134,7 +134,7 @@
           if (n > 0 && (!g.at.get(c.ty * navW() + tx) || busy(tx, c.ty))) break;
           if (c.ty === oty && tx >= otx0 && tx <= otx1) break;
           gain += gainSpan(mst, k, row, tx * T, tx * T + T, roll ? 'roll' : false, sk.steal);
-          const rate = score(gain, d[c.i] + (n + 1) * walkT + 0.35);
+          const rate = score(gain, d[c.i] + (n + 1) * walkT + 0.35 + (c === here && dir !== p.face ? 0.2 : 0)); // (0.2: turning round)
           if (gain > 0 && rate > 0 && (!best || rate > best.rate)) best = { rate, kind: 'run', c, dir, endTx: tx };
         }
         if (best && !ready) plans.push(best);
@@ -168,9 +168,16 @@
   // cpuNav, remembering where it was going (so a jump keeps steering there in the air)
   function go(st, p, x, feet, tol, info) {
     st.airNav = { x, feet, tol };
-    // standing on the other player's head: step off toward the goal
-    if (p.onPartner && !p.tileGround) return { left: x < cpuCx(p), right: x >= cpuCx(p) };
-    const mv = cpuNav(st, p, x, feet, Object.assign({ tol, noHop: true }, NO())) || {};
+    // standing on the other player's head: step off toward the goal, or to the nearer side when the goal is under them, and
+    // stay with that side (a wall there: the other one)
+    if (p.onPartner && !p.tileGround) {
+      const d = x - cpuCx(p), oc = cpuCx(other(p));
+      if (!st.offDir) st.offDir = Math.abs(x - oc) > 24 ? Math.sign(d) : cpuCx(p) >= oc ? 1 : -1;
+      if (cpuFor(st, 'offWall', Math.abs(p.vx) < 5, DT) > 0.2) { st.offDir = -st.offDir; st._for_offWall = 0; }
+      return { left: st.offDir < 0, right: st.offDir > 0 };
+    }
+    st.offDir = 0;
+    const mv = cpuNav(st, p, x, feet, Object.assign({ tol, noHop: true, brake: 1 + PK().ownSpeed }, NO())) || {};
     const dir = mv.right ? 1 : mv.left ? -1 : 0;
     if (dir && navPartnerAhead(p, dir)) {
       mv.jump = hopOver(st, p, dir, info);
@@ -354,6 +361,10 @@
         if (r0 && r0.kind === 'run' && r0.phase === 'run' && !stuck && !done) {
           left = gainSpan(mst, k, r0.ty + 1, Math.min(cx, r0.x1), Math.max(cx, r0.x1), false, sk.steal) / (Math.abs(r0.x1 - cx) / PHYS.maxRun + 0.35);
         }
+        // on the way to a plan it sticks to it for a while unless the new one is clearly better: a new mind every half
+        // second turned it round and round between two ledges
+        const taken = r0 && o.alive && Math.abs(cpuCx(o) - r0.x0) < 26 && Math.abs(cpuFeet(o) - r0.feet) < 40; // (you stand there)
+        if (nr) nr.at = G.time;
         if (nr && (!left || nr.rate > left * 1.3)) st.run = nr;
         else if (!nr) st.run = null;
       }

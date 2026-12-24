@@ -149,7 +149,7 @@
       }
       let mv;
       if (nav) {
-        const pads = vents(mst); mv = cpuNav(st, p, tx, navFeet, { tol: 6, key: pads ? 'vent' : '', pads }) || {};
+        const pads = vents(mst); mv = cpuNav(st, p, tx, navFeet, { tol: 6, key: pads ? 'vent' : '', pads, brake: 1 }) || {};
       } else { mv = {}; if (fight) { if (!close) cpuSeek(mv, p, tx, 3); } else walkTo(mv, p, tx); }
       out.left = mv.left; out.right = mv.right; out.down = mv.down;
       const boom = danger(mst, p); if (boom) { // out of the ring, to the nearer side (on the top: the side with room)

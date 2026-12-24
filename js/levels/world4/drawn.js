@@ -7,6 +7,7 @@
      W4.flame(x, y, s, seed, cols)        a flame that stands at (x, y), drawn every frame. cols: [ink, outer, mid, inner, heart]
      W4.loop(q), W4.tube(c, q, w0, w1, col, o)   a closed smooth shape through points; a limb, rope or trunk along a curve, shaded
      W4.rope(c, q, w, col)      a twisted rope along points
+     W4.look(dt)                which way the players look: no flicker when they brake or step back a little
      W4.slab(c, x, y, w, h, col, seed, o)        one dressed stone or board end with worn corners, light on its top
    All painters take the plain context and colours as they are (Quill.pens). */
 'use strict';
@@ -15,6 +16,18 @@ WORLDS[3].kits = ['backdrops/world1-drawn.js'];   // its skies and hills are dra
 const W4_TEAM = [['#cf5a34', '#eeb079', '#8c3420', '#3f1814'], ['#3f70ae', '#a9c6de', '#274a80', '#14264a']];   // [mid, light, dark, deep]
 const W4 = {
   ink: '#2a1f1a',
+  // which way the players look, where it is only for the eye (4-3, 4-4; call it in step). In the air you look where you fly:
+  // pressing the other way to land short is no turn. The computer also takes a short step back (to stand right for a jump
+  // or a hit) without turning round for it
+  look(dt) {
+    const L = G.mst.look || (G.mst.look = { dir: [0, 0], t: [0, 0] });
+    for (const p of G.players) {
+      const k = p.id, fly = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : p.face;
+      if (!cpuOn(k)) { if (!p.grounded) p.face = fly; continue; }
+      L.t[k] = fly === L.dir[k] ? 0 : L.t[k] + dt; if (!L.dir[k] || L.t[k] > 0.15) { L.dir[k] = fly; L.t[k] = 0; }
+      p.face = L.dir[k];
+    }
+  },
   pic(key, w, h, ox, oy, fn, k) { return QThings.pic('w4' + key, w, h, ox, oy, fn, k); },
   loop(q) { const e = Quill.curve(q, true); return Quill.path(g => { g.moveTo(e[0], e[1]); for (let i = 2; i < e.length; i += 2) g._add(e[i], e[i + 1], 0); g.closePath(); }); },
   poly(q) { return Quill.path(g => { g.moveTo(q[0], q[1]); for (let i = 2; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); }); },

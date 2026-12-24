@@ -399,7 +399,7 @@ MODES.potato = {
   },
   step(dt) {
     const st = G.mst, rt = potNow(); potCourtStep(st, dt); potLead(st, dt); const nt = potNetTop();
-    potClampPlayers();
+    potClampPlayers(); W4.look(dt);
     const booms = [], ticker = potNext(st);
     for (const pt of st.pots) {
       if (!pt.alive) continue;

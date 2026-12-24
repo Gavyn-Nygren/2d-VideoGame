@@ -25,6 +25,9 @@
        works again: every move into the cell ends in the twin, and no move may pass through one). 4-4 uses both.
      rows / r0 / r1: a tall map (5-4's towers): the grid has `rows` rows (default ROWS) and the map is built only for
      the cells in rows r0..r1 (a window round the players); the key includes the window.
+     brake: 1 = let go of the keys early enough to stop on a take-off point (without it the computer runs a few px past
+     it at full speed and back, two or three times, before it jumps). More than 1 where players go faster than their
+     speed says (4-4's own paint: 1.12).
    cpuNavCell(p) -> { tx, ty } the cell the player stands in (or null in the air).
    cpuNavReach(p, x, feetY, opts) -> seconds the way takes from the player's cell, or Infinity.
    While walking, a partner standing right in the way is hopped over (opts.noHop turns that off). */
@@ -228,6 +231,12 @@ function cpuNavCell(p) {
   if (!p.grounded) return null;
   return { tx: Math.floor(cpuCx(p) / T), ty: Math.floor((cpuFeet(p) - 1) / T) };
 }
+// cpuSteer to a take-off point, or with opts.brake a stop on it
+function navStopOn(out, p, x, dead, opts) {
+  const ok = cpuSteer(out, p, x, dead), d = x - cpuCx(p);
+  if (opts.brake && !ok && d * p.vx > 0 && p.vx * p.vx * opts.brake / (2 * PHYS.fricG) >= Math.abs(d) - dead * 0.5) out.left = out.right = false;
+  return ok;
+}
 // the map cell for a point: the standable cell nearest to it (feet height counts double)
 function navGoal(g, x, feetY) {
   let best = null, bd = Infinity;
@@ -322,14 +331,14 @@ function cpuNav(st, p, x, feetY, opts = {}) {
   }
   if (e.kind === 'pad') { cpuSteer(out, p, ax, 2); return out; } // (standing on a pad that hasn't thrown yet)
   if (e.kind === 'drop') {
-    if (N.phase !== 'go' && !cpuSteer(out, p, ax, 3)) return out;
+    if (N.phase !== 'go' && !navStopOn(out, p, ax, 3, opts)) return out;
     N.phase = 'go'; out.left = out.right = false; out.down = true; return out;
   }
   if (e.kind === 'run') {
     const bx = ax - dir * T;
     if (N.phase !== 'go') {
       // back up one tile, then run at the take-off point
-      if (!cpuSteer(out, p, bx, 3) || Math.abs(p.vx) > 30) return out;
+      if (!navStopOn(out, p, bx, 3, opts) || Math.abs(p.vx) > 30) return out;
       N.phase = 'go';
     }
     out.left = dir < 0; out.right = dir > 0;
@@ -337,7 +346,7 @@ function cpuNav(st, p, x, feetY, opts = {}) {
     return out;
   }
   // jump / high: stand still on the take-off point, then jump
-  if (!cpuSteer(out, p, ax, 2.5) || Math.abs(p.vx) > 25) {
+  if (!navStopOn(out, p, ax, 2.5, opts) || Math.abs(p.vx) > 25) {
     if (Math.abs(cx - ax) <= 2.5) out.left = out.right = false;
     // the partner stands on the take-off point (both want the same jump): after a moment, jump from here instead of
     // pushing against each other for good
