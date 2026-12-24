@@ -15,7 +15,9 @@
   // (v null: they show nothing either way. The doubt goes slowly again, so somebody hopping about on the spot counts too)
   const settle = (st, key, v, dt, secs, first) => {
     const k = '_set_' + key, t = '_doubt_' + key; if (st[k] === undefined) { if (v === null) return first; st[k] = v; } if (v === null) return st[k];
-    st[t] = Math.max(0, (st[t] || 0) + (st[k] !== v ? dt : -dt * 0.4)); if (st[t] > secs) { st[k] = v; st[t] = 0; } return st[k];
+    // (somebody who also always goes to the free end: the two would change ends together for ever. After every change it takes longer to be persuaded)
+    const n = '_turns_' + key; st[n] = Math.max(0, (st[n] || 0) - dt / 14); const slow = 1 + Math.max(0, st[n] - 0.6) * (1.1 + st.me * 0.5);
+    st[t] = Math.max(0, (st[t] || 0) + (st[k] !== v ? dt : -dt * 0.4)); if (st[t] > Math.min(6, secs * slow)) { st[k] = v; st[t] = 0; st[n]++; } return st[k];
   };
   // the partner stands in the way, on the floor or on the same plank: over them in one jump
   function past(st, p, o, out, dt) {
@@ -158,7 +160,7 @@
     // (whoever lies in the hay has nothing left to press: the computer comes too, however long they have been still)
     get noIdleStop() { const M = G.mst; return !!(M && M.leap && (M.leap[0] || M.leap[1])); },
     think(st, p, o, dt, info) {
-      if (!p.alive) return {};
+      if (!p.alive) return {}; st.me = p.id;
       const M = G.mst, me = level(p), them = o.alive ? level(o) : st.them === undefined ? me : st.them; st.them = them;
       if (me < 6 && M.gb.state !== 'fall' || me >= 6 && M.sl.state !== 'go' && cpuCx(p) < 3700) { const out = way(st, p, o, dt, info, M, me, them); return M.fly[p.id] && !p.grounded ? out : past(st, p, o, out, dt); }
       return way(st, p, o, dt, info, M, me, them);
