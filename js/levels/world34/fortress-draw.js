@@ -105,7 +105,7 @@
         const X = IFR.x0 + d + 44, Y = IFR.at(d); if (!see(X, Y - 120, 330)) return; const o = r.open[i] || 0, u = clamp(o / 0.22, 0, 1), e = u * u, ky = Y - 196; put('port', X, IFR.at(d + 44) - 176 - e * 150); put('lintel', X, Y - 226);
         if (!o) { this.rope([X, Y - 216, X, ky + 14]); put('counter', X, ky + 20, { rot: Math.sin(t * 1.8 + i) * 0.05 }); this.knot(X, ky); } else if (o < 1.2) put('counter', X - o * 40, ky + 20 + o * o * 700, { rot: o * 3 });
       });
-      if (see(256 * T, IFR.y(16), 400)) { if (!st.gate) put('gate', 255.4 * T, IFR.y(20)); put('gatef', 255.4 * T, IFR.y(20)); if (st.gate) for (const [x, a, s] of [[255.6, -0.5, 1], [260.6, 0.9, 0.8], [262.8, 1.4, 0.6]]) put('plank', x * T, IFR.y(12) + 3, { rot: a, s }); }
+      if (see(256 * T, IFR.y(16), 400)) { if (!st.gate) put('gate', 255.4 * T, IFR.y(20)); if (st.gate > 1.3) put('gatesnow', 256 * T, IFR.y(12) + 2, { sx: 1, sy: clamp((st.gate - 1.3) / 0.3, 0.05, 1) }); put('gatef', 255.4 * T, IFR.y(20)); if (st.gate) for (const [x, a, s] of [[255.6, -0.5, 1], [260.6, 0.9, 0.8], [262.8, 1.4, 0.6]]) put('plank', x * T, IFR.y(12) + 3, { rot: a, s }); }
     },
     drawRam(st, see, t) {
       const r = st.ram, k = st.deck; let X, Y, a = 0; if (!r.on && !r.done) { X = k.x; Y = k.y; } else if (r.on) [X, Y, a] = this.ramPt(st, 0); else { const u = r.t; X = IFR.x0 + r.d + Math.min(1, u * 1.4) * 130; Y = IFR.y(12) - 42 + 6; a = Math.max(-0.12, -u * 0.5); } if (!see(X + 95, Y, 300)) return;

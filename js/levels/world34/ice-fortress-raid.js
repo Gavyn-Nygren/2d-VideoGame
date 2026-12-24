@@ -36,7 +36,7 @@ const IFR_LAND = Land.make(IFR.cols, IFR.rows, m => {
   f(121, 152, 0, 20); back(121, 145, 20, 38, 'j'); f(146, 152, 20, 54); f(153, 168, 0, 42);
   // the hall: a front wall with the gate in it, floor, roof
   f(256, 303, 0, IFR.floor); f(256, 259, 20, 44); f(256, 303, 40, 46); f(300, 303, 0, 46); back(256, 299, 12, 40, 'J');
-  m.open(264, IFR.row(30), 4, 11); m.open(272.5 | 0, IFR.row(30), 5, 11);
+  f(287, 287, 12, 40, '%'); m.open(264, IFR.row(30), 4, 11); m.open(272.5 | 0, IFR.row(30), 5, 11);
   m.put(10, IFR.row(0) - 1, '1'); m.put(12, IFR.row(1) - 1, '2');
 });
 
@@ -123,11 +123,14 @@ MODES.icefort = {
     if (st.lift.y > IFR.y(L.h1) + 1 && !st.liftGo && G.players.every((p, i) => !p.alive || st.lift.on[i] || this.hOf(p) > 20) && (st.lift.on[0] || st.lift.on[1])) A('knot', L.knot[0] * T, IFR.y(L.knot[1]), 330);
     if (!st.face.done && !st.face.tickle && h > 29 && G.players.every(p => p.alive && Math.abs(this.hOf(p) - 30) < 1.2 && p.x > 64 * T && p.x < 76.6 * T)) A('nose', IFR.nose[0] * T, IFR.y(IFR.nose[1]), 330);
     for (const f of st.foes) if (!f.dead && f.k === 'bow' && Math.abs(h - f.h) < 6) A('bow', f.x, f.y - 24, 400, { f });
+    for (const f of st.foes) if (this.turned(st, f) && Math.abs(h - f.h) < 6) A('brute', f.x, f.y - 84, 400, { f });
     if (st.cat.tied && both(st.spoon) && !st.blocks.find(b => b.kind === 'stone').hp) A('tie', IFR.tie[0] * T, IFR.y(IFR.tie[1]), 330);
     if (st.ram.on) IFR.doors.forEach((d, i) => { if (!st.ram.open[i] && d > st.ram.d + 60) A('door', IFR.x0 + d + 44, IFR.at(d) - 196, 760, { i }); });
     const g = st.gi; if (g.mode === 'up' && !g.cut[g.k] && st.hand.on[0]) A('chain', IFR.knots[g.k][0] * T, IFR.y(IFR.knots[g.k][1]), 420);
     void x; return out;
   },
+  // a brute whom Bo has got past looks round after him, and Pip can reach his back
+  turned(st, f) { const bo = G.players[1]; return f.k === 'brute' && !f.dead && bo.alive && bo.x > f.x + 34 && !(bo.y + bo.h < f.y - 100 && bo.x < f.x + 60); },
   aim(st, p) { const [x, y] = this.mid(p); let b = null, bd = 1e9; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y); if (d < q.r && d + (q.w || 0) < bd) { bd = d + (q.w || 0); b = q; } } return b; },
   throwAxe(st, p) {
     const [x, y] = this.mid(p), q = this.aim(st, p); st.axeT = 0.42; st.throwT = 0.24; Sfx.play('ifThrow'); if (q && Math.abs(q.x - x) > 8) p.face = q.x < x ? -1 : 1; const tx = q ? q.x : x + p.face * 210, ty = q ? q.y : y - 26;
@@ -139,10 +142,13 @@ MODES.icefort = {
     if (q.k === 'knot') { st.liftGo = 0.01; Sfx.play('ifTwang'); FX.word('Going up!', X - 60, Y - 20, '#ffe08a', 22); a.stay = true; }
     if (q.k === 'nose') { st.face.tickle = 0.01; Sfx.play('ifSniff'); }
     if (q.k === 'bow') this.pop(st, q.f, a.x1 > a.x0 ? 1 : -1);
+    if (q.k === 'brute' && !q.f.dead) this.clout(st, q.f, a.x1 > a.x0 ? 1 : -1);
     if (q.k === 'tie') { st.cat.tied = false; st.cat.t = 0.01; Sfx.play('ifTwang'); a.stay = true; }
     if (q.k === 'door') { st.ram.open[q.i] = 0.01; Sfx.play('ifTwang'); FX.word('Open!', X, Y - 24, '#ffe08a', 22); }
     if (q.k === 'chain') { const g = st.gi; g.cut[g.k] = 0.01; g.cuts++; g.mode = 'hurt'; g.t = 0; Sfx.play('ifBreak'); Sfx.play('ifGrowl', 1.2); fxShake(0.4); FX.word(g.cuts === 3 ? 'TIMBER!' : 'Snap!', X, Y + 26, '#ffe08a', 26); for (let i = 0; i < 5; i++) FX.shards(X + i * 14 - 28, Y, 4, ['#dff8ff', '#8fd8f0'], 260); }
   },
+  // one more knock for a brute
+  clout(st, f, dir) { f.hit = 0.3; if (f.b.hp > 0) f.b.hp--; if (f.b.hp > 0) return; this.pop(st, f, 1); f.vx = 330 * dir; f.vy = -760; FX.word('Off you go!', f.x, f.y - 90, '#ffe08a', 24); },
   // a frostling pops out of its boots
   pop(st, f, dir) { f.dead = 0.01; f.vx = dir * 260; f.vy = -430; Sfx.play('ifPop'); FX.dust(f.x, f.y - 14, 0, 9, '#ffffff'); FX.word(['Eep!', 'Yelp!', 'Oof!'][f.i % 3], f.x, f.y - 50, '#dff6ff', 18); hitStop(0.05); if (f.b) { f.b.hp = 0; this.block(f.b, '.'); } },
 
@@ -151,7 +157,7 @@ MODES.icefort = {
     st.bashT = 0.3; Sfx.play('whoosh'); p.vx += p.face * 90; const x = p.x + p.w / 2 + p.face * 26, y = p.y + p.h / 2;
     for (const b of st.blocks) if (b.hp > 0 && x > b.x * T - 12 && x < (b.x + b.w) * T + 12 && y > IFR.y(b.h + b.hh) - 6 && y < IFR.y(b.h) + 40) {
       b.hp--; b.hit = 0.16; hitStop(b.hp ? 0.04 : 0.09); fxShake(b.hp ? 0.14 : 0.34); Sfx.play('ifBash'); FX.hit(x, y, { k: 0.8, col: '#fff0c8' }); const cx = (b.x + b.w / 2) * T, cols = b.kind === 'stakes' ? ['#a8703f', '#6b4630', '#d9a46a'] : ['#dff8ff', '#8fd8f0', '#7f93b4']; FX.shards(x, y, 9, cols, 280);
-      if (b.kind === 'brute') { const f = st.foes.find(q => q.b === b); f.hit = 0.3; if (!b.hp) { this.pop(st, f, 1); f.vx = 330; f.vy = -760; FX.word('Off you go!', f.x, f.y - 90, '#ffe08a', 24); } }
+      if (b.kind === 'brute') { b.hp++; this.clout(st, st.foes.find(q => q.b === b), 1); }
       else if (!b.hp) { this.block(b, '.'); Sfx.play('ifBreak'); Cam.punch(0.05); FX.shards(cx, IFR.y(b.h + b.hh / 2), 24, cols, 420); FX.dust(cx, IFR.y(b.h), 1, 12, '#ffffff'); if (b.kind === 'stone') { st.balls.push({ x: b.x * T, y: IFR.y(b.h) - 30, vx: -190, vy: -200, a: 0, r: 30, big: true, t: 0 }); Sfx.play('ifRumble'); } }
       return true;
     }
@@ -185,16 +191,24 @@ MODES.icefort = {
   step(dt) {
     const st = G.mst, ps = G.players, [pip, bo] = ps; st.axeT -= dt; st.throwT = Math.max(0, st.throwT - dt); st.bashT = Math.max(0, st.bashT - dt); for (const b of st.blocks) b.hit = Math.max(0, b.hit - dt); Pickups.step();
     for (const a of st.axes) { a.t += dt; a.a += dt * 22; if (!a.back && a.t >= a.d) { if (a.q) { this.axeHit(st, a); if (a.stay) { a.dead = true; continue; } } else Sfx.play('ifTink'); a.back = true; a.t = 0; a.x0 = a.x1; a.y0 = a.y1; a.d = 0.3; } if (a.back) { a.x1 = pip.x + 11; a.y1 = pip.y + 8; if (a.t >= a.d) a.dead = true; } } st.axes = st.axes.filter(a => !a.dead);
-    this.partNow(st); if (st.part === 2) this.sniffUp(st, dt); this.volley(st, dt); this.wallStep(st, dt); this.foesStep(st, dt); this.catStep(st, dt); this.ramStep(st, dt); this.hall(st, dt); this.end(st, dt); this.mood(st, dt); this.look(st, dt); void bo;
+    this.partNow(st); if (st.part === 2) { this.sniffUp(st, dt); st.lag = st.lag || [0, 0]; st.high = st.high || [0, 0]; for (const p of ps) { const k = p.id, h = this.hOf(p); if (h > st.high[k] + 0.8 && p.grounded) { st.high[k] = h; st.lag[k] = 0; } else st.lag[k] += dt; } } this.volley(st, dt); this.wallStep(st, dt); this.foesStep(st, dt); this.catStep(st, dt); this.ramStep(st, dt); this.hall(st, dt); this.end(st, dt); this.mood(st, dt); this.look(st, dt); void bo;
+    this.slope(st);
     for (const p of ps) if (p.alive && !st.air[p.id] && !st.ram.on && !st.win && p.x > 86 * T && p.x < 118 * T && this.hOf(p) < 40.5) { Sfx.play('ifBreak'); kill(p); }
     for (const p of ps) if (!p.alive) G.spawnPts[p.id] = this.spot(st, p);
   },
+  // the hill in front of the ram is snow like any other: one can walk down as far as the first gate, and up again
+  slope(st) {
+    if (st.ram.on || st.part >= 6) return; const X0 = 168.9 * T, X1 = IFR.x0 + IFR.doors[0] - 34;
+    for (const p of G.players) { if (!p.alive || st.air[p.id] || p.x + p.w / 2 < X0) { p.onHill = false; continue; } if (p.x > X1) { p.x = X1; p.vx = Math.min(0, p.vx); } const y = p.x < 169 * T + 1 ? IFR.y(42) : IFR.at(p.x + p.w / 2 - IFR.x0), by = p.y + p.h; if (by >= y - (p.onHill && p.vy >= 0 ? 7 : 0) && p.vy >= -1) { p.y = y - p.h; if (!p.grounded && p.vy > 260) { FX.dust(p.x + p.w / 2, y, 0, 6, '#ffffff'); Sfx.play('land'); } p.vy = 0; p.grounded = true; p.jumping = false; p.onHill = true; } else p.onHill = false; }
+  },
   // one of them waits on a ledge and the other has been far below for a good while (sooner when out of the picture): the stone face breathes in, and up they come
   sniffUp(st, dt) {
-    const ps = G.players, on = p => p.alive && !st.air[p.id] && (p.grounded || p.onMover === st.lift), up = ps.find(p => on(p) && this.hOf(p) > 9.6 && this.hOf(p) < 31.4 && p.x > 62 * T && p.x < 83 * T && this.hOf(p) - this.hOf(other(p)) > 7), p = up && other(up);
-    st.behind = p && p.alive && !st.air[p.id] && !(st.liftGo && !st.liftDone) ? (st.behind || 0) + dt * (p.y > Cam.y + H / Cam.z ? 2.5 : 1) : Math.max(0, (st.behind || 0) - dt * 3); if (!p || st.behind < 12) return;
-    st.behind = 0; Sfx.play('ifSniff', 0.8); Sfx.play('ifSniff', 1.2); fxShake(0.25); FX.word('SNIIIFF!', 70 * T, IFR.y(34), '#ffffff', 34); FX.word('Whoooa!', p.x + 11, p.y - 40, '#dff6ff', 22); FX.dust(p.x + 11, p.y + 26, 0, 14, '#ffffff');
-    this.fly(st, p.id, clamp((up.x + 11) / T - 2, 64, 79), Math.round(this.hOf(up)), 2.5, 1.4);
+    const ps = G.players, on = p => p.alive && !st.air[p.id] && (p.grounded || p.onMover), up = ps.find(p => on(p) && this.hOf(p) > 9.6 && this.hOf(p) < 31.4 && p.x > 57 * T && p.x < 83 * T && this.hOf(p) - this.hOf(other(p)) > 4.5), p = up && other(up), far = up ? this.hOf(up) - this.hOf(p) : 0;
+    st.behind = p && p.alive && !st.air[p.id] && !(st.liftGo && !st.liftDone) ? (st.behind || 0) + dt * (p.y > Cam.y + H / Cam.z ? 2.5 : far > 7 ? 1 : 0.7) : Math.max(0, (st.behind || 0) - dt * 0.5); if (!p || st.behind < 12) return;
+    st.behind = 0; Sfx.play('ifSniff', 0.8); Sfx.play('ifSniff', 1.2); fxShake(0.25); FX.word('SNIIIFF!', 70 * T, IFR.y(34), '#ffffff', 34);
+    const blow = (q, x, h) => { FX.word('Whoooa!', q.x + 11, q.y - 40, '#dff6ff', 22); FX.dust(q.x + 11, q.y + 26, 0, 14, '#ffffff'); this.fly(st, q.id, x, h, 2.5, 1.4); }, h = this.hOf(up);
+    if (h > 22.4) { blow(p, IFR.nose[0] - 2.4, 30); if (h < 29) blow(up, IFR.nose[0] + 0.6, 30); }   // (from the upper steps, where there is no room for two, both of them go on to the moustache)
+    else blow(p, clamp((up.x + 11) / T - 2, h > 15 ? 67 : 64, 79), h > 15 ? 21 : 10);
   },
   partNow(st) {
     const ps = G.players, any = f => ps.some(p => p.alive && (p.grounded || p.onMover) && f(p.x / T, this.hOf(p))), c = i => { if (st.cp < i) st.cp = i; }, part = (n, t, s) => { if (st.part < n) { st.part = n; HUD.chapter(t, s); } };
@@ -246,6 +260,7 @@ MODES.icefort = {
     const ps = G.players, live = ps.filter(p => p.alive); for (const f of st.foes) {
       f.hit = Math.max(0, f.hit - dt); if (f.dead) { if (f.dead < 3) { f.dead += dt; f.vy += 1200 * dt; f.x += f.vx * dt; f.y += f.vy * dt; f.rot += dt * 9 * Math.sign(f.vx); } continue; }
       const p = live.filter(q => Math.abs(this.hOf(q) - f.h) < 7 && Math.abs(q.x - f.x) < 430).sort((a, b) => Math.abs(a.x - f.x) - Math.abs(b.x - f.x))[0]; if (!p || st.part !== 3) { f.t = Math.max(f.t, 0.9); f.a = 0; continue; } f.dir = p.x < f.x ? -1 : 1; f.t -= dt;
+      if (this.turned(st, f)) { f.dir = 1; f.t = Math.max(f.t, 0.9); f.a = 0; if (!f.told) { f.told = true; FX.word('Huh?', f.x + 10, f.y - 150, '#dff6ff', 22); if (this.say(st, 'turned')) HUD.say('He looks round after Bo. Pip, throw!', 3); } continue; }
       if (f.k === 'bow') { f.a = clamp(1 - f.t / 0.8, 0, 1); if (f.t <= 0) { f.t = 2.3; const d = Math.abs(p.x - f.x), s = 400; st.arrows.push({ x: f.x + f.dir * 18, y: f.y - 24, vx: f.dir * s, vy: (p.y + 12 - f.y + 24) / Math.max(0.25, d / s) - 60 * d / s, t: 0 }); Sfx.play('ifTwang'); } }
       else { f.a = clamp(1 - f.t / 0.55, 0, 1); if (f.t <= 0) { f.t = 2; f.swing = 0.3; Sfx.play('ifSlam'); fxShake(0.15); for (const q of live) if (Math.abs(q.x + 11 - f.x) < 92 && Math.abs(this.hOf(q) - f.h) < 1.6 && !this.safe(st, q)) this.ouch(st, q, -1, 260); else if (Math.abs(q.x + 11 - f.x) < 92 && this.safe(st, q) && q.id === 1) { Sfx.play('ifClang'); FX.sparks(q.x + 22, q.y, 12, '#ffe9b0'); } } f.swing = Math.max(0, (f.swing || 0) - dt); }
     }
@@ -265,7 +280,7 @@ MODES.icefort = {
 
   // ---------- the hall: Hrim. His hand comes down on somebody and stays; Pip stands on it, Bo bashes it, up it goes
   hall(st, dt) {
-    const g = st.gi, ps = G.players, [pip, bo] = ps, live = ps.filter(p => p.alive), hd = st.hand; if (st.gate) st.gate += dt; if (st.part < 6 || st.win) return; g.t += dt; g.cut = g.cut.map(c => (c ? c + dt : 0)); const to = m => { g.mode = m; g.t = 0; };
+    const g = st.gi, ps = G.players, [pip, bo] = ps, live = ps.filter(p => p.alive), hd = st.hand; if (st.gate) { st.gate += dt; if (st.gate > 1.35 && !st.shut) this.shut(st); } if (st.part < 6 || st.win) return; g.t += dt; g.cut = g.cut.map(c => (c ? c + dt : 0)); const to = m => { g.mode = m; g.t = 0; };
     if (g.mode === 'sleep') { if (st.gate > 1.9 && live.length) { to('wake'); Sfx.play('ifGrowl'); HUD.chapter('Hrim the Frost Giant', 'He is not a morning person'); fxShake(0.6); } }
     else if (g.mode === 'wake') { if (g.t > 1.5) to('idle'); }
     else if (g.mode === 'idle') { hd.off = true; if (g.t > 0.75 && live.length) { if (g.n % 2 === 1) { to('inhale'); Sfx.play('ifSniff', 1.5); } else { to('aim'); g.tg = (live[(g.n >> 1) % live.length] || live[0]).id; g.tx = ps[g.tg].x; Sfx.play('ifGrowl', 1.3); } g.n++; } }
@@ -274,10 +289,15 @@ MODES.icefort = {
     else if (g.mode === 'rest') { if (g.t > (hd.on[0] ? 7 : 5)) { to('idle'); hd.off = true; } }
     else if (g.mode === 'lift') { if (g.t > 0.78) to('up'); }
     else if (g.mode === 'up') { if (g.t > 5 || !pip.alive || (g.t > 0.4 && !hd.on[0] && this.hOf(pip) < 22)) { to('idle'); hd.off = true; } }
-    else if (g.mode === 'hurt') { if (g.t < 0.5) fxShake(0.12); if (g.t > 0.55) { hd.off = true; } if (g.cuts >= 3 && g.t > 0.9) { to('beaten'); Sfx.play('ifGate'); fxShake(1); Cam.punch(0.1); Lumen.flash('#e8fbff', 0.35); FX.word('BONK!', IFR.seat * T, IFR.y(28), '#ffe08a', 50); for (let i = 0; i < 4; i++) FX.shards(IFR.seat * T - 60 + i * 40, IFR.y(27), 14, ['#dff8ff', '#8fd8f0', '#d8c4a0'], 520); const L = G.level; for (let c = 283; c <= 289; c++) for (let r = IFR.row(46); r < IFR.row(40); r++) L.grid[r][c] = '.'; if (!G.manual) st.slowT = 0.8; } else if (g.cuts < 3 && g.t > 1.3) to('idle'); }
+    else if (g.mode === 'hurt') { if (g.t < 0.5) fxShake(0.12); if (g.t > 0.55) { hd.off = true; } if (g.cuts >= 3 && g.t > 0.9) { to('beaten'); Sfx.play('ifGate'); fxShake(1); Cam.punch(0.1); Lumen.flash('#e8fbff', 0.35); FX.word('BONK!', IFR.seat * T, IFR.y(28), '#ffe08a', 50); for (let i = 0; i < 4; i++) FX.shards(IFR.seat * T - 60 + i * 40, IFR.y(27), 14, ['#dff8ff', '#8fd8f0', '#d8c4a0'], 520); const L = G.level; for (let c = 283; c <= 289; c++) for (let r = IFR.row(46); r < IFR.row(c === 287 ? 12 : 40); r++) L.grid[r][c] = '.'; if (!G.manual) st.slowT = 0.8; } else if (g.cuts < 3 && g.t > 1.3) to('idle'); }
     else if (g.mode === 'inhale') { if (g.t > 1.15) { to('blow'); Sfx.play('ifBreath'); fxShake(0.3); } }
     else if (g.mode === 'blow') { if (g.t < 1.7) for (const p of live) { if (this.safe(st, p, 96) && (p === bo || p.x < bo.x + 14)) { p.vx = Math.max(p.vx - 260 * dt, -40); if (p === bo && Math.random() < dt * 40) FX.sparks(p.x + 30, p.y + 6, 2, '#dff8ff', -2.6, 0.9, 260); } else if (g.t > 0.25 && !st.ice[p.id] && (p.safeT || 0) < G.time) { st.hits++; st.ice[p.id] = 1.7; p.safeT = G.time + 3.4; p.vx = -300; p.vy = -120; Sfx.play('ifBreak'); FX.word('Brrr!', p.x + 11, p.y - 20, '#dff8ff', 22); } } if (g.t > 2) to('idle'); }
     else if (g.mode === 'beaten') { g.sad = Math.min(1, g.t / 1.2); const k = st.ket; if (g.t > 0.7 && !k.show) { k.show = true; k.t = 0; Sfx.play('ifClang'); } }
+  },
+  // the snow on the wall slides down and fills the gateway behind them
+  shut(st) {
+    st.shut = 0.01; const L = G.level; for (const c of [256, 257]) for (let r = IFR.row(20); r < IFR.row(12); r++) L.grid[r][c] = '%'; for (const p of G.players) if (p.x < 258 * T && !st.air[p.id]) { p.x = 258 * T + 2; p.y = Math.min(p.y, IFR.y(12) - p.h); p.vx = 60; }
+    Sfx.play('ifRumble'); fxShake(0.3); for (let i = 0; i < 6; i++) FX.dust(257 * T + Math.random() * 60, IFR.y(12.2 + i * 1.3), 1, 7, '#ffffff');
   },
   // the kettle, and the way out
   end(st, dt) {
@@ -307,10 +327,13 @@ MODES.icefort = {
 Object.assign(MODES.icefort, {
   hud() {
     const st = G.mst, [pip, bo] = G.players, v = st.vol, g = st.gi, h = st.hand; HUD.count(0, c => PICKUP_ART.rune(c, 0), Pickups.got, Pickups.total); if (G.mode !== 'play' || st.win) return; const near = (p, x, y, r) => p.alive && Math.hypot(p.x + 11 - x, p.y + 13 - y) < r;
-    const q = pip.alive && st.axeT <= 0 ? this.aim(st, pip) : null; if (q) HUD.prompt(0, 'act', { step: 'Make a step', knot: 'Cut the rope', nose: 'Tickle its nose', bow: 'Throw', tie: 'Cut the rope', door: 'Open the gate', chain: 'Cut the chain' }[q.k]);
+    const q = pip.alive && st.axeT <= 0 ? this.aim(st, pip) : null; if (q) HUD.prompt(0, 'act', { step: 'Make a step', knot: 'Cut the rope', nose: 'Tickle its nose', bow: 'Throw', brute: 'Throw', tie: 'Cut the rope', door: 'Open the gate', chain: 'Cut the chain' }[q.k]);
     if (bo.alive) { if ((v.horn > 0.2 || v.on > 0) && st.up < 0.3 && !this.cover(bo) || g.mode === 'inhale' && st.up < 0.3) HUD.prompt(1, 'act', 'Hold the shield up'); else { for (const b of st.blocks) if (b.hp > 0 && near(bo, (b.x + b.w / 2) * T, IFR.y(b.h + 0.6), 105)) HUD.prompt(1, 'act', 'Bash'); if (!st.ram.on && !st.ram.done && st.deck.on[1]) HUD.prompt(1, 'act', st.deck.on[0] ? 'Bash the brake' : 'Wait for Pip'); if (g.mode === 'rest' && h.on[0] && near(bo, h.x + h.w / 2, h.y + 20, 130)) HUD.prompt(1, 'act', 'Bash his thumb'); } }
     const both = (m, a, b, dy = 34) => G.players.forEach((p, k) => { if (p.alive && !m.on[k]) HUD.point(m.x + (k ? b : a), m.y - dy, { id: k }); }), any = f => G.players.some(p => p.alive && f(p.x / T, this.hOf(p)));
-    if (st.part === 2 && !st.liftGo && any((x, y) => y > 9.6 && y < 13)) both(st.lift, 46, 112); if (st.part === 4 && !st.air[0] && !st.air[1] && !(st.blocks.find(b => b.kind === 'stone').hp > 0) && st.cat.tied) both(st.spoon, 36, 84); if (!st.ram.on && !st.ram.done && any((x, y) => x > 152 && y > 41)) both(st.deck, 56, 130); if (g.mode === 'rest' && !h.on[0] && pip.alive) HUD.point(h.x + h.w / 2, h.y - 30, { id: 0 }); if (st.ket.show && st.ket.t > 0.9) G.players.forEach((p, k) => { if (p.alive && !st.ket.in[k]) HUD.point(st.ket.x + (k ? 18 : -18), st.ket.y - 100, { id: k }); });
+    if (st.part === 2 && !st.liftGo && any((x, y) => y > 9.6 && y < 13)) G.players.forEach((p, k) => { if (p.alive && !st.lift.on[k] && this.hOf(p) > 9) HUD.point(st.lift.x + (k ? 112 : 46), st.lift.y - 34, { id: k }); });
+    // whoever gets no further on the wall for a while is shown the next foothold
+    if (st.part === 2) G.players.forEach((p, k) => { const y = this.hOf(p), i = y < 9 ? 0 : y > 20.4 && y < 29 ? 3 : -1; if (!p.alive || i < 0 || !(st.lag && st.lag[k] > 7)) return; const s = st.steps.slice(i, i + 3).find(s => s.sh > y + 0.6); if (s) HUD.point(s.x + 36, s.y - 40, { id: k }); else HUD.point((i ? 67 : 64.6) * T, IFR.y(i ? 30 : 10) - 40, { id: k }); });
+    if (st.part === 4 && !st.air[0] && !st.air[1] && !(st.blocks.find(b => b.kind === 'stone').hp > 0) && st.cat.tied) both(st.spoon, 36, 84); if (!st.ram.on && !st.ram.done && any((x, y) => x > 152 && y > 41)) both(st.deck, 56, 130); if (g.mode === 'rest' && !h.on[0] && pip.alive) HUD.point(h.x + h.w / 2, h.y - 30, { id: 0 }); if (g.mode === 'rest' && h.on[0] && bo.alive && !near(bo, h.x + h.w / 2, h.y + 20, 130)) HUD.point(h.x + (bo.x < h.x ? -14 : h.w + 14), h.y - 20, { id: 1 }); if (st.ket.show && st.ket.t > 0.9) G.players.forEach((p, k) => { if (p.alive && !st.ket.in[k]) HUD.point(st.ket.x + (k ? 18 : -18), st.ket.y - 100, { id: k }); });
   },
 });
 

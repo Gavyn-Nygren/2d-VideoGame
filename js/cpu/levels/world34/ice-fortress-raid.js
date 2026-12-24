@@ -45,7 +45,7 @@
         return go(st, p, 272 - (k ? 0 : 1.6), 14);
       }
       // ----- the hill
-      if (x > 152 && h > 38) { const d = M.deck, to = room(d, k, 56, 136); if (p.onMover === d) { if (k === 1 && d.on[0] && M.bashT <= 0) return tap(face(p, 1)); if (!there(d, cx, to)) { cpuSteer(out, p, to, 8); return out; } if (cpuFor(st, 'ram', true, dt) > 2.4) cpuSay(p, k ? 'All aboard!' : 'Bash the brake!', 2); return out; } return hop(p, d.x - 14, d.x + 40, d.y); }
+      if (x > 152 && h > 38) { const d = M.deck, to = room(d, k, 56, 136); if (p.onMover === d) { if (k === 1 && d.on[0] && M.bashT <= 0) return tap(face(p, 1)); if (!there(d, cx, to)) { cpuSteer(out, p, to, 8); return out; } if (cpuFor(st, 'ram', true, dt) > 2.4) cpuSay(p, k ? 'All aboard!' : 'Bash the brake!', 2); return out; } return cx > d.x + d.w ? hop(p, d.x + d.w + 14, d.x + d.w - 40, d.y) : hop(p, d.x - 14, d.x + 40, d.y); }   // (from whichever side)
       // ----- the courtyard
       if (x > 120 && M.part >= 4) {
         const stone = M.blocks.find(b => b.kind === 'stone' && b.hp > 0), s = M.spoon; if (!p.grounded && h > 22.4) { cpuSteer(out, p, (124 + k) * T, 8); return out; }
@@ -56,14 +56,16 @@
       // ----- the ramparts
       if (h > 42.5 || (M.part === 3 && x > 85)) {
         const f = M.foes.find(q => !q.dead && q.x > cx - 30), br = f && f.k === 'brute', coming = M.arrows.some(a => !a.rain && Math.abs(a.x - cx) < 210 && (a.x - cx) * a.vx < 0) || M.foes.some(q => !q.dead && q.k === 'bow' && q.a > 0.45 && Math.abs(q.x - cx) < 420);
-        if (k === 0) { if (throwAt(M, p, ['bow'])) return tap(); if (br && f.x - cx < 230) return go(st, p, f.x / T - 5.6, 10); if (coming && p.grounded && Math.abs(p.x - o.x) < 200 && !near) { cpuSteer(out, p, cpuCx(bo) - 20, 8); if (tile(Math.floor((cx + (out.right ? 24 : -24)) / T), L.row(43)) === '.') return {}; return out; } if (N(o) < x - 5 && x < 118) return {}; return go(st, p, 123, 8); }
+        if (k === 0) { if (throwAt(M, p, ['bow', 'brute'])) return tap(); if (br && f.x - cx < 230) return go(st, p, f.x / T - 5.6, 10); if (coming && p.grounded && Math.abs(p.x - o.x) < 200 && !near) { cpuSteer(out, p, cpuCx(bo) - 20, 8); if (tile(Math.floor((cx + (out.right ? 24 : -24)) / T), L.row(43)) === '.') return {}; return out; } if (N(o) < x - 5 && x < 118) return {}; return go(st, p, 123, 8); }
+        if (br && h > f.h + 3.4 && Math.abs(cx - f.x) < 52) { cpuSteer(out, p, f.b.x * T - 15, 3); return out; }   // (on his helmet: down again in front of him)
         if (br && f.x - cx < 150) { if (f.a > 0.25 || f.swing > 0) return hold(face(p, 1)); const X = f.b.x * T - 15; if (Math.abs(cx - X) > 9) { cpuSteer(out, p, X, 6); return out; } return M.bashT <= 0 ? tap(face(p, 1)) : {}; }
         if (N(o) < x - 6 && x < 118 && p.grounded) return coming ? hold({}) : {}; const w = go(st, p, 123, 8); return coming && p.grounded && !w.jump ? hold(w) : w;
       }
       // ----- the wall
       if (x > 54.4 && M.part >= 2) {
-        const S = M.steps, on = S.indexOf(p.onMover), lift = M.lift, drop = X => M.drops.some(d => Math.abs(d.x - X) < 30 && (d.fall || d.t < 0.95)), wantStep = i => { const s = S[i]; if (!s.off || k) return null; const q = throwAt(M, p, ['step']); return q ? tap() : null; };
-        const busy = i => o.alive && Math.abs(cpuCx(o) - S[i].x - 36) < 58 && Math.abs(cpuFeet(o) - S[i].y) < 96;
+        const S = M.steps, c0 = p.onMover, on = S.indexOf(c0), lift = M.lift, drop = X => M.drops.some(d => Math.abs(d.x - X) < 30 && (d.fall || d.t < 0.95)), wantStep = i => { const s = S[i]; if (!s.off || k) return null; const q = throwAt(M, p, ['step']); return q ? tap() : null; };
+        // (with both of them on one step Pip goes first, but nobody waits for long)
+        const busy = i => o.alive && !(c0 && o.onMover === c0 && (!k || cpuFor(st, 'two', true, dt) > 0.8)) && Math.abs(cpuCx(o) - S[i].x - 36) < 58 && Math.abs(cpuFeet(o) - S[i].y) < 96;
         const to = i => { const s = S[i], X = s.x + 36, c = p.onMover, edge = c ? (X > cx ? c.x + c.w - 4 : c.x + 4) : X; if (s.off) { const t = wantStep(i); if (t) return t; if (k && cpuFor(st, 's' + i, true, dt) > 2.2) cpuSay(p, 'Axe, please!', 2); return {}; } if (busy(i) && p.grounded) return {}; if (i > 2 && drop(X) && p.grounded) return {}; return hop(p, edge, X, s.y, c ? 140 : 76); };
         if (h > 29.4 && x > 64 && x < 78) { const X = k ? 71.6 : 68.6; if (!p.grounded) { cpuSteer(out, p, X * T, 8); return out; } if (Math.abs(x - X) > 0.4) { cpuSteer(out, p, X * T, 8); return out; } if (throwAt(M, p, ['nose'])) { cpuSay(p, 'Coochie coo!', 2); return tap(); } if (k && cpuFor(st, 'n', true, dt) > 2.6) cpuSay(p, 'Tickle its nose!', 2); return {}; }
         if (!k && throwAt(M, p, ['step'])) return tap();

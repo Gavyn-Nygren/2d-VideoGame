@@ -52,7 +52,7 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
       const me = G.players[as], pal = G.players[1 - as], brain = cpuBrainFor(G.level.def), mine = {}, M = G.lmode; if (brain.reset) cpuCall(brain, 'reset', [mine]);
       // what the hints say, for the reader
       let hints = []; const was = HUD.prompt; HUD.prompt = function (k, key, text, o) { if (k === as) hints.push([key, text]); return was.apply(this, arguments); };
-      const wasP = HUD.point, mineX = () => at(as)[0]; HUD.point = function (x, y, o = {}) { if (o.col !== PCOL[1 - as]) hints.push(['>', x, y]); return wasP.apply(this, arguments); };
+      const wasP = HUD.point, mineX = () => at(as)[0]; HUD.point = function (x, y, o = {}) { if (o.id === undefined ? o.col !== PCOL[1 - as] : o.id === as) hints.push(['>', x, y, o.text]); return wasP.apply(this, arguments); };
       const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, away: 0.15, holder: 0.15, chaos: 0.15, tail: 0.15, front: 0.15 }, HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', krj: 'right jump', kra: 'right act' }, q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, rush: 0, rnext: 3 + R() * 4, tap: 0, kind: style, knext: 0 };
       // where a hero is: [x, y or z] in the level's own way of counting
       const mode = G.level.def.mode, at = id => (mode === 'meadhall' ? [st.pl[id].x, st.pl[id].z * 200 - st.pl[id].h] : mode === 'serpentchase' ? (id ? M.boAt(st) : [st.b.x, st.b.y]) : mode === 'longshiprace' ? [st.P[id].x, st.P[id].y] : [G.players[id].x + G.players[id].w / 2, G.players[id].y]);
@@ -62,12 +62,13 @@ else for (const st of opt('styles', 'good,slow,waiter,wander,rusher,mixed').spli
         if (k === 'masher') { q.tap -= DT; if (q.tap <= 0) { q.tap = 0.08 + R() * 0.4; q.out = { left: R() < 0.35, right: R() < 0.45, up: R() < 0.25, down: R() < 0.25, jump: R() < 0.35, act: R() < 0.5 }; } return q.out; }
         if (k === 'reader') {
           q.tap += DT; if (q.tap > 0.16) { q.tap = 0; q.beat = !q.beat; hints = []; const n0 = HUD.pts.length; try { if (M.hud) M.hud(); } catch (e) { console.error('hud', e); } HUD.pts.length = n0; q.seen = hints; const x = mineX(); q.still = Math.abs(x - q.x0) < 4 ? (q.still || 0) + 0.16 : 0; q.x0 = x; }
-          const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
+          const o = {}, keys = (q.seen || []).filter(h => h[0] !== '>'), goal = (q.seen || []).filter(h => h[0] === '>').sort((a, b) => (/^Lift/.test(b[3]) ? 1 : 0) - (/^Lift/.test(a[3]) ? 1 : 0) || Math.abs(a[1] - q.x0) - Math.abs(b[1] - q.x0))[0], arrow = goal && goal[1] - q.x0;
           for (const [key, text] of keys) { const x = [].concat(key).pop(), n = x === 'hop' ? 'jump' : x; o[n] = n === 'act' || n === 'jump' ? /hold/i.test(text) || q.beat : true; }
           if (!o.left && !o.right) { if (arrow !== undefined) { if (Math.abs(arrow) > 22) o[arrow > 0 ? 'right' : 'left'] = true; } else if (!keys.length || q.still > 1.5) o.right = Math.sin(G.time * 0.9) > -0.6; }
           if (goal && mode === 'icefort' && goal[2] < me.y - 40 && Math.abs(arrow) < 190) o.jump = q.beat || me.vy < 0;
-          if (goal && mode === 'meadhall') { const dy = goal[2] - (MH.Y(st.pl[as].z) - 60); if (Math.abs(arrow) < 200 && Math.abs(dy) > 60) o[dy > 0 ? 'down' : 'up'] = true; }
-          if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } return o; // (at a wall one jumps, and in the end tries the button)
+          if (goal && mode === 'meadhall') { const dy = (goal[3] === 'Lift it together!' ? MH.Y(st.dish.z) - 60 : goal[2]) - (MH.Y(st.pl[as].z) - 60); if (Math.abs(arrow) < 200 && Math.abs(dy) > (goal[3] === 'Lift it together!' ? 14 : 60)) o[dy > 0 ? 'down' : 'up'] = true; }
+          if ((o.left || o.right) && q.still > 0.5) { o.jump = q.beat || me.vy < 0; if (q.still > 2 && Math.sin(G.time * 2) > 0.5) o.act = q.beat; } // (at a wall one jumps, and in the end tries the button)
+          q.rj = (q.rj || 0) - DT; if (q.rj > 0) o.jump = true; else if (q.rj < -0.12 && o.jump) q.rj = 0.3; else o.jump = false; return o; // (and holds the jump for a moment)
         }
         const o = cpuCall(brain, 'think', [mine, me, pal, DT, Object.assign(cpuInfo(me), { skill: code === '34-4' ? 0.6 : 0.7, partnerCpu: true })]) || {}, want = {}; for (const n of ['jump', 'act', 'down', 'up']) want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
         q.late.push(want); const L = q.late.length > LAG[k] / DT ? q.late.shift() : {}; while (q.late.length > LAG[k] / DT) q.late.shift(); let out = { left: !!o.left, right: !!o.right, jump: L.jump, act: L.act, down: L.down, up: L.up };
