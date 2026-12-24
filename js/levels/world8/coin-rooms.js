@@ -181,7 +181,7 @@ const COINA = { S: LUCKD.rooms('coin') };
   COINA.runs = [[582, 468, 0, 1], [600, 604, 2.4, 0.86], [620, 742, 1.4, 1]]; COINA.runX = (r, u) => r[0] + (r[1] - r[0]) * Math.pow(u, 1.35) + Math.sin(u * 8 + r[2]) * 9 * u; COINA.runY = u => 160 + u * 250;
 
   /* ---------- the hall round the machine: three galleries of guests on each side ---------- */
-  add('hall', [-30, -20, 1230, 702], 1, c => {
+  S.add2('hall', [-30, -20, 1230, 702], 1, c => {
     c.fillStyle = '#2c1a1e'; c.fillRect(-30, -20, 1260, 722); for (const [x0, x1] of [[-30, 176], [1024, 1230]]) {
       L.paper(c, x0, -20, x1 - x0, 560, { col: '#6a2a34', s: 52 }); const xm = x0 < 0 ? 82 : 1118; for (const y of [206, 420]) {   // a bay: an arch on the dark of the gallery, warm light in it
         const A = d => pa(g => { g.moveTo(xm - 66 - d, y + 4); g.lineTo(xm - 66 - d, y - 96); g.bezierCurveTo(xm - 66 - d, y - 168 - d, xm + 66 + d, y - 168 - d, xm + 66 + d, y - 96); g.lineTo(xm + 66 + d, y + 4); g.closePath(); }); F(c, A(10), T('#8a5a3a'), { w: 1.9, shade: 0.45 }); Quill.ink(c, A(5), 4, INK, { even: true }); Quill.ink(c, A(5), 2.2, T(GOLD), { even: true }); const s = Quill.cut(c, A(0)); s.fillStyle = '#2a161a'; s.fillRect(xm - 80, y - 170, 160, 180); L.paper(s, xm - 70, y - 150, 140, 160, { col: '#4a2a30', s: 34 }); glow(s, xm, y - 90, 90, '#ffb860', 0.55); at(s, xm, y - 150, () => L.chandelier(s, 62, y)); L.curtain(s, xm - 68, y - 150, 30, 156, '#8f2a34', { n: 2 }); L.curtain(s, xm + 38, y - 150, 30, 156, '#8f2a34', { n: 2 }); Quill.glue(s);

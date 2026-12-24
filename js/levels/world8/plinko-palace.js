@@ -8,7 +8,10 @@
 
 const PLKA = {
   kept: new Map(), rooms: [], at: 0,
+  TONE: { front: '#2c5558', cat: '#a84e2c', dome: '#5c2434', parlour: '#5c2434', works: '#39323a', pit: '#1f4a4c', lobby: '#6a2430' },
   room(id, y0, y1, z, paint, x0 = 0, x1 = 960) { this.rooms.push({ id, x0, x1, y0, y1, z, paint }); },
+  // a big room as two pictures side by side: two painters are done with it twice as fast (only where the room has no gaps to see through)
+  halve(id) { const i = this.rooms.findIndex(p => p.id === id), p = this.rooms[i], m = (p.x0 + p.x1) / 2; this.rooms.splice(i, 1, Object.assign({}, p, { x1: m + 1 }), Object.assign({}, p, { id: id + '-r', x0: m - 1 })); },
   // a room's picture, or null while it is still being painted. here: it is in the picture now
   get(p, here) {
     const k = Pictures.scale(p.z), key = 'L|plkroom|' + p.id + '|' + k.toFixed(4), had = this.kept.get(p.id); if (had && had.key === key) return had;
@@ -20,7 +23,7 @@ const PLKA = {
     const V = Cam.view(), y1 = V.y + V.h;
     for (const p of this.rooms) {
       if (p.y1 < V.y - 1300 && !Quill.scouting) { this.kept.delete(p.id); continue; } const here = p.y1 > V.y - 6 && p.y0 < y1 + 6; if (!here && (Quill.scouting || p.y0 > y1 + 1700 || p.y1 < V.y - 700)) continue;
-      const q = this.get(p, here); if (q && here) ctx.drawImage(q.cv, p.x0, p.y0, q.cv.width / q.k, q.cv.height / q.k);
+      const q = this.get(p, here); if (q && here) ctx.drawImage(q.cv, p.x0, p.y0, q.cv.width / q.k, q.cv.height / q.k); else if (here && !Quill.scouting) { ctx.fillStyle = this.TONE[p.id.split('-')[0]] || '#3a3036'; ctx.fillRect(p.x0 + 50, p.y0 + (p.id.startsWith('front-a') ? 60 : 0), p.x1 - p.x0 - 100, p.y1 - p.y0); } // (not painted yet: the colour of its wall)
     }
   },
 };
@@ -162,6 +165,7 @@ KEPT.push(PLKA.kept); Pictures.stores.push(() => { let n = 0; for (const q of PL
     PLKA.walk(c, 66, 894, 2300, {});
   });
   // what the cat sits on: a stage with a skirt of red velvet, and the brass mouth that takes the chip down
+  PLKA.halve('front-a'); PLKA.halve('cat-a');
   PLKA.room('cat-b', 2316, 2726, 1.02, c => {
     PLKA.ashlar(c, 0, 2316, 960, 414, '#86695c', 9, 34); c.fillStyle = 'rgba(24,12,18,0.4)'; c.fillRect(0, 2316, 960, 414); c.fillStyle = '#2a161a'; c.fillRect(60, 2316, 840, 404); L.curtain(c, 60, 2312, 840, 246, '#a02a3a', { n: 24 }); L.swag(c, 66, 2314, 828, '#a02a3a', 58); c.fillStyle = 'rgba(20,12,18,0.4)'; c.fillRect(60, 2314, 840, 9); QB.boards(c, 60, 2560, 840, 170, '#6a4634', 4, { row: 28 }); gloom(c, [60, 2560, 840, 170], [60, 60, 0, 60], 0.6);
     for (const s of [-1, 1]) { const x = q => 480 + s * q, P = pa(g => { g.moveTo(x(424), 2640); g.lineTo(x(100), 2692); g.lineTo(x(100), 2712); g.lineTo(x(424), 2730); g.closePath(); }); F(c, P, '#8a5a3c', { w: 2, shade: 0.4, size: [20, 70], ang: s * -0.16 }); Quill.line(c, [x(422), 2643, x(100), 2694], 9, INK, { a: 0, b: 0, wob: 0.2 }); Quill.line(c, [x(422), 2643, x(100), 2694], 5.6, L.T('#d9a441'), { a: 0, b: 0, wob: 0.2 }); Quill.line(c, [x(420), 2641, x(102), 2692], 1.6, '#f0d49a', { wob: 0.2 }); for (const w of [70, 892]) L.brass(c, w - 6, 2330, 12, 400, 3, '#8a6a3a'); }

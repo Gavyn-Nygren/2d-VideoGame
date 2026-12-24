@@ -63,11 +63,11 @@
 
   Object.assign(COINA, {
     glad: -9, mood: 'joy',
-    round(st) { this.S.only(id => id === 'hall' || id.startsWith(st.place + '-') || (st.next && id.startsWith(st.next + '-'))); this.glad = -9; Lumen.look(COIN_LOOK[st.place].light); st.fill = [[], []]; st.show = st.pts.slice(); },
+    round(st) { this.S.only(id => id.startsWith('hall') || id.startsWith(st.place + '-') || (st.next && id.startsWith(st.next + '-'))); this.glad = -9; Lumen.look(COIN_LOOK[st.place].light); st.fill = [[], []]; st.show = st.pts.slice(); },
     ids: p => (p === 'ship' ? ['back', 'fore', 'front'] : ['back', 'front']).map(k => p + '-' + k),
     // everything a painter in the background has to know the name of
     scout() {
-      this.S.want('hall'); for (const p in COIN_LOOK) for (const id of this.ids(p)) this.S.want(id); for (const f of [0, 1, 2]) for (const s of [0, 1, 2]) coin(f, s); gear(24, 12, '#c08a3c'); gear(16, 8, '#8a8078'); gear(22, 11, '#a8763a'); rack(); for (const p in COIN_LOOK) pusher(p); for (const k of [0, 1]) { arrow(k, 0); arrow(k, 1); for (const p in COIN_ROUNDS) goal(COIN_ROUNDS[p].P.target || COIN.target, k); boat(k); gull(k); claw(k); puffs(k); } for (const n of [12, 16, 17, 18, 19, 20]) tower(n); clamp1(); for (const f of ['star', 'crown', 'bear', 'duck']) ball(f); giant(); bell(); hopper(); for (let i = 0; i < 10; i++) digit(i); for (let i = 0; i < 3; i++) { wave(i); tram(i); flow(i); } ship(); counter(); star(); rail(94, '#7e2a30', 'box'); rail(96, '#9a6b42', 'wood'); rail(204, '#c9a878', 'stone');
+      this.S.want('hall'); this.S.want('hall-r'); for (const p in COIN_LOOK) for (const id of this.ids(p)) this.S.want(id); for (const f of [0, 1, 2]) for (const s of [0, 1, 2]) coin(f, s); gear(24, 12, '#c08a3c'); gear(16, 8, '#8a8078'); gear(22, 11, '#a8763a'); rack(); for (const p in COIN_LOOK) pusher(p); for (const k of [0, 1]) { arrow(k, 0); arrow(k, 1); for (const p in COIN_ROUNDS) goal(COIN_ROUNDS[p].P.target || COIN.target, k); boat(k); gull(k); claw(k); puffs(k); } for (const n of [12, 16, 17, 18, 19, 20]) tower(n); clamp1(); for (const f of ['star', 'crown', 'bear', 'duck']) ball(f); giant(); bell(); hopper(); for (let i = 0; i < 10; i++) digit(i); for (let i = 0; i < 3; i++) { wave(i); tram(i); flow(i); } ship(); counter(); star(); rail(94, '#7e2a30', 'box'); rail(96, '#9a6b42', 'wood'); rail(204, '#c9a878', 'stone');
       for (const m of MOODS) { for (const [, , k, o] of HALL) this.g(k, m, o); for (const k of ['pig', 'cat', 'sheep', 'fox', 'frog', 'duck', 'owl', 'badger', 'bear', 'bunny']) this.g(k, m); }
     },
     g(k, m, o) { return guest(k, m, o ? { hat: 'none', coat: 1 } : {}, o ? 'b' : ''); },
@@ -76,7 +76,7 @@
 
     /* ---------- behind the case: the hall, it stands still when the machine rocks ---------- */
     scene(st) {
-      const V = Cam.view(), t = G.clock; ctx.fillStyle = '#1c1216'; ctx.fillRect(V.x, V.y, V.w, V.h); if (V.x > 176 && V.x + V.w < 1024 && !st.tilt) return; this.S.draw('hall'); HALL.forEach(([x, y, k, o], i) => { if (y < 500) this.guest(k, x, y - 4, 1.2, i, o); }); for (const x of [82, 1118]) for (const y of [206, 420]) blitSprite(rail(204, '#c9a878', 'stone'), x < 600 ? 74 : 1126, y + 2);
+      const V = Cam.view(), t = G.clock; ctx.fillStyle = '#1c1216'; ctx.fillRect(V.x, V.y, V.w, V.h); if (V.x > 176 && V.x + V.w < 1024 && !st.tilt) return; this.S.draw('hall'); this.S.draw('hall-r'); HALL.forEach(([x, y, k, o], i) => { if (y < 500) this.guest(k, x, y - 4, 1.2, i, o); }); for (const x of [82, 1118]) for (const y of [206, 420]) blitSprite(rail(204, '#c9a878', 'stone'), x < 600 ? 74 : 1126, y + 2);
       HALL.forEach(([x, y, k, o], i) => { if (y > 500) this.guest(k, x, y, 1.5, i, o); }); for (const [a, b] of [[178, 140], [1022, 1060]]) { const g = ctx.createLinearGradient(a, 0, b, 0); g.addColorStop(0, 'rgba(12,6,10,0.6)'); g.addColorStop(1, 'rgba(12,6,10,0)'); ctx.fillStyle = g; ctx.fillRect(Math.min(a, b), V.y, 38, V.h); } for (const x of [82, 1118]) for (const y of [90, 304]) Lumen.lamp(x, y, 90, '#ffce86', 0.4);
       if (st.next && st.next !== st.place && G.match && G.match.phase === 'live') for (const id of this.ids(st.next)) if (!this.S.want(id)) break;
     },

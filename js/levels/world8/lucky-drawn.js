@@ -245,6 +245,8 @@ const LUCKD = {
     const S = {
       kept: new Map(), list: new Map(), at: 0,
       add(id, box, z, paint) { this.list.set(id, { id, box, z, paint }); },
+      // a big room without gaps as two pictures, id and id-r: two painters are done with it twice as fast
+      add2(id, [x0, y0, x1, y1], z, paint, m = Math.round((x0 + x1) / 2)) { this.add(id, [x0, y0, m + 1, y1], z, paint); this.add(id + '-r', [m - 1, y0, x1, y1], z, paint); },
       get(id, here = true) {
         const p = this.list.get(id), [x0, y0, x1, y1] = p.box, k = Pictures.scale(p.z), key = 'L|' + name + '|' + id + '|' + k.toFixed(4), had = this.kept.get(id); if (had && had.key === key) return had;
         const make = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil((x1 - x0) * k); cv.height = Math.ceil((y1 - y0) * k); const c = cv.getContext('2d'), u = Quill.pure; c.scale(k, k); c.translate(-x0, -y0); c.lineJoin = 'round'; Quill.pure = true; try { Quill.whole(() => LUCKD.inside(() => p.paint(c))); } finally { Quill.pure = u; } return cv; };

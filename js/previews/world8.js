@@ -55,7 +55,7 @@ definePreview('Plinko Drop', {
       cat: { op: open, open: open > 0.5, ouch: 0, fed: fed && t < 5.6 ? 1 : 0, saves: 0, tail: 0, paw: -1.35 + Math.sin(t * Math.PI) * 0.3 } };
     for (const q of M.picks) q.got = q.y > 2100 && q.x < 700 && t > 1.6 ? 1 : 0;
     pw8Live(v, X0, Y0, k, st, pl, null, c => {
-      c.fillStyle = '#1a1220'; c.fillRect(X0, Y0, v.W / k, v.H / k); for (const id of ['cat-a', 'cat-b']) { const p = PLKA.rooms.find(r => r.id === id), q = pw8Room(v, id, [p.x0, p.y0, p.x1, p.y1], k, p.paint); if (q) c.drawImage(q.cv, q.x, q.y, q.cv.width / q.k, q.cv.height / q.k); }
+      c.fillStyle = '#1a1220'; c.fillRect(X0, Y0, v.W / k, v.H / k); for (const id of ['cat-a', 'cat-a-r', 'cat-b']) { const p = PLKA.rooms.find(r => r.id === id), q = pw8Room(v, id, [p.x0, p.y0, p.x1, p.y1], k, p.paint); if (q) c.drawImage(q.cv, q.x, q.y, q.cv.width / q.k, q.cv.height / q.k); }
       MODES.plinko.draw(); MODES.plinko.drawTop();
       // the coin was good: the cat pays
       const u = v.seg(t, 3.45, 5); if (u > 0 && u < 1) for (let i = 0; i < 18; i++) { const a = -1.57 + (i - 8.5) * 0.19, r = 110 + v.rand(i) * 190; c.save(); c.translate(480 + Math.cos(a) * r * u * 1.5, 1996 + Math.sin(a) * r * Math.sin(u * 2.5) * 1.1 + 330 * u * u); c.scale(Math.cos(t * 9 + i) * 1.25, 1.25); blitSprite(PLKP.coin(), 0, 0); c.restore(); }
