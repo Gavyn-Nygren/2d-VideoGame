@@ -115,7 +115,7 @@
     while (S.length > 24) S.shift();
   }
   function snail(st, P, dt, live) {
-    const p = G.players[P.id], i = live ? p.input : NO_INPUT, act = live && p.pendingAct, c = st.c;
+    const p = G.players[P.id], i = live ? p.input : NO_INPUT, act = live && (p.pendingAct || K.again(P, i.act, dt, 0.3)), c = st.c; // (held down it taps by itself, too slowly to win much)
     P.wob = Math.max(0, P.wob - dt); P.tapT += dt; P.leaf = Math.max(0, P.leaf - dt); P.calm = Math.max(0, P.calm - dt); P.flat = Math.max(0, P.flat - dt * 0.9); P.safe = Math.max(0, P.safe - dt); P.kick = Math.max(0, P.kick - dt * 5);
     if (P.taxi > 0) { P.upHeld = !!i.up; P.downHeld = !!i.down; return; }
     // steering between the 3 paths
@@ -423,7 +423,7 @@
       // buttons over the head while they are new (round 1), and the trick at each hilltop until somebody has done it
       const pl = plan(st, id);
       if (st.stat.hides[id] < 2 && pl.hill >= 9 && pl.slope > 0.06 && P.hide <= 0 && !P.boat && !P.air) HUD.prompt(id, 'act', 'Mash and ROLL!');
-      else if (st.round === 1 && st.run < 4 && P.tapT > 0.5) HUD.prompt(id, 'act', 'Tap, tap, tap');
+      else if (P.hide <= 0 && P.munch <= 0 && !P.air && !P.boat && ((st.round === 1 && st.run < 4 && P.tapT > 0.5) || (P.tapT > 1.3 && P.v < 60))) HUD.prompt(id, 'act', 'Tap, tap, tap');
       else if (st.round === 1 && P.nerve > 0.35) HUD.prompt(id, 'act', 'Easy...');
       else if (P.boat && st.boatHint !== P.boat && P.boat.p < 0.3 && P.x < P.boat.z.x0 + 500) HUD.prompt(id, 'act', 'Paddle!');
       else if (st.round <= 2 && pl.near[P.row] && pl.near[P.row].d < 230 && P.hide <= 0 && !P.air) { const r = [0, 1, 2].filter(r => !pl.near[r] || pl.near[r].d > 260).sort((a, b) => Math.abs(a - P.row) - Math.abs(b - P.row))[0]; if (r !== undefined && r !== P.row) HUD.prompt(id, r < P.row ? 'jump' : 'down', 'Steer'); }
