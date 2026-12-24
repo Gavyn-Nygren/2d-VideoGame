@@ -107,7 +107,8 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
   const been = []; let backAt = 15; const copy = v => JSON.parse(JSON.stringify(v)), putBack = () => {
     const T = n * DT, busy = { subduo: () => st.phase !== 'go' || st.claw.hold || st.sub.air || /chase|wake|ram/.test(st.sq.mode) || st.sq.arm.st === 'hold' || st.wreck.lift, diverope: () => !/go|chase/.test(st.phase) || st.eel.mode === 'wake' || st.pip.hold, shipwreck: () => st.claw.on || /theft|finale|out/.test(st.stage) || st.arms.some(a => a.st === 'bo'), dolphinrace: () => true }[mode](); if (busy) return;
     if (n % 60 === 0) been.push({ subduo: () => ({ sub: { x: st.sub.x, y: st.sub.y } }), diverope: () => copy({ bell: { x: st.bell.x, y: st.bell.y }, pip: { x: st.pip.x, y: st.pip.y }, rope: st.rope }), shipwreck: () => copy({ h: st.h.map(h => ({ x: h.x, y: h.y })) }) }[mode]());
-    if (T < backAt || been.length < 12) return; backAt = T + 15 + R() * 15; const q = been[Math.max(0, been.length - 4 - Math.floor(R() * 46))];
+    if (T < backAt || been.length < 12) return; backAt = T + 15 + R() * 15; const q = been[Math.max(0, been.length - 4 - Math.floor(R() * 46))]; if (mode === 'subduo' && st.sq.mode === 'stuck' && q.sub.x < SUBD.gap[0]) return; // (nobody gets past the squid in the gap)
+   
     if (mode === 'subduo') Object.assign(st.sub, q.sub, { vx: 0, vy: 0 }); else if (mode === 'diverope') { Object.assign(st.bell, q.bell, { vx: 0, vy: 0 }); Object.assign(st.pip, q.pip, { vx: 0, vy: 0 }); st.rope.forEach((o, i) => Object.assign(o, copy(q.rope[i]))); } else { const w = R() * 3; q.h.forEach((o, i) => { if (Math.floor(w) !== i) Object.assign(st.h[i], o, { vx: 0, vy: 0 }); }); }
     if (inRock()) backAt = T; else jumps.push(T.toFixed(0)); // (a door has shut there since: another spot)
   }, jumps = [];

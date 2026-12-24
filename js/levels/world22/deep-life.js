@@ -2,7 +2,7 @@
    SEA.jelly and the others (sea-kit.js) hand over to these in a drawn level: same names, places and sizes.
      DEEP.fish(kind, x, y, o)     DEEP.jelly(x, y, s, t, col, lit)     DEEP.turtle / ray / whale (x, y, s, t, face)
      DEEP.eel(P, w, col, o)       a long body along points, head last; DEEP.eelHead(c, look) goes on its end
-     DEEP.kelp(x, y, h, seed, look, w)    one tall weed from its foot, swaying     DEEP.surface(y, seed)     the waterline
+     DEEP.kelp(x, y, h, seed, look, w)    one tall weed from its foot, swaying (DEEP.wood: many of them)     DEEP.surface(y, seed)     the waterline
      DEEP.bubble(x, y, r, a)      DEEP.specks(n, col, a)
    Everything that swims is a picture painted once (DEEP.pic) and moved. */
 'use strict';
@@ -90,9 +90,34 @@ Object.assign(DEEP, {
 
   /* ---------- the water ---------- */
   // the same weed along points P that are given from its foot up (a curtain, a wreath); w: how broad at height y
-  weed(P, seed, look = 'kelp', w = () => 1) {
-    const V = Cam.view(), D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const T1 = D[D.length - 1], n = Math.max(1, Math.round(T1 / 60)); let j = 1; const at = d => { while (j < P.length - 1 && D[j] < d) j++; const u = clamp((d - D[j - 1]) / (D[j] - D[j - 1] || 1), 0, 1); return [P[j - 1][0] + (P[j][0] - P[j - 1][0]) * u, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * u]; };
-    let a = P[0]; for (let i = 0; i < n; i++) { const b = at(T1 * (i + 1) / n); if (b[1] < V.y + V.h + 90 && a[1] > V.y - 90) this.put(ctx, this.kelpBit(look, hash(seed, i) % 6), a[0], a[1], Math.atan2(b[0] - a[0], a[1] - b[1]), w((a[1] + b[1]) / 2) * (hash(i, seed) & 1 ? 1 : -1), Math.hypot(b[0] - a[0], b[1] - a[1]) / 64 * 1.02); a = b; }
+  weed(P, seed, look = 'kelp', w = () => 1, c = null) {
+    const V = c ? { y: -1e5, h: 2e5 } : Cam.view(), D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const T1 = D[D.length - 1], n = Math.max(1, Math.round(T1 / 60)); let j = 1; const at = d => { while (j < P.length - 1 && D[j] < d) j++; const u = clamp((d - D[j - 1]) / (D[j] - D[j - 1] || 1), 0, 1); return [P[j - 1][0] + (P[j][0] - P[j - 1][0]) * u, P[j - 1][1] + (P[j][1] - P[j - 1][1]) * u]; };
+    let a = P[0]; for (let i = 0; i < n; i++) { const b = at(T1 * (i + 1) / n); if (b[1] < V.y + V.h + 90 && a[1] > V.y - 90) this.put(c || ctx, this.kelpBit(look, hash(seed, i) % 6), a[0], a[1], Math.atan2(b[0] - a[0], a[1] - b[1]), w((a[1] + b[1]) / 2) * (hash(i, seed) & 1 ? 1 : -1), Math.hypot(b[0] - a[0], b[1] - a[1]) / 64 * 1.02); a = b; }
+  },
+  /* The pieces of a weed lie over each other: a wood of it would be copied over the screen some 25 times in every frame, too much
+     for a graphics chip on a big screen. So a stand of weed is put together once, out of the same pieces, and then swayed in
+     rows that lean sideways and don't overlap.
+       DEEP.stand(id, look, [x0, y0, x1, y1], c => ...)   that picture, or null while its pieces are still being painted
+       DEEP.sway(cv, x, y, dx, o)                         a stand with its origin at x, y; dx(Y): how far it leans at height Y */
+  stands: new Map(),
+  stand(id, looks, box, draw) {
+    id += '|' + _spriteScale; const M = this.stands; let cv = M.get(id); if (cv) { M.delete(id); M.set(id, cv); return cv; }
+    let all = true; for (const l of looks) for (let v = 0; v < 6; v++) if (this.kelpBit(l, v) === Quill.none) all = false; if (!all) return null;
+    const z = _spriteScale; cv = document.createElement('canvas'); cv.width = Math.ceil((box[2] - box[0]) * z); cv.height = Math.ceil((box[3] - box[1]) * z); const c = cv.getContext('2d'); c.imageSmoothingEnabled = true; c.imageSmoothingQuality = 'high'; c.setTransform(z, 0, 0, z, -box[0] * z, -box[1] * z); draw(c); cv.box = box; cv.z = z;
+    for (const [o, q] of M) { if (M.size < 12) break; Pictures.free(q); M.delete(o); } M.set(id, Pictures.still(cv)); return cv;
+  },
+  sway(cv, x, y, dx, { k = 1, flip = 1, step = 58, to = 1e9 } = {}) {
+    const V = Cam.view(), [x0, v0, x1, v1] = cv.box, z = cv.z, g = Quill.raw(ctx), h = step * k, top = y + v0 * k, end = Math.min(to, y + v1 * k); g.save(); g.imageSmoothingEnabled = true;
+    for (let A = top + Math.max(0, Math.floor((V.y - top) / h)) * h; A < end && A < V.y + V.h; A += h) {
+      const B = Math.min(end, A + h), a = dx(A), m = (dx(A + h) - a) / h, sy = Math.round((A - top) / k * z), sh = Math.min(cv.height - sy, Math.ceil((B - A) / k * z) + 1); if (sh < 1) break;
+      g.save(); g.transform(flip * k, 0, m * k, k, x + a + m * (y - A), y); g.drawImage(cv, 0, sy, cv.width, sh, x0, v0 + sy / z, cv.width / z, sh / z); g.restore();
+    } g.restore();
+  },
+  // one weed of a wood, as DEEP.kelp: five stands serve them all, each as tall as is wanted, and turned about
+  wood(x, y, h, seed, look, w = 1) {
+    const V = Cam.view(); if (x < V.x - 130 * w || x > V.x + V.w + 130 * w || y - h - 90 > V.y + V.h || y < V.y) return; const n = w < 1 ? 14 : 11, v = hash(seed, 3) % (w < 1 ? 2 : 3);
+    const cv = this.stand('wood' + look + v, [look], [-108, -n * 58 - 90, 108, 0], c => { for (let i = 0; i < n; i++) this.put(c, this.kelpBit(look, hash(v * 31 + 5, i) % 6), 0, -i * 58, Math.sin(i * 2.1 + v) * 0.05, (i === n - 1 ? 0.82 : 1) * (hash(i, v + 9) & 1 ? 1 : -1), 58 / 64 * 1.01); }); if (!cv) { this.kelp(x, y, h, seed, look, w); return; }
+    const t = reduceMotion ? 0 : G.clock, s = Math.min(2, h / 200) * 16; this.sway(cv, x, y - h + n * 58 * w, Y => { const u = (y - Y) / h; return Math.sin(t * 0.8 + seed + u * 3.2) * s * u * u + Math.sin(seed * 7 + u * 5) * 9 * u; }, { k: w, flip: hash(seed, 8) & 1 ? 1 : -1, to: y + 2 });
   },
   // the waterline from the side: light through a thin lip of water, a crest of white that breaks off now and then, a pen line under it
   surface(y, seed = 0, f0) {
@@ -111,6 +136,8 @@ Object.assign(DEEP, {
   splashes() { for (let j = this._spl.length - 1; j >= 0; j--) { const q = this._spl[j], u = (G.clock - q.t) / (0.55 + 0.16 * q.k); if (u < 0 || u >= 1) { this._spl.splice(j, 1); continue; } if (!Cam.see(q.x, q.y, 260)) continue; const k = Math.sqrt(q.k), n = Math.round(5 + q.k * 3); for (let i = 0; i < n; i++) { const d = (i / (n - 1) - 0.5) * 2, up = Math.sin(Math.min(1, u * 1.15) * 3.1) * (52 - 34 * Math.abs(d)) * k * (0.75 + 0.25 * Math.cos(i * 5)); SeaPen.foam(q.x + d * (15 + 26 * u) * k, q.y - up, (12 - 3 * Math.abs(d)) * k * (0.7 + 0.5 * u), i, q.K, 1 - u * u, d * u); } } },
   specks(n, col = '#e8eede', a = 0.4) { const V = Cam.view(), t = reduceMotion ? 0 : G.clock, g = Quill.raw(ctx); g.save(); g.fillStyle = col; for (let i = 0; i < n; i++) { const h = hash(i, 5), z = 0.4 + (h % 10) / 10, w = V.w * 1.1, v = V.h * 1.1, x = V.x + ((((h % 1000) / 1000 * V.w * 1.3 - V.x * (1 - z * 0.4) + t * (4 + h % 9)) % w) + w) % w - V.w * 0.05, y = V.y + ((((h >>> 10) % 1000 / 1000 * V.h * 1.3 - V.y * (1 - z * 0.4) + Math.sin(t * 0.6 + i) * 10 + t * 5) % v) + v) % v - V.h * 0.05, r = 0.7 + z * 1.1; g.globalAlpha = a * z * (0.6 + 0.4 * Math.sin(t * 1.7 + i * 2)); g.beginPath(); g.ellipse(x, y, r * (h % 4 ? 1 : 2.6), r * (h % 4 ? 0.8 : 0.5), h % 7 + t * 0.3, 0, 6.3); g.fill(); } g.restore(); },
 });
+KEPT.push(() => { for (const q of DEEP.stands.values()) Pictures.free(q); DEEP.stands.clear(); });
+Pictures.stores.push(() => { let n = 0; for (const q of DEEP.stands.values()) n += q.width * q.height; return n; });
 Quill.pens(DEEP, ['fishPic', 'bellPic', 'eelHead', 'kelpPic', 'bubblePic']);
 
 /* the sea kit hands over in a drawn level: what the levels call stays the same */

@@ -53,7 +53,7 @@ const SUBDraw = {
     if (V.x < 3000) SEA.turtle(1100 + ((t * 26) % 1500), 470, 0.9, t);
     if (seen(3160, 250) && V.y < 960) blitSprite(this.sp('tunnel', [-236, -312, 236, 240], 1), 3160, 650);
     // the forest: rows of kelp behind the play space
-    if (V.x + V.w > 3300 && V.x < 5700 && V.y < 1150) for (let i = 0; i < 46; i++) { const x = 3400 + i * 47 + (i * 37) % 23; if (seen(x, 110) && x < 5520) DEEP.kelp(x, L.y(x) + 8, 330 + (i * 97) % 300, i, i % 4 === 3 ? 'dim' : 'mist', i % 4 === 3 ? 0.8 : 1); }
+    if (V.x + V.w > 3300 && V.x < 5700 && V.y < 1150) for (let i = 0; i < 46; i++) { const x = 3400 + i * 47 + (i * 37) % 23; if (seen(x, 110) && x < 5520) DEEP.wood(x, L.y(x) + 8, 330 + (i * 97) % 300, i, i % 4 === 3 ? 'dim' : 'mist', i % 4 === 3 ? 0.8 : 1); }
     SEA.school(10, 'green', 3500, 700, 1700, 160, 44, 0.62, 13, st.claw); SEA.school(8, 'coral', 3600, 860, 1500, 110, -36, 0.6, 15, st.claw); SEA.school(9, 'violet', 5300, 1180, 700, 60, 30, 0.5, 17, st.claw); if (V.x < 5500 && V.x + V.w > 3900) SEA.turtle(5300 - ((t * 24) % 1500), 560, 0.8, t, -1);
     if (Cam.see(5880, 2340, 520)) this.sleeper(st, t);
     this.cave(V, t);
@@ -155,9 +155,18 @@ const SUBDraw = {
     if (pl.turbo && pl.why === 'go' && st.walls.some(w => !w.broken && Math.hypot(w.x - s.x, w.y - s.y) < 420)) say(0, 'act', 'Turbo!');
     if (pl.why === 'plug' && Math.abs(s.x - 2975) < 200) HUD.point(st.plug.x - 54, st.plug.y - 16, { id: 1 }); else if (pl.why === 'knot') HUD.point(pl.tx, pl.ty - 22, { id: 1 }); else if (pl.why === 'anchor') HUD.point(st.anchor.x, st.anchor.y - 40, { id: 1 }); else if (pl.why === 'bag') HUD.point(pl.bag.x, pl.bag.y - 60, { id: 1 }); else if (pl.why === 'hook') HUD.point(pl.tx, pl.ty - 26, { col: C.gold }); else if (pl.why === 'pinch') HUD.point(q.arm.x, q.arm.y - 22, { id: 1 });
   },
-  // a curtain of weed, tied up with an old rope
+  // A curtain of weed, tied up with an old rope: nine stems, five to the right and four to the left. Tied and wide open each half is
+  // one picture that sways (DEEP.stand), so that the leaves aren't copied over each other; only while it opens every stem is drawn
   curtain(k, st, t) {
-    const e = k.open * k.open * (3 - 2 * k.open), hold = st.claw.hold === k ? k.strain : 0, y0 = SUBD.sea + 14; for (const i of [0, 8, 1, 7, 2, 6, 3, 5, 4]) { const u = i - 4, x = k.x + u * 15 * (1 - e) + Math.sign(u || 1) * e * (110 + Math.abs(u) * 26), y1 = SUBD.foot(x) + 14, P = [], pin = y => (1 - e) * Math.exp(-(((y - k.y) / 74) ** 2)); for (let j = 0; j <= 14; j++) { const y = y1 + (y0 - y1) * j / 14; P.push([x + (k.x - x) * pin(y) * 0.8 - hold * 40 * Math.exp(-(((y - k.y) / 120) ** 2)) + Math.sin(t * 0.9 + i + j * 0.36) * 7 * (1 - pin(y)), y]); } ctx.globalAlpha = 1 - e * (1 - clamp(Math.abs(x - st.sub.x) / 80 - 1, 0.24, 1)); DEEP.weed(P, i + k.i * 9, i % 3 === 1 ? 'dim' : 'kelp', y => 0.92 - 0.6 * pin(y)); } ctx.globalAlpha = 1; // (an open curtain lets the submarine show through)
+    const e = k.open * k.open * (3 - 2 * k.open), hold = st.claw.hold === k ? k.strain : 0, y0 = SUBD.sea + 14, yk = SUBD.foot(k.x) + 14, pin = y => (1 - e) * Math.exp(-(((y - k.y) / 74) ** 2)), at = i => (i - 4) * 15 * (1 - e) + (i < 4 ? -1 : 1) * e * (110 + Math.abs(i - 4) * 26);
+    for (const side of [0, 1]) {
+      const all = side ? [8, 7, 6, 5, 4] : [0, 1, 2, 3], far = at(all[0]), near = at(all[all.length - 1]), lean = y => Math.sin(t * 0.9 + k.i + side * 2.2 + (yk - y) / (yk - y0) * 5) * 7 * (1 - pin(y)) - hold * 40 * Math.exp(-(((y - k.y) / 120) ** 2));
+      const stem = (i, c, dx) => { const X = at(i), y1 = SUBD.foot(k.x + X) + 14, P = []; for (let j = 0; j <= 14; j++) { const y = y1 + (y0 - y1) * j / 14; P.push([X - X * pin(y) * 0.8 + dx(y), y]); } DEEP.weed(P, i + k.i * 9, i % 3 === 1 ? 'dim' : 'kelp', y => 0.92 - 0.6 * pin(y), c); };
+      // (an open one lets the submarine show through)
+      const s = st.sub.x - k.x, gap = Math.max(0, Math.min(far, near) - s, s - Math.max(far, near)), al = 1 - e * (1 - clamp(gap / 80 - 0.6, 0.3, 1)), still = e === 0 || e === 1;
+      const cv = still && DEEP.stand('curtain' + k.i + side + (e ? 'open' : 'tied'), ['kelp', 'dim'], [Math.min(far, near) - 100, y0 - 90, Math.max(far, near) + 100, yk + 130], c => { for (const i of all) stem(i, c, () => 0); });
+      if (cv) { ctx.globalAlpha = al; DEEP.sway(cv, k.x, 0, lean, { step: 34 }); } else { ctx.globalAlpha = 1 - (1 - al) ** 0.5; ctx.save(); ctx.translate(k.x, 0); for (const i of all) stem(i, null, lean); ctx.restore(); }
+    } ctx.globalAlpha = 1;
     if (!k.done) { const x = k.x - hold * 40, y = k.y; Lumen.lamp(x, y, 90, '#ffe9a8', 0.35); DEEP.put(ctx, this.sp('bow', [-44, -30, 44, 50], 1.5), x, y, hold * Math.sin(t * 50) * 0.05, 1.1); if (st.claw.hold === k) HUD.meter(x, y - 44, 70, k.strain, '#e2b65a'); }
   },
 };

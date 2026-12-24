@@ -19,8 +19,8 @@ async function play({ code, seeds, every, max }) {
   for (const sd of seeds.split(',')) {
     let a = (+sd * 7919 + 13) >>> 0;
     Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-    P.loadLevel(i); G.introT = 0; G.cpuOn = [true, true]; document.getElementById('overlay').style.display = 'none'; if (G.mode === 'ready') G.mode = 'play';
-    const steps = n => { for (let k = 0; k < n; k++) { P.step(P.DT); G.clock += P.DT; } P.render(1 / 60); };
+    G.cpuOn = [true, true]; P.loadLevel(i); G.introT = 0; document.getElementById('overlay').style.display = 'none'; if (G.mode === 'ready') G.mode = 'play';
+    const steps = n => { for (let k = 0; k < n; k++) { G.freeze = Math.max(0, G.freeze - P.DT); P.step(P.DT); G.clock += P.DT; } P.render(1 / 60); };
     for (let n = 1; G.time < +max && G.mode === 'play'; n++) { steps(Math.round(+every / P.DT)); if (n % 40 === 0) await new Promise(r => setTimeout(r)); }
     for (let k = 0; k < 4; k++) steps(60);
     games.push([sd, G.mode, +G.time.toFixed(1)]);
