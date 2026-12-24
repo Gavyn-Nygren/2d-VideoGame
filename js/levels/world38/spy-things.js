@@ -5,6 +5,8 @@
      K.laser(x0, y0, x1, y1, o)      a beam. o: a, w, col, glow, dim, spark
      K.intel(kind, x, y, s, t, o)    'envelope' | 'card' | 'gem' | 'reel' | 'bottle'. o.tape: stuck to a wall with tape, it doesn't bob
      A.ring(x, y, rx, ry, col, o)    a ring drawn with a pen, for marks and warnings. o: a, rot, soft
+     A.steam(x, y, u, on, i)         a puff of steam, u 0..1 of its life. A.smoke(i, x, y, s, a) a dark one
+     A.splash(x, y, u, s, i)         a crown of water that shoots up from y and falls back, u 0..1 of its life
      A.things()                      asks for every piece at once (for a level's pictures() hook) */
 'use strict';
 
@@ -65,5 +67,19 @@
   // ---------- marks: a ring that a pen has gone round twice
   const RINGS = {}; const ringOf = col => RINGS[col] || (RINGS[col] = c => { for (const [r, w, s, a] of [[60, 5.6, 3, 0.55], [60, 3.4, 3, 1], [57.4, 1.5, 8, 0.8]]) { const q = [], R = Brush.rng(s), n = 26, a0 = R(0, 6); for (let i = 0; i <= n + 2; i++) { const u = a0 + i / n * TAU, e = r + R(-0.7, 0.7) + i * 0.05; q.push(Math.cos(u) * e, Math.sin(u) * e); } Quill.line(c, q, w, w > 5 ? al(INK, a) : al(col, a), { smooth: true, a: 0.06, b: 0.12, seed: s }); } });
   A.ring = bare((x, y, rx, ry = rx, col = '#ffe08a', o = {}) => { ctx.save(); ctx.globalAlpha *= o.a === undefined ? 1 : o.a; ctx.translate(x, y); ctx.scale(rx / 60, ry / 60); if (o.rot) ctx.rotate(o.rot); A.pic('ring|' + col, 0, 0, [-66, -66, 66, 66], ringOf(col), 1.6); ctx.restore(); });
+  // ---------- steam, smoke and splashes
+  const soft = (c, L, w, col) => Quill.lines(c, L, w, col, { smooth: true, a: 0.4, b: 0.4 }), cloud = (seed, n, rx, ry, a, b) => path(g => { const R = Brush.rng(seed); for (let j = 0; j < n; j++) { const q = j / n * TAU, r = R(a, b), x = Math.cos(q) * rx, y = Math.sin(q) * ry; g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } });
+  const puff = [0, 1, 2].map(i => piece('puff' + i, [-22, -22, 22, 22], c => { const g = c.createRadialGradient(4, -5, 1, 0, 0, 20); g.addColorStop(0, 'rgba(252,252,244,0.95)'); g.addColorStop(1, 'rgba(186,204,206,0.7)'); cloud(i + 3, 7, 8.6, 7.6, 7, 11).on(c); c.fillStyle = g; c.fill(); soft(c, [[-12, 4, -8, 9, -1, 8], [2, -3, 7, 1, 13, -2], [-9, -8, -3, -11, 3, -9]], 1, 'rgba(60,80,92,0.5)'); }, 1.9));
+  A.steam = bare((x, y, u, on, i) => { ctx.save(); ctx.globalAlpha *= (on ? 0.95 : 0.5) * (1 - u); at(x, y, i + u * 2, puff[i % 3], on ? 0.3 + u * 0.75 : 0.14 + u * 0.3); ctx.restore(); });
+  const smoke = [0, 1].map(i => piece('smoke' + i, [-26, -24, 26, 24], c => { const g = c.createRadialGradient(-4, 8, 2, 0, 0, 24); g.addColorStop(0, 'rgba(120,58,40,0.9)'); g.addColorStop(0.5, 'rgba(52,34,38,0.9)'); g.addColorStop(1, 'rgba(26,20,28,0.7)'); cloud(i + 13, 8, 11, 8, 8, 12).on(c); c.fillStyle = g; c.fill(); soft(c, [[-14, 2, -9, 10, 0, 9], [2, -4, 9, 0, 14, -5], [-10, -10, -3, -13, 4, -11]], 1.3, 'rgba(12,10,16,0.6)'); }, 1.4));
+  A.smoke = bare((i, x, y, s, a) => { ctx.save(); ctx.globalAlpha *= a; at(x, y, i * 1.7, smoke[i & 1], s); ctx.restore(); });
+  const JETS = [[[-30, 34], [-15, 58], [2, 72], [17, 52], [31, 30]], [[-33, 26], [-20, 50], [-6, 64], [10, 70], [24, 44], [34, 28]]];
+  const crown = JETS.map((J, i) => piece('crown' + i, [-52, -86, 52, 8], c => { // tongues of water that lean outwards, with foam at their foot
+    const P = path(g => { g.moveTo(-26, 2); J.forEach(([x, h], j) => { const b = (j / (J.length - 1) - 0.5) * 40, w = 10.5, X = x * 1.2; g.lineTo(b - w, -3); g.quadraticCurveTo(b * 1.1 - w * 0.5, -h * 0.6, X - 3.6, -h); g.quadraticCurveTo(X, -h - 7, X + 3.6, -h); g.quadraticCurveTo(b * 1.1 + w * 0.8, -h * 0.55, b + w, -3); }); g.lineTo(26, 2); g.closePath(); });
+    Quill.fill(c, P, 'rgba(146,206,214,0.88)'); N.inside(c, P, () => { const g = c.createLinearGradient(0, -76, 0, 2); g.addColorStop(0, 'rgba(250,255,252,0.9)'); g.addColorStop(0.55, 'rgba(210,240,240,0.35)'); g.addColorStop(1, 'rgba(60,130,150,0.45)'); c.fillStyle = g; c.fillRect(-52, -86, 104, 94); }); Quill.ink(c, P, 1.3, 'rgba(24,62,80,0.85)', { seed: i + 2, wob: 0.6 });
+    soft(c, J.map(([x, h], j) => { const b = (j / (J.length - 1) - 0.5) * 40; return [b, -5, b * 1.1 + 1, -h * 0.5, x * 1.2, -h * 0.86]; }), 1.5, 'rgba(255,255,255,0.85)'); const F = path(g => { const R = Brush.rng(i + 5); for (let x = -36; x <= 36; x += 8) { const r = R(4, 7); g.moveTo(x + r, 0); g.ellipse(x, 0, r, r * 0.7, 0, 0, TAU); } }); Quill.fill(c, F, 'rgba(240,252,250,0.92)'); soft(c, [[-34, 2, -22, 4, -10, 2], [4, 3, 18, 4.4, 30, 2]], 1, 'rgba(40,96,112,0.6)');
+    J.forEach(([x, h], j) => { const X = x * 1.42 + (j & 1 ? 3 : -2), Y = -h - 8 - (j * 7) % 5; Quill.fill(c, el(X, Y, 2.2, 3), 'rgba(226,250,248,0.95)'); Quill.ink(c, el(X, Y, 2.2, 3), 0.8, 'rgba(24,62,80,0.8)', { seed: j }); });
+  }, 2));
+  A.splash = bare((x, y, u, s = 1, i = 0) => { if (u <= 0 || u >= 1) return; const h = Math.sin(Math.min(1, u * 1.15) * Math.PI) ** 0.7 || 0; ctx.save(); ctx.globalAlpha *= clamp((1 - u) * 3, 0, 1); at(x, y, 0, crown[i & 1], s * (0.62 + u * 0.7), s * Math.max(0.02, h)); ctx.restore(); });
   A.things = (rings = []) => { A.pics(PIECES); for (const col of rings) A.pic('ring|' + col, 0, 0, [-66, -66, 66, 66], ringOf(col), 1.6); };
 })();

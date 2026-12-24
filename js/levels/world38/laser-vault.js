@@ -606,7 +606,7 @@
   /* ---------- the run: both of them run, jump and slide; the shutters come down behind them ---------- */
   // [x, what]: 'low' a beam at the ankles (jump) · 'mid' a beam at the waist (slide) · 'crate' (jump) · 'pipe' a fallen pipe at
   // head height (slide) · 'net' a guard with his net held high (slide under) · 'dive' a guard who dives across the floor (jump)
-  const RUN = [[2240, 'crate'], [2470, 'mid'], [2680, 'low'], [2900, 'net'], [3130, 'crate'], [3440, 'pipe'], [3640, 'low'], [3800, 'low'], [4030, 'dive'], [4270, 'mid'], [4480, 'crate'], [4760, 'dive'], [4960, 'net'], [5130, 'low'], [5290, 'pipe'], [5480, 'crate'], [5640, 'mid']];
+  const RUN = [[2240, 'crate'], [2470, 'mid'], [2680, 'low'], [2900, 'net'], [3130, 'crate'], [3440, 'pipe'], [3640, 'low'], [3800, 'low'], [4030, 'dive'], [4270, 'mid'], [4480, 'crate'], [4760, 'dive'], [4930, 'net'], [5090, 'low'], [5250, 'pipe'], [5480, 'crate'], [5640, 'mid']];
   const HAZ = { low: [-14, 14, 0, 12], mid: [-22, 22, 28, 90], crate: [-17, 17, 0, 27], pipe: [-20, 20, 29, 96], net: [-20, 20, 28, 96], dive: [-32, 26, 0, 20] };
   const needs = w => w === 'mid' || w === 'pipe' || w === 'net' ? 'slide' : 'jump';
   function startRun(st, first) {

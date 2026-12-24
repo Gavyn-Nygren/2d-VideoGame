@@ -10,7 +10,7 @@
      D.sideRoom(c, kind, w, seed)     a room beside the laundry chute, 170 high        D.chute(c, w, k)   the back of the chute
    Live, on ctx, made of kept pictures:
      D.door(x, y, k, o)  D.fan(x, y, a, on)  D.panel(x, y, kind, o)  D.arrow(x, y, a)  D.torch(x, y, a, o)  D.exit(x, y)  D.slam(x, y, k)
-     D.steam(x, y, u, on, i)  D.flame(i, x, y, rot, s)  D.smoke(i, x, y, s, a)  D.web(x, y, a)  D.net(x, y, s)  D.soot(x, y)
+     D.flame(i, x, y, rot, s)  D.web(x, y, a)  D.net(x, y, s)  D.soot(x, y)
      the chute: D.wall(x, y0, y1, off)  D.cloth(i, x, y, rot)  D.bar(kind, x, y, w, left)  D.line(...)  D.rail(...)  D.vent(x, y, r, a)  D.mouth(x, y)  D.sock(x, y, w)
      D.pieces()                       asks for all of them (for the level's pictures() hook) */
 'use strict';
@@ -109,11 +109,7 @@ SPY.duct = (() => {
   const shut = piece('slam', [-10, -46, 10, 4], c => { N.slab(c, -7, -44, 14, 46, '#7d8a8e', { shade: 0.5, w: 1.4 }); inside(c, rr(-7, -44, 14, 46), () => { for (let y = -46; y < 8; y += 10) Quill.fill(c, poly(-8, y + 6, 8, y, 8, y + 4.6, -8, y + 10.6), '#e2b03a'); }); N.brass(c, -8, -2, 16, 4, 1); }), hood = piece('hood', [-14, -36, 14, -16], c => { N.slab(c, -11, -33, 22, 14, '#5c666a', { shade: 0.4, w: 1.2 }); N.rivets(c, [[-7, -26], [7, -26]], 1.3, '#cfd6d0'); });
   D.slam = bare((x, y, k) => { ctx.save(); ctx.beginPath(); ctx.rect(x - 12, y - 24, 24, 46); ctx.clip(); shut(x, y - 22 + 41 * k); ctx.restore(); hood(x, y); });
 
-  /* ---------- steam, fire, smoke ---------- */
-  const puff = [0, 1, 2].map(i => piece('puff' + i, [-22, -22, 22, 22], c => { const R = B.rng(i + 3), P = path(g => { for (let j = 0; j < 7; j++) { const a = j / 7 * TAU, r = 8 + R(-1, 3), x = Math.cos(a) * 8.6, y = Math.sin(a) * 7.6; g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } }); const g = c.createRadialGradient(4, -5, 1, 0, 0, 20); g.addColorStop(0, 'rgba(252,252,244,0.95)'); g.addColorStop(1, 'rgba(186,204,206,0.7)'); P.on(c); c.fillStyle = g; c.fill(); soft(c, [[-12, 4, -8, 9, -1, 8], [2, -3, 7, 1, 13, -2], [-9, -8, -3, -11, 3, -9]], 1, 'rgba(60,80,92,0.5)', { a: 0.4, b: 0.4 }); }));
-  D.steam = bare((x, y, u, on, i) => { ctx.save(); ctx.globalAlpha *= (on ? 0.95 : 0.5) * (1 - u); at(x, y, i + u * 2, puff[i % 3], (on ? 0.3 + u * 0.75 : 0.14 + u * 0.3)); ctx.restore(); });
-  const smoke = [0, 1].map(i => piece('smoke' + i, [-26, -24, 26, 24], c => { const R = B.rng(i + 13), P = path(g => { for (let j = 0; j < 8; j++) { const a = j / 8 * TAU, r = R(8, 12), x = Math.cos(a) * 11, y = Math.sin(a) * 8; g.moveTo(x + r, y); g.arc(x, y, r, 0, TAU); } }); const g = c.createRadialGradient(-4, 8, 2, 0, 0, 24); g.addColorStop(0, 'rgba(120,58,40,0.9)'); g.addColorStop(0.5, 'rgba(52,34,38,0.9)'); g.addColorStop(1, 'rgba(26,20,28,0.7)'); P.on(c); c.fillStyle = g; c.fill(); soft(c, [[-14, 2, -9, 10, 0, 9], [2, -4, 9, 0, 14, -5], [-10, -10, -3, -13, 4, -11]], 1.3, 'rgba(12,10,16,0.6)', { a: 0.4, b: 0.4 }); }, 1.4));
-  D.smoke = bare((i, x, y, s, a) => { ctx.save(); ctx.globalAlpha *= a; at(x, y, i * 1.7, smoke[i & 1], s); ctx.restore(); });
+  /* ---------- fire (steam and smoke: spy-things.js) ---------- */
   const tongue = [0, 1, 2, 3].map(i => piece('flame' + i, [-34, -26, 56, 26], c => {
     const w = [-6, 3, 8, -2][i], T = q => path(g => { g.moveTo(52 * q, w * q); g.bezierCurveTo(34 * q, (-2 + w) * q, 34 * q, -14 * q, 14 * q, -12 * q); g.bezierCurveTo(18 * q, -20 * q, 4 * q, -24 * q, -8 * q, -21 * q); g.bezierCurveTo(-34 * q, -18 * q, -34 * q, 18 * q, -8 * q, 21 * q); g.bezierCurveTo(6 * q, 22 * q, 10 * q, 14 * q, 20 * q, 16 * q); g.bezierCurveTo(28 * q, 12 * q, 32 * q, (6 + w) * q, 52 * q, w * q); g.closePath(); });
     Quill.fill(c, T(1), '#b8321a'); inside(c, T(1), () => Quill.dabs(c, [-30, -24, 80, 48], ['#e85a22', '#8a1c14', '#f07a2a'], 26, { size: [10, 34], ang: 0, turn: 0.3, a: 0.5, seed: i + 2 })); Quill.ink(c, T(1), 1.5, '#3c0e10', { seed: i + 1, wob: 0.6 }); c.translate(-2, 0); Quill.fill(c, T(0.72), '#f08a2c'); Quill.fill(c, T(0.5), '#ffc24e'); Quill.fill(c, T(0.28), '#fff2c0'); soft(c, [[-12, -8, 6, -9, 22, w * 0.6], [-14, 7, 2, 9, 14, 6]], 1.2, '#ffe39a', { a: 0.4, b: 0.6 });

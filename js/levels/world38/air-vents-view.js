@@ -63,7 +63,7 @@ SPY.ventsView = g => {
   const inDucts = bare(st => { // what hangs, lies and turns in there, behind the two
     const t = G.clock, L = st.L, ox = st.camX, oy = st.camY, see = near(st, Lens.view()); strip(DUCTS(L), st);
     { const x = cx(L.exit[0]) - ox, y = cy(L.exit[1]) - oy; if (see(x, y) && st.k < 3) { D.exit(x, y); Lumen.lamp(x + 10, y, 120, '#ffe6a8', 0.8); } }
-    for (const s of L.steams) { const x = cx(s.c) - ox, y = cy(s.r) - oy, ph = see(x, y) ? steamPhase(s, st.T) : 'off'; if (ph === 'off') continue; const on = ph === 'on'; for (let i = 0; i < (on ? 9 : 3); i++) { const u = (t * (on ? 3.4 : 1.4) + i * 0.37) % 1; D.steam(x + Math.sin(i * 7 + t * 9) * 5 * u, y + 13 - u * (on ? 32 : 14), u, on, i); } }
+    for (const s of L.steams) { const x = cx(s.c) - ox, y = cy(s.r) - oy, ph = see(x, y) ? steamPhase(s, st.T) : 'off'; if (ph === 'off') continue; const on = ph === 'on'; for (let i = 0; i < (on ? 9 : 3); i++) { const u = (t * (on ? 3.4 : 1.4) + i * 0.37) % 1; A.steam(x + Math.sin(i * 7 + t * 9) * 5 * u, y + 13 - u * (on ? 32 : 14), u, on, i); } }
     for (const d of L.doors) { const x = cx(d.c) - ox, y = cy(d.r) - oy; if (!see(x, y)) continue; D.door(x, y, d.broken ? 1 : d.open ? clamp((st.clock - (d.openT || -9)) * 5, 0, 1) : 0, { hatch: d.hatch, broken: d.broken, cut: d.cut > 0 ? d.cut / S.cutT : 0 }); if (d.cut > 0 && !d.broken) Lumen.lamp(x, y, 60, '#ffb050', 1); }
     for (const f of L.fans) { const x = cx(f.c) - ox, y = cy(f.r) - oy; if (see(x, y)) fan(st, f, x, y, t); }
     for (const p of L.panels) { if (p.kind === 'close' && !L.doors[p.target].open) continue; const x = p.px - ox - DIRS[p.ld][0] * 5, y = p.py - oy - DIRS[p.ld][1] * 5; if (!see(x, y)) continue; D.panel(x, y, p.kind, { t, done: p.done, open: st.hack && st.hack.p === p.id }); if (!p.done) Lumen.lamp(x, y + 4, 34, '#ffb23c', 0.5); }
@@ -131,7 +131,7 @@ SPY.ventsView = g => {
       const d = f.D[c + r * n]; if (d < 0 || d > f.d + 0.6) continue; const deep = clamp((f.d - d - 1) / 7, 0, 1); let fx = 0, fy = 0;
       for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const q = c + dx >= 0 && r + dy >= 0 && c + dx < n && r + dy < L.rows ? f.D[c + dx + (r + dy) * n] : -1; if (q > d) { fx = dx; fy = dy; } }
       const rot = Math.atan2(fy, fx || (fy ? 0 : 1)), m = deep > 0.6 ? 2 : 4;
-      if (deep > 0.3) { const u = (t * 0.7 + c * 0.3 + r * 0.21) % 1; D.smoke(c + r, cx(c) - ox + fx * (u - 0.5) * 50, cy(r) - oy - 6 + Math.sin(t * 2 + c) * 6, 0.8 + u * 0.4, deep * 0.8 * Math.sin(u * Math.PI)); }
+      if (deep > 0.3) { const u = (t * 0.7 + c * 0.3 + r * 0.21) % 1; A.smoke(c + r, cx(c) - ox + fx * (u - 0.5) * 50, cy(r) - oy - 6 + Math.sin(t * 2 + c) * 6, 0.8 + u * 0.4, deep * 0.8 * Math.sin(u * Math.PI)); }
       for (let i = 0; i < m; i++) { const u = (t * (1.9 + i * 0.35) + c * 0.37 + r * 0.61 + i * 0.27) % 1, off = Math.sin(c * 5 + r * 3 + i * 2.4 + t * 3) * 11, al = (u - 0.5) * 46; ctx.globalAlpha = Math.sin(u * Math.PI) * (1 - deep * 0.55); D.flame(c + i, cx(c) - ox + fx * al - fy * off, cy(r) - oy + fy * al + fx * off, rot + Math.sin(t * 9 + i * 2 + c) * 0.24, 0.6 + 0.18 * Math.sin(i * 3 + c)); } ctx.globalAlpha = 1;
     }
     // embers that fly ahead
@@ -202,8 +202,8 @@ SPY.ventsView = g => {
     [0, 1].forEach(id => {
       const x = 392 + id * 84, t0 = 0.42 + id * 0.12, u = t - t0, key = 'sp' + id;
       if (u < 0) { Lens.hero(id, x, -60 + (sea + 60) * Math.pow(Math.max(0, t / t0), 1.5), { s: 1.5, air: true, vy: 600, rot: Math.sin(t * 9 + id) * 0.4, mood: 'wow', hands: [[-14, -30], [14, -30]] }); return; }
-      if (!st[key]) { st[key] = true; Sfx.play('spyventsBoatThump'); Lens.kick(0, 16); Lens.fx(x, sea, (X, Y) => { FX.splash(X, Y, 2.2, '#bff2f4'); FX.ring(X, Y, 90, 'rgba(220,255,255,0.8)', 4, 0.6); }); if (id) Sfx.play('spyCheer'); }
-      const up = clamp((u - 0.35) * 2.6, 0, 1), y = sea + 64 - 38 * (1 - Math.pow(1 - up, 3)) + Math.sin(t * 3.4 + id) * 3; if (u < 0.35) return; // (up to the waist in the water)
+      if (!st[key]) { st[key] = true; Sfx.play('spyventsBoatThump'); Lens.kick(0, 16); Lens.fx(x, sea, (X, Y) => FX.ring(X, Y, 90, 'rgba(220,255,255,0.8)', 4, 0.6)); if (id) Sfx.play('spyCheer'); }
+      const up = clamp((u - 0.35) * 2.6, 0, 1), y = sea + 64 - 38 * (1 - Math.pow(1 - up, 3)) + Math.sin(t * 3.4 + id) * 3; if (u < 0.8) A.splash(x, sea + 6, u / 0.8, 1.5, id); if (u < 0.35) return; // (up to the waist in the water)
       ctx.save(); ctx.beginPath(); ctx.rect(x - 60, 0, 120, sea + 5 + Math.sin(t * 3 + id) * 2); ctx.clip(); Lens.hero(id, x, y, { s: 1.5, air: true, pose: u > 1 ? 'cheer' : 'swim', mood: u > 0.8 ? 'happy' : 'wow', face: id ? -1 : 1 }); if (id && u > 0.9) K.briefcase(x - 4, y - 64 + Math.sin(t * 7) * 3, 1, { gold: 2 }); if (!id) D.cloth(4, x + 2, y - 52, -0.25); ctx.restore(); // (Pip has come up with a sock on his cap)
       for (const q of [0, 0.5]) { const v = (t * 0.8 + q + id * 0.2) % 1; A.ring(x, sea + 6, 26 + v * 60, 4 + v * 8, '#dcf6f2', { a: (1 - v) * 0.6 }); }
     }); D.mouth(434, 26);

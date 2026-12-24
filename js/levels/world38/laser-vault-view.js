@@ -89,6 +89,9 @@ SPY.vaultView = g => {
   // the steel wall that rumbles along behind them
   function shutter(x, v, t) { for (let q = x - 15 - SLATS; q > v.x - SLATS; q -= SLATS) V.wall(q, TOP); V.walledge(x, TOP); A.beacon(x - 7, TOP + 10, t, 0.8); Lumen.lamp(x + 10, TOP + 60, 170, '#ff4a3a', 1); }
 
+  // steam or smoke that rises from a spot: n puffs, h px high
+  function puffs(x, y, n, h, t, a) { ctx.save(); ctx.globalAlpha *= a; for (let i = 0; i < n; i++) { const u = (t * 0.8 + i / n) % 1; A.steam(x + Math.sin(i * 4 + u * 3) * (4 + u * 12), y - u * h, u, true, i); } ctx.restore(); }
+
   /* ---------- light ---------- */
   // night in the halls: the lamps, the two of them and above all the lasers make the light
   const shade = {}; LOST.push(() => { shade.g = null; });
@@ -178,7 +181,7 @@ SPY.vaultView = g => {
     ctx.save(); ctx.translate(x + Math.sin(t * 71) * sh, y + Math.cos(t * 57) * sh); V.eye(E.n, 0, 0); ctx.save(); circle(0, 0, 24.5); ctx.clip(); V.iris(Math.cos(la) * 7, Math.sin(la) * 7); ctx.restore();
     const r = st.L.rcv[3], c = Math.max(E.n >= 3 ? 0.2 + 0.52 * r.lid : 0.16 + 0.12 * wind, E.blink > 0 ? Math.sin(E.blink * Math.PI) : 0, E.hurt > 0.3 ? 0.9 : 0); ctx.save(); circle(0, 0, 25.4); ctx.clip(); for (const s of [-1, 1]) { ctx.save(); ctx.scale(1, s); V.eyelid(0, -26 + 27 * c); ctx.restore(); } ctx.restore();
     ctx.save(); ctx.rotate((la - 1.57) * 0.2); ctx.translate(0, wind * 6); for (const s of [1, -1]) { ctx.save(); ctx.scale(s, 1); V.brow(); ctx.restore(); } ctx.restore();
-    if (E.n >= 3) { const o = 1 - r.lid, q = 54 + Math.sin(t * 7) * 2; A.ring(0, 0, q, q, GREEN, { a: 0.5 + 0.4 * o }); if (E.hold > 0) { ctx.strokeStyle = GREEN; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 60, -1.57, -1.57 + TAU * Math.min(1, E.hold / (S.lensT * 1.7))); ctx.stroke(); } if (Math.random() < 0.12) A.fx(st, x + 30, y - 20, (X, Y) => { FX.smoke(X, Y, 1, 'rgba(60,60,66,0.6)', 9); FX.sparks(X, Y, 3, '#ffd08a'); }); } ctx.restore();
+    if (E.n >= 3) { const o = 1 - r.lid, q = 54 + Math.sin(t * 7) * 2; A.ring(0, 0, q, q, GREEN, { a: 0.5 + 0.4 * o }); if (E.hold > 0) { ctx.strokeStyle = GREEN; ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.beginPath(); ctx.arc(0, 0, 60, -1.57, -1.57 + TAU * Math.min(1, E.hold / (S.lensT * 1.7))); ctx.stroke(); } for (let i = 0; i < 4; i++) { const q = (t * 0.55 + i / 4) % 1; A.smoke(i, 28 + q * 16, -20 - q * 62, 0.3 + q * 0.5, 0.75 * (1 - q)); } if (Math.random() < 0.12) A.fx(st, x + 30, y - 20, (X, Y) => FX.sparks(X, Y, 3, '#ffd08a')); } ctx.restore();
   }
   // the thin line that follows somebody, then stands still: get out of it, or get the mirror up
   function aim(st, t) {
@@ -198,7 +201,7 @@ SPY.vaultView = g => {
       if (!seen(v, z.x, 320)) continue; const x = z.x;
       if (z.w === 'low' || z.w === 'mid') { const h = z.w === 'low' ? 10 : 68, q = z.w === 'low' ? 15 : 20; for (const s of [-1, 1]) V.post(h, x + s * q, FY); }
       else if (z.w === 'crate') { if (!z.hit) V.crate(x, FY); else if (z.hit < 0.5 && !flip) { ctx.globalAlpha = 1 - z.hit * 2; for (let i = 0; i < 5; i++) at(x + (i - 2) * 14 + z.hit * 90 * (i - 1), FY - 8 - Math.sin(z.hit * 6) * 26, z.hit * 9 + i, () => V.bit()); ctx.globalAlpha = 1; } }
-      else if (z.w === 'pipe') { V.fallen(x, FY); if (!flip && Math.random() < 0.4) A.fx(st, x, FY - 44, (X, Y) => FX.smoke(X, Y, 1, 'rgba(230,238,236,0.5)', 9)); }
+      else if (z.w === 'pipe') { V.fallen(x, FY); if (!flip) puffs(x, FY - 46, 7, 74, t, 1); }
       else if (z.w === 'net') { const d = x - st.ag[1].x, out = z.by[0] || z.by[1] || d < -30; A.goon(x + 44, FY, { s: 1.3, face: -1, t, pose: d < 260 && !out ? 'stand' : out ? 'startle' : 'walk', net: !out }); }
       else { const u = clamp((z.go || 0) / 0.5, 0, 1), e = ease(u); at(x + 40 - e * 26, FY - e * 3 - Math.sin(e * Math.PI) * 24, -e * 1.42, () => A.goon(0, 0, { s: 1.15, face: -1, t, pose: u > 0 && u < 1 ? 'startle' : u >= 1 ? 'fist' : 'run' })); if (u >= 1 && !z.boom && !flip) { z.boom = 1; Sfx.play('spyvaultTrip'); A.fx(st, x - 10, FY, (X, Y) => FX.dust(X, Y, -1, 7)); } }
     }
@@ -220,7 +223,7 @@ SPY.vaultView = g => {
   function agent(st, a, t) {
     const x = a.x, y = FY - a.y, f = a.face, D = st.dia, i = st.gold ? 2 : 1; Quill.bare(() => { ctx.fillStyle = 'rgba(9,10,20,0.42)'; ctx.beginPath(); ctx.ellipse(x - 2, FY + 1.5, 17 - Math.min(9, a.y * 0.08), 3.4, 0, 0, TAU); ctx.fill(); if (a.id === 0 && !a.mirror && !(D && D.up >= 1)) at(x - f * 11, y - 19, f * 1.1, () => V.glass(0)); }); // (on the back while it isn't used)
     if (D && D.swapped && a.id === 1) K.briefcase(x - f * 13, y - 14 - Math.abs(Math.sin(t * 14)) * (Math.abs(a.vx) > 40 ? 3 : 0), 0.72, { rot: -f * 0.2 });
-    if (a.inv > 0 && Math.floor(t * 16) % 2) ctx.globalAlpha = 0.55; const lift = hero(st, a, x, y, 1.22); ctx.globalAlpha = 1; if (a.frizz > 0 && Math.random() < 0.14) A.fx(st, x, y - 48, (X, Y) => FX.smoke(X, Y, 1, 'rgba(120,120,130,0.55)', 7));
+    if (a.inv > 0 && Math.floor(t * 16) % 2) ctx.globalAlpha = 0.55; const lift = hero(st, a, x, y, 1.22); ctx.globalAlpha = 1; if (a.frizz > 0) puffs(x, y - 48, 3, 40, t, Math.min(1, a.frizz) * 0.6);
     if (a.mirror && !lift) Quill.bare(() => {
       const an = f > 0 ? TILT[a.tilt] : Math.PI - TILT[a.tilt], caught = st.tr.flash && st.tr.flash.includes(a.id), n = (an + Math.PI / 2) / 2, my = y - S.mirH + 4; a.look = a.look === undefined ? n : a.look + (n - a.look) * 0.3; at(x, my + 34, f * 0.04, () => V.stick()); at(x, my, Math.PI / 2 - a.look, () => V.glass(i)); if (caught) { A.shine(x, my, 30, 0.7, '#fff0c0'); Lumen.lamp(x, my, 80, '#fff0c0', 0.55); return; }
       for (let j = 0; j < 6; j++) { const u = (t * 0.9 + j / 6) % 1; ctx.globalAlpha = Math.sin(u * 3.14) * 0.85; ctx.fillStyle = '#ffe9a0'; circle(x + Math.cos(an) * (18 + u * 92), my - Math.sin(an) * (18 + u * 92), 2.4 - u); ctx.fill(); } ctx.globalAlpha = 1; // where a beam would go
