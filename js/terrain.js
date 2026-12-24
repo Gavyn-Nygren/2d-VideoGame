@@ -43,7 +43,7 @@ const TERRAIN_BACKS = { r: 'cave', w: 'wood', b: 'castle', e: 'meadow', f: 'fore
 const Terra = {
   // the ground is painted in pieces of CW x CH tiles, kept as pictures. `max` painted ones are kept (empty ones cost
   // nothing); it must hold everything a screen can show, front and back, with a ring round it, or it would paint for ever
-  CW: 16, CH: 9, PAD: 26, map: new Map(), max: Math.round(84 * Pictures.room), painted: 0, frame: 0, job: null, rest: 0, _spare: [], _looks: {}, _grass: null,
+  CW: 16, CH: 9, PAD: 26, map: new Map(), max: Math.round(84 * Pictures.room), painted: 0, frame: 0, job: null, rest: 0, _look: 0, _spare: [], _looks: {}, _grass: null,
 
   look(name) {
     let o = name !== undefined ? name : C.terrain || TERRAIN_OF[THEME_W] || 'classic';
@@ -86,14 +86,15 @@ const Terra = {
       do if (J.steps.next().done) { this.finish(J); break; } while (performance.now() - t0 < 3);
       this.rest = Quill.on() ? Math.min(5, Math.floor((performance.now() - t0) / 5)) : 0; return; // (one step of a hand-drawn ground takes longer: a few frames of rest after it)
     }
-    if (!Cam.on || Loading.unseen) return;
-    for (let r = 1; r <= 4; r++) {
+    const helped = Painters.on && Quill.on(); if (!Cam.on || Loading.unseen && !helped) return; if (helped && ++this._look % 6) return;
+    for (let r = 1; r <= (helped ? 2 : 4); r++) {
       if (r > 1 && this.painted > this.max * 0.75) return;
       for (let cy = Math.max(0, y0 - r); cy <= Math.min(my, y1 + r); cy++) for (let cx = Math.max(0, x0 - r); cx <= Math.min(mx, x1 + r); cx++) {
         if (cx > x0 - r && cx < x1 + r && cy > y0 - r && cy < y1 + r) continue;
         const id = this.key(cx, cy, back), ch = this.map.get(id), z = this.zone(t, cx), lk = z === t ? look : this.id(z);
-        if (ch && ch.look === lk && ch.sharp === sharp) continue;
-        const n = this.start(id, cx, cy, z, lk, sharp, back, this.sig(cx, cy, back));
+        if (ch && ch.look === lk && ch.sharp === sharp) continue; const sig = this.sig(cx, cy, back);
+        if (helped && this.sent(id, cx, cy, lk, sharp, back, sig, true)) continue;
+        const n = this.start(id, cx, cy, z, lk, sharp, back, sig);
         if (n.steps) { this.job = n; return; }
       }
     }
@@ -120,12 +121,27 @@ const Terra = {
       return this.map.get(id);
     }
     if (Loading.unseen && this.painted >= this.max * 0.9) return { empty: true, fresh: true };
+    const far = this.sent(id, cx, cy, look, sharp, back, sig); if (far) return far;
     const J = this.job; // (it was being painted ahead and is needed now: finish it)
     if (J && J.id === id && J.look === look && J.sharp === sharp) { while (!J.steps.next().done); return this.finish(J); }
     const n = this.start(id, cx, cy, t, look, sharp, back, sig);
     if (!n.steps) return n;
     while (!n.steps.next().done);
     return this.finish(n);
+  },
+  // A hand-drawn level: the painters in the background (js/painters.js) paint its ground. The piece if it has come, one with
+  // nothing on it while it is on its way, null if the page has to paint it. later: it is not in the picture yet
+  hole: { empty: true, fresh: false },
+  sent(id, cx, cy, look, sharp, back, sig, later) {
+    if (!Painters.on || !Quill.on() || !this.any(cx, cy, back)) return null;
+    const cv = Painters.ask(['T', id, sig, look, sharp].join('|'), null, { cx, cy, look, sharp, back: !!back, sig }, later); if (!cv) return null; if (cv === true) return this.hole;
+    const ch = { id, sig, look, sharp, back: !!back, x: (cx * this.CW) * T - this.PAD, y: (cy * this.CH) * T - this.PAD, fresh: true, used: this.frame, level: null, cv: Pictures.still(cv), empty: false, steps: null };
+    this.keep(ch); return ch;
+  },
+  // (what a painter does with an order: the picture of the piece, or nothing if the land is not the same any more)
+  order(q) {
+    const t = this.zone(q.back ? null : this.look(), q.cx); if ((q.back ? '' : this.id(t)) !== q.look || this.sig(q.cx, q.cy, q.back) !== q.sig) return null;
+    const n = this.start('order', q.cx, q.cy, t, q.look, q.sharp, q.back, q.sig); if (!n.steps) return null; while (!n.steps.next().done); return n.cv;
   },
   // begin a piece: an empty one is ready at once, any other comes with the steps that paint it
   start(id, cx, cy, t, look, sharp, back, sig) {

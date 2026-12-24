@@ -54,15 +54,15 @@ const Loading = {
   step2(age) {
     if (++this.n === 1) { this.hide(() => this.dress()); return; }
     if (this.painters()) {   // (a hand-drawn level is painted by workers in the background, js/painters.js: only keep asking for its pictures)
-      this.hide(() => { G.manual = false; this.draw(1 / 60); });
+      this.hide(() => { G.manual = false; G.mode = 'ready'; this.draw(1 / 60); });
       if (this.n > 6 && !this.held() || age > this.MAX) this.open3(); return;
     }
     const end = performance.now() + 60; let go = true;
     while (go && performance.now() < end) go = this.hide(() => this.run()) && age < this.MAX - 700;
     if (!go) this.open3();
   },
-  painters() { return typeof Painters !== 'undefined' && Painters.can && !Painters.broken && !!LEVELS[this.i].drawn; },
-  held() { return this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
+  painters() { return Painters.can && !Painters.broken && !!LEVELS[this.i].drawn; },
+  held() { return Painters.busy(true) || this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
   // an eighth of a second of the level, and a look at it. False: nothing more to find
   run() {
     for (let k = 0; k < 15 && G.mode === 'play'; k++) { G.freeze = Math.max(0, G.freeze - DT); step(DT); G.clock += DT; this.runT += DT; }

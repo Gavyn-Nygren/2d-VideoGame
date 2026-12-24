@@ -234,13 +234,17 @@ function artSprite(key, w, h, ox, oy, paint, k) {
   const drawn = Quill.on(); if (drawn) key = 'Q|' + key; // (a hand-drawn level: the same painter, with ink and earthy colours. js/quill.js)
   let sp = _sprites.get(key);
   if (!sp) {
-    if (drawn && Quill.later()) return Quill.none; // (the level is just opening, or this is not in the picture yet: painted a frame or two later)
+    const make = () => {
+      // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
+      const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2), cv = document.createElement('canvas'); cv.width = Math.ceil(px + (w - ox) * s2); cv.height = Math.ceil(py + (h - oy) * s2);
+      const c = cv.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
+      cv.px = px; cv.py = py; cv.k = kk; return cv;
+    };
+    // (a hand-drawn level: the painters in the background have it or are at it, js/painters.js. Without them, while the level is
+    // just opening or if this is not in the picture yet, it is painted a frame or two later)
+    if (drawn && !Quill._whole) { sp = Painters.ask(key, make, null, false, w * h * s2 * s2); if (sp === true) return Quill.none; }
+    if (!sp) { if (drawn && Quill.later()) return Quill.none; const t = drawn ? performance.now() : 0; sp = make(); if (drawn) Painters.spare -= performance.now() - t; }
     if (_sprites.size > 3000) _sprites.clear();
-    // the picture's origin sits on a whole pixel, so a copy can land exactly on the screen's pixels
-    const px = Math.ceil(ox * s2), py = Math.ceil(oy * s2);
-    sp = document.createElement('canvas'); sp.width = Math.ceil(px + (w - ox) * s2); sp.height = Math.ceil(py + (h - oy) * s2);
-    const c = sp.getContext('2d'); c.translate(px, py); c.scale(s2, s2); if (drawn) Quill.whole(() => paint(Quill.wrap(c))); else paint(c);
-    sp.px = px; sp.py = py; sp.k = kk;
     _sprites.set(key, Pictures.still(sp));
   }
   return sp;
