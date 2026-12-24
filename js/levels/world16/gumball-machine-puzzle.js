@@ -268,7 +268,7 @@ MODES.gumball = {
   },
   step(dt) { gmachTick(G.mst, dt); },
   test: { GMACH, BIN: GMACH_BIN, jet: gmachJet, heap: gmachHeap, order: gmachOrder },
-  pictures() { CQ.ahead(G.level.def.scenes); },
+  pictures() { CQ.ahead(G.level.def.scenes); gmachSp('coin', 250, 250, 125, 125, GMART.coin); },
   backdrop() { return gmachBack(G.mst); },
   draw() { gmachDraw(G.mst); },
   drawTop() { gmachFront(G.mst); },

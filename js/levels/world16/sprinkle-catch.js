@@ -144,7 +144,7 @@ function sprinklePlNew(k) {
 }
 function sprinklePop(st, k, text, col) { const s = st.pl[k]; s.pop = text; s.popCol = col || '#ffffff'; s.popT = 0; }
 function sprinkleWord(st, x, y, text, col) { // a new word pushes up what still hangs in its place, so they never lie on top of each other
-  const W = st.vis.words, wide = w => w.text.length * (w.big ? 8 : 5); let low = { x, y, text, t: 0 };
+  const W = st.vis.words, wide = w => w.text.length * (w.big ? 8 : 5), half = wide({ text }) + 14; x = clamp(x, half, 960 - half); let low = { x, y, text, t: 0 }; // (whole words, at the edges too)
   for (let i = W.length - 1; i >= 0; i--) { const w = W[i], over = low.y - 22 * low.t / 0.9 - (w.y - 22 * w.t / 0.9), need = w.big ? 34 : 23; if (Math.abs(w.x - low.x) < wide(w) + wide(low) && over < need && over > -need) { w.y -= need - over; low = w; } }
   W.push({ x, y, text, col, t: 0 }); if (W.length > 30) W.shift();
 }
@@ -292,7 +292,7 @@ function sprinkleBumps(st, live) {
     if (so.dashT > 0 && so.dashDir === -s.dashDir) {
       so.hit = true;
       sprinkleKnock(st, p, -s.dashDir * 260, -200, 0.2); sprinkleKnock(st, o, -so.dashDir * 260, -200, 0.2);
-      sprinkleWord(st, mx, my - 20, 'Boing!', '#ffffff'); Sfx.play('sprinkleBoing');
+      sprinkleWord(st, mx, my - 66, 'Boing!', '#ffffff'); Sfx.play('sprinkleBoing');
       st.stat.clashes++;
     } else if (so.shield > 0 || o.stun > 0) {
       s.dashT = 0; p.vx = -s.dashDir * 140;
@@ -303,7 +303,7 @@ function sprinkleBumps(st, live) {
       st.stat.bumps[p.id]++;
       const n = sprinkleSpill(st, o.id, 1, s.dashDir, p.id);
       sprinklePop(st, o.id, n ? 'Oopsie!' : 'Bump!', '#ffffff');
-      sprinkleWord(st, mx, my, 'Bump!', PCOL[p.id]);
+      if (n) sprinkleWord(st, mx, my - 60, 'Bump!', PCOL[p.id]); // (over the baskets, not on the faces)
       Sfx.play('sprinkleBump', p.id); rumble(o.id, 0.3, 0.5, 120);
       for (let i = 0; i < 8; i++) sprinkleFx(st, mx, my + 10, (sprinkleVR() - 0.5) * 220, -sprinkleVR() * 160, 0.4, i % 2 ? '#ffffff' : PCOL[p.id], 3, 400, 'spark');
     }
@@ -816,7 +816,10 @@ function sprinkleDrawTop() {
   for (const k of [0, 1]) sprinkleDrawBasket(st, k);
   const big = sprinkleBig(), box = G.matchHudBox;
   const clearTop = (x, y) => (box && y < box.y1 + 40 && x > box.x0 - 70 && x < box.x1 + 70 ? box.y1 + 40 : Math.max(y, 24));
-  for (const w of st.vis.words) { const k = w.t / 0.9; ctx.globalAlpha = 1 - k * k; bigText(w.text, w.x, clearTop(w.x, w.y - 22 * k), (big ? 22 : 16) * (w.big ? 1.6 : 1), w.col, 1 + 0.4 * Math.max(0, 1 - k * 6)); ctx.globalAlpha = 1; }
+  // (what a player says pushes the score words over its head up a little)
+  const said = st.pl.filter(s => s.pop && s.popT < 1.1).map(s => { const p = G.players[s.k]; return { x: clamp(p.x + p.w / 2, 90, W - 90), y: p.y - 50 - 20 * s.popT, half: s.pop.length * 5.5, up: 46 * Math.min(1, s.popT * 9, (1.1 - s.popT) * 5) }; });
+  const over = w => said.reduce((up, q) => (Math.abs(w.x - q.x) < q.half + w.text.length * 5 && w.y - 22 * w.t / 0.9 < q.y + 22 && w.y - 22 * w.t / 0.9 > q.y - 90 ? Math.max(up, q.up) : up), 0);
+  for (const w of st.vis.words) { const k = w.t / 0.9; ctx.globalAlpha = 1 - k * k; bigText(w.text, w.x, clearTop(w.x, w.y - 22 * k - over(w)), (big ? 22 : 16) * (w.big ? 1.6 : 1), w.col, 1 + 0.4 * Math.max(0, 1 - k * 6)); ctx.globalAlpha = 1; }
   for (const s of st.pl) {
     if (s.popT >= 1.1 || !s.pop) continue;
     const p = G.players[s.k], k = s.popT / 1.1, x = clamp(p.x + p.w / 2, 90, W - 90);
@@ -902,13 +905,12 @@ function sprinkleHud() {
       const kk = sprinkleKeys(k);
       const lab = h.n === 'bonk' ? 'Watch the gobstopper’s shadow: run or jump!' : 'Bump ' + NAMES[1 - k] + ' with ' + kk.bump + ': they spill a candy!';
       ctx.globalAlpha = clamp(Math.min(h.t / 0.2, (4.5 - h.t) / 0.4), 0, 1);
-      const up = p.y - (big ? 92 : 74);
-      let y = box && up < box.y1 + 50 ? p.y + p.h + (big ? 26 : 20) : up;
+      let y = Math.min(p.y + p.h + (big ? 26 : 20), H - 22); // (under the feet: over the head is where the scores go up)
       // both players' tips at once (2 players): stack them so they never overlap
       const gap = big ? 34 : 26;
       if (prevY != null && Math.abs(y - prevY) < gap) y = prevY - gap < (box ? box.y1 + 24 : 20) ? prevY + gap : prevY - gap;
       prevY = y;
-      sprinkleChip(lab, p.x + p.w / 2, y, big, PCOL[k], false);
+      sprinkleChip(lab, y > 470 ? clamp(p.x + p.w / 2, big ? 400 : 330, big ? 560 : 630) : p.x + p.w / 2, y, big, PCOL[k], false); // (down there clear of the two score boards)
       ctx.globalAlpha = 1;
     }
   }
