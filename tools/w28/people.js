@@ -7,7 +7,7 @@
 //        [--shots=dir --every=5]      a sheet of small pictures per run (draws as well)
 //        [--trace=2]   a line every so many secs, --show="st.t" adds a value to it, --since=40 leaves out what came before
 //        [--from="js"]  runs first (G, P, st), to start further on
-//        [--thrown=N]  28-3: every N s one of the two is put down somewhere else in the same room (nobody may get lost there)
+//        [--thrown=N]  28-1 to 28-3: every N s one of the two is put down somewhere else close by (nobody may get lost there)
 //        [--spots]     where people and computers fall or get hurt, counted over all runs
 //        [--words]     what the computer said and what stood on the screen
 //
@@ -104,6 +104,19 @@ function people() {
   };
 }
 
+// --thrown in 28-1 and 28-2: hero k stands somewhere else, up to 900 px away and on this side of whatever is shut
+function elsewhere(st, mode, k) {
+  const X = mode === 'boulderrun' ? MODES.boulderrun : null, h = X ? st.H[k] : st.h[k]; if (X ? h.m !== 'run' || st.part === 1 || st.part === 7 : h.ou > 0 || st.ride || st.end || st.lift.st === 'down') return;
+  const spots = X ? st.c.S.filter(s => s.part === st.part && !s.off && !s.gone) : st.way.filter(p => p.k !== 'boat' && Math.abs(p.y - h.y) < 500);
+  const shut = X ? st.c.T.filter(t => (t.kind === 'door' || t.kind === 'gate' || t.kind === 'rubble') && t.part === st.part && !t.gone && !(t.up >= 1)).map(t => t.x) : [...[1096, 4022].filter((x, i) => st.gates[i] < 0.75), ...st.webs.filter(w => w.b < 0.5).map(w => w.x), ...(st.boss && st.boss.st !== 'gone' ? [4620, 6090] : [])];
+  for (let i = 0; i < 40; i++) {
+    const s = spots[Math.floor(Math.random() * spots.length)], x = s && s.x0 + 6 + Math.random() * (s.x1 - s.x0 - 12); if (!s || Math.abs(x - h.x) > 900 || shut.some(q => (q - x) * (q - h.x) < 0 || Math.abs(q - x) < 60)) continue;
+    if (X) { const y = X.segY(s, x), was = [h.x, h.y]; h.x = x; h.y = y; if (X.boxes(st, h).some(b => x + 12 > b.x0 && x - 12 < b.x1 && y > b.y0 + 10 && y - 34 < b.y1)) { [h.x, h.y] = was; continue; } Object.assign(h, { on: s, u: 0, vx: 0, vy: 0, low: false }); }
+    else { if (x > 2480 && x < 2530) continue; Object.assign(h, { x, y: s.y, on: s, i: s.i, vx: 0, vy: 0, goal: undefined }); }
+    return;
+  }
+}
+
 /* ---------- in the page: one run ---------- */
 async function run({ code, style, as, seed, max, skill, trace, show, begin, from, draw, shots, thrown }) {
   const P = window.__pipbo, G = P.G, DT = P.DT, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code);
@@ -128,7 +141,8 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
     for (let k = 0; k < 120 && G.mode === 'play'; k++, n++) {
       if (G.freeze > 0) G.freeze -= DT;
       cpuApply(me, person.keys(DT) || {}); P.step(DT); G.clock += DT;
-      if (thrown && n % Math.round(thrown / DT) === 0 && n) { // (any firm spot of the same room, up to 45 columns away)
+      if (thrown && mode !== 'stonepuzzle' && n % Math.round(thrown / DT) === 0 && n) elsewhere(st, mode, Math.random() < 0.5 ? 0 : 1);
+      else if (thrown && n % Math.round(thrown / DT) === 0 && n) { // (any firm spot of the same room, up to 45 columns away)
         const p = G.players[Math.random() < 0.5 ? 0 : 1], c = Math.floor((p.x + p.w / 2) / T), r = Math.floor((p.y + p.h - 4) / T), seen = new Set([c + ',' + r]), todo = [[c, r]], firm = [], open = (x, y) => { if (x < 32) return false; for (let j = y; j > 0; j--) if (solidFor(tile(x, j), p) && tile(x, j) !== '%') return false; return true; }, hard = (x, y) => y < 1 || solidFor(tile(x, y), p) || (open(x, y) && !open(c, r)); // (not out onto the pyramid, where nobody gets on foot)
         while (todo.length && p.alive && !hard(c, r)) { const [x, y] = todo.pop(); if ((hard(x, y + 1) || tile(x, y + 1) === '=') && !hard(x, y - 1)) firm.push([x, y]); for (const [i, j] of [[x + 1, y], [x - 1, y], [x, y + 1], [x, y - 1]]) if (Math.abs(i - c) < 45 && !seen.has(i + ',' + j) && !hard(i, j) && tile(i, j) !== '^' && j < 70) { seen.add(i + ',' + j); todo.push([i, j]); } }
         const to = firm[Math.floor(Math.random() * firm.length)]; if (to) { p.x = to[0] * T + 4; p.y = (to[1] + 1) * T - p.h; p.vx = p.vy = 0; }
@@ -159,7 +173,7 @@ async function run({ code, style, as, seed, max, skill, trace, show, begin, from
     let a = gen(1); const b = gen(12345); window.__step = false; window.__seed = n => { a = gen((n >>> 0) || 1); }; Math.random = () => (window.__step ? a() : b());
   });
   await page.goto('file://' + path.resolve(__dirname, '../..', 'index.html') + (setup.draw ? '' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded');
-  await page.evaluate(draw => { window.requestAnimationFrame = () => 0; if (!draw) window.__pipbo.K3D.noRender = true; }, setup.draw); await page.evaluate(people);
+  await page.evaluate(draw => { window.requestAnimationFrame = () => 0; if (!draw) window.__pipbo.K3D.noRender = true; }, setup.draw); await page.evaluate(people); await page.evaluate("window.elsewhere = " + elsewhere);
   for (const seed of seeds) for (const style of styles) for (const as of who) {
     errors.length = 0; const t0 = Date.now(), r = await page.evaluate(run, { ...setup, style, as, seed }), patient = ['away', 'tail', 'waiter'].includes(style); count++;
     if (r.lines.length) console.log(r.lines.join('\n')); if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.sheet.split(',')[1], 'base64')); }

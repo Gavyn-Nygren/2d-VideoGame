@@ -168,10 +168,10 @@ MODES.boulderrun = {
     Object.assign(P, { m: 'lost', t: 0, x0: P.x, y0: Math.min(P.y, y + 260), tx: x, ty: y, on: null, low: false, stun: 0, vx: 0, vy: 0, u: 0, how });
   },
   // on the scales: who misses the tray twice is set down on it, and whoever stands where nothing can happen any more
-  // (down on the plinth, or in the other one's pan) is carried back to their own pan
+  // (down on the plinth, or in the other one's pan) is carried back to their own pan, also when they hop about there
   astray(st, P, dt) {
     const sc = st.c.sc, own = sc.pan[(st.pans || [])[P.who] ? 0 : 1], bad = P.m === 'run' && P.on && (P.on === sc.paws || P.on.kind === 'pan' && P.on !== own);
-    P.astray = bad ? (P.astray || 0) + dt : 0; if (P.astray > 0.9) { P.astray = 0; this.lost(st, P, 'lift'); }
+    P.astray = bad ? (P.astray || 0) + dt : P.on || P.m !== 'run' ? 0 : P.astray || 0; if (P.astray > 0.9) { P.astray = 0; this.lost(st, P, 'lift'); }
   },
   carried(st, P, dt) { const T = 0.85, u = clamp(P.t / T, 0, 1), e = u * u * (3 - 2 * u); if (P.to) P.ty = P.to.y0; P.x = P.x0 + (P.tx - P.x0) * e; P.y = P.y0 + (P.ty - 3 - P.y0) * e - Math.sin(u * 3.1416) * 110; P.rot = P.t * 9; if (Math.random() < dt * 50) FX.smoke(P.x, P.y + 6, 1, 'rgba(240,214,160,0.6)', 14); if (u >= 1) { P.m = 'run'; P.t = 0; P.vy = 60; P.inv = 1.4; P.rot = 0; P.to = null; Sfx.play('brPop'); } },
   // rolled flat
