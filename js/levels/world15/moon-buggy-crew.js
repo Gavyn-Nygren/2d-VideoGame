@@ -244,7 +244,7 @@ MODES.buggy = {
   gem(st, q) { q.by = G.players[1]; Pickups.got++; FX.glint(q.x, q.y, '#d6fff6'); FX.sparks(q.x, q.y, 7, '#8ff7e6', null, 0, 190); Pickups._c = Pickups._t && G.time - Pickups._t < 1.2 ? Math.min(8, Pickups._c + 1) : 0; Pickups._t = G.time; Sfx.play('coin'); const b = st.b, was = Math.floor(b.tank); b.tank = Math.min(MBUG.TANK, b.tank + 0.17); if (Math.floor(b.tank) > was) { st.full = 1; } },
   grab(st, q) {
     const k = st.k, P = this.pivot(st.b); Sfx.play('mbGrab'); rumble && rumble(1, 0.4, 80); if (q.k === 'moon') { q.on = false; st.flying.push({ q, x: q.x, y: q.y, t: 0 }); k.hungry = 0; return; }
-    k.hold = q; k.hungry = k.cling = 0; FX.sparks(q.x, q.y, 8, '#ffe08a', null, 0, 160); if (this.fixed(q)) { k.L = clamp(Math.hypot(q.x - P.x, q.y - P.y), 90, MBUG.LMAX); if (q.k === 'zip') q.on = true; if (q.k === 'ring') this.caught(st); } else { q.live = true; q.held = true; }
+    k.hold = q; k.hungry = k.cling = 0; FX.sparks(q.x, q.y, 8, '#ffe08a', null, 0, 160); if (this.fixed(q)) { k.L = clamp(Math.hypot(q.x - P.x, q.y - P.y), 90, MBUG.LMAX); if (q.k === 'zip') { q.on = true; q.best = q.idle = 0; } if (q.k === 'ring') this.caught(st); } else { q.live = true; q.held = true; }
   },
   letGo(st) {
     const k = st.k, q = k.hold, b = st.b, W = st.worm; k.hold = null; if (!q) return; Sfx.play('mbLet'); k.off = q; k.offT = 0.8; if (q.k === 'zip') { q.on = false; return; } if (this.fixed(q)) { if (q.k === 'hook') { q.sw = 1; this.fling(b, q.x); } return; }
@@ -301,7 +301,7 @@ MODES.buggy = {
   // ---------- everything else that moves
   world(st, dt) {
     const C = st.C, b = st.b, T = st.T; for (const h of st.hooks) { if (h.h.crane) { const a = T * h.h.w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)); h.vx = h.h.amp * h.h.w * Math.sin(a); h.x = x; } h.sw = Math.max(0, h.sw - dt * 0.7); }
-    { const z = st.zip, Z = C.zip; if (z.on) { const P = this.pivot(b), lag = z.x - P.x; z.snag = z.x < Z.x1 - 4 && lag > 90 && Math.abs(b.vx) < 160 && z.v < 30 ? (z.snag || 0) + dt : 0; if (z.snag > 2.6) { z.snag = 0; HUD.say('Stuck on a tooth! Reel in and out to miss it', 2.4); this.oops(st); return; } // (wedged behind a tooth: nothing to do but try again)
+    { const z = st.zip, Z = C.zip; if (z.on) { const P = this.pivot(b), lag = z.x - P.x; z.snag = z.x < Z.x1 - 4 && lag > 90 && Math.abs(b.vx) < 160 && z.v < 30 ? (z.snag || 0) + dt : 0; if (z.x > (z.best || 0) + 10 || b.x < C.lake.x0 + 90) { z.best = z.x; z.idle = 0; } else if (z.x < Z.x1 - 4) z.idle += dt; if (z.snag > 2.6 || z.idle > 3.4) { z.snag = z.idle = z.best = 0; HUD.say('Stuck on a tooth! Reel in and out to miss it', 2.4); this.oops(st); return; } // (wedged behind a tooth, or rattling to and fro between two: nothing to do but try again)
       z.v = approach(z.v, lag > 120 ? Math.max(0, b.vx) : lag > 70 ? 240 : 430, dt * (lag > 120 ? 1400 : 330)); } else z.v = approach(z.v, st.b.x < Z.x1 - 300 && z.x > Z.x0 + 1 ? (b.x > Z.x0 + 200 && b.x < Z.x1 - 200 ? 0 : -520) : 0, dt * 900); const was = z.x, wy = z.y; z.x = clamp(z.x + z.v * dt, Z.x0, Z.x1); if (z.x === Z.x1 || z.x === Z.x0) z.v = 0; z.y = C.zy(z.x); z.vx = dt ? (z.x - was) / dt : 0; z.vy = dt ? (z.y - wy) / dt : 0; if (z.x === Z.x1 && z.on && !st.told.off) { st.told.off = 1; HUD.say('Let go!', 1.6); } }
     // held up by a stone between the wheels: it cracks. Set down on a tooth in the lake: back to the cable
     b.pinT = b.on && !b.tied && Math.abs(b.vx) < 40 ? (b.pinT || 0) + dt : 0;

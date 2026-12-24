@@ -271,8 +271,8 @@ MODES.spacewalk = {
     this.guide(st, dt); this.circuits(st, dt); this.hailStep(st, dt); if (st.gone) { st.gone.t += dt; st.gone.x += 420 * dt; st.gone.y -= (60 + st.gone.t * 130) * dt; if (st.gone.t > 6) st.gone = null; }
     for (const k in st.lit) st.lit[k] = Math.min(1, st.lit[k] + dt * 0.8); SPACE.sun = approach(SPACE.sun, st.sunTo, dt * (st.phase === 'dawn' ? 0.22 : 0.05)); if (Math.abs((st.dayAt || 0) - SPACE.sun) > 0.02) { st.dayAt = SPACE.sun; Lumen.look({ day: 0.8 + 0.24 * SPACE.sun, dayCol: Brush.mix('#dfe9ff', '#fff2e0', SPACE.sun), vignette: 0.4 - 0.12 * SPACE.sun }); }
     st.rope.sw *= Math.exp(-dt * 5);
-    // where the game thinks they are
-    for (const h of H) { const p = ps[h.id]; p.x = h.x - p.w / 2; p.y = h.y - p.h / 2; p.vx = st.phase === 'comet' ? 0 : h.vx * 0.8; p.vy = 0; p.grounded = true; if (Math.abs(h.vx) > 30 || h.inX) p.face = Math.sign(h.inX || h.vx); }
+    // where the game thinks they are (drawn by hero() alone, turned the way they float: the game's own upright picture on top made two of each)
+    for (const h of H) { const p = ps[h.id]; p.x = h.x - p.w / 2; p.y = h.y - p.h / 2; p.vx = st.phase === 'comet' ? 0 : h.vx * 0.8; p.vy = 0; p.grounded = p.hide = true; if (Math.abs(h.vx) > 30 || h.inX) p.face = Math.sign(h.inX || h.vx); }
     for (const q of Pickups.step()) { if (Pickups.got % 5 === 0) FX.word('+' + 1, q.x, q.y - 12, '#d6efe6', 16); }
     // new parts
     const x = Math.max(...H.map(h => h.x)), at = [0, 1560, 3040, 4850], names = [['Blackout', 'Your tether is a power cable'], ['The Sun Wing', 'Power it, then grab the tip'], ['Sleepy Satellites', 'Pass the power on'], ['Meteor Shower', 'From shield to shield']]; for (let i = st.part + 1; i < 4; i++) if (x >= at[i]) { st.part = i; HUD.chapter(...names[i]); }
@@ -332,7 +332,7 @@ MODES.spacewalk = {
   hero(st, h) {
     const p = G.players[h.id], g = h.g; ctx.save(); ctx.translate(h.x, h.y); ctx.rotate(h.a);
     if (h.jet) { const a = Math.atan2(-h.inY, -h.inX) - h.a; SPACE.flame(ctx, Math.cos(a) * 9, Math.sin(a) * 9, a, 24, 11, G.clock + h.id); }
-    drawPlayer(Object.assign({}, p, { alive: true, x: -p.w / 2, y: -p.h / 2, vx: 0, vy: 0, stun: h.stun > 0 ? h.stun : 0, grounded: false, pose: g ? 'hang' : h.stun > 0 ? null : 'swim', mood: h.stun > 0 ? null : st.phase === 'dawn' ? 'happy' : st.phase === 'comet' || st.phase === 'shoot' ? 'wow' : st.zap > 0.5 ? 'fierce' : st.hail > SPWALK.hail.warn && !this.shaded(st, h) ? 'scared' : null, sx: 1, sy: 1 })); ctx.restore();
+    drawPlayer(Object.assign({}, p, { alive: true, hide: false, noShade: true, x: -p.w / 2, y: -p.h / 2, vx: 0, vy: 0, stun: h.stun > 0 ? h.stun : 0, grounded: false, pose: g ? 'hang' : h.stun > 0 ? null : 'swim', mood: h.stun > 0 ? null : st.phase === 'dawn' ? 'happy' : st.phase === 'comet' || st.phase === 'shoot' ? 'wow' : st.zap > 0.5 ? 'fierce' : st.hail > SPWALK.hail.warn && !this.shaded(st, h) ? 'scared' : null, sx: 1, sy: 1 })); ctx.restore();
     const f = Math.cos(h.a) * (p.face || 1) >= 0 ? 1 : -1; Lumen.lamp(h.x + f * 26, h.y - 6, 120, '#fff2d0', 0.5);
   },
   drawTop() { const st = G.mst; SPACE.puffs(); if (st.phase !== 'walk') return; for (const h of st.H) if (!h.g && h.fuel < 0.98) { ctx.strokeStyle = 'rgba(10,14,28,0.6)'; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(h.x, h.y, 25, -2.2, -0.94); ctx.stroke(); ctx.strokeStyle = h.fuel < 0.3 ? '#ff8a5a' : '#9fe6ff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(h.x, h.y, 25, -2.2, -2.2 + 1.26 * h.fuel); ctx.stroke(); } },

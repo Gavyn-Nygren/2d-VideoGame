@@ -34,12 +34,18 @@
       if (G2) { const g = G2[1 - p.id]; if (there && Math.abs(g.x - fr.x) > 50) cpuSay(p, 'Onto the other plate!', 2.2); return; }
       const best = d => Math.max(...FL.map(f => { const o = M.sim(st, fr, d, 1.5, f); return o.dead ? -1 : o.gain; })), r = best(1), l = best(-1); if (Math.max(r, l) > 40 && Math.abs(r - l) > 30) cpuSay(p, r > l ? 'Go right, I’ll flip you!' : 'Go left, I’ll flip you!', 2.2);
     },
-    // the core: over to the plate behind the beam, not in front of it, and out of its reach until then. Where to run now (null: no way
-    // that ends well, look a moment ahead as everywhere else)
-    round(st, M, me, goal) {
+    // the core: over to the plate behind the beam, not in front of it, and out of its reach until then. { x: where to run now, call: is
+    // it time to ask for a flip? } or null (no way that ends well: look a moment ahead as everywhere else). The beam turns one way, so
+    // under the roof one can run along with it to the right and on the floor to the left; against it, the far plate is out of reach
+    round(S, st, M, me, goal) {
       const c = st.C.core; if (st.melt || !(st.core.u > 0.5) || me.x < c.x - 420 || me.x > c.x1 || !me.gr) return null;
-      const ok = (x, secs) => { const d = x - me.x, o = M.sim(st, me, Math.abs(d) < 9 ? 0 : Math.sign(d), Math.abs(d) / GRAV.run + secs, [], -1, { x, v: 0 }); return !o.dead; };
-      if (ok(goal.x, 0.8)) return goal.x; const L = c.x - 332, Q = c.x + 316; if (me.x < L + 6 || me.x > Q - 6) return me.x; const near = me.x - L < Q - me.x ? [L, Q] : [Q, L]; for (const x of near) if (ok(x, 0.3)) return x; return null;
+      const run = (h, x, secs, flips = []) => { const d = x - h.x; return !M.sim(st, h, Math.abs(d) < 9 ? 0 : Math.sign(d), Math.abs(d) / GRAV.run + secs, flips, -1, { x, v: 0 }).dead; }, ok = (x, secs) => run(me, x, secs), safe = () => [0.25, 0.5, 0.8].every(f => run(me, me.x, 1.3, [f]));
+      if (ok(goal.x, 0.8)) return { x: goal.x, call: me.g !== goal.s && Math.abs(goal.x - me.x) < 60 && safe() }; const L = c.x - 332, Q = c.x + 316, wait = x => {
+        // is there any moment at which the run from here gets there, on this side or on the other?
+        const key = [st.core.pair, Math.min(12, st.core.hurt), me.g, me.x < c.x, goal.x].join(), ever = g => { const a = st.core.a, h = { ...me, x: me.x, y: g === me.g ? me.y : 2 * c.y - me.y, g }; let r = false; for (let k = 0; k < 24 && !r; k++) { st.core.a = a + k * 0.131; r = run(h, goal.x, 0.3); } st.core.a = a; return r; };
+        if (S.wayKey !== key) { S.wayKey = key; S.over = !ever(me.g) && ever(-me.g); } return { x, call: S.over && safe() };
+      };
+      if (me.x < L + 6 || me.x > Q - 6) return wait(me.x); const near = me.x - L < Q - me.x ? [L, Q] : [Q, L]; for (const x of near) if (ok(x, 0.3)) return { x, call: false }; return null;
     },
     noIdleStop: true,
     bubblePos(p) { const st = G.mst, h = st && st.H && st.H[p.id]; return h ? { x: h.x, y: h.y - 24 } : null; },
@@ -65,8 +71,9 @@
           const base = M.sim(st, me, d, H1(me), [], j, d === dirs[0] && to(goal, tx)); let v = value(base, goal, tq, 0, bad); if (!(base.dead && base.dead < trust)) for (const f of MY.slice(1)) { const q = M.sim(st, me, d, H1(me), f, j, d === dirs[0] && to(goal, tx)); v = Math.max(v, value(q, goal, tq, f.length, bad) - (solo ? 40 : 10)); } else v = -900 + base.dead * 300;
           if (j >= 0) v -= 9 + j * 10; if (d === 0 && !goal && tx === null) v -= far ? 0 : 20; if (d < 0 && !goal && tx === null) v -= 40; if (v > bv) { bv = v; best = [d, j, base]; }
         }
-        const way = goal && this.round(st, M, me, goal); if (way !== null && way !== undefined && way !== false) best = [Math.abs(way - me.x) < 12 ? 0 : Math.sign(way - me.x), -1, M.sim(st, me, 0, 0.1)];
-        S.dir = best[0]; S.jump = best[1]; S.jt = best[1]; const b0 = best[2]; const there = goal && goal.s === me.g && Math.abs(goal.x - me.x) < 60; S.need = !!(b0.dead || b0.stuck > 0.4 || goal && !there && Math.abs(goal.x - me.x) < 60 || S.mine[1] > 1.6 && !there && !far && tx === null);
+        const way = goal ? this.round(S, st, M, me, goal) : null; if (way) best = [Math.abs(way.x - me.x) < 12 ? 0 : Math.sign(way.x - me.x), -1, M.sim(st, me, 0, 0.1)];
+        S.dir = best[0]; S.jump = best[1]; S.jt = best[1]; const b0 = best[2]; const there = goal && goal.s === me.g && Math.abs(goal.x - me.x) < 60; S.need = way ? way.call : !!(b0.dead || b0.stuck > 0.4 || goal && !there && Math.abs(goal.x - me.x) < 60 || S.mine[1] > 1.6 && !there && !far && tx === null);
+        if (solo && way && !way.call && !there && S.mine[1] > 1.2) cpuSay(p, 'After the beam!', 1.4);
         if (solo) this.tell(S, st, p, me, fr, G2, there);
       }
       out.right = S.dir > 0; out.left = S.dir < 0; if (S.jump >= 0 && S.jt <= 0) { if (!me.held) { S.hold = 0.34; S.jump = -1; } else S.jump = -1; } out.jump = S.hold > 0;
