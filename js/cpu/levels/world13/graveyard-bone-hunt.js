@@ -36,7 +36,8 @@
     if (!inn) { if (cpuFor(st, 'alone', true, DT) > 1) cpuSay(p, 'Come on, one on each side!', 2); to = d.x + (x < d.x ? -150 : 150); }
     else if ((x - d.x) * (ox - d.x) < 0) to = d.x;                                      // he is between the two: close in
     else { const near = Math.abs(x - d.x) < Math.abs(ox - d.x) || (Math.abs(x - ox) < 12 && p.id === 0); to = near ? d.x : d.x + Math.sign(x - d.x) * 236; }   // one drives him, one waits where he will land
-    return go(st, p, clamp(to / T, 98.2, 111.3), 8);
+    if (st.yTo === undefined || Math.abs(to - st.yTo) > 40 || cpuFor(st, 'yard', true, DT) > 0.3) { st.yTo = to; cpuFor(st, 'yard', false, DT); }   // (it makes up its mind three times a second)
+    return go(st, p, clamp(st.yTo / T, 98.2, 111.3), 8);
   }
 
   function shaft(st, p, M) {
@@ -50,13 +51,13 @@
   }
 
   function stride(st, p, o, M, info) {
-    const g = M.g, K = GBH.giant, out = {}, x = cpuCx(p), y = feet(p), front = info.partnerCpu ? p.id === 0 : cpuCx(o) < g.x + 50;
+    const g = M.g, K = GBH.giant, out = {}, x = cpuCx(p), y = feet(p), want = info.partnerCpu ? p.id === 0 : cpuCx(o) < g.x + 50; if (st.front === undefined || cpuFor(st, 'swap', want !== st.front && o.alive, DT) > 0.9) st.front = want; const front = st.front;   // (it takes the other place, and keeps it when the person only passes by)
     if (M.s[p.id].m !== 'free') return out;
     if (g.nap > 0) { cpuSteer(out, p, g.x + (p.id ? 22 : -22), 12); if (p.grounded && y > g.y + 30) { out.jump = tap(p); cpuSteer(out, p, g.x, 5); } else if (g.head.on[p.id]) out.act = !CPU.last[p.id].act; else out.jump = p.vy < 0; return out; }
     const mine = g.zs.filter(z => (front ? z.k === 0 : z.k !== 0)).sort((a, b) => Math.abs(a.x - g.x) - Math.abs(b.x - g.x))[0], low = front ? 1 : mine && mine.k === 2 && Math.abs(mine.x - g.x) < 330 ? -1 : 0;
-    const hx = low ? g.x + low * 100 : g.x + 30; if (Math.abs(hx - x) > 12) { cpuSteer(out, p, hx, 8); if (p.grounded && !low && y > g.y + 30) out.jump = tap(p); else if (!p.grounded) out.jump = p.vy < 0; }
-    else if (mine) p.face !== Math.sign(mine.x - x) && (out[mine.x > x ? 'right' : 'left'] = true);
+    const hx = low ? g.x + low * 100 : g.x + 30; if (Math.abs(hx - x) > 26) st.mv = true; else if (Math.abs(hx - x) < 9) st.mv = false; if (st.mv) { cpuSteer(out, p, hx, 8); if (p.grounded && !low && y > g.y + 30) out.jump = tap(p); else if (!p.grounded) out.jump = p.vy < 0; }
     const z = g.zs.find(z => Math.abs(z.y - y + 13) < 36 && Math.abs(z.x - x) < 54), c = g.crows.find(c => Math.abs(c.y - y + 13) < 30 && c.x - x < 62 && c.x > x - 10); const q = z || c;
+    if (!q && !st.mv && mine && Math.abs(mine.x - x) < 150 && p.face !== Math.sign(mine.x - x)) out[mine.x > x ? 'right' : 'left'] = true;   // (looks at the moth that comes)
     if (q) { if ((q.x - x) * p.face < -14) { out.left = q.x < x; out.right = !out.left; } else out.act = !CPU.last[p.id].act; }
     return out;
   }
@@ -76,14 +77,23 @@
       if (M.ph === 'rise') { cpuSteer(out, p, M.g.x + (p.id ? 24 : -24), 10); return out; }
       if (M.ph === 'stride') return stride(st, p, o, M, info);
       if (M.ph === 'tower' || M.ph === 'midnight') {
-        const b = M.bell, k = pair ? p.id : b.at && b.at[0] >= 0 && G.players[b.at[0]] === o ? 1 : b.at && b.at[1] >= 0 && G.players[b.at[1]] === o ? 0 : p.id, to = D.tower.rope[k], g = M.g;
+        const b = M.bell, want = pair ? p.id : b.at && b.at[0] >= 0 && G.players[b.at[0]] === o ? 1 : b.at && b.at[1] >= 0 && G.players[b.at[1]] === o ? 0 : st.rope === undefined ? p.id : st.rope, g = M.g; if (st.rope === undefined || cpuFor(st, 'rope', want !== st.rope && Math.abs(o.vx) < 60, dt) > 0.5) st.rope = want; const k = st.rope, to = D.tower.rope[k];   // (the rope the person leaves)
         if (cpuCx(p) < D.tower.x || (feet(p) > D.tower.y + 2 && cpuCx(p) < D.tower.x + 90)) { if (!p.grounded) return air(out, p, D.tower.x + 40, 6); if (p.grounded && g.y > 232) return out; if (feet(p) > g.y + 30) { cpuSteer(out, p, g.x, 6); out.jump = tap(p); return out; } out.right = true; if (cpuCx(p) > g.x + 44) out.jump = tap(p); return out; }
         cpuSteer(out, p, to, 8); if (Math.abs(cpuCx(p) - to) < 24 && M.ph === 'tower' && b.side === k && !b.pulled && Math.abs(b.th) < 0.9 * (0.12 + b.hits * 0.12)) out.act = !CPU.last[p.id].act; return out;
       }
       if (M.ph === 'board') { if (M.cars[0].on[p.id]) { cpuSteer(out, p, M.cars[0].x + 110 + p.id * 40, 8); return out; } if (!p.grounded) return air(out, p, M.cars[0].x + 60, 6); out.right = true; if (cpuCx(p) > D.tower.x + D.tower.w - 18) out.jump = tap(p); return out; }
       if (M.ph === 'depart' || M.ph === 'train') { if (M.ph === 'depart' && M.cars[0].on[p.id] && M.dep < 0.8) return out; return train(st, p, o, M, info); }
-      if (M.ph === 'show') { const q = M.show, k = pair ? p.id : q.at && q.at[0] >= 0 && G.players[q.at[0]] === o ? 1 : q.at && q.at[1] >= 0 && G.players[q.at[1]] === o ? 0 : p.id; cpuSteer(out, p, D.spot[k], 9); const n = q.q.find(n => n.i === k && !n.out); if (n && !n.aim) n.aim = (Math.random() - 0.5) * 0.12; if (n && n.t < n.aim + 0.01 && Math.abs(cpuCx(p) - D.spot[k]) < 26) out.act = !CPU.last[p.id].act; return out; }
+      if (M.ph === 'show') { const q = M.show, want = pair ? p.id : q.at && q.at[0] >= 0 && G.players[q.at[0]] === o ? 1 : q.at && q.at[1] >= 0 && G.players[q.at[1]] === o ? 0 : st.seat === undefined ? p.id : st.seat; if (st.seat === undefined || cpuFor(st, 'seat', want !== st.seat && Math.abs(o.vx) < 60, dt) > 0.5) st.seat = want; const k = st.seat; cpuSteer(out, p, D.spot[k], 9); const n = q.q.find(n => n.i === k && !n.out); if (n && !n.aim) n.aim = (Math.random() - 0.5) * 0.12; if (n && n.t < n.aim + 0.01 && Math.abs(cpuCx(p) - D.spot[k]) < 26) out.act = !CPU.last[p.id].act; return out; }
       if (M.ph !== 'walk') return out;
+
+      // a person who is far behind: stay near them, and after a while walk back to them (the picture holds only so much, and
+      // somebody who runs off drags it along)
+      if (o.alive) st.oAt = [ox, feet(o)];
+      if (!pair && !info.person && st.oAt && !(x > 141 && x < 178 && st.oAt[0] > 141)) {
+        const ox = st.oAt[0], ahead = x - ox, clear = !D.pits.some(q => q[0] / T < x + 1 && q[1] / T > ox - 1) && x < 214 && feet(p) < 28 * T; if (ahead < 6.5) st.waits = false; else if (ahead > 10) st.waits = true;
+        if (Math.abs(ox - (st.sawX === undefined ? -99 : st.sawX)) > 1.5) { st.sawX = ox; st.sawT = 0; } else st.sawT += dt;
+        const firm = p.grounded && !D.pits.some(q => cpuCx(p) > q[0] - 60 && cpuCx(p) < q[1] + 30); if (st.waits && firm && so.m !== 'drum' && !M.rolls.some(q => !q.out && Math.abs(q.x - cpuCx(p)) < 90)) { if (st.sawT > 5 && clear && ahead > 6) return go(st, p, ox + 4.5); if (st.sawT > 2.5) cpuSay(p, M.dog.ph === 'run' ? 'I wait for you here!' : 'No hurry, I am right here!', 2.4); if (p.face > 0) out.left = true; return out; }
+      }
 
       // rolling pumpkins: hop over (or onto) them
       if (p.grounded) for (const c of [74, 92]) if (x > c - 3 && x < c && M.rolls.some(q => !q.out && q.x > (c - 2) * T && q.x < (c + 8.5) * T)) { if (x > c - 1.2) out.left = true; return out; }
@@ -108,7 +118,8 @@
         if (x < 120.4) return go(st, p, 121.3 - p.id * 0.2, 5);
         const S = [{ x: 118 * T, w: 4 * T, y: D.gy, ok: true }, ...M.stones.map(m => ({ x: m.x, w: m.w, y: m.y, ok: m.k > 0.55 && !m.shake })), { x: 141 * T, w: 90, y: D.gy, ok: true }];
         if (!p.grounded) { const g = S[st.hop] || S[7]; out.jump = false; cpuSteer(out, p, g.x + Math.min(g.w / 2, 30), 5); return out; }
-        const i = S.findIndex(q => cpuCx(p) > q.x - 12 && cpuCx(p) < q.x + q.w + 12), n = S[i + 1]; if (i < 0 || !n) { out.right = true; return out; } const e = S[i].x + S[i].w - 12, fresh = i > 5 || M.stones[i] && ((M.beatN - i) % 6 + 6) % 6 < 1.5;
+        const i = S.findIndex(q => cpuCx(p) > q.x - 12 && cpuCx(p) < q.x + q.w + 12), n = S[i + 1]; if (i < 0 || !n) { out.right = true; return out; } const e = S[i].x + S[i].w - 12, fresh = i > 0 || M.stones[i] && ((M.beatN - i) % 6 + 6) % 6 < 1.5;   // (the first hop waits for the wave; out there one never stops)
+       
         if (n.ok && fresh) { out.right = true; if (cpuCx(p) > e - 14) { out.jump = tap(p); st.hop = i + 1; } } else if (i === 0) cpuSteer(out, p, e - 8, 4); else cpuSteer(out, p, Math.min(e - 4, S[i].x + S[i].w / 2 + 12), 5); return out;
       }
       // the drums: whoever is over drums for the other
@@ -121,6 +132,7 @@
         const L = M.lifts.slice(l0, l1), S = [{ x: (g ? 154 : 142) * T, w: (g ? 4 : 2.4) * T, y: floor * T, ok: true }, ...L.map(m => ({ x: m.x, w: m.w, y: m.y, ok: m.k > 0.93 })), { x: (g ? 171 : 149) * T, w: 6 * T, y: 18 * T, ok: true }];
         if (p.grounded && !g && x < 142) return go(st, p, 143.6); if (p.grounded && g && x < 153) return go(st, p, 156.6);
         if (!M.drumK[g] && p.grounded && Math.abs(feet(p) - floor * T) < 8) return go(st, p, g ? 157.2 : 143.9, 8);
+        if (!g && p.grounded && feet(p) > floor * T - 8 && x > 144.6) return go(st, p, 143.6);   // (slipped off: back to where the climb begins)
         return hops(st, p, S, S[S.length - 1].x + 60);
       }
       // 4 hush

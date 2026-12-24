@@ -99,6 +99,8 @@ MODES.bonehunt = {
     st.drums = D.drums.map(([c, r, g], i) => ({ i, g, x: c * T, y: r * T, hit: 0 })); st.drumK = [0, 0]; st.kept = [0, 0];
     st.barsM = D.bars.map((b, i) => M({ kind: 'bar', i, x: b.x - D.barW / 2, y: b.y - 60, w: D.barW, h: 10, k: 0, off: true, hit: 0, played: false }));
     const g = st.g; g.head = M({ kind: 'skull', x: g.x - 56, y: g.y, w: 112, h: 12 }); g.sh = [M({ kind: 'sh', x: g.x - 132, y: g.y + D.giant.sh, w: 74, h: 10, off: true }), M({ kind: 'sh', x: g.x + 58, y: g.y + D.giant.sh, w: 74, h: 10, off: true })];
+    // what helps somebody who keeps falling: a coffin lid over an open grave, and a drummer who holds his beat
+    st.oops = D.pits.map(() => 0); st.planks = [0, 1].map(i => M({ kind: 'plank', i, x: D.pits[i][0], y: D.pits[i][2], w: D.pits[i][1] - D.pits[i][0], h: 10, k: 0, off: true }));
     st.floor = M({ kind: 'floor', x: D.tower.x, y: D.tower.y, w: D.tower.w, h: 14 });
     st.cars = D.car.map(q => M({ kind: 'car', i: q.i, q, x: q.x, y: q.y, w: q.w, h: 14, off: true, fall: 0, vy: 0 }));
     st.lids = [2, 4.7, 7.4].map((c, i) => ({ x: D.car[1].x + c * T, t: i * 0.7, pop: 0 }));
@@ -127,7 +129,7 @@ MODES.bonehunt = {
       else if (s.m === 'hush') { p.pendingJump = false; p.jumpBuf = 0; const u = Math.min(1, s.t / 1.15), e = u * u * (3 - 2 * u); s.x = s.x0 + (s.x1 - s.x0) * e; s.y = s.y0 + (s.y1 - s.y0) * e - Math.sin(u * Math.PI) * 74; if (u >= 1) { Sfx.play('gbPop'); FX.smoke(s.x + 11, s.y + 13, 6, 'rgba(214,232,255,0.8)', 8); this.set(st, p, 'free'); } }
       if (s.m === 'free' && p.grounded) this.handle(st, p);
     }
-    this.digStep(st, dt); this.dogStep(st, dt); this.rollStep(st, dt); this.stoneStep(st, dt); this.drumStep(st, dt); this.hushStep(st, dt); this.holeStep(st, dt); this.barStep(st, dt); this.airStep(st, dt); this.giantStep(st, dt); this.bellStep(st, dt); this.trainStep(st, dt); this.showStep(st, dt); this.bandStep(st, dt);
+    this.digStep(st, dt); this.dogStep(st, dt); this.rollStep(st, dt); this.stoneStep(st, dt); this.plankStep(st, dt); this.drumStep(st, dt); this.hushStep(st, dt); this.holeStep(st, dt); this.barStep(st, dt); this.airStep(st, dt); this.giantStep(st, dt); this.bellStep(st, dt); this.trainStep(st, dt); this.showStep(st, dt); this.bandStep(st, dt);
   },
   // a held action: the mound or the drum at your feet
   handle(st, p) {
@@ -196,8 +198,15 @@ MODES.bonehunt = {
   stoneStep(st, dt) {
     const D = GBH, on = st.dog.ph === 'pal' && st.lead > 113 * T; if (on && !st.drummer && st.lead > 116.5 * T) { st.drummer = 1; this.join(st, 'drum', 118 * T, D.gy, 'Rattles!'); Sfx.play('gbBark'); st.beat0 = st.t + 0.6; }
     const b = st.drummer ? (st.t - st.beat0) / D.beat : -9; st.beatN = b;
-    for (const m of st.stones) { let k = 0; if (b > 0) { const c = ((b - m.i) % 6 + 6) % 6; k = c < 2.7 ? clamp(c / 0.35, 0, 1) : c < 3.4 ? 1 - (c - 2.7) / 0.7 : 0; m.shake = c > 1.9 && c < 2.7; if (c < 0.12 && !m.was) { m.was = true; if (Cam.see(m.hx, D.gy, 60)) { Sfx.play('gbStone' + (m.i % 3)); FX.dust(m.hx, D.gy + 14, 0, 4, 'rgba(190,230,214,0.8)'); } } if (c > 1) m.was = false; } m.k = k; m.off = k < 0.5; Movers.to(m, m.hx - m.w / 2, D.gy + (1 - k) * (1 - k) * 95); }
+    const U = 3 + Math.min(2.2, st.oops[2] * 0.5);   // (how many beats a stone stays up: longer for those who fall in)
+    for (const m of st.stones) { let k = 0; if (b > 0 && st.oops[2] > 5 && (m.stay || (b - m.i) % 6 < 0.4 && b > m.i)) { m.stay = true; m.shake = false; k = approach(m.k, 1, dt * 5); } else if (b > 0) { const c = ((b - m.i) % 6 + 6) % 6; k = c < U ? clamp(c / 0.35, 0, 1) : c < U + 0.7 ? 1 - (c - U) / 0.7 : 0; m.shake = c > U - 0.8 && c < U; if (c < 0.12 && !m.was) { m.was = true; if (Cam.see(m.hx, D.gy, 60)) { Sfx.play('gbStone' + (m.i % 3)); FX.dust(m.hx, D.gy + 14, 0, 4, 'rgba(190,230,214,0.8)'); } } if (c > 1) m.was = false; } m.k = k; m.off = k < 0.5; Movers.to(m, m.hx - m.w / 2, D.gy + (1 - k) * (1 - k) * 95); }
   },
+  // fell into a pit again: the band lends a hand
+  oops(st, i) {
+    const n = ++st.oops[i]; if (i < 2 && n === 3) { const m = st.planks[i]; m.k = 0.001; Sfx.play('gbLid'); HUD.say('Mr. Bones has a coffin lid to spare. Walk over it!', 3.4); }
+    if (i === 2 && (n === 2 || n === 6)) HUD.say(n === 2 ? 'Rattles holds the stones up longer: go when the first one rises!' : 'One long drum roll: now the stones stay up. Take your time!', 4);
+  },
+  plankStep(st, dt) { for (const m of st.planks) if (m.k > 0 && m.k < 1) { m.k = Math.min(1, m.k + dt * 1.5); if (m.k === 1) { m.off = false; Sfx.play('gbCrash'); fxShake(0.2); FX.dust(m.x, m.y, -1, 5); FX.dust(m.x + m.w, m.y, 1, 5); } } },
   drumStep(st, dt) {
     const by = [false, false]; for (const p of G.players) if (p.alive && st.s[p.id].m === 'drum') by[st.s[p.id].q.g] = true;
     for (const q of st.drums) { const n = G.players.some(p => p.alive && st.s[p.id].m === 'drum' && st.s[p.id].q === q); q.hit = Math.max(0, q.hit - dt * 5); q.on = n; if (n) { q.tick = (q.tick || 0) - dt; if (q.tick <= 0) { q.tick = 0.25; q.hit = 1; Sfx.play('gbDrum'); FX.ring(q.x, q.y - 26, 26, '#ffe9b0', 2.4, 0.25); } } }
@@ -214,7 +223,8 @@ MODES.bonehunt = {
     if (!h.on) { h.k = Math.max(0, h.k - dt); return; } h.k = Math.min(1, h.k + dt * 1.6); h.t += dt;
     if (h.ph === 'away' && h.t > h.len) { h.ph = 'warn'; h.t = 0; Sfx.play('gbWarn'); }
     else if (h.ph === 'warn' && h.t > D.warn) { h.ph = 'look'; h.t = 0; Sfx.play('gbHush'); }
-    else if (h.ph === 'look' && h.t > D.look) { h.ph = 'away'; h.t = 0; h.len = D.away[h.n++ % D.away.length]; }
+    else if (h.ph === 'look' && h.t > D.look) { h.ph = 'away'; h.t = 0; h.len = D.away[h.n++ % D.away.length] + Math.min(1.2, st.caught * 0.15); }   // (kinder to those he keeps catching)
+    
     sh.look = approach(sh.look, h.ph === 'look' ? 1 : h.ph === 'warn' ? 0.45 : 0, dt * 6);
     for (const p of G.players) {
       if (h.ph !== 'look' || h.t < 0.16 || !GBHu.free(st, p) || GBHu.cx(p) < a || GBHu.cx(p) > b) continue; if (p.grounded && Math.abs(p.vx) < 26) continue;
@@ -383,7 +393,7 @@ MODES.bonehunt = {
       // the horns' wind, in the shaft and on the train
       if (s.m === 'free') { D.air.forEach((q, i) => { if (this.airOn(st, i) && Math.abs(x - q[0] * T) < D.airW && y < q[1] * T + 4 && y > q[2] * T) { p.vy = approach(p.vy, -330, 5200 * dt); p.jumping = false; p.floaty = 0.2; if (p.grounded) { p.grounded = false; p.offT = 0.05; } } }); this.pipes.forEach((c, i) => { if (this.pipeOn(st, i) && Math.abs(x - D.car[4].x - c * T) < 30 && y < D.car[4].y + 14 && y > 120) { p.vy = approach(p.vy, -340, 5200 * dt); p.jumping = false; if (p.grounded) { p.vy = -200; p.grounded = false; p.onMover = null; p.offT = 0.1; } } }); }
       // the pits: two open graves, the marsh, and the dark under the ribs
-      D.pits.forEach((q, i) => { const deep = [74, 74, 84, 114, 74][i]; if (!p.alive || x < q[0] - 4 || x > q[1] + 4 || y < q[2] + deep || y > q[2] + 260) return; if (i === 2 || i === 3) { FX.splash(x, q[2] + deep - 6, 1.3, '#cdd6a8'); Sfx.play('splash'); FX.word('Splash!', x, q[2] + 20, '#dfe4c0', 24); } else { FX.smoke(x, q[2] + 60, 10, 'rgba(206,196,170,0.8)', 11); FX.word('Oof!', x, q[2] + 20, '#ece0c4', 24); } kill(p); });
+      D.pits.forEach((q, i) => { const deep = [74, 74, 84, 114, 74][i]; if (!p.alive || x < q[0] - 4 || x > q[1] + 4 || y < q[2] + deep || y > q[2] + 260) return; if (i === 2 || i === 3) { FX.splash(x, q[2] + deep - 6, 1.3, '#cdd6a8'); Sfx.play('splash'); FX.word('Splash!', x, q[2] + 20, '#dfe4c0', 24); } else { FX.smoke(x, q[2] + 60, 10, 'rgba(206,196,170,0.8)', 11); FX.word('Oof!', x, q[2] + 20, '#ece0c4', 24); } kill(p); this.oops(st, i); });
       if (!p.alive) continue;
       if (st.hush.on && st.hush.ph === 'look' && s.m === 'free' && x > D.hush[0] && x < D.hush[1]) p.mood = 'wow'; if (st.ph === 'bow') { p.mood = 'happy'; if (p.grounded) p.pose = 'cheer'; }
     }

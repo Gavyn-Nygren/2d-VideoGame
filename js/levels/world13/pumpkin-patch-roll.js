@@ -268,7 +268,7 @@
   /* ---------- what to do now ---------- */
   function plan(st) {
     const p = { dir: 0, jump: false, act: false, why: '' }, o = { jump: false, duck: false, act: false, dir: 0, why: '', soon: 0 }, out = { p, o }; if (!st.items || st.state !== 'go') return out; const w = st.wedge;
-    if (w && !w.done) { if (w.t > 0.35) { const turn = st.clock % 0.9 < 0.1; p.act = o.act = turn; p.why = o.why = 'heave'; } return out; } if (st.lift || st.crib === 1) return out;
+    if (w && !w.done) { if (w.t > 0.35) { const turn = st.clock % 0.9 < 0.1, after = k => { const d = st.clock - w.last[1 - k]; return d < 0.3 && w.last[k] < w.last[1 - k]; }; p.act = turn || after(0); o.act = turn || after(1); p.why = o.why = 'heave'; } return out; }   // (on a beat, or right after the other one: a person's own rhythm works too) if (st.lift || st.crib === 1) return out;
     const v = Math.max(120, st.v), px = pipX(st), pv = Math.max(100, st.pip.v || st.v), hang = 2 * S.hop / S.g; p.dir = 1; p.why = 'push';
     const near = st.items.filter(it => !it.done && it.x > st.x - 700 && it.x < st.x + 900);
     // Jack: the next thing to leap, and from where

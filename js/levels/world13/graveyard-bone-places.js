@@ -82,7 +82,7 @@ Object.assign(GBHset, {
   // the pictures of what moves: name (what it depends on) -> [w, h, ox, oy, painter]
   pic(k, n = 0) {
     const A = GBHpen, sp = GBHart.sp, D = GBH; switch (k) {
-      case 'sarco': return sp('sarco', 130, 60, 65, 44, c => A.sarco(c)); case 'lid': return sp('lid', 140, 44, 70, 28, c => A.lid(c)); case 'hole': return sp('hole', 116, 40, 58, 20, c => A.hole(c)); case 'mound': return sp('mound', 130, 66, 65, 50, c => A.mound(c)); case 'spark': return sp('spark', 30, 30, 15, 15, c => Quill.lines(c, [0, 1, 2, 3].map(i => { const q = i * 1.57 + 0.4; return [Math.cos(q) * 4, Math.sin(q) * 4, Math.cos(q) * 11, Math.sin(q) * 11]; }), 2, '#ffe9b8', { a: 0.3, b: 0.4 }));
+      case 'sarco': return sp('sarco', 130, 60, 65, 44, c => A.sarco(c)); case 'lid': return sp('lid', 140, 44, 70, 28, c => A.lid(c)); case 'plank': return sp('plank', 160, 30, 20, 8, c => A.plank(c, 120)); case 'hole': return sp('hole', 116, 40, 58, 20, c => A.hole(c)); case 'mound': return sp('mound', 130, 66, 65, 50, c => A.mound(c)); case 'spark': return sp('spark', 30, 30, 15, 15, c => Quill.lines(c, [0, 1, 2, 3].map(i => { const q = i * 1.57 + 0.4; return [Math.cos(q) * 4, Math.sin(q) * 4, Math.cos(q) * 11, Math.sin(q) * 11]; }), 2, '#ffe9b8', { a: 0.3, b: 0.4 }));
       case 'bars': return sp('bars' + n, 80, n + 30, 10, 10, c => A.bars(c, n)); case 'tomb': return sp('dance' + n, 96, 156, 48, 16, c => A.tomb(c, n)); case 'lift': return sp('lift', 80, 214, 40, 10, c => A.lift(c)); case 'rune': return sp('rune0', 74, 22, 37, 12, c => A.rune(c)); case 'mark': return sp('dmark' + n, 30, 30, 15, 13, c => A.drumMark(c, n)); case 'drum': return sp('drum' + n, 100, 72, 50, 58, c => A.drum(c, n)); case 'slab': return sp('slab8', 270, 180, 15, 20, c => A.slab8(c));
       case 'key': return sp('key' + n, 84, 40, 42, 14, c => A.key(c, n)); case 'ropes': return sp('ropes' + n, 60, n + 20, 30, 8, c => A.ropes(c, n)); case 'tuba': return sp('tuba', 120, 84, 60, 66, c => A.tuba(c)); case 'note': return sp('note' + n, 40, 44, 14, 24, c => A.noteIn(c, n >> 3, ['#e8b860', '#a8c898', '#d98a70', '#8fb4c4', '#e59457', '#7fb0d0', '#e6d9b0'][n & 7])); case 'roll': return sp('roll', 74, 80, 37, 42, c => SPOOK.pumpkin(c, 0, 0, 20, { face: 2, seed: 5, lit: 1 }));
       case 'marsh': return sp('marsh' + n, D.pits[n][1] - D.pits[n][0], 330, 0, 4, c => A.marsh(c, D.pits[n][1] - D.pits[n][0], 326, n)); case 'chasm': return sp('chasm', D.pits[4][1] - D.pits[4][0], 330, 0, 0, c => A.chasm(c, D.pits[4][1] - D.pits[4][0], 330)); case 'mist': return sp('mist', 220, 70, 110, 35, c => { const g = c.createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, 'rgba(206,210,180,0.5)'); g.addColorStop(0.5, 'rgba(196,202,174,0.2)'); g.addColorStop(1, 'rgba(196,202,174,0)'); c.scale(108, 33); c.fillStyle = g; c.fillRect(-1, -1, 2, 2); }, 1);
@@ -120,6 +120,8 @@ Object.assign(GBHset, {
       if (on) { ctx.save(); ctx.lineCap = 'round'; for (const [w, c, a] of [[6, GBHart.D, 1], [3, '#f0cc80', k]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.arc(d.x, d.y - 76, 13, -1.57, -1.57 + 6.283 * a); ctx.stroke(); } ctx.restore(); } else if (d.kind !== 'b' && (t * 0.9 + d.x) % 1 < 0.5) { const a = Math.sin(((t * 0.9 + d.x) % 1) * 6.28); ctx.globalAlpha = a; this.put('spark', d.x + 30, d.y - 40, 0, 0, 0.5 + a * 0.5, 0.5 + a * 0.5); ctx.globalAlpha = 1; }
     }
   },
+  // the coffin lids that lie over the two graves (they stand on end at the edge and fall across)
+  planks(st) { for (const m of st.planks) if (m.k > 0 && this.see(m.x + 60, m.y, 180)) { const u = m.k * m.k; this.put('plank', m.x, m.y, 0, (1 - u) * -1.62); } },
   // the bars in the two arches
   gates(st) {
     for (const [q, k, y0, h] of [[GBH.gate, st.gate, 21 * T, 90], [GBH.gate2, st.gate2, 20 * T, 120]]) {
@@ -296,14 +298,14 @@ Object.assign(MODES.bonehunt, {
   },
   back() { Props.draw('back'); const st = G.mst, t = G.clock; for (const [x, y, k] of st.straws) if (Cam.see(x, y - 60, 90)) SPOOK.patch.straw(x, y, { seed: k, s: 1.06 }); for (const [x, y, s] of st.flames) if (Cam.see(x, y, 20)) SPOOK.flame(ctx, x, y, s, t + x); },
   pictures() { // for the background painters (js/painters.js): everything that comes up later in the level, once
-    const st = G.mst, S = GBHset, was = ctx.globalAlpha; ctx.globalAlpha = 0; GBHart.reels(); for (const k of ['sarco', 'lid', 'hole', 'mound', 'spark', 'lift', 'rune', 'slab', 'tuba', 'roll', 'chasm', 'mist', 'hump', 'bough', 'tower', 'floor', 'clock', 'wheel', 'bell', 'pipe', 'cofl', 'engine', 'rail', 'riser', 'sea']) S.pic(k);
+    const st = G.mst, S = GBHset, was = ctx.globalAlpha; ctx.globalAlpha = 0; GBHart.reels(); for (const k of ['sarco', 'lid', 'plank', 'hole', 'mound', 'spark', 'lift', 'rune', 'slab', 'tuba', 'roll', 'chasm', 'mist', 'hump', 'bough', 'tower', 'floor', 'clock', 'wheel', 'bell', 'pipe', 'cofl', 'engine', 'rail', 'riser', 'sea']) S.pic(k);
     for (const [k, l] of [['bars', [90, 120]], ['tomb', st.stones.map(m => m.i)], ['mark', [0, 1]], ['drum', [0, 1]], ['key', [0, 1]], ['ropes', GBH.bars.map(b => Math.round(b.y - S.hall[1] - 2))], ['note', [0, 1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14]], ['marsh', [2, 3]], ['paper', [0, 1, 2]], ['hand', [20, 32, 28, 44]], ['grip', [0, 1]], ['car', GBH.car.map((q, i) => i)], ['whl', [17, 29]], ['bulb', [0, 1, 2, 3]], ['spade', [0, 1]], ['beater', [0, 1]], ['silence', [0, 1]]]) for (const n of l) S.pic(k, n);
     for (let t = 0; t < 1; t += 0.05) SPOOK.patch.bat(0, 0, 16, t); ctx.globalAlpha = was;
   },
   draw() {
     const st = G.mst, S = GBHset, V = Cam.view(); if (V.y < 24 && V.x > 300 * T) { const rows = G.level.rows, was = G.camX; ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ctx.beginPath(); ctx.rect(0, 0, W, Cam.sy(26)); ctx.clip(); G.level.rows = S.rows[st.v.now]; G.camX = (was || 0) + st.scroll; Backdrop.draw(st.v.now); G.level.rows = rows; G.camX = was; ctx.restore(); }
     S.mute(st); for (const [x, y, r, col, k] of st.lamps) if (Cam.see(x, y, r + 40)) Lumen.lamp(x, y, r, col, k);
-    S.train(st); S.concert(st); S.tower(st); S.way(st); S.giant(st); S.hush(st); S.fan(st); S.stones(st); S.lifts(st); S.gates(st); S.bars(st); S.slab(st); Props.draw('mid'); S.horns(st); S.mounds(st); S.drums(st); S.band(st); S.dog(st); S.rolls(st); S.bats(st); Pickups.draw();
+    S.train(st); S.concert(st); S.tower(st); S.way(st); S.giant(st); S.hush(st); S.fan(st); S.stones(st); S.lifts(st); S.gates(st); S.planks(st); S.bars(st); S.slab(st); Props.draw('mid'); S.horns(st); S.mounds(st); S.drums(st); S.band(st); S.dog(st); S.rolls(st); S.bats(st); Pickups.draw();
   },
   drawTop() {
     const st = G.mst, S = GBHset, v = st.v; S.deeps(st); S.below(st); S.silence(st); S.notes(st); S.tools(st); Props.draw('front');
