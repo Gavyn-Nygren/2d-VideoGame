@@ -240,13 +240,18 @@ MODES.skytower = {
   sprite(k, w, h, ox, oy, f) { return artSprite('sk' + k, w, h, ox, oy, f, 1.25); },
   storey(id, x, y, t, joy, lit, rot = 0, sq = 0, live = true) {
     const c = Quill.raw(ctx); c.save(); c.translate(x, y); if (rot) { c.translate(0, 39); c.rotate(rot); c.translate(0, -39); } if (sq) { const k = Math.sin(sq * 12) * sq * 0.07; c.translate(0, 78); c.scale(1 + k, 1 - k); c.translate(0, -78); }
-    if (id === 'star') blitSprite(this.sprite('spire' + (lit ? 1 : 0), 140, 210, 70, 112, q => SKart.spire(q, lit)), 0, 0); else { c.translate(-120, 0); blitSprite(this.sprite('fl' + id + (lit ? 1 : 0), 260, 92, 10, 6, q => SKart.storey(q, id, lit)), 0, 0); if (live) SKart.life(id, 0, 0, t, joy); else SKart.pane1(id, 0, 0); SKart.words(c, id); } c.restore();
+    if (id === 'star') blitSprite(this.sprite('spire' + (lit ? 1 : 0), 140, 210, 70, 112, q => SKart.spire(q, lit)), 0, 0); else { c.translate(-120, 0); const wall = l => this.sprite('fl' + id + l, 260, 92, 10, 6, q => SKart.storey(q, id, !!l)), sp = wall(lit ? 1 : 0); blitSprite(lit && sp === Quill.none && !Quill.scouting ? wall(0) : sp, 0, 0);   // (by day until its lights are painted)
+      if (live) SKart.life(id, 0, 0, t, joy); else SKart.pane1(id, 0, 0); SKart.words(c, id); } c.restore();
   },
-  // every picture that comes up later on, asked for while the level opens (Quill.scouting)
+  // every picture that comes up later on, asked for while the level opens (Quill.scouting). In the order in which people climb
+  // past them (from the thunderstorm on the windows are lit), because the painters work through the list from the front: Bertie once came nine seconds after his own roar
   scout() {
-    for (const id in SKart.floors) for (const lit of [0, 1]) this.storey(id, 0, 0, 0, 0, lit); for (const lit of [0, 1]) this.storey('star', 0, 0, 0, 0, lit); SKart.scout(); SkyTowerDrawn.all();
-    for (const id in SKart.floors) { const k = SKart.floors[id].roof || 'plain'; for (let t = 0; t < (k === 'disco' ? 2 : 0.1); t += 0.38) SKart.roof(k, 0, 0, t, false, id); SKart.roof(k, 0, 0, 0, true, id); }
-    for (const m of ['grr', 'ow', 'dizzy', 'wow', 'joy', 'calm']) SKart.face(0, 0, m, 0, 3.6); SKart.bone('up', 0, 0, 9, 9); SKart.bone('fore', 0, 0, 9, 9); for (const i of [0, 1]) { this.paw(i); this.body(i); this.stormy(i); SKart.cord(0, 0, 9, 90, i, false); SKart.pad(0, 0, i, 0, 0); this.duck(i); } for (let i = 0; i < 3; i++) this.sat(i); this.grip(); this.sprite('storm', 236, 150, 118, 78, c => SKart.storm(c)); for (let i = 0; i < 5; i++) this.auto(i); this.tie();
+    const S = SkyTowerDrawn, O = SKart.order, floors = (a, b) => { for (const id of O.slice(a, b)) { for (let lit = 0; lit < (a < 6 ? 1 : 2); lit++) this.storey(id, 0, 0, 0, 0, lit); const k = SKart.floors[id].roof || 'plain'; for (let t = 0; t < (k === 'disco' ? 2 : 0.1); t += 0.38) SKart.roof(k, 0, 0, t, false, id); SKart.roof(k, 0, 0, 0, true, id); } };
+    S.all(0); for (const i of [0, 1]) { SKart.cord(0, 0, 9, 90, i, false); SKart.pad(0, 0, i, 0, 0); this.duck(i); } for (let i = 0; i < 5; i++) this.auto(i); this.tie(); floors(0, 4); S.all(1); floors(4, 6); floors(6, 10);
+    this.sprite('storm', 236, 150, 118, 78, c => SKart.storm(c)); for (const i of [0, 1]) this.stormy(i); S.all(2); floors(10, 14);
+    for (const m of ['grr', 'ow', 'dizzy', 'wow', 'joy', 'calm']) SKart.face(0, 0, m, 0, 3.6); SKart.bone('up', 0, 0, 9, 9); SKart.bone('fore', 0, 0, 9, 9); for (const i of [0, 1]) { this.paw(i); this.body(i); } this.grip();
+    S.all(3); floors(14); for (const id in SKart.floors) if (!O.includes(id)) for (const lit of [0, 1]) this.storey(id, 0, 0, 0, 0, lit); for (let i = 0; i < 3; i++) this.sat(i); for (const lit of [0, 1]) this.storey('star', 0, 0, 0, 0, lit);
+    for (const id of O.slice(0, 6)) this.storey(id, 0, 0, 0, 0, 1); SKart.scout();
   },
   paw(i) { return this.sprite('paw' + i, 116, 80, 58, 74, c => SKart.paw(c, i)); },
   body(i) { return this.sprite('body' + i, 470, 452, 235, 44, c => SKart.body(c, i)); },
@@ -317,7 +322,7 @@ MODES.skytower = {
     if (q.mode === 'zap') { // a bolt that forks, with a line of ink round it
       const x1 = top + q.tx, R = Brush.rng((q.seed | 0) + 3), y0 = q.y + 26, P = [], F = []; for (let i = 0; i <= 8; i++) { const u = i / 8; P.push([q.x + (x1 - q.x) * u + (i && i < 8 ? R(-19, 19) : 0), y0 + (r - y0) * u]); } for (const i of [2, 4, 6]) { const [a, b] = P[i], d = R() < 0.5 ? -1 : 1; F.push([[a, b], [a + d * R(12, 20), b + R(8, 16)], [a + d * R(22, 40), b + R(22, 40)]]); } const way = Q => { c.beginPath(); Q.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.stroke(); }; for (const [w, f, col] of [[16, 8, 'rgba(206,220,240,0.35)'], [8, 4.4, '#33304a'], [5, 2.4, '#f4dc84'], [2, 1, '#fffdf0']]) { c.strokeStyle = col; c.lineWidth = w; way(P); c.lineWidth = f; F.forEach(way); } Lumen.lamp(x1, r - 30, 220, '#cfd8ff', 1.2);
     }
-    c.globalAlpha = q.out ? Math.max(0, 1 - q.out) : 1; c.translate(q.x + (hot ? Math.sin(t * 60) * 2.5 : 0), q.y); const s = 1 + q.puff * 0.1 + (hot ? 0.05 : 0); c.scale(s, s); blitSprite(this.sprite('storm', 236, 150, 118, 78, z => SKart.storm(z)), 0, 0); blitSprite(this.stormy(hot ? 1 : 0), L * 14, -2); c.restore();
+    c.globalAlpha = q.out ? Math.max(0, 1 - q.out) : 1; c.translate(q.x + (hot ? Math.sin(t * 60) * 2.5 : 0), q.y); const s = 1 + q.puff * 0.1 + (hot ? 0.05 : 0); c.scale(s, s); const body = this.sprite('storm', 236, 150, 118, 78, z => SKart.storm(z)); if (body !== Quill.none) { blitSprite(body, 0, 0); blitSprite(this.stormy(hot ? 1 : 0), L * 14, -2); } c.restore();
   },
   // his arms: from the shoulder beside the tower out and down to the elbow, and up again to the hand on the roof
   drawApe(st, t, front) {

@@ -17,11 +17,12 @@ const SkyTowerDrawn = {
     [1420, [[0, '#0b0f1d'], [0.5, '#161f36'], [1, '#2c3754']], { stars: 260, seed: 21 }],
   ],
   W1: 1440, W2: 1600,
-  // two rows of the town, by day or by night
-  town(c, near, night) {
-    const w = near ? this.W2 : this.W1, h = near ? 470 : 390, R = Brush.rng(near ? 9 : 3), hz = night ? '#1f2842' : near ? '#d3d2bb' : '#cfd6cd', k0 = night ? (near ? 0.62 : 0.74) : near ? 0.24 : 0.5, p = (x, pad, fn) => { for (const X of [x, x - w, x + w]) if (X > -pad && X < w + pad) fn(X); }, mix = q => qMix(q, hz, k0), lit = night ? 0.5 : 0.04, L = [];
-    if (!near) { for (let i = 0; i < 40; i++) L.push([(i + R(0, 0.8)) / 40 * w, R(28, 50), R(60, 196), R.pick(['hip', 'steps', 'flat', 'mansard', 'dome', 'flat', 'clock']), i]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i] of L) p(x, 70, X => TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, fh: 15, box: 0, pipe: 0 }, i + 3)); for (const [u, hh, d] of [[0.2, 270, 1], [0.7, 296, -1]]) p(u * w, 220, X => TownKit.crane(c, X, h, hh, mix('#b08a4a'), d, 4, { hz: mix, lit: night })); }
-    else { for (const [u, hh, d, q] of [[0.14, 372, 1, '#b8863c'], [0.56, 340, -1, '#a55a3e']]) p(u * w, 320, X => TownKit.crane(c, X, h, hh, mix(q), d, 7, { hz: mix, lit: night })); for (let i = 0; i < 17; i++) L.push([(i + R(0.1, 0.7)) / 17 * w, R(74, 116), R(120, 262), ['flat', 'steps', 'garden', 'mansard', 'works', 'dome', 'flat', 'hip', 'skeleton', 'clock', 'saw'][i % 11], i]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i] of L) p(x, 130, X => (rf === 'works' ? TownKit.works(c, X, h, ww, hh * 0.8, { hz: mix, fh: 27 }, i) : rf === 'skeleton' ? TownKit.skeleton(c, X, h, ww * 1.2, hh * 0.8, { hz: mix }, i) : TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, shop: i % 3 ? null : R.pick(['#4f7a72', '#a8503f', '#b58a3e']) }, i + 40))); }
+  // two rows of the town, by day or by night, in pieces of 480 px (x0: where the piece begins): in one go such a row kept a
+  // painter busy for so long on a slow computer that the game thought the painter was gone
+  town(c, near, night, x0) {
+    const w = near ? this.W2 : this.W1, h = near ? 470 : 390, R = Brush.rng(near ? 9 : 3), hz = night ? '#1f2842' : near ? '#d3d2bb' : '#cfd6cd', k0 = night ? (near ? 0.62 : 0.74) : near ? 0.24 : 0.5, p = (x, pad, fn) => { for (const X of [x, x - w, x + w]) if (X > x0 - pad && X < x0 + 480 + pad) fn(X); }, mix = q => qMix(q, hz, k0), lit = night ? 0.5 : 0.04, L = []; c.translate(-x0, 0);
+    if (!near) { for (let i = 0; i < 40; i++) L.push([(i + R(0, 0.8)) / 40 * w, R(28, 50), R(60, 196), R.pick(['hip', 'steps', 'flat', 'mansard', 'dome', 'flat', 'clock']), i]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i] of L) p(x, 70, X => TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, fh: 15, box: 0, pipe: 0 }, i + 3)); for (const [u, hh, d] of [[0.2, 270, 1], [0.7, 296, -1]]) p(u * w, 380, X => TownKit.crane(c, X, h, hh, mix('#b08a4a'), d, 4, { hz: mix, lit: night })); }
+    else { for (const [u, hh, d, q] of [[0.14, 372, 1, '#b8863c'], [0.56, 340, -1, '#a55a3e']]) p(u * w, 480, X => TownKit.crane(c, X, h, hh, mix(q), d, 7, { hz: mix, lit: night })); for (let i = 0; i < 17; i++) L.push([(i + R(0.1, 0.7)) / 17 * w, R(74, 116), R(120, 262), ['flat', 'steps', 'garden', 'mansard', 'works', 'dome', 'flat', 'hip', 'skeleton', 'clock', 'saw'][i % 11], i, i % 3 ? null : R.pick(['#4f7a72', '#a8503f', '#b58a3e'])]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i, shop] of L) p(x, 130, X => (rf === 'works' ? TownKit.works(c, X, h, ww, hh * 0.8, { hz: mix, fh: 27 }, i) : rf === 'skeleton' ? TownKit.skeleton(c, X, h, ww * 1.2, hh * 0.8, { hz: mix }, i) : TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, shop }, i + 40))); }
     DrawnKit.mist(c, w, h * 0.5, h, night ? '#2c3654' : '#e6dcbc', near ? 0.55 : 0.85);
   },
   balloon(c, i) {
@@ -42,14 +43,18 @@ const SkyTowerDrawn = {
   // curtains of northern light: strokes that hang down from a wandering line
   aurora(c) { const R = Brush.rng(14), L = [[], [], []]; for (let b = 0; b < 2; b++) for (let i = 0; i < 260; i++) { const x = i / 260 * 1000 - 20, y = 60 + b * 74 + Math.sin(i * 0.05 + b * 2) * 30 + Math.sin(i * 0.017 + b) * 26, l = 60 + 60 * Math.abs(Math.sin(i * 0.08 + b)) + R(-14, 20), g = c.createLinearGradient(0, y - l, 0, y + 12), q = b ? '126,170,190' : '132,196,160', a = 0.2 + 0.12 * Math.sin(i * 0.21 + b); g.addColorStop(0, `rgba(${q},0)`); g.addColorStop(0.75, `rgba(${q},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(x, y - l, R(2.6, 6), l + 12); } },
   sp(k, w, h, ox, oy, fn, air = 0) { return artSprite('skt' + k, w, h, ox, oy, c => DrawnKit.at(air, () => fn.call(this, Quill.raw(c)))()); },
-  row0(near, night) { return this.sp('town' + near + night, near ? this.W2 : this.W1, near ? 470 : 390, 0, 0, c => this.town(c, near, night), near ? 0.26 : 0.46); },
+  row0(near, night, i) { const w = near ? this.W2 : this.W1; return this.sp('town' + near + night + i, Math.min(480, w - i * 480), near ? 470 : 390, 0, 0, c => this.town(c, near, night, i * 480), near ? 0.26 : 0.46); },
   cloud(set, i, w) { return DrawnKit.cloudPic('skt' + set + i, w, { day: { lite: '#fffaea', mid: '#e5e4d8', dark: '#a9b5ba' }, gold: { lite: '#ffe8c4', mid: '#e3b792', dark: '#a07f86' }, sea: { lite: '#fff1d6', mid: '#dcc0b0', dark: '#8f8094' }, storm: { lite: '#7d8294', mid: '#4d5266', dark: '#2a2e40' }, night: { lite: '#8f98b0', mid: '#565f7c', dark: '#2c3450' } }[set], i + 3); },
-  all() { this.skies.forEach(([, s, o], i) => DrawnKit.skyIn('skt' + i, 1, s, o)); for (const n of [0, 1]) for (const e of [0, 1]) this.row0(n, e); for (let i = 0; i < 3; i++) this.bal(i); for (let i = 0; i < 6; i++) { this.cloud('day', i, 170 + i * 36); this.cloud('sea', i, 330 + i * 34); this.cloud('night', i, 330 + i * 34); } for (let i = 0; i < 5; i++) this.cloud('storm', i, 380 + i * 40); this.big(); },
+  // every picture of the sky, one height after the other (part 0 to 3), so the painters have each ready before anybody gets there
+  all(part) {
+    const sky = (...n) => n.forEach(i => DrawnKit.skyIn('skt' + i, 1, this.skies[i][1], this.skies[i][2])), set = (k, n, w, d) => { for (let i = 0; i < n; i++) this.cloud(k, i, w + i * d); }, town = e => { for (const n of [0, 1]) for (let i = 0; i * 480 < (n ? this.W2 : this.W1); i++) this.row0(n, e, i); };
+    [() => { sky(0, 1); town(0); for (let i = 0; i < 3; i++) this.bal(i); set('day', 6, 170, 36); }, () => { sky(2); set('gold', 6, 170, 36); set('sea', 6, 330, 34); }, () => set('storm', 5, 380, 40), () => { sky(...this.skies.keys()); set('night', 6, 330, 34); this.big(); town(1); }][part]();
+  },
   bal(i) { return this.sp('bal' + i, 100, 150, 50, 112, c => this.balloon(c, i), 0.18); },
-  big() { return [this.sp('moon', 470, 470, 235, 235, this.moon, 0.1), this.sp('planet', 210, 110, 105, 55, this.planet, 0.2), this.sp('aur', 960, 280, 0, 0, this.aurora)]; },
+  big() { return [this.sp('moon', 470, 470, 235, 235, this.moon, 0.1), this.sp('planet', 210, 110, 105, 55, this.planet, 0.2), this.sp('aur', 1000, 330, 0, 110, this.aurora)]; },
 
   draw(up, o = {}) {
-    if (Quill.scouting) return this.all();
+    if (Quill.scouting) return this.all(0);   // (the rest: scout() in sky-tower.js)
     const c = Quill.raw(ctx), t = reduceMotion ? 0 : G.clock, cam = G.camX || 0, eve = o.eve || 0, storm = o.storm || 0, u = up + eve * Math.max(0, 1500 - up), mod = (a, m) => ((a % m) + m) % m, K = this.skies; c.save(); const put = (sp, x, y, a = 1) => { if (a <= 0.01) return; c.globalAlpha = Math.min(1, a); blitSprite(sp, x, y); };
     // the sky of this height, and the next one coming through
     let i = 0; while (i < K.length - 1 && u >= K[i + 1][0]) i++; c.globalAlpha = 1; const next = i < K.length - 1 ? clamp((u - (K[i + 1][0] - 210)) / 210, 0, 1) : 0; DrawnKit.skyIn('skt' + i, 1, K[i][1], K[i][2]); if (next > 0) DrawnKit.skyIn('skt' + (i + 1), next, K[i + 1][1], K[i + 1][2]);
@@ -62,10 +67,10 @@ const SkyTowerDrawn = {
     // clouds that pass, by day
     for (let q = 0; q < 6; q++) put(this.cloud(u > 600 ? 'gold' : 'day', q, 170 + q * 36), mod(t * (4 + q % 3 * 2) + q * 263 - cam * 0.08, W + 520) - 260, 84 + (q * 97) % 190 + up * 0.2 - (q & 1 ? 190 : 0), (1 - eve) * (1 - n) * 0.96);
     // the town, going down
-    const row = (sp, w, par, y, a) => { if (a <= 0.01 || y > H) return; for (let x = -mod(cam * par + 200, w); x < W; x += w) put(sp, x, y, a); }, day = 1 - eve;
-    row(this.row0(0, 0), this.W1, 0.12, H - 392 + up * 0.26, 1); if (eve > 0) row(this.row0(0, 1), this.W1, 0.12, H - 392 + up * 0.26, eve);
+    const row = (near, night, par, y, a) => { const w = near ? this.W2 : this.W1; if (a <= 0.01 || y > H) return; for (let x = -mod(cam * par + 200, w); x < W; x += w) for (let i = 0; i * 480 < w; i++) if (x + i * 480 < W && x + i * 480 + 480 > 0) put(this.row0(near, night, i), x + i * 480, y, a); }, day = 1 - eve;
+    row(0, 0, 0.12, H - 392 + up * 0.26, 1); if (eve > 0) row(0, 1, 0.12, H - 392 + up * 0.26, eve);
     for (let q = 0; q < 3; q++) put(this.bal(q), 150 + q * 320 + Math.sin(t * 0.22 + q * 2) * 26, 330 - q * 200 + Math.sin(t * 0.6 + q) * 8 + up * 0.52, day);
-    row(this.row0(1, 0), this.W2, 0.3, H - 452 + up * 0.52, 1); if (eve > 0) row(this.row0(1, 1), this.W2, 0.3, H - 452 + up * 0.52, eve);
+    row(1, 0, 0.3, H - 452 + up * 0.52, 1); if (eve > 0) row(1, 1, 0.3, H - 452 + up * 0.52, eve);
     if (up < 700 && up > 60 && eve < 0.5) { c.globalAlpha = 1; BackLife.birds(t, 7, 190 + up * 0.1, 9, 'rgba(56,50,56,0.55)'); }
     // the sea of clouds: it comes down past you, then lies below you, and in the night it is blue
     if (up > 330) { const y0 = Math.min(-420 + (up - 420) * 1.35, 336 + Math.max(0, up - 980) * 0.2), dusk = Math.max(eve, clamp((up - 900) / 260, 0, 1)); for (let r = 0; r < 3; r++) { for (let q = 0; q < 6; q++) { const w = 330 + ((q * 2 + r) % 6) * 34, k = (q * 2 + r) % 6, x = mod(q * 268 + r * 131 + t * (3 + r * 2.4) - cam * (0.14 + r * 0.1), 1608) - 330, y = y0 + 74 + r * 66 + (q * 37 % 34); if (y < -40 || y > H + 220) continue; if (dusk < 1) put(this.cloud('sea', k, w), x, y, 1); if (dusk > 0) put(this.cloud('night', k, w), x, y, dusk); } } const low = y0 + 210, thick = clamp((y0 + 80) / 260, 0, 1); if (low < H && thick > 0) { const g = c.createLinearGradient(0, low - 70, 0, low + 60), q = tMix('#d9bfb0', '#3a4362', dusk); c.globalAlpha = thick; g.addColorStop(0, rgbaOf(q, 0)); g.addColorStop(1, rgbaOf(q, 0.96)); c.fillStyle = g; c.fillRect(0, low - 70, W, H - low + 71); } }

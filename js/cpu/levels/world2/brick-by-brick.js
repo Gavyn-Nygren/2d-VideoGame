@@ -170,7 +170,8 @@
     if (!S) { const out = {}; out.right = true; if (!p.grounded) out.jump = p.vy < 0; else { const q = Math.floor(x + 0.9), row = Math.floor(cpuFeet(p) / T) - 1; if (M().solid(q, row)) out.jump = !CPU.last[p.id].jump; } return out; }
     const [a, b, goal] = S, H = tops(a, b), worth = i => (goal === 80 ? (a + i < 68 ? a + i - 200 : (BY.g - H[i]) * 20 - Math.abs(76 - a - i) + (a + i >= 80 ? 200 + i : 0)) : Math.min(a + i, goal + 1)); let s = clamp(Math.floor(x), a, b); for (const e of [-9, 9]) { const q = Math.floor((cpuCx(p) + e) / T); if (p.grounded && Math.abs(H[s - a] * T - cpuFeet(p)) > 8 && Math.abs((H[q - a] || 0) * T - cpuFeet(p)) < 8) s = q; } if (p.grounded && cpuFeet(p) > H[s - a] * T + 8) st.cave = 0.6; if (st.tun > 0) { // (enough once there is a better way up from outside)
       st.cave = 0; if ((st.tunT = (st.tunT || 0) - dt) < 0) { st.tunT = 0.4; const c = goal === 80 ? 67 : clamp(s, a, b), R = reach(H, a, c); let v = -1e9; for (let i = 0; i < H.length; i++) if (R.seen[i]) v = Math.max(v, worth(i)); if (v > st.was + (goal === 80 ? 15 : 1)) st.tun = 0; } if (st.tun > 0) return tunnel(st, p, dt); }
-    if (st.cave > 0) { st.cave -= dt; const out = {}; out.left = true; if (!p.grounded) out.jump = p.vy < 0; else if (M().solid(Math.floor(x - 0.8), Math.floor(cpuFeet(p) / T) - 1)) { out.down = true; if (cpuFor(st, 'cv', true, dt) > 1.5) out.jump = !CPU.last[p.id].jump; } return out; } let s0 = s; if (H[s - a] === 99) s0 = H[s - 1 - a] !== 99 ? s - 1 : s + 1; const R = reach(H, a, s0);
+    if (st.cave > 0) { const m = M(), c = Math.floor(x - 0.8); let y = Math.floor(cpuFeet(p) / T); while (y < 27 && !m.solid(c, y)) y++; if (p.grounded && pitAt(c) && y >= BY.g + 2) { st.cave = 0; st.tun = 3; st.was = 1e9; return tunnel(st, p, dt); } // (wet concrete on that side: out at the other)
+      st.cave -= dt; const out = {}; out.left = true; if (!p.grounded) out.jump = p.vy < 0; else if (M().solid(Math.floor(x - 0.8), Math.floor(cpuFeet(p) / T) - 1)) { out.down = true; if (cpuFor(st, 'cv', true, dt) > 1.5) out.jump = !CPU.last[p.id].jump; } return out; } let s0 = s; if (H[s - a] === 99) s0 = H[s - 1 - a] !== 99 ? s - 1 : s + 1; const R = reach(H, a, s0);
     // the best place it can get to
     let best = -1, bv = -1e9; for (let i = 0; i < H.length; i++) if (R.seen[i]) { const v = worth(i); if (v > bv + 0.01) { bv = v; best = i; } }
     if (st.sec !== goal || bv > st.top + 0.5) { st.here = st.sec === goal && st.top < -1e8 ? st.here : 0; st.sec = goal; st.top = bv; } else if (st.dr !== M0.dropped) { st.dr = M0.dropped; st.here = Math.max(0, st.here - 4); } st.here += dt; // (how long it has not got any further)
@@ -207,7 +208,11 @@
   function balls(st, p, o, dt) {
     const M0 = G.mst, cx = cpuCx(p), b = M0.balls.find(b => cx < b.x0 + 5.8 * T), out = {}, foot = Math.floor(cpuFeet(p) / T); if (p.stun > 0) return out;
     // bricks in the way: hop over them, and what is too high for that gets the hammer
-    const go = q => { if (p.grounded && q.right) { const c = Math.floor((cx + 27) / T); if (M().solid(c, foot - 1)) { if (M().solid(c, foot - 4) && M0.cell[M().key(c, foot - 1)]) q.down = true; else q.jump = !CPU.last[p.id].jump; } } return q; };
+    const go = q => {
+      const m = M(), c = Math.floor((cx + 27) / T); if (!p.grounded || !q.right || !m.solid(c, foot - 1)) return q; let k = 2; while (k < 5 && m.solid(c, foot - k)) k++;
+      let free = k < 5; for (let i = 2; i <= k; i++) for (const e of [-10, 10]) if (m.solid(Math.floor((cx + e) / T), foot - i)) free = false;   // (nor is there a way up with bricks right over the head)
+      if (!free && M0.cell[m.key(c, foot - 1)]) q.down = true; else q.jump = !CPU.last[p.id].jump; return q;
+    };
     if (!b) { out.right = true; if (!p.grounded) out.jump = p.vy < 0; return go(out); }
     // the bricks in the ball's road, wherever the crane put them: hide close behind them, and go when the ball has bounced off
     const left = b.x0 - 6.6 * T, c0 = Math.floor(b.x0 / T); let h = 0, L = 0, last = 0; for (let x = c0 - 3; x <= c0 + 6; x++) { let k = 0; for (let y = BY.g - 1; y > 8 && M0.cell[M().key(x, y)]; y--) k++; if (k) { L = L || x; last = x; } h = Math.max(h, k); }
