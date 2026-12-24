@@ -25,7 +25,7 @@ Object.assign(DPEN, {
   log(c, w, h, seed = 1, o = {}) {
     const R = Brush.rng(seed * 5 + 2), col = hexOf(o.col || '#7d5a40'), r = h / 2, y = -r, n = 7, top = [], bot = []; if (!o.air) QB.shadow(c, 0, 1, w * 1.1, 0.34); for (let i = 1; i < n; i++) { const u = i / n; top.push([-w + 2 * w * u, y - r * (1 + R(-0.06, 0.04))]); bot.push([-w + 2 * w * u, y + r * (1 + R(-0.05, 0.05))]); }
     const jag = []; for (let i = 0; i < 5; i++) jag.push([-w - (i & 1 ? R(5, 10) : R(-3, 2)), y + r * (0.8 - i * 0.4), 1]); const P = this.shape([[-w + 2, y - r, 1], ...top, [w, y - r * 0.96], [w + r * 0.34, y], [w, y + r * 0.96], ...bot.reverse(), [-w + 2, y + r, 1], ...jag]), F = []; for (let j = 0; j < 8; j++) { const k = -0.86 + j * 0.245; let x = -w + R(-2, 12); while (x < w - 6) { const l = R(12, 34), q = []; for (let i = 0; i <= 4; i++) q.push(Math.min(w, x + l * i / 4), y + (k + 0.05 * Math.sin(i + j)) * r); F.push(q); x += l + R(2, 9); } }
-    QB.limb(c, [-w * 0.35, y - r * 0.7, -w * 0.42, y - r * 1.25, -w * 0.62, y - r * 1.6], r * 0.42, r * 0.24, col, seed); this.skin(c, P, col, { seed, scale: 0, folds: F, foldW: 1.4, foldD: 2.4, w: 1.6, gap: 2.8 }); this.broken(c, w, y, r * 0.42, r * 0.93, seed);
+    if (o.stub !== 0) QB.limb(c, [-w * 0.35, y - r * 0.7, -w * 0.42, y - r * 1.25, -w * 0.62, y - r * 1.6], r * 0.42, r * 0.24, col, seed); this.skin(c, P, col, { seed, scale: 0, folds: F, foldW: 1.4, foldD: 2.4, w: 1.6, gap: 2.8 }); this.broken(c, w, y, r * 0.42, r * 0.93, seed);
     if (o.moss !== 0) this.mossOn(c, u => [-w * 0.92 + u * w * 1.8, y - r * 0.98], w * 2, r * 0.6, seed, o.moss || '#768a48', o.ferns === undefined ? 2 : o.ferns);
   },
   // an old tree that lost its head, standing behind the way, with one heavy bough that reaches over it towards us.
