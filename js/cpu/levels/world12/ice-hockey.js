@@ -16,7 +16,7 @@
    - Loose puck: skate to where the puck will be (it glides), or wait outside a crease while a robot sweeps it.
    With more pucks (the final) it chases a loose one unless the other skater is carrying one near its net.
    Getting about: each net (crease in front, frame box behind) is an obstacle; it takes the shortest way through a few
-   corner points round it (route). If its keys are down but it hardly moves for 0.4 s, it sidesteps for a moment.
+   corner points round it (route). If its keys are down but it hardly moves for 0.4 s, or the other skater pushes it along, it sidesteps for a moment.
    It sees the puck and the other skater a little late (cpuLag): easy reacts slowly, sometimes hesitates, misjudges
    its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts
    sooner, skates faster and picks its chances better. How hard it is comes above all from `chase` (0.53 to 0.62 is a big step).
@@ -325,7 +325,7 @@
     reset(S) { S.goals = null; },
     think(S, p, o, dt, info) {
       const out = plan(S, p, o, dt, info), st = info.mst, me = st && st.sk && st.sk[p.id];
-      if (!me || info.frozen || st.phase !== 'play') { S.stuckT = S.unstickT = 0; return out; }
+      if (!me || info.frozen || st.phase !== 'play') { S.stuckT = S.unstickT = S.leanT = 0; return out; }
       // stuck (keys down but hardly moving, e.g. against a net frame): sidestep for a moment
       const sp = Math.hypot(me.vx, me.vy), pushing = out.left || out.right || out.up || out.down;
       if (pushing && sp < 20) S.stuckT = (S.stuckT || 0) + dt; else if (sp > 40) S.stuckT = 0;
@@ -339,6 +339,14 @@
           S.unstick = legal(me.x + Math.cos(a) * 60, me.y + Math.sin(a) * 60);
         }
         S.unstickT = 0.4; S.stuckT = 0;
+      }
+      // the other skater leans on it and pushes it along (it wants one way and goes the other): it slips off to the side
+      // where the puck is, instead of being ploughed round the rink
+      const op = st.sk[o.id], ox = op.x - me.x, oy = op.y - me.y, od = Math.hypot(ox, oy) || 1, wx = (out.right ? 1 : 0) - (out.left ? 1 : 0), wy = (out.down ? 1 : 0) - (out.up ? 1 : 0);
+      if (pushing && me.puck < 0 && od < 2 * st.P.r + 8 && (wx * ox + wy * oy) / od > 0.2 && me.vx * wx + me.vy * wy < 15) S.leanT = (S.leanT || 0) + dt; else S.leanT = Math.max(0, (S.leanT || 0) - dt * 2);
+      if (S.leanT > 0.35 && !(S.unstickT > 0)) {
+        const q = st.pucks.find(k => !(k.inNet >= 0) && !(k.sunk > 0)) || { x: me.x + wx * 99, y: me.y + wy * 99 }, ways = [-1, 1].map(k => legal(me.x - oy / od * k * 78 + ox / od * 10, me.y + ox / od * k * 78 + oy / od * 10)), far = w => Math.hypot(w.x - q.x, w.y - q.y) * 0.6 - Math.hypot(w.x - me.x, w.y - me.y);
+        S.unstick = far(ways[0]) < far(ways[1]) ? ways[0] : ways[1]; S.unstickT = 0.45; S.leanT = 0;
       }
       if (S.unstickT > 0) {
         S.unstickT -= dt;

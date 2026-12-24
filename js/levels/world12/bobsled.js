@@ -107,7 +107,7 @@ MODES.bobsled = {
     if (b.tub && !tube && Math.abs(b.a) > 0.8) { b.air = b.air0 = 1; b.fall = 1; const [x, y] = SV.at(b.z, b.a, 1); FX.word('Wheee!', x, y, '#ffe08a', 34); Sfx.play('sldBig'); } // out of the tunnel upside down: a somersault back onto the ice
     b.tub = tube;    if (!tube && Math.abs(b.a) > SLD.lip + 0.14 && b.air <= 0) { this.crash(st, 'Over the top!'); return; }
     // hops, each their own end
-    P.forEach((p, i) => { if (p.pendingJump) b.ask[i] = st.T; if (p.pendingJump && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } });
+    P.forEach((p, i) => { const k = p.input; if (p.pendingJump || k.left || k.right || k.up || k.down || k.act) b.ask[i] = st.T; if (p.pendingJump && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } });
     // whoever has missed the same log or gap three times only has to jump somewhere on the way to it: the hop comes by itself, just in time
     for (const q of st.items) { if (q.z > b.z + 30) break; if (q.hit || q.z < b.z || !(st.fails[q.z] > 2) || (q.k !== 'log' && q.k !== 'gap')) continue; if (q.z - b.z < b.v * 0.2) [0, 1].forEach(i => { if (st.T - b.ask[i] < 3.2 && b.hop[i] > SLD.hop + 0.1 && b.air <= 0) { b.hop[i] = 0; Sfx.play('sldHop'); } }); }
     const h = b.air > 0 ? this.airH(b) : 0;
