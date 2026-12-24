@@ -42,7 +42,7 @@ const WZA = (() => {
     for (const { b, a } of L) { ctx.globalAlpha = a; if (b.sky !== none) ctx.drawImage(b.sky, 0, 0, W, H); if (b.S.liveSky) { ctx.save(); b.S.liveSky(t, camX, a); ctx.restore(); } }
     L.forEach(({ b, a }, n) => { ctx.globalAlpha = n ? a : 1 - f; for (const q of b.clouds) if (q.cv !== none) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * (b.S.clouds.speed || 4)) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9 + fy * 0.05, q.w, q.h); });
     ctx.globalAlpha = 1;
-    L.forEach(({ b }, n) => { const sink = n ? (1 - ease(f, 0.3, 1)) * 430 : ease(f, 0, 0.72) * 430; if (sink > 425) return; b.layers.forEach((q, k) => {
+    L.forEach(({ b }, n) => { const sink = n ? (1 - ease(f, 0.02, 0.78)) * 430 : ease(f, 0.24, 1) * 430; if (sink > 425) return; b.layers.forEach((q, k) => {
       if (q.cv === none) return; const w = q.w, up = q.L.tall || 0, s = 1.04 + q.L.par * 0.14, dy = cl(fy, -200, 1600) * q.L.par, ox = -(((camX * q.L.par) % w) + w) % w * s, y0 = H - H * s + dy + 10 + sink;
       for (let x = ox; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, y0 - up * s, w * s + 0.6, (H + up) * s);
       if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = ox + (((x % w) + w) % w) * s; if (X > W + 200) X -= w * s; else if (X < -200) X += w * s; return { x: X, y: y0 + y * s, s, on: X > -200 && X < W + 200 }; }); ctx.restore(); }
