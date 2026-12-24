@@ -74,7 +74,7 @@ function tthMoonBrainPilot(bst, p, o, dt, info, S) {
     const over = Math.abs(L.x - pad.x) < pad.w / 2 - 44 && Math.abs(L.vx) < 34, level = Math.abs(tthMoonLean(ph)) < K.land.lean - 0.15 || ph.land.gold >= 2;
     vt = Math.min(vt, lim * 0.55 + stop(h) * 0.6);
     if (!(over && level) && h < 190) { vt = Math.min(vt, h > 130 ? stop(h - 130) : -18); hold = true; }
-    if (!level && h < 260) tthBrainSay(bst, p, 'lean', 'Level the pods, please!', 9);
+    if (!level && h < 260) tthBrainSay(bst, p, 'lean', 'Level the tanks, please!', 9);
   }
   // a fuel cell worth a detour: in the open before the next gap, not too far sideways
   if (!beaconNext && podRoom > K.cell.fuel * 0.6 && (g || ph.ground - L.y > 420)) {
