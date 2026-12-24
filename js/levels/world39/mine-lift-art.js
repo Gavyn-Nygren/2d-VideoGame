@@ -122,6 +122,8 @@
       const a = Math.floor(v.y / TH), b = Math.floor((v.y + v.h) / TH); ctx.save(); ctx.translate(W / 2 - X0, 0); for (let n = a; n <= b; n++) wellPic(k, i, n * TH); ctx.restore(); live(st, k, i, v); }));
     ctx.restore();
   }
+  // the first place for the preview: its middle at x = 0, `down` px further down
+  const wellAt = down => WELL[0].forEach((q, i) => { const o = ((down * q.p) % TH + TH) % TH; ctx.save(); ctx.translate(-X0, 0); for (let n = -1; n < 2; n++) if (n * TH - o < 340 && (n + 1) * TH - o > -340) wellPic(0, i, n * TH - o); ctx.restore(); });
   // what moves in the shaft behind
   function live(st, k, i, v) {
     const T = st.clock, c = raw(), ox = W / 2 - X0;
@@ -321,5 +323,5 @@
     if (G.introT <= 0 && !st.waiting) for (const id of [0, 1]) { const p = M().plan(st, id); if (!p.why) continue; const steer = p.why === 'out' || p.why === 'brake'; if (steer && st.L.y > 6200 && !(st.clock - st.hitT < 4)) continue; if (p.why === 'letgo' && !(st.h[id].th > 0.2 && st.h[id].fwd)) continue; HUD.prompt(id, WHY[p.why][0], WHY[p.why][1]); }
     if (st.waiting) HUD.say('Taking a break. Press any key to ride on.', 0.4); if (st.msg) K.drawMsg(st, st.msg); K.prompter(st); for (const id of [0, 1]) if (st.hints[id]) HUD.prompt(id, [], st.hints[id].text);
   }
-  K.liftArt = { land, draw, hud, pictures, bat, rope, winch, body: liftBody, ledgeRock }; // (the second half is for the preview)
+  K.liftArt = { land, draw, hud, pictures, bat, rope, winch, body: liftBody, ledgeRock, wellAt }; // (the second half is for the preview)
 })();
