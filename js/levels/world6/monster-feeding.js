@@ -44,7 +44,7 @@ const FEED_LAND = Land.make(306, 36, m => {
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Monster Feeding'), FEED_LAND, {
-    drawn: true, mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, passPartners: true, outfit: 'chefs', tagLift: 18,
+    drawn: true, loadScene: 'feedgarden', mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, passPartners: true, outfit: 'chefs', tagLift: 18,
     cam: { zoom: 1.15, min: 0.66, look: 40, pad: [200, 90], y: 0.74 }, act: { label: 'throw / feed' },
     theme: { scene: 'feedgarden', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.3, bloom: 0.4 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> action:' },

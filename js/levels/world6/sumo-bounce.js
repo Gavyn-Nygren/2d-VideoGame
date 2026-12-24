@@ -802,7 +802,7 @@ Sfx.extra.sumoPoof = function () { this.noise(0.5, { f: 1400, to: 200, vol: 0.12
 (() => {
   const rows = []; for (let y = 0; y < 28; y++) rows.push('.'.repeat(60)); const put = (x, y, ch) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); }; put(26, 13, '1'); put(33, 13, '2');
   Object.assign(LEVELS.find(l => l.name === 'Sumo Bounce'), {
-    map: rows, big: true, signs: [], recordName: 'Sumo Bounce 2', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.4, min: 0.9, look: 0, leash: false },
+    map: rows, big: true, signs: [], recordName: 'Sumo Bounce 2', loadScene: 'sumogarden', match: { bestOf: 5, roundTime: 45 }, cam: { zoom: 1.4, min: 0.9, look: 0, leash: false },
     tip: 'Boing the other ball into the pool! Your swim ring saves you once.', howTo: ['Hold down to squat heavy when a big bump comes.', 'Grab the toys that float down.'],
   });
 })();

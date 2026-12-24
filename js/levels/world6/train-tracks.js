@@ -307,7 +307,7 @@ const RLY_TICKETS = [[235, 300], [470, 330], [640, 420], [760, 600], [960, 560],
 (() => {
   const cols = 290, rows = []; for (let y = 0; y < 24; y++) rows.push('.'.repeat(cols)); rows[12] = '.'.repeat(10) + '12' + '.'.repeat(cols - 12);
   Object.assign(LEVELS.find(l => l.name === 'Train Tracks'), {
-    map: rows, rooms: undefined, big: true, drawn: true, theme: { motes: 'dust', life: '' }, signs: [], recordName: 'Train Tracks 2', ownStep: true, noFalls: true, cam: { zoom: 1, min: 0.75, look: 0, leash: false }, act: { label: 'lever / throw' },
+    map: rows, rooms: undefined, big: true, drawn: true, loadScene: 'feedgarden', theme: { motes: 'dust', life: '' }, signs: [], recordName: 'Train Tracks 2', ownStep: true, noFalls: true, cam: { zoom: 1, min: 0.75, look: 0, leash: false }, act: { label: 'lever / throw' },
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> walk', pad: 'stick: walk, <span data-glyph="a"></span> lever / throw,' },
     tip: 'The little train never waits. Run ahead of it and get the line ready!', howTo: ['Take rails from the last wagon and walk over the gaps.', 'The button throws levers, holds up bridges, and throws rails to your friend.'],
   });

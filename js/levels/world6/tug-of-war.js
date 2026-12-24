@@ -683,7 +683,7 @@ Sfx.extra.tugSplash = function () { this.tone(220, 0.3, 'sawtooth', 0.06, 60); t
   const F = 17, rows = []; for (let y = 0; y < 24; y++) rows.push((y < F ? '.' : '%').repeat(48));
   const put = (x, y, ch) => { rows[y] = rows[y].slice(0, x) + ch + rows[y].slice(x + 1); }; put(18, F - 1, '1'); put(29, F - 1, '2');
   Object.assign(LEVELS.find(l => l.name === 'Tug of War'), {
-    map: rows, big: true, drawn: true, ownArt: '%', signs: [], recordName: 'Tug of War 2', match: { bestOf: 5, roundTime: 45 },
+    map: rows, big: true, drawn: true, loadScene: 'tugfair', ownArt: '%', signs: [], recordName: 'Tug of War 2', match: { bestOf: 5, roundTime: 45 },
     cam: { zoom: 1.5, min: 1.1, look: 0, pad: [116, 60], y: 0.7, leash: false },
     legend: { pip: '<kbd>S</kbd> dig in <kbd>W</kbd> let go', bo: '<kbd>↓</kbd> dig in <kbd>↑</kbd> let go', pad: 'down digs in, <span data-glyph="a"></span> lets go,' },
     tip: 'Pull as the frog lands on the drum. Three Perfects in a row crack the whip!',
