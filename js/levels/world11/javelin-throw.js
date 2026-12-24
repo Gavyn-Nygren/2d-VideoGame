@@ -3,7 +3,7 @@
    javelin: ▲ noses up (height for speed), ▼ noses down (speed for height), like a glider. Gold rings and balloons give
    speed, warm air and twisters lift, wind streams push, tucking in behind the other pulls you along. Feathers (up to three)
    are gusts: the action button spends one to shoot ahead and blow the other back. Shallow and fast touches skip off the
-   ground, a steep or slow one sticks. The longer flight wins; the golden target at the far end stops everybody.
+   ground, a steep or slow one sticks. Into a wall it climbs over the top if that is near, else it sticks there. The longer flight wins; the golden target at the far end stops everybody.
    Every round flies over another place: 1 the stadium and the park, 2-4 (shuffled) rooftops, harbour, storm, 5 the canyon.
    Behind by a round or more: one more feather to start with. Own step on games-kit.js. The canyon has rocks with a gallery washed out of
    them: through it, or over the top. Drawn by hand (Dec 2026): javelin-throw-art.js and javelin-throw-view.js.
@@ -12,7 +12,7 @@
 
 const JV = {
   G: 1560, X0: 900, M: 40, goal: 10400, len: 12000, // ground line, foul line (px), px in a metre, the target (px from the line), map length
-  g: 420, drag: 0.00027, turn: 2.0, vmax: 900, skip: 300, run: [170, 345], back: 560, butts: [157, 490, 823],   // (butts: how high the three targets on the tower are)
+  g: 420, drag: 0.00042, turn: 2.0, vmax: 900, skip: 300, climb: 230, run: [170, 345], back: 560, butts: [157, 490, 823],   // (butts: how high the three targets on the tower are)
 };
 (() => {
   const LV = LEVELS.find(l => l.name === 'Javelin Throw');
@@ -45,7 +45,7 @@ const JV_PLACES = {
     const H = [230, 330, 270, 420, 300, 210, 360, 480, 300, 250, 400, 320, 240, 360]; let x = 640; H.forEach((h, i) => { const w = [420, 360, 460, 340][i % 4]; c.solid(x, w, h, 'house' + i); if (i % 3 === 1) c.therm(x + w * 0.62 - 20, 130, h + 470, h + 116); if (i % 3 === 2) c.line(x + w - 10, 250, h - 20); x += w + (i % 3 === 2 ? 240 : 270); });
     c.ring(560, 680); c.ring(1150, 600); c.gem(1510, 440); c.gull(2050, 520, 80, 1.7); c.ring(2370, 380); c.bal(2700, 610); c.ring(3080, 640); c.gem(3480, 410); c.ring(3850, 460); c.gull(4300, 420, 90, 1.5); c.ring(4720, 460); c.gem(4900, 620); c.jet(5000, 900, 700, 820, 170); c.bal(5450, 640); c.ring(6050, 620); c.gull(6400, 560, 90, 2); c.gem(6700, 300); c.ring(7000, 460); c.ring(7600, 560); c.bal(8050, 540); c.gull(8350, 480, 100, 1.8); c.gem(8640, 340); c.ring(8900, 480); c.ring(9500, 520); c.bal(9900, 420);
   } },
-  harbour: { title: 'Kite Harbour', sub: 'Skim the water like a stone', water: true, skip: 215, up: 60, make(c) {
+  harbour: { title: 'Kite Harbour', sub: 'Skim the water like a stone', water: true, skip: 215, climb: 300, up: 60, make(c) {
     c.ring(760, 540); c.ring(1120, 420); c.kite(1500, 400, 120); c.gem(1650, 160); c.solid(1950, 330, 150, 'tug'); c.ring(2440, 90); c.therm(2560, 150, 700); c.ring(2820, 560); c.kite(3080, 420, 150); c.solid(3350, 530, 260, 'cargo', 620, -50); c.gem(3600, 440); c.bal(4050, 330); c.ring(4260, 100); c.gull(4500, 260, 90, 1.7); c.ring(4800, 330); c.solid(5140, 70, 480, 'light', 110, -20); c.ring(5170, 620); c.therm(5480, 160, 760);
     c.kite(5850, 500, 150); c.kite(6100, 300, 130); c.gem(6250, 120); c.ring(6500, 90); c.solid(6780, 330, 170, 'tug'); c.jet(6900, 900, 430, 560, 180); c.bal(7250, 320); c.gull(7600, 330, 110, 2); c.ring(7850, 110); c.therm(8150, 150, 740); c.ring(8450, 540); c.solid(8700, 470, 230, 'cargo', 560, -50); c.gem(8900, 420); c.kite(9560, 340, 140); c.ring(9550, 100); c.ring(9950, 240);
   } },
@@ -78,7 +78,7 @@ const jvButt = (y, r) => { const h = JV.G - y, b = JV.butts.reduce((a, q) => (Ma
 
 // one step of a javelin in the air. The same numbers for the game and for the computer's look ahead (dry: nothing happens)
 function jvAir(f, up, down, st, dt, t) {
-  const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.1 - f.a) * 0.55) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
+  const lift = clamp(f.v / 340, 0, 1), s = (up ? 1 : 0) - (down ? 1 : 0); f.a += (s ? s * JV.turn * (s > 0 ? 0.35 + 0.65 * lift : 1) : (-0.19 - f.a) * 0.6) * dt; if (lift < 1) f.a -= (1 - lift) * 3.4 * dt;
   f.a = clamp(f.a, -1.45, 1.35); f.v += (-JV.g * Math.sin(f.a) - JV.drag * f.v * f.v - (s ? 26 : 0)) * dt;
   for (const q of st.zones) {
     if (f.x < q.x - 120 || f.x > q.x + q.w + 40) continue;
@@ -141,7 +141,7 @@ MODES.javelin = {
     const i = p.input; f.bonk = Math.max(0, f.bonk - dt); f.gust = Math.max(0, f.gust - dt); f.cd = Math.max(0, f.cd - dt); f.free = Math.max(0, f.free - dt); f.spin = Math.max(0, f.spin - dt); f.wall = Math.max(0, (f.wall || 0) - dt);
     if (p.pendingAct && f.gems > 0 && f.cd <= 0) { f.gems--; f.cd = 0.5; f.gust = 0.5; f.v = Math.min(JV.vmax, f.v + 190); f.a = Math.max(f.a, -0.1) + 0.12; st.stat.gusts[f.id]++; Sfx.play('jvGust'); FX.ring(f.x - 30, f.y, 130, '#e6fbff', 9, 0.4); FX.smoke(f.x - 50, f.y, 10, 'rgba(230,250,255,0.7)', 12); Cam.punch(0.025); if (o.ph === 'fly' && Math.hypot(o.x - f.x, o.y - f.y) < 300) { o.v = Math.max(200, o.v - 130); o.a -= 0.25; o.spin = 0.5; FX.word('Whoosh!', o.x, o.y - 40, '#ffffff', 20); rumble(o.id, 0.4, 0.4, 200); } }
     // tucked in behind the other: pulled along
-    const bx = o.x - f.x; f.dr = o.ph === 'fly' && bx > 60 && bx < 520 && Math.abs(o.y - f.y) < 90 ? Math.min(1, f.dr + dt * 3) : Math.max(0, f.dr - dt * 3); if (f.dr) f.v += 95 * f.dr * dt;
+    const bx = o.x - f.x; f.dr = o.ph === 'fly' && bx > 60 && bx < 520 && Math.abs(o.y - f.y) < 90 ? Math.min(1, f.dr + dt * 3) : Math.max(0, f.dr - dt * 3); if (f.dr) f.v += 95 * f.dr * dt; if (o.ph === 'fly' && bx > 500) f.v += Math.min(70, (bx - 500) * 0.1) * dt;   // (far behind: the wind helps)
     jvAir(f, (i.up || i.jump) && !f.bonk, i.down && !f.bonk, st, dt, st.T); if (f.bonk) f.a += (0.2 - f.a) * dt;
     for (const q of st.items) {
       if (q.x > f.x + 460) break; const dx = q.x - f.x, dy = q.y - f.y;
@@ -160,6 +160,7 @@ MODES.javelin = {
         const up = q.k === 'gate' && f.y < q.a, top = q.k === 'gate' && !up ? q.b : q.y; if (f.y <= top - 4) continue;
         if (up && !f.climb && (f.x > q.x + 34 || f.y > q.a - 74)) { this.bonk(st, f, 0.8, 0, 'Bonk!'); f.y = q.a + 6; f.a = Math.min(f.a, -0.35); continue; }
         if (f.y < top + 34 + f.v * 0.06 && f.a <= 0.12 && !f.climb) this.touch(st, f, top, true);
+        else if (!f.climb && q.k === 'solid' && f.y - top > (st.P.climb || JV.climb)) { this.bonk(st, f, 0.62, 0, 'Thunk!'); f.x = q.x - 2; f.top = [q.x + 26, top]; this.stick(st, f, f.y); break; }   // (too far below the top: it stays in the wall)
         else { if (!f.climb) { this.bonk(st, f, 0.62, 0, 'Bonk!'); FX.shards(f.x, f.y, 10, ['#c9b8a0', '#8f7f78'], 240); } f.climb = true; f.a = 1.3; f.v = Math.max(f.v, 390); f.x = Math.min(f.x, q.x - 8); }
       }
     }
@@ -171,15 +172,19 @@ MODES.javelin = {
   // coming down: flat and fast skips, anything else sticks
   touch(st, f, y, roof) {
     const lim = !roof && st.P.skip ? st.P.skip : JV.skip, w = st.P.water && !roof; f.y = y - 4;
-    if (f.v > lim && f.a > -0.72) { f.a = 0.24 + Math.abs(f.a) * 0.55; f.v *= w ? 0.86 : 0.78; f.free = 0.12; st.stat.skips[f.id]++; f.sk = (f.sk || 0) + 1; if (w) FX.splash(f.x, y, 1.4, '#d6f4ff'); else { FX.dust(f.x, y, -1, 8); FX.sparks(f.x, y, 10, '#ffe0a0', -0.6, 0.6, 300); } FX.word(f.sk > 2 ? 'Skip x' + f.sk + '!' : 'Skip!', f.x, y - 46, PCOL[f.id], 20); Sfx.play('jvSkip', w); rumble(f.id, 0.2, 0.4, 100); return; }
-    f.ph = 'stuck'; f.at = st.T; f.d = this.dist(f); f.wob = 1.4; f.a = Math.min(-0.5, f.a); f.gust = 0; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, y, { k: 1, col: PCOL[f.id] }); if (w) FX.splash(f.x, y, 3, '#d6f4ff'); else FX.dust(f.x, y, 0, 14); FX.word(f.d.toFixed(1) + ' m', f.x, y - 90, PCOL[f.id], 32); Sfx.play('jvStick'); rumble(f.id, 0.6, 0.6, 260);
+    if (f.v > lim && f.a > -0.72) { f.a = 0.24 + Math.abs(f.a) * 0.55; f.v *= w ? 0.82 : 0.78; f.free = 0.12; st.stat.skips[f.id]++; f.sk = (f.sk || 0) + 1; if (w) FX.splash(f.x, y, 1.4, '#d6f4ff'); else { FX.dust(f.x, y, -1, 8); FX.sparks(f.x, y, 10, '#ffe0a0', -0.6, 0.6, 300); } FX.word(f.sk > 2 ? 'Skip x' + f.sk + '!' : 'Skip!', f.x, y - 46, PCOL[f.id], 20); Sfx.play('jvSkip', w); rumble(f.id, 0.2, 0.4, 100); return; }
+    this.stick(st, f, y, w);
+  },
+  stick(st, f, y, w) {
+    f.ph = 'stuck'; f.climb = false; f.at = st.T; f.d = this.dist(f); f.wob = 1.4; f.a = Math.min(-0.5, f.a); f.gust = 0; st.stat.best[f.id] = Math.max(st.stat.best[f.id], f.d); FX.hit(f.x, y, { k: 1, col: PCOL[f.id] }); if (w) FX.splash(f.x, y, 3, '#d6f4ff'); else FX.dust(f.x, y, 0, 14); FX.word(f.d.toFixed(1) + ' m', f.x, y - 90, PCOL[f.id], 32); Sfx.play('jvStick'); rumble(f.id, 0.6, 0.6, 260);
   },
   clash(st) { const [a, b] = st.f; st.wake = Math.max(0, st.wake - DT); if (a.ph !== 'fly' || b.ph !== 'fly' || st.wake > 0 || Math.hypot(a.x - b.x, a.y - b.y) > 46 || a.x < JV.X0 + 500) return; const top = a.y < b.y ? a : b, low = top === a ? b : a; st.wake = 1; top.a = Math.max(top.a, 0.35); top.v = Math.min(JV.vmax, top.v + 50); low.a -= 0.45; low.v *= 0.86; low.spin = 0.5; low.bonk = 0.2; FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2, { k: 0.8 }); FX.word('Bump!', (a.x + b.x) / 2, Math.min(a.y, b.y) - 40, PCOL[top.id], 24); Sfx.play('jvBonk'); rumble(0, 0.3, 0.5, 140); rumble(1, 0.3, 0.5, 140); },
 
   low: z => 74 + 44 / z,   // how much of the ground in front of the line is in the picture, px
   cam(st, k) {
-    const [a, b] = st.f; const hit = st.f.filter(f => f.goal).sort((p, q) => p.goal - q.goal)[0]; let list = hit ? st.f.filter(f => f === hit || Math.abs(f.x - hit.x) < 700) : st.f.filter(f => f.ph !== 'stuck'); if (!list.length) list = [a.x > b.x ? a : b]; const e = G.match && G.match.phase === 'end' && G.match.end; if (e && e.winner >= 0) list = [st.f[e.winner]]; if (list.length === 2 && Math.abs(a.x - b.x) > 1500) list = [a.x > b.x ? a : b];
+    const [a, b] = st.f; const hit = st.f.filter(f => f.goal).sort((p, q) => p.goal - q.goal)[0]; let list = hit ? st.f.filter(f => f === hit || Math.abs(f.x - hit.x) < 700) : st.f.filter(f => f.ph !== 'stuck'); if (!list.length) list = [a.x > b.x ? a : b]; const e = G.match && G.match.phase === 'end' && G.match.end; if (e && e.winner >= 0) list = [st.f[e.winner]]; // too far apart for one picture: a person who plays against the computer always sees their own javelin, two people see the leader
+    const dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y), me = cpuHuman(); st.apart = list.length === 2 && !hit && (st.apart ? dx > 960 || dy > 560 : dx > 1160 || dy > 660); if (st.apart) list = [me !== null ? st.f[me] : a.x > b.x ? a : b];
     const x0 = Math.min(...list.map(f => f.x)), x1 = Math.max(...list.map(f => f.x)), y0 = Math.min(...list.map(f => f.y)), y1 = Math.max(...list.map(f => f.y)), fly = list.some(f => f.ph === 'fly');
-    let z = clamp(Math.min(fly ? 1.08 : 1.3, 760 / (x1 - x0 + 420), 430 / (y1 - y0 + 220)), 0.5, 1.3); const lead = fly ? 190 / z : 120; let x = (x0 + x1) / 2 + lead, y = (y0 + y1) / 2 - (fly ? 10 : 70); if (!fly && list[0].ph === 'stuck') { const two = list.length > 1; x = list[0].x - 60; if (!two) y = list[0].y - 40; z = two ? Math.min(z, 1.1) : 1.25; } y = Math.min(y, JV.G + this.low(z) - 270 / z); GAMES.look(x, y, z, k);
+    let z = clamp(Math.min(fly ? 1.08 : 1.3, 760 / (x1 - x0 + 420), 430 / (y1 - y0 + 220)), 0.5, 1.3); const lead = fly ? (190 - Math.min(130, (x1 - x0) * 0.2)) / z : 120; let x = (x0 + x1) / 2 + lead, y = (y0 + y1) / 2 - (fly ? 10 : 70); if (!fly && list[0].ph === 'stuck') { const two = list.length > 1; x = list[0].x - 60; if (!two) y = list[0].y - 40; z = two ? Math.min(z, 1.1) : 1.25; } y = Math.min(y, JV.G + this.low(z) - 270 / z); GAMES.look(x, y, z, k);
   },
 };

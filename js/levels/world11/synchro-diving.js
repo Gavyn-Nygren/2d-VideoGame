@@ -136,7 +136,7 @@ MODES.dive = {
       }
       h.vx *= Math.exp(-dt * (h.bonk ? 1.6 : 5.4)); if (h.flip) { h.flip += dt / 0.5; if (h.flip >= 1) h.flip = 0; }
       // both fall at the same pace; whoever got behind catches up by itself, only more slowly than with a dive
-      const gap = o.wet ? 0 : clamp((o.y - h.y) / 220, -0.16, 0.2), want = D.v * (1 + h.tuck * 0.55 + (h.tuck ? 0 : gap));
+      const dy = o.wet ? 0 : o.y - h.y, gap = clamp(dy / 220, -0.2, 0.2) + clamp((dy - 230) / 500, 0, 0.45), want = D.v * (1 + h.tuck * 0.55 + (h.tuck ? 0 : gap));
       h.vy += (h.vy < 0 ? 820 : clamp((want - h.vy) * 7, -1600, 900)) * dt; h.x = clamp(h.x + h.vx * dt, DV.L, DV.R); h.y += h.vy * dt;
       h.rot = h.bonk ? h.rot + dt * 13 : h.flip ? h.fdir * 6.283 * (1 - Math.pow(1 - h.flip, 1.7)) : clamp(h.vx * 0.0011, -0.4, 0.4) * (1 - h.tuck) + 3.1416 * h.tuck;
       if (h.y > W0) this.enter(st, h, i);
@@ -236,11 +236,11 @@ MODES.dive = {
 
   cam(st, k) {
     const a = st.h[0], b = st.h[1], D = st.D; let x, y, z;
-    if (D.ride) { const up = Math.min(a.y, b.y); const far = Math.abs(a.x - b.x); x = (a.x + b.x) / 2 + 175; y = clamp((a.y + b.y) / 2 + 20, 800, 1070); z = clamp(1.28 - Math.max(0, 760 - up) / 900 - Math.max(0, far - 160) / 900, 0.86, 1.3); }
+    if (D.ride) { const up = Math.min(a.y, b.y) - 112, low = Math.max(a.y, b.y, 900) + 96, far = Math.abs(a.x - b.x); x = (a.x + b.x) / 2 + 175; y = clamp((a.y + b.y) / 2 + 20, 800, 1070); z = clamp(1.28 - Math.max(0, 648 - up) / 900 - Math.max(0, far - 160) / 900, 0.86, 1.3); const h = H / 2 / z; if (up < y - h || low > y + h) { z = clamp(H / (low - up), 0.6, z); y = clamp(y, low - H / 2 / z, up + H / 2 / z); } }
     else {
-      const wet = a.wet && b.wet, mid = (a.y + b.y) / 2, dy = Math.abs(a.y - b.y), ship = st.k === 2 && st.ph === 'board'; x = 600 + ((a.x + b.x) / 2 - 600) * 0.45; z = clamp(Math.min(1.34, 720 / (Math.abs(a.x - b.x) + 330), 400 / (dy + 210)), 0.8, 1.34);
-      y = st.ph === 'board' ? DV.top + (st.beat ? 0 : 30) : st.ph === 'score' ? st.water - 60 : wet ? clamp(mid + 20, st.water + 40, st.water + 400) : Math.min(mid + 105 / z, st.water + 40); if (st.ph === 'score') { x = 600; z = 1.25; } if (ship) { z = 0.8; y = DV.top - 150; } if (st.whale && !st.whale.up) { const w = st.whale; z = w.hold ? 0.78 : 0.86; y = w.hold ? w.y + 130 : mid + clamp(w.t * 140, 60, 210); } if (st.whale && st.whale.up && a.vy < 0) y -= 170;
+      const wet = a.wet && b.wet, mid = (a.y + b.y) / 2, dy = Math.abs(a.y - b.y), ship = st.k === 2 && st.ph === 'board'; x = 600 + ((a.x + b.x) / 2 - 600) * 0.45; z = clamp(Math.min(1.34, 720 / (Math.abs(a.x - b.x) + 330), 400 / (dy + 210)), 0.62, 1.34);
+      y = st.ph === 'board' ? DV.top + (st.beat ? 0 : 30) : st.ph === 'score' ? st.water - 60 : wet ? clamp(mid + 20, st.water + 40, st.water + 400) : Math.min(mid + 105 / z, st.water + 40); if (st.ph === 'score') { x = 600; z = 1.25; } if (ship) { z = 0.8; y = DV.top - 150; } if (st.whale && !st.whale.up) { const w = st.whale; z = w.hold ? 0.78 : 0.86; y = w.hold ? w.y + 130 : mid + clamp(w.t * 140, 60, 210); } if (st.whale && st.whale.up && a.vy < 0 && !a.wet) y -= 170;
     }
-    if (k === Infinity) st.cam = { x, y }; GAMES.look(x, y, z, k === Infinity ? k : st.ph === 'fall' ? 9 : 5);
+    if (k === Infinity) st.cam = { x, y }; GAMES.look(x, y, z, k === Infinity ? k : st.ph === 'fall' || D.ride ? 9 : 5);
   },
 };

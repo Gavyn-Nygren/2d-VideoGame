@@ -134,7 +134,7 @@ Object.assign(MODES.javelin, {
   },
   wetAt(x0, x1, y, t) { for (let x = x0 + 8, i = 0; x < x1; x += 22, i++) QWater.foam(x + Math.sin(t * 1.3 + i * 2) * 3, y + Math.sin(t * 2 + i) * 1.2, 11 + (i * 5) % 7, i, QWater.FALL, 0.95); },
   // the mark to beat: a signal light where that javelin came down, its smoke in the colour of its rider
-  signal(st, f, t) { const u = Math.min(1, (st.T - (f.at || 0)) / 1.6), x = f.x + 26, y = f.y + 6, col = PCOL[f.id]; if (!st.P.water || f.y < JV.G - 20) this.put('flare', x, y, 30, 90, 15, 80, [col]); for (let i = 0; i < 16; i++) { const k = reduceMotion ? (i + 0.5) / 16 : (t * 0.13 + i / 16) % 1; if (k > u) continue; ctx.globalAlpha = Math.min(1, k * 9) * (1 - k) * 0.95; this.smoke(col, i & 1, x + Math.sin(k * 7 + t * 0.6) * 24 * k + k * 40, y - 78 - k * 640, 26 + k * 78); } ctx.globalAlpha = 1; },
+  signal(st, f, t) { const u = Math.min(1, (st.T - (f.at || 0)) / 1.6), x = f.top ? f.top[0] : f.x + 26, y = f.top ? f.top[1] : f.y + 6, col = PCOL[f.id]; if (!st.P.water || y < JV.G - 20) this.put('flare', x, y, 30, 90, 15, 80, [col]); for (let i = 0; i < 16; i++) { const k = reduceMotion ? (i + 0.5) / 16 : (t * 0.13 + i / 16) % 1; if (k > u) continue; ctx.globalAlpha = Math.min(1, k * 9) * (1 - k) * 0.95; this.smoke(col, i & 1, x + Math.sin(k * 7 + t * 0.6) * 24 * k + k * 40, y - 78 - k * 640, 26 + k * 78); } ctx.globalAlpha = 1; },
   item(st, q, t, half) {
     const T = st.T, c = Quill.raw(ctx);
     if (q.k === 'ring') { const pop = Math.min(...q.got.map(g => (g > 0 ? T - g : 9))), all = q.got[0] && q.got[1], s = pop < 0.4 ? 1 + pop * 0.7 : 1; GAMES.hoop(q.x, q.y, (q.r + 8) * s, '#ffcb3d', half, t, { tall: true, a: all ? 0.4 : 1 }); }

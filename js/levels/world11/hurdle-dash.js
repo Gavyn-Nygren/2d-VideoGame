@@ -61,10 +61,10 @@ function dshRun(r, inp, dt, C, t, ev) {
   const sl = inp.down && r.on && r.stun <= 0 ? 1 : 0; if (sl && !r.sl && ev) ev('slide'); r.sl = sl; if (sl && r.bt <= 0) want *= 0.95; const k = r.bt > 0 ? 5200 : r.on ? (want > r.vx ? 880 : 1100) : 420; r.vx += clamp(want - r.vx, -k * dt, k * dt);
   if (r.buf > 0 && (r.on || r.co > 0) && !r.done) { r.buf = 0; r.co = 0; r.on = false; r.vy = -DSH.jump; r.perf = null; for (const q of C.gold) { const d = q.x - r.x; if (d > 40 && d < 108) { r.perf = q; break; } if (d > 200) break; } if (ev) ev('jump'); }
   if (!r.on) { r.vy += (DSH.gr + (r.vy < -200 && !inp.jump && !r.pad ? 2400 : 0) + (inp.down && r.vy > -300 ? 2600 : 0)) * dt; if (r.bt > 0 && r.vy > 60) r.vy = 60; }
-  const px = r.x, py = r.y; r.x += r.vx * dt; const g = dshG(C, r.x), g0 = dshG(C, px);
+  const px = r.x, py = r.y; r.x += r.vx * dt; let g = dshG(C, r.x); const g0 = dshG(C, px);
   if (r.on) { r.pad = false; if (g === null) { r.on = false; r.co = 0.09; r.vy = 0; } else if (g < r.y - 24) { r.x = px; r.vx *= 0.3; r.vy = -430; r.on = false; r.stun = 0.25; if (ev) ev('wall'); } else if (g > r.y + 22) { r.on = false; r.co = 0.07; r.vy = 0; } else r.y = g; }
   else {
-    r.y += r.vy * dt; if (g !== null && r.y >= g) { if (r.vy >= 0 && (g0 === null ? r.y < g + 34 : py <= g0 + 20)) { const v = r.vy; r.y = g; r.vy = 0; r.on = true; if (ev) ev('land', v); } else if (g0 === null && r.y > g + 6) { r.x = px; r.vx = Math.min(r.vx, 30); } } // against the side of the next roof
+    r.y += r.vy * dt; if (g !== null && r.y >= g) { if (r.vy >= 0 && (g0 === null ? r.y < g + 34 : py <= g0 + 20)) { const v = r.vy; r.y = g; r.vy = 0; r.on = true; if (ev) ev('land', v); } else if (g0 === null && r.y > g + 6) { r.x = px; r.vx = Math.min(r.vx, 30); g = null; } } // against the side of the next roof: still over the gap
     if (g === null && r.y > DSH.G + DSH.deep[C.id][0]) { r.fall = DSH.deep[C.id][1]; r.fx = r.x; r.fe = dshEdge(C, r.x) + 24; r.out = false; r.vx = r.vy = 0; if (ev) ev('fall'); return; }
   }
   // what stands in the way
@@ -96,7 +96,7 @@ MODES.hurdles = {
     for (const q of C.items) { if (q.k === 'ball' && !q.t0 && q.x0 - lead < 820) { q.t0 = st.t; Sfx.play('dshBall'); } if (q.mv && !q.horn && st.t > q.t0 - 0.2 && dshX(q, st.t) - lead < 1500) { q.horn = 1; Sfx.play('dshHorn'); } }
     if (C.id === 'roofs' && st.T % 6.4 < dt) { Lumen.flash('#cfdcff', 0.4); Sfx.play('dshThunder'); st.zap = st.T; }
     st.r.forEach((r, i) => {
-      const p = G.players[i], n = p.input, o = st.r[1 - i]; r.wind = clamp((o.x - r.x - 60) / 2200, 0, 0.16); r.behind = o.x > r.x + 120; const inp = { left: n.left, right: n.right || !!r.done, down: n.down && !r.done, jump: n.jump, hop: p.pendingJump, dash: p.pendingAct }; if (p.pendingAct && r.ch < 1 && !r.done && r.bt <= 0 && !(r.no > st.t)) { r.no = st.t + 0.8; this.say(r, 'No bolt!', 16, '#d8d0c0', 0); } p.pendingJump = p.pendingAct = false; p.vx = p.vy = 0;
+      const p = G.players[i], n = p.input, o = st.r[1 - i]; r.wind = clamp((o.x - r.x - 60) / 2000, 0, 0.27); r.behind = o.x > r.x + 120; const inp = { left: n.left, right: n.right || !!r.done, down: n.down && !r.done, jump: n.jump, hop: p.pendingJump, dash: p.pendingAct }; if (p.pendingAct && r.ch < 1 && !r.done && r.bt <= 0 && !(r.no > st.t)) { r.no = st.t + 0.8; this.say(r, 'No bolt!', 16, '#d8d0c0', 0); } p.pendingJump = p.pendingAct = false; p.vx = p.vy = 0;
       const x0 = r.x; dshRun(r, inp, dt, C, st.t, (w, q) => this.told(st, r, o, w, q)); st.stat.top[i] = Math.max(st.stat.top[i], r.vx); r.ph += Math.abs(r.x - x0) * 0.06; if (r.on && Math.floor(r.ph / 3.14) !== r.sf) { r.sf = Math.floor(r.ph / 3.14); if (!r.sl) { Sfx.play('dshStep'); if (r.vx > 250) FX.dust(r.x - 8 + DSH.shear[i], r.y + DSH.lane[i], -1, 1); } } if (r.sl && r.vx > 120 && Math.random() < dt * 50) FX.dust(r.x - 16, r.y + DSH.lane[i], -1, 1, C.id === 'roofs' ? '#bcd4f4' : undefined);
       if (r.bt > 0 || r.push > 0) { r.trail.push([r.x, r.y]); if (r.trail.length > 14) r.trail.shift(); } else if (r.trail.length) r.trail.shift();
       if (!r.done && r.x >= C.len) { r.done = st.t - (r.x - C.len) / Math.max(60, r.vx); if (st.won < 0) { st.won = i; this.tape(st, r, o); } }
@@ -120,7 +120,9 @@ MODES.hurdles = {
     else if (w === 'bowl') { r.chain = 0; S.hits[i]++; this.say(r, 'BOWLED!', 28, null, 3); FX.hit(x + 16, y - 24, { k: 0.9, col: '#ffffff' }); Sfx.play('dshHit'); fxShake(0.3); rumble(i, 0.6, 0.6, 200); } else if (w === 'ham') { r.chain = 0; S.hits[i]++; this.say(r, 'WHAM!', 30, null, 3); FX.hit(x, y - 24, { k: 1, col: '#ffd447' }); Sfx.play('dshHit'); fxShake(0.35); rumble(i, 0.7, 0.7, 220); }
   },
   cam(st, k) {
-    const [a, b] = st.r, L = Math.max(a.x, b.x), B = Math.min(a.x, b.x), d = L - B, done = st.won !== -1, z = clamp(W / (d + (done ? 620 : 800)), 0.6, done ? 1.34 : 1.14), vw = W / z, x = clamp((L + B) / 2 + 130, L + 330 - vw / 2, B - 90 + vw / 2), g = x => dshG(st.C, x), gy = ((g(L) || DSH.G) + (g(B) || DSH.G)) / 2, hi = Math.min(a.y, b.y, gy); Cam.box = { x: 0, y: 0, w: 14000, h: DSH.G + 420 };
+    // too far apart for one picture: a person who plays against the computer always sees their own runner, two people see the leader
+    const [a, b] = st.r, me = cpuHuman(), gap = Math.abs(a.x - b.x); st.apart = me !== null && gap > (st.apart ? 760 : 980) && !(G.match && G.match.phase === 'end');
+    const L = st.apart ? st.r[me].x : Math.max(a.x, b.x), B = st.apart ? L : Math.min(a.x, b.x), d = L - B, done = st.won !== -1, z = clamp(W / (d + (done ? 620 : 800)), 0.6, done ? 1.34 : 1.14), vw = W / z, x = clamp((L + B) / 2 + 130, L + 330 - vw / 2, B - 90 + vw / 2), g = x => dshG(st.C, x), gy = ((g(L) || DSH.G) + (g(B) || DSH.G)) / 2, hi = Math.min(a.y, b.y, gy); Cam.box = { x: 0, y: 0, w: 14000, h: DSH.G + 420 };
     const dip = (st.id === 'roofs' || st.id === 'train') && (a.fall > 0 || b.fall > 0) ? 34 / z : 0; GAMES.look((L + 330 > B - 90 + vw ? L + 330 - vw / 2 : x) + (done && st.id === 'train' ? 190 : 0), gy - DSH.up / z - clamp(gy - hi - 90, 0, 200) * 0.35 + dip, z, k);
   },
 };
