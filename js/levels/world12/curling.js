@@ -211,7 +211,7 @@ Object.assign(MODES.curling, {
     if (r <= l) this.country(x, t); else { cut(0, l, () => this.country(Math.min(x, CU_CAVE[0]), t)); cut(r, W, () => this.country(Math.max(x, CU_CAVE[1]), t)); cut(l, r, () => this.scene(5, t, 1)); WINTER.light(CU_AIR[l > 0 ? 4 : 6].look, CU_AIR[5].look, (r - l) / W); } ctx.restore(); return true;
   },
   // where the cave begins and ends on the screen (far: in the leaning picture of what is far away)
-  caveAt(far) { const st = G.mst, X = Cam.sx(st.s.x), k = far && Math.abs(st.tl || 0) >= 0.002 ? 1.12 : 1; return CU_CAVE.map(x => X + (Cam.sx(x) - X) / k); },
+  caveAt(far) { const st = G.mst, X = Cam.sx(st.s.x), k = far ? this.wide(st) : 1; return CU_CAVE.map(x => X + (Cam.sx(x) - X) / k); },
   country(x, t) {
     let k = 0; while (k < 7 && x >= CU_TURN[k + 1][0]) k++; if (k === 5) k = 6; const n = k === 4 ? null : CU_TURN[k + 1], f = n ? clamp((x - n[0]) / n[1] + 1, 0, 1) : 0; WINTER.light(CU_AIR[k].look, n && CU_AIR[k + 1].look, f);
     if (f <= 0) { this.scene(k, t, 1); return; } const q = WINTER.turn(f, 190); this.scene(k, t, 1, 1); ctx.globalAlpha = q.sky; this.scene(k + 1, t, q.sky, 1); ctx.globalAlpha = 1; if (k === 0) { this.scene(1, t, 1, 2); return; } // (the village stays, only its evening comes)
@@ -224,7 +224,9 @@ Object.assign(MODES.curling, {
     st.crack = CU.parts[4].x + 900; Cam.x = CU.parts[4].x; Cam.y = cuMid(Cam.x) - 300; this.draw(); GAMES.pic('cuWater', 360, 470, 1, (c, w, h) => CUD.water(c, w, h)); GAMES.pic('cuValley', 860, 700, 1, (c, w, h) => CUD.valley(c, w, h));
   },
   // on the falls the whole picture leans downhill, about the stone
-  tilt(screen) { const st = G.mst, a = st.ph === 'ride' ? 0.085 * Math.min(1, st.t) * (st.s.air ? clamp(1 - (st.T - st.t0) * 1.4, -0.25, 1) : 1) : 0; if (!Quill.scouting) st.tl = (st.tl || 0) + (a - (st.tl || 0)) * (screen ? 0.08 : 0); if (Math.abs(st.tl || 0) < 0.002) return; const X = screen ? Cam.sx(st.s.x) : st.s.x, Y = screen ? Cam.sy(st.s.y - st.s.z) : st.s.y - st.s.z; ctx.translate(X, Y); ctx.rotate(st.tl); if (screen) ctx.scale(1.12, 1.12); ctx.translate(-X, -Y); },
+  tilt(screen) { const st = G.mst, a = st.ph === 'ride' ? 0.085 * Math.min(1, st.t) * (st.s.air ? clamp(1 - (st.T - st.s.t0) * 1.4, -0.25, 1) : 1) : 0; if (!Quill.scouting) st.tl = (st.tl || 0) + (a - (st.tl || 0)) * (screen ? 0.08 : 0); if (Math.abs(st.tl) < 0.0002) return; const X = screen ? Cam.sx(st.s.x) : st.s.x, Y = screen ? Cam.sy(st.s.y - st.s.z) : st.s.y - st.s.z; ctx.translate(X, Y); ctx.rotate(st.tl); if (screen) ctx.scale(this.wide(st), this.wide(st)); ctx.translate(-X, -Y); },
+  // (how much bigger the distance is painted, so that its corners stay covered when it leans: grows with the lean, without a jump)
+  wide(st) { return 1 + 0.12 * Math.min(1, Math.abs(st.tl || 0) / 0.03); },
   // which: 1 only the sky, 2 only the land, dy px lower than it should be. Else both
   scene(k, t, a, which = 3, dy = 0) {
     const A = CU_AIR[k], cy = CU.Y - 90, own = ctx.globalAlpha, S = (key, o, paint) => GAMES.strip('cu' + key, Object.assign({ cy, w: 1500, h: 380, seed: 5 + k, below: A.below }, o, { y: o.y + dy }), paint);
