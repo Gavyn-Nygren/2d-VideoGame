@@ -11,7 +11,7 @@ const ZFT = (() => {
   const { CO, RO, idx, cellAt } = ZFK, CH = 6, PAD = 18, S0 = CH * T, pic = (...a) => AV.pic(...a);
   const COL = { dirt: '#a58a5e', stone: '#7c828a', wood: '#8f6c48', metal: '#7f8a8f', crystal: '#c9728f', turret: '#737b7c', iron: '#a8623c', coins: '#d9a83f' };
   const SOIL = { body: 'earth', col: '#7a5a40', col2: '#5e4330', deep: '#2b2024', stone: '#8c8d88', top: 'grass', grass: '#918c49', grass2: '#5f6737', flowers: ['#e4d5a8', '#cf9a45', '#d8c9b8'], pure: true };
-  const ROCK = { body: 'rock', col: '#74797f', col2: '#5a6068', deep: '#25262e', stone: '#96989a', pure: true }, BED = { body: 'rock', col: '#3f3e49', col2: '#32313b', deep: '#15141b', stone: '#55545f', pure: true };
+  const ROCK = { body: 'rock', col: '#74797f', col2: '#5a6068', deep: '#25262e', stone: '#96989a', pure: true }, SPUR = { body: 'rock', col: '#54535f', col2: '#43424e', deep: '#1c1a23', stone: '#6c6b76', pure: true }, BED = { body: 'rock', col: '#3f3e49', col2: '#32313b', deep: '#15141b', stone: '#55545f', pure: true };
   const isN = c => !!c && c.by < 0, F = (x, y, k) => (hash(x * 7 + k, y * 13 + k * 3) % 1000) / 1000;
   const any = (x, y) => x < 0 || x >= CO || y >= RO || !!cellAt(x, y);
 
@@ -20,7 +20,7 @@ const ZFT = (() => {
   // where the earth ends and the rock begins, near the row that says so
   const bed = X => { const u = X / T - 0.5, i = Math.floor(u), k = clamp((u - i - 0.5) / 0.4 + 0.5, 0, 1); return rows(i) + (rows(i + 1) - rows(i)) * k * k * (3 - 2 * k) + Quill.n1(3, X * 0.05) * 3.4 + Quill.n1(8, X * 0.17) * 1.6; };
   // old things in the ground: [col, row, which (QLand.buried)]
-  const OLD = [[8, 16, 4], [31, 15, 4], [21, 15, 0], [40, 17, 0], [24, 18, 1], [6, 18, 3], [30, 18, 5], [2, 20, 1], [17, 18, 2], [24, 22, 5], [10, 22, 0], [39, 23, 1], [46, 20, 3], [28, 22, 2], [45, 17, 0], [33, 22, 1], [1, 23, 5], [22, 23, 3]];
+  const OLD = [[8, 16, 4], [31, 15, 4], [19, 16, 0], [40, 17, 0], [6, 18, 3], [30, 18, 5], [2, 20, 1], [17, 18, 2], [10, 22, 0], [39, 23, 1], [46, 20, 3], [28, 22, 2], [45, 17, 0], [33, 22, 1], [1, 23, 5]];
   function land(c, x0, x1) {
     const R = Brush.rng(17), see = (x, r) => x > x0 - r && x < x1 + r, top = LY, foot = LY + LH, ink = '#2a1c16'; for (const k of QRock.cliff(c, ROCK, x0, 14 * T, x1, foot, { B: 54, W: 42, seed: 4 })) void k;
     // the earth: brushed on, darker mould on top, clay where it lies on the rock
@@ -39,6 +39,19 @@ const ZFT = (() => {
     for (const [i, m, o] of OLD) if (m >= 17 && see(i * T, 40)) QLand.buried(c, i * T + 15, m * T + 15, (o << 12) + i, ROCK);
     // the deeper, the darker; and at the bottom of it all what no spade gets through
     const g = c.createLinearGradient(0, 450, 0, foot); g.addColorStop(0, 'rgba(24,18,30,0)'); g.addColorStop(1, 'rgba(24,18,30,0.5)'); c.fillStyle = g; c.fillRect(x0, 450, x1 - x0, foot - 450);
+    // a spur of it stands under the farmyard and carries the old stones and the heart; the seam the heart grew from runs down it
+    const [s0, s1] = [ZF.footing[0] * T, (ZF.footing[1] + 1) * T], sy = (ZF.ground + 1) * T - 4; if (see((s0 + s1) / 2, 140)) {
+      const side = (X, k) => Y => X + Quill.n1(20 + k, Y * 0.07) * 3 + Quill.n1(25 + k, Y * 0.23) * 1.2, L = [], M = []; for (let Y = sy; Y <= foot; Y += 6) { L.push(side(s0, 1)(Y), Y); M.push(side(s1, 2)(Y), Y); }
+      const P = Quill.path(q => { q.moveTo(L[0], sy); for (let i = 2; i < L.length; i += 2) q.lineTo(L[i], L[i + 1]); for (let i = M.length - 2; i >= 0; i -= 2) q.lineTo(M[i], M[i + 1]); q.closePath(); });
+      AP.inside(c, P, d => {
+        for (const k of QRock.cliff(d, SPUR, s0 - 10, sy - 8, s1 + 10, foot, { B: 50, W: 46, seed: 12 })) void k; const V = Brush.rng(41), seam = [];
+        const run = (x, y, a, l, w) => { const q = [x, y]; let X = x, Y = y; for (let i = 0; i < l; i++) { X += Math.sin(a + V(-0.7, 0.7)) * 15; Y += 13 + V(0, 7); q.push(X, Y); if (w > 1.6 && V() < 0.42) run(X, Y, V() < 0.5 ? -1 : 1, V.int(2, 4), w * 0.55); } seam.push([q, w]); };
+        for (const [x, a, l, w] of [[-14, -0.25, 9, 4.2], [10, 0.2, 12, 5], [34, 0.5, 6, 2.6], [-40, -0.5, 5, 2.4]]) run((s0 + s1) / 2 + x, sy + 2, a, l, w);
+        for (const [q, w] of seam) Quill.line(d, q, w + 3, 'rgba(20,10,20,0.7)', { a: 0, b: 0.85, seed: 3 }); for (const [q, w] of seam) Quill.line(d, q, w, '#a8456f', { a: 0, b: 0.85, seed: 3 }); for (const [q, w] of seam) Quill.line(d, q.map((v, i) => (i & 1 ? v : v - w * 0.2)), w * 0.36, '#f3a9c4', { a: 0, b: 0.9, seed: 3 });
+        const h = d.createLinearGradient(0, sy, 0, foot); h.addColorStop(0, 'rgba(20,14,26,0)'); h.addColorStop(1, 'rgba(20,14,26,0.42)'); d.fillStyle = h; d.fillRect(s0 - 10, sy, s1 - s0 + 20, foot - sy);
+      });
+      for (const [q, s] of [[L, 1], [M, -1]]) { Quill.line(c, q, 2.3, '#17141c', { a: 0, b: 0, seed: 8, wob: 0.3 }); Quill.line(c, q.map((v, i) => (i & 1 ? v : v + s * 2.6)), 1, 'rgba(176,172,190,0.4)', { a: 0, b: 0, seed: 9 }); }
+    }
     const Y0 = ZF.bedRow * T, lip = X => Y0 + 1 + Quill.n1(12, X * 0.06) * 3.4 + Quill.n1(5, X * 0.21) * 1.4, P = Quill.path(q => { q.moveTo(x0 - 2, foot + 2); for (let X = x0 - 8; X <= x1 + 8; X += 6) q.lineTo(X, lip(X)); q.lineTo(x1 + 2, foot + 2); q.closePath(); }); AP.inside(c, P, d => { for (const k of QRock.cliff(d, BED, x0, Y0 - 8, x1, foot, { B: 44, W: 58, seed: 9 })) void k; }); const q = []; for (let X = x0 - 12; X <= x1 + 12; X += 6) q.push(X, lip(X)); Quill.line(c, q, 2.4, '#121118', { a: 0, b: 0, seed: 6, wob: 0.3 }); Quill.line(c, q.map((v, i) => (i & 1 ? v + 2.6 : v)), 1, 'rgba(170,170,190,0.45)', { a: 0, b: 0, seed: 7 });
   }
   // the old stones under the heart and the two stalls: long dressed blocks, set in the earth long before there was a farm
@@ -84,7 +97,7 @@ const ZFT = (() => {
       // darker the farther it lies from the air, blended from cell to cell
       const n = CH + 6, dk = document.createElement('canvas'), dc = dk.getContext('2d'); dk.width = dk.height = n; const bx = gx * CH - 3, by = gy * CH - 3; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const x = bx + i, y = by + j; let d = any(x, y) ? 4.2 : 0; if (d) for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) if (!any(x + dx, y + dy)) d = Math.min(d, Math.hypot(dx, dy)); dc.fillStyle = `rgba(18,12,24,${(clamp((d - 0.8) / 3.4, 0, 1) * 0.36).toFixed(3)})`; dc.fillRect(i, j, 1, 1); } c.imageSmoothingQuality = 'high'; c.drawImage(dk, bx * T, by * T, n * T, n * T); c.restore();
       for (const [x, y, q] of cut) if (q.ore) { const p = ore(q.ore, hash(x, y) % 3); if (p) lay(c, p, x * T + 15, y * T + 15); else all = false; }
-      for (const [x, y, q] of cut) if (q.k === 'bed' && y < ZF.bedRow) { const p = footing(); if (p) { const k = p.cv.width / p.w; c.drawImage(p.cv, (x * T - p.x0) * k, 0, T * k, p.cv.height, x * T, p.y0, T, p.h); } else all = false; }
+      for (const [x, y, q] of cut) if (q.k === 'bed' && y === ZF.ground) { const p = footing(); if (p) { const k = p.cv.width / p.w; c.drawImage(p.cv, (x * T - p.x0) * k, 0, T * k, p.cv.height, x * T, p.y0, T, p.h); } else all = false; }
       const I = [], lip = [], H1 = [], root = []; for (const [x, y, q, { E }] of cut) { const X = x * T, Y = y * T, dirt = q.k === 'dirt'; if (q.k === 'bed' && y >= ZF.bedRow) continue; for (const [s, L] of E) {
         const green = s === 0 && y === ZF.surf[x] && !(st.bare && st.bare[idx(x, y)]); if (!green) I.push(L); if (s === 0 && !green) lip.push(L.map((v, i) => (i & 1 ? v + 2.2 : v))); if (s === 1) lip.push(L.map((v, i) => (i & 1 ? v : v - 2)));
         if (s === 2) { for (let i = 0; i < 7; i++) H1.push([X + 3 + i * 4, Y + T - 2, X + 6 + i * 4, Y + T - 7 - F(x, y, i) * 4]); if (dirt) for (let i = 0; i < 3; i++) { const a = X + 4 + F(x, y, i + 20) * 22, l = 6 + F(x, y, i + 30) * 13; root.push([a, Y + T - 2, a + 3, Y + T + l * 0.5, a - 1, Y + T + l]); } }

@@ -5,7 +5,7 @@
 const ZF = {
   cols: 48, rows: 26,             // the whole farm, in cells of T px (the camera shows a part of it)
   ground: 14, bedRow: 24, ceilRow: 3,
-  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 }, footing: [20, 27], // (footing: the first and last column of the old stones under the heart and the stalls)
+  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 }, footing: [20, 27], // (footing: the first and last column of the old stones under the heart and the stalls, and of the spur of bedrock that carries them)
   lanes: [0, 1, 46, 47],
   // the first solid row of every column: a graveyard hill on the left, the road's bank on the right, flat in between
   surf: [12, 12, 12, 13, 13, 13].concat(new Array(36).fill(14), [13, 13, 13, 12, 12, 12]),
@@ -16,9 +16,9 @@ const ZF = {
   chests: [{ x: 8, y: 21, coins: 30, iron: 4, gem: 1 }, { x: 39, y: 21, turret: 1, iron: 6 }],
   // [col, row, what]: gold is worth coins, iron makes metal, a gem charges the heart
   ores: [[11, 17, 'gold'], [12, 18, 'gold'], [10, 19, 'iron'], [11, 19, 'iron'], [4, 18, 'iron'], [3, 19, 'gold'], [13, 21, 'gem'], [14, 20, 'iron'], [15, 19, 'gold'],
-    [18, 20, 'iron'], [19, 20, 'iron'], [20, 22, 'gem'], [22, 20, 'gold'], [12, 23, 'gold'], [7, 23, 'gem'], [3, 22, 'iron'],
+    [18, 20, 'iron'], [19, 20, 'iron'], [19, 22, 'gem'], [19, 18, 'gold'], [12, 23, 'gold'], [7, 23, 'gem'], [3, 22, 'iron'],
     [36, 17, 'gold'], [35, 18, 'gold'], [37, 19, 'iron'], [36, 19, 'iron'], [43, 18, 'iron'], [44, 19, 'gold'], [34, 21, 'gem'], [33, 20, 'iron'], [32, 19, 'gold'],
-    [29, 20, 'iron'], [28, 20, 'iron'], [27, 22, 'gem'], [25, 20, 'gold'], [35, 23, 'gold'], [41, 23, 'gem'], [44, 22, 'iron'], [30, 23, 'iron'], [17, 23, 'iron']],
+    [29, 20, 'iron'], [28, 20, 'iron'], [28, 22, 'gem'], [28, 18, 'gold'], [35, 23, 'gold'], [41, 23, 'gem'], [44, 22, 'iron'], [30, 23, 'iron'], [17, 23, 'iron']],
   oreGives: { gold: { coins: 5 }, iron: { iron: 1 }, gem: { gem: 1 } },
   trees: [9, 12, 15, 18, 29, 32, 35, 38], treeWood: 5, regrow: 60, chopRep: 0.32,
   grace: 300, breakT: 30, readyHold: 1.6,

@@ -45,7 +45,7 @@ const ZFZ = (() => {
     const tx = best % CO, ty = (best / CO) | 0;
     if (tx !== z.cx) z.face = tx > z.cx ? 1 : -1;
     if (zSolid(tx, ty)) { z.act = { type: 'dig', tx, ty, t: 0 }; return; }
-    const kind = ty < z.cy && tx !== z.cx ? 'jump' : ty > z.cy && !tunOK(z.cx, z.cy) ? 'fall' : ty !== z.cy ? 'climb' : 'walk';
+    const kind = ty < z.cy && tx !== z.cx ? 'jump' : ty > z.cy && !tunOK(z.cx, z.cy) && !K.rough(z.cx, z.cy) ? 'fall' : ty !== z.cy ? 'climb' : 'walk';
     const dur = kind === 'fall' ? 0.13 : kind === 'jump' ? (0.45 + 0.12 * (z.cy - ty)) / Math.max(0.6, z.speed) : kind === 'climb' ? 0.7 / z.speed : 1 / z.speed;
     z.act = { type: 'move', kind, tx, ty, t: 0, dur, x0: z.cx, y0: z.cy };
   }

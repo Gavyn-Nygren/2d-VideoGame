@@ -687,7 +687,7 @@ WORLDS[24] = { name: 'Zombie Acres', blurb: 'Chop, dig and build a fort before t
 
 LEVELS.push(
   // ----- BEGIN 25-1 Defend the Heart (mode 'zombiefort', js/levels/world25/) -----
-  { name: 'Defend the Heart', world: 24, kind: 'team', mode: 'zombiefort', ownHUD: true, noFalls: true, noTime: true, noTiles: true, big: true, recordName: 'Defend the Heart 2', drawn: true,
+  { name: 'Defend the Heart', world: 24, kind: 'team', mode: 'zombiefort', ownHUD: true, noFalls: true, passPartners: true, noTime: true, noTiles: true, big: true, recordName: 'Defend the Heart 2', drawn: true,
     cam: { zoom: 1.3, min: 0.68, look: 0, leash: false, y: 0.6 },
     act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
