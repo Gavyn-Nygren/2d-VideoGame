@@ -33,7 +33,7 @@
   // stop at x, looking right (a cloud lands where you look)
   // It lets go of the keys in time instead of braking with the other one, or it would shake its head at every end
   const halt = (out, p, x, dead = 9) => { const d = x - cpuCx(p), v = p.vx; if (p.onMover && p.onMover.kind === 'ice') { cpuSeek(out, p, x, dead); return; } if (d - Math.max(0, v) * 0.055 > dead) out.right = true; else if (d - Math.min(0, v) * 0.055 < -dead - (v > 20 ? 12 : 0)) out.left = true; };
-  const stand = (out, p, x, dead = 9) => { if (Math.abs(x - cpuCx(p)) < dead + 5 && Math.abs(p.vx) < 30) { if (p.face < 0) out.right = true; } else halt(out, p, x, dead); };
+  const stand = (out, p, x, dead = 9) => { if (Math.abs(x - cpuCx(p)) < dead + 5 && Math.abs(p.vx) < 30) { if (p.face < 0) { if (p.vx > 6 && p.onMover && p.onMover.kind === 'ice') out.left = true; /* (on ice: brake to the end first, then turn round once) */ else out.right = true; } } else halt(out, p, x, dead); };
   const aimAt = (st, r) => { st.aim = r.m ? { m: r.m, dx: clamp(r.m.kind === 'ice' ? 40 : r.m.w - 38, 14, r.m.w - 14) } : { x: r.x0 + (r.x1 - r.x0 > 60 ? 34 : (r.x1 - r.x0) / 2) }; };
   const leap = (st, out) => { out.jump = 'tap'; st.hold = 0.34; };
   function climb(s, st, p, out, from = -1e9) { // (from: only clouds beyond that x, in the tower none that hangs outside its door)

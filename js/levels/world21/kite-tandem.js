@@ -206,7 +206,7 @@ MODES.kite = {
     if (h) { // up on the string
       st.inR = inp; p.input = KT_BLANK; p.pendingJump = false; h.t += dt * (K.input !== KT_BLANK || !st.inK ? 1 : st.inK.up || st.inK.jump ? 1.5 : 1); const u = clamp((h.t - 0.25) / 0.95, 0, 1), e = u * u * (3 - 2 * u), s = h.s || (h.m ? { x: h.m.x + 45, y: h.m.y - PH } : this.seat(st)), y0 = Math.min(h.y, st.phase === 'ride' ? 21 * T : 25 * T);
       p.x = h.x + (s.x - h.x) * e; p.y = y0 + (s.y - 26 - y0) * Math.min(1, e * 1.25) - Math.sin(u * 3.14) * 46; p.vx = 0; p.vy = -PHYS.g * dt; p.carryVx = 0; p.grounded = false; p.offT = 0.05; p.face = s.x > h.x ? 1 : -1;
-      const kx = p.x + 40, ky = p.y - 150; st.vK[0] = (kx - K.x) * 4 + (st.phase === 'ride' ? st.dr.v : 0); st.vK[1] = (ky - K.y) * 4; if (u >= 1) { st.haul = null; p.offT = 0; st.safeT = 0.8; Sfx.play('land'); } return;
+      const kx = p.x + 40, ky = p.y - 150; st.vK[0] = clamp((kx - K.x) * 4, -1100, 1100) + (st.phase === 'ride' ? st.dr.v : 0); st.vK[1] = clamp((ky - K.y) * 4, -900, 900); if (u >= 1) { st.haul = null; p.offT = 0; st.safeT = 0.8; Sfx.play('land'); } return;
     }
     const was0 = st.hang, can = p.alive && st.tan <= 0 && st.phase === 'fly', fair = this.fair(st), up = st.inK && (st.inK.up || st.inK.jump) || fair && was0 && !(st.inK && st.inK.down), was = was0;
     if (p.grounded) { st.lift = Math.min(KT.lift * (fair ? 1.5 : 1), st.lift + dt * 3.2); if (p.onMover && p.onMover.kind === 'lantern') st.safe = p.onMover; else if (p.tileGround && G.safe && G.safe[p.id]) { const c = p.x + 11, r = ktRoof(c); if (r && c > r[0] * T + 30 && c < (r[0] + r[1]) * T - 34 && Math.abs(p.y + p.h - r[2] * T) < 2) st.safe = { x: p.x, y: p.y }; } }

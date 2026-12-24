@@ -605,6 +605,6 @@ Object.assign(MODES.paperplane, {
     // (words and tags at the top keep clear of this line too)
     const b = G.matchHudBox; if (b) { b.y1 = y - 4; b.x0 = Math.min(b.x0, x0 - 44 - 21 * A.rolls); b.x1 = Math.max(b.x1, x0 + w + 44 + 21 * B.rolls); }
     // what to do: the throw, then the nose. Up there the tag hangs under the plane
-    if (isLive() && m) for (const P of st.pl) { const o = { flip: 78 }; if (P.phase === 'hold') HUD.prompt(P.k, 'act', P.held ? 'Let go in the gold!' : 'Hold', { at: [P.x + (P.held ? 192 : 150), P.y + 34] }); /* (beside the gauge) */ else if (m.round === 1 && P.phase === 'fly') { if (P.fly > 0.6 && P.fly < 4.4) HUD.prompt(P.k, ['jump', 'down'], 'Climb, dive', o); else if (P.fly > 7 && P.fly < 10 && P.rolls >= PP.rolls) HUD.prompt(P.k, 'act', 'Roll!', o); } }
+    if (isLive() && m) for (const P of st.pl) { const o = { flip: 78 }; if (P.phase === 'hold') { if (m.goT < 0.1) HUD.prompt(P.k, 'act', P.held ? 'Let go in the gold!' : 'Hold', { at: [P.x + (P.held ? 192 : 150), P.y + 34] }); /* (beside the gauge, once GO! has faded) */ } else if (m.round === 1 && P.phase === 'fly') { if (P.fly > 0.6 && P.fly < 4.4) HUD.prompt(P.k, ['jump', 'down'], 'Climb, dive', o); else if (P.fly > 7 && P.fly < 10 && P.rolls >= PP.rolls) HUD.prompt(P.k, 'act', 'Roll!', o); } }
   },
 });
