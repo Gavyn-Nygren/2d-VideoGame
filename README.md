@@ -6,7 +6,9 @@ A 2D local co-op game for two players on one screen, made for playing with frien
 
 ## How to play
 
-Download this repository (Code > Download ZIP), unzip it, and double-click `index.html`. It opens in any modern browser. Nothing to install. Keep the `css/` and `js/` folders next to `index.html`, because the game loads them.
+**On Windows:** download [Pip-and-Bo-Setup.exe](https://github.com/Gavyn-Nygren/2d-VideoGame/releases/latest/download/Pip-and-Bo-Setup.exe) and open it. It installs the whole game, puts Pip and Bo on the desktop and starts it in full screen; no internet needed after that. The link always has the newest version. Windows may say "Windows protected your PC", because the program isn't signed by a registered company: pick More info, then Run anyway. Medals and best times from the browser don't carry over.
+
+**In a browser from your own files:** download this repository (Code > Download ZIP), unzip it, and double-click `index.html`. It opens in any modern browser. Nothing to install. Keep the `css/` and `js/` folders next to `index.html`, because the game loads them.
 
 | | Move / jump | Action |
 |---|---|---|
@@ -91,6 +93,7 @@ Design notes for anyone building new levels are in [GAME_NOTES.md](GAME_NOTES.md
 | `js/previews/` | The little animated scene of each level on the world pages: `preview-core.js` (the drawing kit) and one file per world |
 | `js/home.js` | The title screen, the world map and each world's page |
 | `js/main.js` | The main loop: game state, loading levels, each game tick, finishing levels, screen sizing, startup |
+| `desktop/` | The Windows program: a window for the game (`main.js`), the copy of the game that goes inside (`collect-game.js`) and its own check (`selftest.js`) |
 
 The scripts are plain `<script src>` tags and share one set of names, so their order in `index.html` matters: a file can only use, while it loads, things from files above it. A new level gets its own file in `js/levels/worldN/` and a `<script>` tag after the other level files (before `js/cpu/`), plus a computer brain in `js/cpu/levels/worldN/`. `node tools/cpu-test.js` checks the computer can play every level.
 
