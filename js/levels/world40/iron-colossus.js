@@ -143,7 +143,7 @@ const ironLevelIndex = () => LEVELS.findIndex(l => l.mode === 'colossus');
 
 /* --- the level entry (World 40 and its one level are added by world.js) --- */
 const IRON_EMPTY_MAP = [...Array(18).fill('.'.repeat(32))].map((r, i) => (i === 15 ? '..1.2' + '.'.repeat(27) : r));
-const IRON_DEF = { name: 'The Iron Colossus', world: 39, kind: 'team', mode: 'colossus', recordName: 'The Iron Colossus 2', drawn: true, big: true, noTiles: true, ownHUD: true, noFalls: true, flowRooms: true, roomWord: 'Part', jobParts: true,
+const IRON_DEF = { name: 'The Iron Colossus', world: 39, kind: 'team', mode: 'colossus', recordName: 'The Iron Colossus 2', drawn: true, loadScene: 'ironmarch', big: true, noTiles: true, ownHUD: true, noFalls: true, flowRooms: true, roomWord: 'Part', jobParts: true,
   cam: { zoom: 1.35, min: 0.8, leash: false, look: 0 },
   tip: 'Chase it, climb it, trick it, then pull out its three cores. You will need each other the whole way.',
   act: { label: 'action' },

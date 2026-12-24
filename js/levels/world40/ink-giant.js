@@ -43,15 +43,14 @@ const GT = {
       for (const [x, y, w] of [[214, -31, 50], [330, -31, 40], [430, -30, 34], [120, -31, 44], [560, -31, 28]]) { const P = IW.path(g => { g.moveTo(x - w / 2, y + 2); g.quadraticCurveTo(x - w * 0.2, y - 7, x, y - 6); g.quadraticCurveTo(x + w * 0.3, y - 5, x + w / 2, y + 2); g.closePath(); }); IW.body(c, P); IW.wash(c, P, IW.C.sand, { bloom: 0 }); IW.pen(c, P, 0.9, { seed: x }); } IW.spatter(c, 300, -34, 260, 60, IW.a('#c79055', 0.6), 4, 1.1);
       if (k) { c.save(); c.translate(262, -2); c.rotate(-0.5); IR.sign(c, -20, -7, 46, 15, ['OASIS 2 m'], { riv: 0, seed: 2, col: '#c9a26a', ink: '#4a2f20' }); c.restore(); }
   },
-  shin() {
-    return IW.sp('shin', 330, 560, 160, 470, c => {
-      const I = IR.col; // two ram rods behind, the post, the greave in front, the ball of the ankle
-      for (const [x, w, a] of [[-86, 26, 0.02], [84, 26, -0.03]]) { c.save(); c.translate(x, 0); c.rotate(a); IR.cyl(c, -w * 0.28, -200, w * 0.56, 262, '#c9c6b8', { seed: 4, rust: 0.2 }); IR.cyl(c, -w / 2, -480, w, 320, I.brass, { seed: 5, bands: [30, 160, 300], rust: 0.3 }); c.restore(); }
-      IR.cyl(c, -44, -480, 88, 470, '#747b80', { seed: 7, bands: [90, 250, 420], bw: 16, rust: 1 }); IR.pipe(c, [36, -480, 40, -330, 62, -250, 58, -120, 34, -40], 13, I.copper, { seed: 9, at: [0.3, 0.6] });
-      const gr = IW.path(g => { g.moveTo(-60, -480); g.bezierCurveTo(-78, -330, -70, -190, -48, -96); g.quadraticCurveTo(0, -70, 34, -100); g.bezierCurveTo(46, -200, 50, -340, 44, -480); g.closePath(); }); { const z = IW.over(c, gr.box(), 10); z.translate(8, 6); Quill.fill(z, gr, 'rgba(26,20,36,0.45)'); z._lay(1); }
-      IR.plate(c, gr, '#8a9091', { riv: 18, r: 2.4, in: 10, seed: 21, d: 24, rust: 1.1, len: 26 }); IR.ladder(c, -8, -470, -120, 18, '#565c66', 5); IR.sign(c, -6, -214, 62, 26, ['NO CLIMBING'], { seed: 6, rot: 0.04 }); IR.porthole(c, -24, -300, 10, '#f0b448', { seed: 3 });
-      const B = IW.ell(0, 0, 58); IR.plate(c, B, I.brass, { riv: 0, seed: 31, d: 26, rust: 0.5 }); IR.rim(c, IW.ell(0, 0, 58), 9, 17, 2.4, I.brass); IR.boltHead(c, 0, 0, 19, I.iron, 0.2); IW.white(c, [[14, -48, 36, -36, 46, -20]], 2.6, 0.8, { smooth: true });
-    }, 1.35);
+  shin() { return IW.sp('shin', 330, 560, 160, 470, c => this.paintShin(c), 1.35); },
+  paintShin(c) {
+    const I = IR.col; // two ram rods behind, the post, the greave in front, the ball of the ankle
+    for (const [x, w, a] of [[-86, 26, 0.02], [84, 26, -0.03]]) { c.save(); c.translate(x, 0); c.rotate(a); IR.cyl(c, -w * 0.28, -200, w * 0.56, 262, '#c9c6b8', { seed: 4, rust: 0.2 }); IR.cyl(c, -w / 2, -480, w, 320, I.brass, { seed: 5, bands: [30, 160, 300], rust: 0.3 }); c.restore(); }
+    IR.cyl(c, -44, -480, 88, 470, '#747b80', { seed: 7, bands: [90, 250, 420], bw: 16, rust: 1 }); IR.pipe(c, [36, -480, 40, -330, 62, -250, 58, -120, 34, -40], 13, I.copper, { seed: 9, at: [0.3, 0.6] });
+    const gr = IW.path(g => { g.moveTo(-60, -480); g.bezierCurveTo(-78, -330, -70, -190, -48, -96); g.quadraticCurveTo(0, -70, 34, -100); g.bezierCurveTo(46, -200, 50, -340, 44, -480); g.closePath(); }); { const z = IW.over(c, gr.box(), 10); z.translate(8, 6); Quill.fill(z, gr, 'rgba(26,20,36,0.45)'); z._lay(1); }
+    IR.plate(c, gr, '#8a9091', { riv: 18, r: 2.4, in: 10, seed: 21, d: 24, rust: 1.1, len: 26 }); IR.ladder(c, -8, -470, -120, 18, '#565c66', 5); IR.sign(c, -6, -214, 62, 26, ['NO CLIMBING'], { seed: 6, rot: 0.04 }); IR.porthole(c, -24, -300, 10, '#f0b448', { seed: 3 });
+    const B = IW.ell(0, 0, 58); IR.plate(c, B, I.brass, { riv: 0, seed: 31, d: 26, rust: 0.5 }); IR.rim(c, IW.ell(0, 0, 58), 9, 17, 2.4, I.brass); IR.boltHead(c, 0, 0, 19, I.iron, 0.2); IW.white(c, [[14, -48, 36, -36, 46, -20]], 2.6, 0.8, { smooth: true });
   },
 
   // ----- the arms. A fist stands on its knuckles at (0, 0): 124 wide, 90 high, what stands on it stands at y -90; `side` is where the
