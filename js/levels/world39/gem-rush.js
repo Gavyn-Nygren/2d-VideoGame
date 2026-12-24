@@ -161,7 +161,7 @@
       streak: 0, streakT: 0, plate: false, geyT: 0,
     }));
     st.t = 0; st.cam = 0; st.falling = []; st.clouds = []; st.floods = []; st.res = null; st.sd = info.suddenDeath ? 0 : -1; st.sdStar = null;
-    st.tnt = []; st.blasts = []; st.lava = 0; st.camCut = true;
+    st.tnt = []; st.blasts = []; st.lava = 0; st.camCut = true; st.drew = false;
     st.flash = []; st.sprinkled = 0; st.sprinkle = []; st.geyT = 0; st.lit = 0; st.endT = -1; st.chuckle = 0; st.clap = 0;
     st.known = [0, 1].map(() => st.g.map(row => row.map(() => false)));
     K.fx(st);
@@ -173,7 +173,7 @@
   const fx = (x, y, fn) => Lens.fx(x, y, fn), cx_ = c => (c + 0.5) * C_, cy_ = r => (r + 0.5) * C_;
   const say = (st, x, y, s, col = '#ffffff', size = 20) => fx(x, y, (X, Y) => FX.word(s, X, Y, col, size));
   // (what flies about is drawn by CAVE.art.fx, at spots of the chamber; COL: the earth of each place, the last one is its dust)
-  const COL = [['#a8763e', '#6f4a2a', '#c99a58', '#c4a27a'], ['#b39a72', '#7d6648', '#cdb68c', '#cbb793'], ['#6d8795', '#40596a', '#93a9ae', '#9fb0b0'], ['#5d6b72', '#39464f', '#7c8a8c', '#84908e'], ['#7a4a3e', '#472a28', '#a5644a', '#a08070']], AF = () => K.art.fx;
+  const COL = [['#a8763e', '#6f4a2a', '#c99a58', '#c4a27a'], ['#b39a72', '#7d6648', '#cdb68c', '#cbb793'], ['#5f7886', '#3a5261', '#7d949b', '#7d9096'], ['#56646b', '#343f49', '#6f7d80', '#6d7a7a'], ['#7a4a3e', '#472a28', '#a5644a', '#a08070']], AF = () => K.art.fx;
   const crumbs = (st, x, y, n = 3) => { AF().bits(st, x, y, { n, cols: COL[st.k].slice(0, 3), v: 190, s: 7, w: 10 }); if (n > 2) AF().dust(st, x, y, { n: Math.ceil(n / 3), r: 11, v: 30, w: 14, col: COL[st.k][3], T: 0.5 }); };
   const glints = (st, x, y, n, col) => AF().bits(st, x, y, { n: Math.ceil(n * 0.7), cols: [col, '#fff6dc'], v: 230, s: 5, w: 8 });
 
@@ -415,7 +415,7 @@
   function blast(st, q) {
     const x = cx_(q.c), y = cy_(q.r), R = GR.blastR; st.stat.blasts[q.by]++;
     Sfx.play('gemrushBoom'); G.shake = Math.max(G.shake || 0, 0.4); Lens.kick(0, 9); Lens.punch(0.05); Lumen.flash('#ffd89a', 0.3); st.blasts.push({ x, y, t: 0 });
-    AF().boom(st, x, y, 1.5, COL[st.k].slice(0, 3), COL[st.k][3]); AF().ring(st, x, y, { r: 150, T: 0.4 });
+    AF().boom(st, x, y, 1, COL[st.k].slice(0, 3), COL[st.k][3]); AF().ring(st, x, y, { r: 150, T: 0.4 });
     for (let r = Math.floor(q.r - R); r <= q.r + R; r++) for (let c = Math.floor(q.c - R); c <= q.c + R; c++) {
       if (r < 3 || r > NR - 2 || c < 1 || c > NC - 2 || Math.hypot(r - q.r, c - q.c) > R) continue;
       const k = st.g[r][c]; if (k === E || k === PLATE || k === DOOR || k === VENT) continue;
@@ -745,9 +745,9 @@
       if (g.length) K.goldHelp(st, 'Gold pickaxe for ' + NAMES[g[0].id] + ': faster digging, and buried for less time!');
     },
     step(dt) { tick(G.mst, dt, true); },
-    // Every round has a place of its own: the round card stays up until its ground is painted (at most 14 s), and the picture is
+    // Every round has a place of its own: the round card stays up until its ground is painted (at most 14 s; st.drew: only where somebody looks on), and the picture is
     // turned to it before the card shows. pictureRoom and pictures: the painters start on the next place while this one is played.
-    hold(st, dt) { const m = G.match; if (!m || m.phase !== 'ready' || K.gemEarth.painted(st)) { st.held = 0; return; } const at = MATCH.place - 0.3; if (m.t > at && st.held < 14) { m.t = at; st.held += dt; } },
+    hold(st, dt) { const m = G.match; if (!m || m.phase !== 'ready' || !st.drew || K.gemEarth.painted(st)) { st.held = 0; return; } const at = MATCH.place - 0.3; if (m.t > at && st.held < 14) { m.t = at; st.held += dt; } },
     opening(st) { st.camCut = true; camera(st, 0, false); mirror(st); },
     pictures() { K.rushArt.pictures(G.mst); }, pictureRoom() { return G.mst && G.mst.k || 0; },
     idle(dt) { const st = G.mst; if (!st.pl) return; this.hold(st, dt); tick(st, dt, false); },
