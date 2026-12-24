@@ -31,7 +31,7 @@
     coat(c, GALE.blob([-92, -52, -104, -120, -96, -188, -58, -226, 0, -236, 60, -226, 98, -186, 106, -118, 92, -50, 0, -28]), { seed: 5, len: 34, per: 50, w: 5, step: 12, out: 11, after: () => { // a barrel of a chest, a deep shade under the arms and the head
       const g = c.createRadialGradient(24, -130, 20, 0, -120, 124); g.addColorStop(0, 'rgba(255,250,232,0.24)'); g.addColorStop(0.55, 'rgba(255,250,232,0)'); g.addColorStop(1, 'rgba(38,54,80,0.4)'); c.fillStyle = g; c.fillRect(-140, -260, 280, 270); const h = c.createLinearGradient(0, -232, 0, -168); h.addColorStop(0, 'rgba(32,46,70,0.6)'); h.addColorStop(1, 'rgba(32,46,70,0)'); c.fillStyle = h; c.fillRect(-90, -240, 180, 80); } });
     // locks that hang over the legs
-    const L = [], R = Brush.rng(7); for (let i = 0; i < 26; i++) { const x = -88 + i * 7.2; L.push([x, -58 - 14 * Math.sin(i / 25 * 3.14), x + R(-4, 4), -40, x + R(-8, 8), -22 + R(-8, 8)]); } Quill.lines(c, L, 7, FUR.ink, { smooth: true, a: 0.2, b: 0.9 }); Quill.lines(c, L, i => 4.6, i => FUR.md, { smooth: true, a: 0.2, b: 0.9 }); lin(c, L.filter((q, i) => i & 1), 2.4, FUR.lt, { smooth: true, a: 0.3, b: 0.9 });
+    const L = [], R = Brush.rng(7); for (let i = 0; i < 26; i++) { const x = -88 + i * 7.2; L.push([x, -58 - 14 * Math.sin(i / 25 * 3.14), x + R(-4, 4), -40, x + R(-8, 8), -22 + R(-8, 8)]); } Quill.lines(c, L, 7, '#52677f', { smooth: true, a: 0.2, b: 0.9 }); Quill.lines(c, L, i => 5.2, i => FUR.md, { smooth: true, a: 0.2, b: 0.9 }); lin(c, L.filter((q, i) => i & 1), 2.4, FUR.lt, { smooth: true, a: 0.3, b: 0.9 });
   });
   add('yUp', [-54, -34, 54, 98], c => coat(c, GALE.blob([-34, -4, -24, -24, 0, -28, 24, -24, 35, -2, 32, 44, 22, 78, 0, 84, -22, 78, -32, 42]), { seed: 21, len: 26, per: 34, way: () => 1.571 }));
   add('yLow', [-50, -34, 50, 122], c => {
@@ -84,6 +84,13 @@
     at(c, 110, -14, () => { const T1 = d('M-6 -8 L126 -1 L-6 8 Z'), g2 = c.createLinearGradient(0, -8, 0, 8); g2.addColorStop(0, '#fbf3dc'); g2.addColorStop(1, '#b89c6c'); Quill.fill(c, T1, g2); const L = []; for (let i = 0; i < 15; i++) { const x = i * 8.4 - 4, w = 7.6 * (1 - x / 128); L.push([x - 2, -w, x + 5, 0, x + 2, w]); } Quill.lines(c, L, 1.5, 'rgba(110,80,44,0.8)', { smooth: true }); Quill.ink(c, T1, 1.8, INK, {}); }, -0.1);
   });
   BLIZ.whale = (x, y, o = {}) => { const t = o.t || 0, u = Math.sin(t * 4.4), f = u < -0.4 ? 0 : u > 0.4 ? 2 : 1; BLIZ.put('whale' + f, x, y, { rot: o.rot || 0.0001, s: o.s || 1, sx: o.dir || 1 }); };
+  // two of the station's crew in their parkas, arms down or up
+  for (const [i, col, sk, hair] of [[0, '#cf9a3a', '#e6b48c', '#4a3428'], [1, '#a8453a', '#a8714c', '#241a1c']]) for (const up of [0, 1]) add('crew' + i + up, [-24, -78, 24, 6], c => {
+    QB.shadow(c, 0, 1, 13, 0.3); for (const s of [-1, 1]) { lin(c, [[s * 5, -20, s * 5.6, -4]], 9.4, INK); lin(c, [[s * 5, -20, s * 5.6, -4]], 7, '#3f4a5c'); F(c, d(`M${s * 5.6 - 6} 1 L${s * 5.6 - 5} -7 L${s * 5.6 + 5} -7 L${s * 5.6 + 8} 1 Z`), '#4a3428', { w: 1.2, per: 16 }); } const arm = s => { const q = up ? [s * 9, -38, s * 18, -48, s * 15, -63] : [s * 9, -38, s * 14, -28, s * 12, -18]; lin(c, [q], 9.4, INK, { smooth: true }); lin(c, [q], 6.8, col, { smooth: true }); F(c, ell(q[4], q[5], 4.4), '#efe3c6', { w: 1.2, per: 14 }); };
+    arm(-1); F(c, d('M-12 -16 Q-13.6 -38 -7 -44 L7 -44 Q13.6 -38 12 -16 Q0 -11 -12 -16 Z'), col, { w: 1.7, per: 18 }); lin(c, [[0, -43, 0.6, -15]], 1.3, INK); lin(c, [[-9, -24, -4, -24], [4, -24, 9, -24]], 1.2, INK); arm(1); F(c, Quill.shaggy(ell(0, -53, 12, 12), 4, 2.6, 4), '#e9dcc0', { w: 1.5, per: 18 }); F(c, ell(0.6, -52.6, 7.8, 8.2), sk, { w: 1.2, per: 14 }); Quill.fill(c, d('M-7 -55 Q-3 -61 3 -60 Q8 -58 8 -54 Q2 -57.6 -7 -55 Z'), hair); for (const x of [-2.4, 3.8]) dot(c, x, -52.6, 1.3, INK, 0); lin(c, [[-2, -48.6, 1, -46.8, 4.4, -48.8]], 1.3, INK, { smooth: true });
+  });
+  // firs that tear past close to the eye, dark against the snow
+  for (let k = 0; k < 2; k++) add('nearfir' + k, [-170, -500, 170, 60], c => WINTER.pine(c, 0, 40, 470, 7 + k, { leaf: '#1f3a44', snow: '#8fa9b8', trunk: '#2a2a30', foot: false }));
   // a small fish, seen from the side
   add('trout', [-22, -12, 22, 12], c => { F(c, d('M18 0 Q8 -9 -6 -7 L-18 -9 L-14 0 L-18 9 L-6 7 Q8 8 18 0 Z'), '#7f9a9c', { w: 1.3, per: 20 }); dot(c, 11, -2, 1.4, INK, 0); lin(c, [[6, -5, 5, 5], [-4, -4, 2, 0, -4, 4]], 0.8, 'rgba(30,44,54,0.6)', { smooth: true }); });
 
