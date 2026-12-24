@@ -115,7 +115,7 @@ const maxT = +opt('max', 420), log = opt('log', '-1:-1:1').split(':').map(Number
       const where = {}; let turns = 0, sum = 0, dir = 0, dirT = -9, ax = 0, ay = 0, still = 0, n = 0; const drops = [{}, {}], up = [true, true], spots = [], said = new Set(), steps = Math.round(maxT / DT), C = G.players[1 - hid];
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 480 && G.mode === 'play'; k++, n++) {
-          P.step(DT); if (draw && n % Math.round(draw / DT) === 0) P.render(); const now = n * DT, last = P.CPU.last[C.id] || {}, d = last.left ? -1 : last.right ? 1 : 0, b = P.CPU.bubbles[C.id];
+          P.step(DT); G.clock += DT; if (every && P.updateParticles) P.updateParticles(DT); if (draw && n % Math.round(draw / DT) === 0) P.render(every ? draw : undefined); const now = n * DT, last = P.CPU.last[C.id] || {}, d = last.left ? -1 : last.right ? 1 : 0, b = P.CPU.bubbles[C.id];
           if (b && b.t > 0) said.add(b.text);
           G.players.forEach((p, k) => { if (up[k] && !p.alive) { const x = Math.round(cx(p) / T / 5) * 5; drops[k][x] = (drops[k][x] || 0) + 1; } up[k] = p.alive; });
           if (d && C.grounded) { if (dir && d !== dir && now - dirT < 0.25) { turns++; const w = Math.round(cx(C) / T) + ',' + Math.round((C.y + C.h) / T); where[w] = (where[w] || 0) + 1; } dir = d; dirT = now; }
