@@ -2,7 +2,7 @@
    mountains, trees, cottages, a little town, fairground tents, mist at the foot of the hills, a soft sun bloom), small
    drifting motes that suit each world (pollen, snow, embers, fireflies, petals ...), birds, and a soft light finish
    over the whole scene. Drawing only: placement comes from hash() and G.clock, never Math.random(). World 32 (comic
-   book) and World 40 (hand-drawn) keep their own looks: artPlain() turns all of this off there. */
+   book) keeps its own look: artPlain() turns all of this off there. */
 'use strict';
 
 /* ---------- which scenery a backdrop gets ---------- */

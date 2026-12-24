@@ -12,7 +12,7 @@
    out = { left, right, jump, down, up, act } as in cpu-core (jump / act: true held, 'tap' a fresh press), plus keep:
    true to go on while the person is away (only for work that clears nothing by itself).
    info is cpu-core's info plus info.vs (the Opponent setting: 0.35 / 0.7 / 1, for the Thumb War) and info.away (the
-   person pressed nothing for IRON.idleAfter s: the giant winds down, and the computer waits too).
+   giant has wound down because nobody is there: the computer waits too).
    Rules: full skill in team parts, take whichever job the person leaves, wait for a slow person, NEVER clear a part
    alone, read only what a person could see.
    Helpers: ironBrainSay(bst, p, key, text, again)  ironBrainSeek(out, p, x, dead)  ironBrainHop(bst, out, p)
@@ -84,6 +84,7 @@ const IRON_FOLLOW_BRAIN = {
 };
 
 cpuBrain('colossus', {
+  noIdleStop: true, // (a person who can only wait presses nothing; when they are really away the giant winds down, and the computer with it)
   get bubbleHidden() { const S = G.mst, ph = S && IRON_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
   bubblePos(p) {
     const S = G.mst, ph = S && IRON_PHASES[S.phase];

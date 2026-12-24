@@ -8,8 +8,8 @@
    Sunny Meadow. Pip and Bo chase its feet, ride its heel chain, climb its swinging leg, trick its fists into breaking
    its own chest locks, go inside and pull out its three power cores, and get out while it comes undone. Its pilot is
    TICK, a wind-up tin toy no taller than Pip's foot, who shouts through a brass megaphone from Part 3 on and ends as a
-   friend (he rides on a hero's head in Part 7 and referees the Thumb War). The whole world is drawn in the sketch kit
-   (sketch-kit.js: ink and watercolour on paper); its header and GAME_NOTES "World 40" are the art rules.
+   friend (he rides on a hero's head in Part 7 and referees the Thumb War). The whole world is a picture book in ink and
+   watercolour, drawn anew with the pen of js/quill.js in December 2026 (ink-kit.js: IW; GAME_NOTES "World 40" has the art rules).
    Built like 30-1 and 35-1: ONE level, 8 rooms ("parts"), a CHECKPOINT at the start of every part (in the browser too),
    safe spots inside each part. Nobody is ever hurt: every fail is a soft, counted "Clang!" and a pop-back.
 
@@ -24,12 +24,15 @@
      thumbs  Thumb War          dawn   versus, best of 3 (the two giant hands; Tick referees)
 
    FILES. This file is the CORE: the level entry (IRON_DEF; world.js adds World 40), MODES.colossus, the IRON_PHASES
-   registry (a working stub per part), Tick (state, poses, drawing), the shared two-hero helpers (the steam lift), soft
-   fails (Clangs), gold help, rivets, sound words and impact frames, news / hint / megaphone bubbles, per-role act labels,
-   the idle wait (the giant winds down), part changes (a page turn), checkpoints, the drawn HUD, the ending, stats and
-   the test hook. The drawing kit is sketch-kit.js (SKETCH); the Colossus's drawings iron-art*.js; each part lives in
-   iron-<part>.js and REPLACES its stub: IRON_PHASES.<part> = { ... }. Brains: js/cpu/levels/world40/. Every top-level
-   name starts with iron / IRON (a part file uses iron<Part> / IRON<PART>); every Sfx.extra sound with 'iron'.
+   registry (a working stub per part), Tick (state and poses), the shared two-hero helpers (the steam lift), soft fails
+   (Clangs), gold help, rivets, sound words and impact frames, news / hint / megaphone lines, per-role act labels, the idle
+   wait (the giant winds down), part changes (a page turn), checkpoints, the ending, stats and the test hook. Each part's
+   rules live in iron-<part>.js, which REPLACES its stub: IRON_PHASES.<part> = { ... }. How the picture is put together:
+   iron-stage.js (IS). The pictures: ink-kit.js (IW, the washes and the pen), ink-iron.js (IR, plates, pipes, gauges),
+   ink-land.js (IL, skies and land), ink-common.js (IC, words, pages, lifts, cores, Tick), ink-giant.js (GT, the Colossus) and
+   one file a part (chase ICH, leg ILG, fists IFS, boiler IBO, heart IHE, brain ILA in ink-lamp.js, the meadow IM, fall IFA,
+   thumbs and the ending ITH). Outfits: iron-outfits.js. Brains: js/cpu/levels/world40/. Every top-level name starts with
+   iron / IRON (a part file uses iron<Part> / IRON<PART>) or is one of the kits above; every Sfx.extra sound with 'iron'.
 
    =================================================== PHASE CONTRACT ===================================================
    State: st.ph (the part's own state, fresh each part), st.phase, st.phaseNo (0..7), st.phT, st.part (IRON_PARTS
@@ -42,13 +45,11 @@
      step(st, dt)        one tick of play (world coords).   wait(st, dt) / coast(st, dt) while a card is up.
      plan(st) -> [pip, bo]  what each player should be doing now: { x, y, hold, tap, why, say }. The hint bubbles,
                          the HUD and the brain all read it, so the computer and the prompts never disagree.
-     drawBack(st)        the backdrop and the world (world coords; ironScreen(st, fn) draws in screen coords).
-     draw(st)            things in front of the world and behind the heroes.
-     drawHero(st, p) -> true   the part drew this hero itself (riding, squashed...).   heroO(st, p) -> SKETCH.hero o.
-     drawTop(st)         in front of the heroes (world coords).   hud(st) extra HUD (screen coords).
-     labels(st) roles(st) legend(st) hudText(st) progress(st) present(st, p) busy(st, p) headLift(st, p)
+     sky(st) back(st) draw(st) top(st)   the picture, from the back to the front; hero(st, p) how a hero is drawn this frame;
+                         eye(st) what the camera must show; asks(st) the button each hero needs now. All in iron-stage.js.
+     labels(st) roles(st) legend(st) progress(st) present(st, p) busy(st, p) headLift(st, p)
      onClang(st, p, kind) onRespawn(st, p) stat(st) statLine(st) music(st) -> { song, amb }  paper (the HUD's paper kind)
-     leave(st)           the part is over (free its sheets: SKETCH.forget).
+     leave(st)           the part is over.
    ROOM FIELDS (ironRoom(phase, fields) fills them in): tip, act { label, labels }, legend, first (who takes the first
    job), outfit.
 
@@ -56,25 +57,25 @@
      Flow        ironPhaseDone(st, { say, core })  the part is won (core: true pulls the next power core: its socket
                  fills). The page turns and the next part starts after IRON.leaveT s; the last part plays the ending.
      Talk        ironSay(st, text, life)  Tick through the megaphone (parts 3+) or a caption (parts 1-2: o.caption).
-                 ironNews(st, text, gold)  ironHint(st, id, text, o)  ironWarn(st, id, s)  ironPop(st, x, y, text)
+                 ironNews(st, text, gold)  ironWarn(st, id, s)  ironPop(st, x, y, text)
      Words       ironWord(st, text, x, y, size, o)  a hand-lettered sound word on the page (world coords; o.grow, o.life,
                  o.rot, o.col, o.fill, o.screen).   ironImpact(st, word)  one white-on-black impact frame (at most one a
                  second, none under reduced motion).
-     Jobs        ironNext(st)  ironShowBadges(st, s)  ironActLabels(st)
+     Jobs        ironNext(st)  ironActLabels(st)
      Clangs      ironClang(st, p, o) a soft fail: "Clang!", counted, pop-back to o.to { x, y } (feet) or a knock.
                  o: { kind, word, to, still, flat (squashed like paper first), safe }.   ironTeamClang(st, o).
      Gold help   ironMiss(st, part) -> the Clangs in that stretch so far (+1).  ironGoldOnce(st, key, text, o).
      Bodies      ironBody(p, dt, solids, o)  a hero on a list of rects ({ x0, y0, x1, y1, one, dx, dy, off, slope }).
                  Partners: o.partner true makes each hero's head a one-way step (a plain step: no boost).
-     Steam lift  ironLiftMake(o)  ironLiftStep(st, lifts, dt)  ironLiftDraw(st, L)  ironLiftOn(L, p)  ironLiftAt(L, p)
+     Steam lift  ironLiftMake(o)  ironLiftStep(st, lifts, dt)  ironLiftOn(L, p)  ironLiftAt(L, p)
                  (Gavyn, 2026-11-15: it replaced the crouch Boost and the Hand up) an iron piston plate at the foot of
                  a wall, a valve lever at the foot (out of reach of the plate) and one on the wall's top. While someone
                  holds the action at either valve the plate rises to the top; let go and it sinks. One rides while the
                  other holds the low valve; then the one on top holds the high valve to bring the partner up.
-                 ironCoast(st, dt, solids)  ironInWorld(st, fn)  ironScreen(st, fn)  ironHumanIds()  ironUp(p)
-     Rivets      ironRivetsSetup(st, list) (list of [x, y]); ironRivetsStep(st); ironRivetsDraw(st) (world coords).
+                 ironCoast(st, dt, solids)  ironHumanIds()
+     Rivets      ironRivetsSetup(st, list) (list of [x, y]); ironRivetsStep(st) (the stage draws them).
      Tick        st.tick = { x, y, s, face, pose, mood, hidden, ride (a hero id: on that hero's head) }.
-                 Poses: idle shout stamp point sulk gasp wave ride referee sit run hang cheer. ironTickDraw(g, x, y, o).
+                 Poses: idle shout stamp point sulk gasp wave ride referee sit run hang cheer. (drawn by IC.tick)
      Random      ironRand() (all gameplay randomness; tests seed it). No Math.random in gameplay.
    STATS. Results card: Time, Record (framework), Clangs [Pip, Bo]; then "Gold rivets: N of 60. Thumb champ: ..." and the
    story line. Medal (js/medals.js): play time without idle waits and without Part 8, and team Clangs.
@@ -82,12 +83,12 @@
    TEST HOOK. window.__pipbo.MODES.colossus.test: jump(k, { seed, intro }), st(), ph(), phase(), calm(), done(o),
    ending(), clang(id, o), seed(n), index(), stub(phase), cp(on), cpGet(), cpClear().
      node tools/w40/play.js <part|all> [--who=pair|noisy|idle|kid] [--seeds=1,2,3]
-     node tools/w40/stuck.js <part|all>    node tools/w40/perf.js    node tools/w40/artsheet.js
+     node tools/w40/shot.js <part> <seconds> out.png    node tools/w40/people.js [--runs=10]
    ====================================================================================================================== */
 
 const IRON = {
   introHold: 0.6,              // a part's step waits while G.introT is above this (the part card)
-  idleAfter: 10,               // s with no input from any person: the giant's key slows and stops
+  idleAfter: 18, awayAfter: 45, // s in which nobody did a thing, or in which no person did beside a busy computer: the giant's key runs down
   celebT: 1.6, leaveT: 3.6,    // calm after a big moment; then the page turns
   arriveT: 2.0, pageT: 1.0, pageGo: 0.45,   // the new part's page: how long it is there, how long it lies still, when play begins under it
   hintLife: 3, newsLife: 3.2, sayLife: 2.8,
@@ -395,16 +396,16 @@ function ironTickStep(st, dt) {
   }
 }
 
-/* --- the idle wait: no person pressed anything for IRON.idleAfter s: the giant winds down --- */
+/* --- the idle wait: the giant winds down when nobody does anything (not while a person only waits for a busy computer) --- */
 function ironIdleTick(st, dt) {
   const ph = ironPh(st);
   const any = ironHumanIds().some(k => { const i = G.players[k].input; return i.left || i.right || i.jump || i.down || i.up || i.act || !!ironCall(ph, 'present', st, G.players[k]); });
   if (any) {
     if (st.idle) { st.idle = false; Sfx.play('ironKeyWind'); ironNews(st, 'The Colossus winds back up!'); }
-    st.idleT = 0; return;
+    st.idleT = st.restT = 0; return;
   }
-  st.idleT += dt;
-  if (!st.idle && st.idleT >= IRON.idleAfter && !st.cut && G.introT <= 0) { st.idle = true; Sfx.play('ironKeyUnwind'); }
+  st.idleT += dt; st.restT += dt; for (const p of G.players) if (cpuOn(p.id)) { const l = CPU.last[p.id]; if (l.left || l.right || l.jump || l.act || l.down || l.up) st.restT = 0; }
+  if (!st.idle && (st.restT >= IRON.idleAfter || st.idleT >= IRON.awayAfter) && !st.cut && G.introT <= 0) { st.idle = true; Sfx.play('ironKeyUnwind'); }
 }
 
 /* --- per-role action words on the touch buttons, the top-bar legend and the cards --- */
@@ -484,7 +485,7 @@ function ironStartPhase(st, L) {
   st.phase = def.phase; st.phaseNo = def.roomIndex || 0; st.part = IRON_PARTS[st.phase] || IRON_PARTS.chase;
   st.ph = {}; st.phT = 0; st.cam = { x: 0, y: 0 }; st.miss = {}; st.goldGot = {}; st.trk = [null, null];
   st.cut = null; st.celebT = 0; st.say = null; st.news = null; st.words = []; st.stars = []; st.flat = [null, null];
-  st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
+  st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = st.restT = 0; st.idle = false; st.labKey = '';
   st.impact = null; st.impactAt = -9; st.rivStreak = 0; st.rivStreakT = 0; st.lineSaid = false;
   st.arriveT = st.phaseNo > 0 ? IRON.arriveT : 0; IS.x = 480; IS.y = 270;
   st.tick = ironNewTick();

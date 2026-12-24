@@ -14,7 +14,7 @@ function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 /* ---------- polished shared art (Nov 2026) ----------
    Gavyn asked for more detail and a more professional look across Worlds 1-39. The shared sky, hills, clouds, stone,
    grass, planks, spikes, water and sand below have shading, outlines and small hashed details. World 32 (comic book)
-   and World 40 (hand-drawn) have their own looks, so they keep the plain versions (artPlain()). */
+   has its own look, so it keeps the plain versions (artPlain()). */
 const ART_PLAIN_WORLDS = [31];
 function artPlain() { const d = G.level && G.level.def; return !!(d && ART_PLAIN_WORLDS.includes(d.world)); }
 // colour helpers: mix two '#rrggbb' colours (anything else comes back as the first colour)
@@ -1648,7 +1648,7 @@ function drawHUD() {
   ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
   const label = `${levelCode(i)} · ${L.def.name}`;
   const lw = ctx.measureText(label).width + 28;
-  // (a level that draws its own level and room pills, World 40's hand-drawn HUD, sets def.ownPills)
+  // (a level that draws its own level and room pills sets def.ownPills)
   // (it steps back a few seconds in: you know where you are)
   if (!L.def.ownPills) { ctx.save(); ctx.globalAlpha = artPlain() ? 1 : 1 - 0.62 * clamp((G.time - 7) / 1.5, 0, 1); pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); ctx.restore(); }
   if (L.def.rooms && !L.def.golf && !L.def.ownPills && !L.def.flowRooms) {
