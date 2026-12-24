@@ -27,6 +27,7 @@ const GC = {
   hill: { fy: 16 * T, mouth: 1240, ball: 730, rings: [[590, 16 * T - 128], [870, 16 * T - 128]], crank: 6 },
 };
 
+WORLDS[9].kits = ['backdrops/world1-drawn.js'];   // (DrawnKit: air in front of a layer, fields, mist)
 (() => {
   const R0 = Land.make(176, 24, m => {
     m.fill(0, 0, 1, 24, '#'); m.ground(1, GC.vault.pit[0] - 1, 19); m.ground(GC.vault.pit[1] + 1, 175, 19); m.put(4, 18, '1'); m.put(6, 18, '2'); m.fill(17, 17, 2, 2, '#');
