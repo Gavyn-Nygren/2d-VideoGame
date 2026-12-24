@@ -19,7 +19,7 @@
      4. A level that paints its own skies and land for each of its parts (hook backdrop) asks for the later ones in a hook
         pictures(): it runs once while the list is made. One long adventure in several rooms (def.flowRooms) goes through its
         rooms there, with nextRoom(): each room's pictures are painted while the one before it is played, and what no later
-        room shows is let go. (A level whose rooms have cards between them does it with allRooms: true in its mode.)
+        room shows is let go. (allRooms: true in the mode does the same for rooms that have a card between them, 35-1.)
         A versus level with a course of its own for each round does the same with pictureRoom(), which says 0, 1, 2 ...
    A store must ask with everything the picture depends on in its key. What a painter can't know (a door that has been
    opened, a tile that broke) has a key it does not know, and is painted on the page.
