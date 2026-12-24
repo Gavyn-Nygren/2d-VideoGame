@@ -9,11 +9,12 @@
      gets along the course, the rings and snacks it swims through, flips it lands and the speed it ends with; belly flops,
      boats, jellies, lightning and rocks cost.
      Skill: Hard thinks 2.5 s ahead every 0.1 s, sees everything, flips when there is height for it and zooms often. Normal
-     1.8 s ahead every 0.2 s, misses some things, zooms when it has two stars. Easy 1.1 s ahead every 0.45 s, misses half,
+     1.45 s ahead every 0.3 s, misses half, zooms when it has two and a half stars (a hasty but wide-awake player beats it about every
+     other time, a very good one nearly always). Easy 1 s ahead every 0.5 s, misses most,
      never flips, lets go for a moment now and then, and hardly zooms. Well ahead, Normal and Easy play about and let you catch up. It never reads the other player's keys. */
   const SK = {
     easy: { react: 0.5, hz: 1, see: 0.34, lapse: 0.3, wait: 90, flip: 0, stars: 3, zoom: 0.12, start: 0.8, rush: 400 },
-    normal: { react: 0.28, hz: 1.6, see: 0.6, lapse: 0.13, wait: 200, flip: 0.5, stars: 2.4, zoom: 0.6, start: 0.4, rush: 900 },
+    normal: { react: 0.32, hz: 1.45, see: 0.53, lapse: 0.16, wait: 150, flip: 0.4, stars: 2.5, zoom: 0.46, start: 0.45, rush: 800 },
     hard: { react: 0.1, hz: 2.5, see: 1, lapse: 0, wait: 1e9, flip: 1, stars: 1.6, zoom: 5, start: 0.08, rush: 1500 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), DT2 = 1 / 36;
