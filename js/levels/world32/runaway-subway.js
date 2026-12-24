@@ -56,7 +56,7 @@
     st.run = [0, 1].map(id => newRunner(id, id === st.zoom ? 'zoom' : 'lift', id === st.zoom ? 200 : 260));
     st.v0 = def.speed; st.v = def.speed; st.dist = k * 700; st.haz = []; st.crNext = st.dist + 420; st.piNext = st.dist + 800; st.hazN = 0;
     st.crateGap = def.crateGap; st.pipeGap = def.pipeGap;
-    st.beam = null; st.dents = []; st.gold = 0; st.flying = null; st.joy = 0; st.octo = 0; st.up = 0; st.tilt = 0; st.narrT = 0; st.left = 0; st.gull = 0;
+    st.beam = null; st.hung = null; st.dents = []; st.gold = 0; st.flying = null; st.joy = 0; st.octo = 0; st.up = 0; st.tilt = 0; st.narrT = 0; st.left = 0; st.gull = 0;
     st.toks = [];
     for (let i = 0; i < st.n; i++) {
       const cx = carX(i);
@@ -159,7 +159,7 @@
     r.y += r.vy * dt;
     if (r.y >= floor) { r.y = floor; r.vy = 0; r.grounded = true; r.sq = 0.6; }
   }
-  const skyY = st => (st.k === 0 ? 96 : st.k === 1 ? 70 : -40); // where a load drops from
+  const skyY = st => A.SKY[st.k]; // where a load drops from
   function pull(st, r, L, dt) {
     const gold = st.gold > 0, T = gold ? S.goldPullT : S.pullT;
     if (L.p === 0) Sfx.play('subwayGrab');
@@ -199,11 +199,12 @@
   }
   function beamStep(st, dt) {
     const b = st.beam;
+    if (st.hung) { st.hung.x -= st.v * dt; if (st.hung.x < -400) st.hung = null; } // (what the last load hung from goes by with the land)
     if (!b) return;
     const R = st.run[st.lift], i = G.players[st.lift].input;
-    b.t += dt;
+    b.t += dt; if (b.state === 'warn') st.hung = { x: loadAt(st, b)[0], down: false }; else if (st.hung) st.hung.down = true;
     if (b.state === 'warn') {
-      if (Math.random() < 0.3) K.part(st, b.x + (Math.random() - 0.5) * 90, Math.max(64, b.y), 0, 40 + Math.random() * 60, 0.9, 'rgba(200,190,170,0.8)', 3, 300, 'dust');
+      if (Math.random() < 0.3) K.part(st, loadAt(st, b)[1] + (Math.random() - 0.5) * 90, Math.max(64, b.y), -st.v, 40 + Math.random() * 60, 0.9, 'rgba(200,190,170,0.8)', 3, 300, 'dust');
       if (b.t >= S.warnT) { b.state = 'fall'; b.t = 0; Sfx.play('subwayDrop'); }
     } else if (b.state === 'fall') {
       const u = clamp(b.t / S.fallT, 0, 1);
@@ -335,7 +336,7 @@
     if (at(1.0)) { K.sound(st, st.cam.x + W * 0.6, ROOF - 30, 'END OF THE LINE!', { size: 32, life: 1.2 }); Sfx.play('cityAlarm'); st.left = S.pushD; for (const r of st.run) { r.x0 = r.x; r.y0 = r.y; r.st = 'jump'; } }
     if (st.lt < 1.0) return;
     st.left -= st.v * dt;
-    const spots = [[F + 15, GY], [F + 15, GY - 50]];
+    const spots = [0, 1].map(id => [F + (id === st.lift ? 15 : 54), GY]); // (the strong hero against the cab, the speedster against the strong hero's back, all four boots on the track)
     if (st.lt < S.pushA) { // over the train and down in front of it
       const u = clamp((st.lt - 1.0) / (S.pushA - 1.0), 0, 1), e = K.smooth(u);
       for (const r of st.run) { const [x, y] = spots[r.id]; r.x = K.lerp(r.x0, x, e); r.y = K.lerp(r.y0, y, e) - Math.sin(u * Math.PI) * 120; r.face = u < 0.8 ? 1 : -1; r.vy = u < 0.5 ? -300 : 300; r.grounded = false; }
@@ -345,7 +346,7 @@
     for (const r of st.run) {
       [r.x, r.y] = spots[r.id]; r.face = -1; r.vy = 0; r.grounded = true; r.push = Math.max(0, (r.push || 0) - dt * 5);
       if (G.players[r.id].pendingAct && st.v > 0) { r.push = 1; st.v = Math.max(0, st.v - 4.2); st.shake = Math.max(st.shake, 0.25); Sfx.play('subwayPush', r.id); K.spark(st, r.x - 8, r.y - 20, 4, ['#ffe14a', '#ffffff']); }
-      if (st.v > 20) for (let k = 0; k < 2; k++) K.part(st, r.x + Math.random() * 8, (r.id ? GY - 46 : GY) - 2, 60 + Math.random() * 240, -30 - Math.random() * 190, 0.5, k ? '#ffb43a' : '#fff2a0', 3, 700, 'star');
+      if (st.v > 20) for (let k = 0; k < 2; k++) K.part(st, r.x + Math.random() * 8, GY - 2, 60 + Math.random() * 240, -30 - Math.random() * 190, 0.5, k ? '#ffb43a' : '#fff2a0', 3, 700, 'star');
     }
     st.v = Math.max(0, st.v - (st.left < 0 ? 260 : 34) * dt); // (it always stops, the last bit with its nose over the edge)
     if (st.v <= 0) {
@@ -358,7 +359,7 @@
     }
   }
   function endStep(st, dt) {
-    st.endT += dt; const B = st.run[1]; if (B.y < GY) { B.y = Math.min(GY, B.y + 300 * dt); B.x = Math.min(B.x + 60 * dt, nose(st) + 46); if (B.y >= GY) { B.sq = 0.8; B.face = -1; } }
+    st.endT += dt; for (const r of st.run) if (st.endT > 0.5) { const x = nose(st) + (r.id === st.lift ? 24 : 76); r.x = Math.min(x, r.x + 90 * dt); r.face = r.x < x ? 1 : r.id === st.lift ? 1 : -1; } // (a step away from the cab, and face each other)
     for (const r of st.run) if (r.sq > 0) r.sq = Math.max(0, r.sq - dt * 4);
     st.gull = Math.min(1, st.gull + dt * 0.8);
     if (st.endT > 1.2 && !st.party) { st.party = true; Sfx.play('subwayFanfare'); K.confetti(st, st.cam.x + W / 2, ROOF - 120, 70); }
@@ -434,31 +435,31 @@
   }
 
   /* ---------- drawing (the pictures are HEROCITY.subwayArt's) ---------- */
-  // speed streaks: ink black with every third one white
+  // speed streaks: long dry strokes of light and ink
   function streaks(y0, y1, n, t, speed) {
     if (speed < 30) return;
-    ctx.lineCap = 'round';
-    for (let k = 0; k < n; k++) {
-      const y = y0 + K.hash(k + 11) * (y1 - y0), l = 90 + K.hash(k + 5) * 260, x = W + 300 - ((t * speed * 2 * (0.7 + K.hash(k) * 0.6) + K.hash(k + 2) * 1600) % 1700);
-      ctx.strokeStyle = k % 3 ? INK : '#ffffff'; ctx.lineWidth = 1.5 + K.hash(k + 8) * 3; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + l, y); ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
+    for (const w of [1, 0]) { ctx.fillStyle = w ? 'rgba(255,248,222,0.7)' : INK; ctx.beginPath(); for (let k = w; k < n; k += 2) { const y = y0 + K.hash(k + 11) * (y1 - y0), l = 110 + K.hash(k + 5) * 280, x = W + 300 - ((t * speed * 2 * (0.7 + K.hash(k) * 0.6) + K.hash(k + 2) * 1600) % 1700), q = 0.6 + K.hash(k + 8) * 1.3; ctx.moveTo(x, y); ctx.quadraticCurveTo(x + l * 0.3, y - q, x + l, y); ctx.quadraticCurveTo(x + l * 0.3, y + q, x, y); } ctx.fill(); }
   }
   // the train's own frame: along the camera, tipping up and over in the leap
   function onTrain(st) { const c = st.cam.x; if (st.tilt) { ctx.translate(W * 0.5, GY - 60); ctx.rotate(st.tilt); ctx.translate(-W * 0.5, 60 - GY); } ctx.translate(-Math.round(c * 10) / 10, 0); }
+  // where a load is seen: it hangs on something beside the track, so it comes in with the land and breaks off just in time to
+  // land on its spot of the roof. [x of what it hung from, x and y of the load]
+  function loadAt(st, b) { const left = b.state === 'warn' ? S.warnT - b.t + S.fallT : b.state === 'fall' ? S.fallT - b.t : -b.t, x = b.x + st.v * Math.max(0, left); return [b.x + st.v * left, x, b.y]; }
   function draw(st) {
-    const cx = st.cam.x, t = st.clock, wx = st.dist + cx;
+    const cx = st.cam.x, t = st.clock, wx = st.dist + cx, b = st.beam, V = Lens.view(), near = x => x > V.x + cx - 220 && x < V.x + V.w + cx + 220;
     ctx.save(); Lens.apply();
     A.back(st, st.k, wx, t, { up: st.up });
-    streaks(100, 220, 7, t, st.v * (st.state === 'leap' ? 1.6 : 1));
+    streaks(100, 220, 6, t, st.v * (st.state === 'leap' ? 1.6 : 1));
     if (st.state === 'push' && st.lt > 0.9 || st.state === 'end') A.end(nose(st) + st.left - cx, GY, t);
     onTrain(st);
-    // the warning: a shadow of red dots on the roof and a "!"
-    const b = st.beam;
+    // the masts and cranes stand behind the train, the roof of the tunnel hangs over it
+    for (const q of st.haz) if (q.kind === 'pipe' && near(q.x)) A.sweepBack(st.k, q.x);
+    if (st.hung && near(st.hung.x)) A.hang(st.k, st.hung.x, t, st.hung.down);
     for (let k = 0; k < st.n; k++) { const x = carX(k); if (x > cx + W + 60 || x + S.carW < cx - 90) continue; if (k < st.n - 1) A.joint(x + S.carW, ROOF, GY - 20, S.gapW); A.car(st, k, x, ROOF, GY - 20, S.carW, k === st.n - 1, t); }
-    for (const d of st.dents) { ctx.beginPath(); ctx.ellipse(d.x, ROOF - 3, 34, 9, 0, 0, Math.PI); K.inkFill('#1c3fa8', 1.4); ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(d.x - 24, ROOF - 3); ctx.lineTo(d.x - 6, ROOF + 3); ctx.lineTo(d.x + 22, ROOF - 2); ctx.stroke(); }
-    if (b && b.state !== 'held') { const pulse = 0.6 + 0.4 * Math.sin(t * 18); ctx.save(); ctx.beginPath(); ctx.ellipse(b.x, ROOF - 1, 86 * (b.state === 'fall' ? 1 : 0.55 + 0.45 * b.t / S.warnT), 11, 0, 0, Math.PI * 2); ctx.fillStyle = 'rgba(232,34,46,0.4)'; ctx.fill(); ctx.clip(); K.dotScreen(b.x - 90, ROOF - 14, b.x + 90, ROOF + 12, '#e8222e', 7, 2 + pulse); ctx.restore(); }
-    for (const l of st.levers) if (l.x > cx - 80 && l.x < cx + W + 80) { A.lever(l.x, GY - 22, l.p, l === nextLever(st), l.done && !l.burnt, l.flash, t); if (l.burnt) for (let q = 0; q < 3; q++) { const u = (t * 0.8 + q / 3 + K.hash(l.x)) % 1; circle(l.x + 10 - u * 60, GY - 70 - u * 60, 6 + u * 12); ctx.globalAlpha = 1 - u; K.inkFill('#6a6a7a', 1.4); ctx.globalAlpha = 1; } }
+    for (const d of st.dents) A.dent(d.x, ROOF - 3);
+    // the warning: the shadow of what is coming, growing on the roof
+    if (b && b.state !== 'held') { const u = b.state === 'fall' ? 1 : 0.5 + 0.5 * b.t / S.warnT, r = 70 * u, p = 0.5 + 0.5 * Math.sin(t * 18); ctx.fillStyle = 'rgba(120,16,28,' + (0.45 + 0.2 * p) + ')'; ctx.beginPath(); ctx.ellipse(b.x, ROOF - 1, r, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.strokeStyle = '#ffdf8a'; ctx.lineWidth = 2; ctx.setLineDash([9, 6]); ctx.lineDashOffset = -t * 40; ctx.stroke(); ctx.setLineDash([]); }
+    for (const l of st.levers) if (l.x > cx - 80 && l.x < cx + W + 80) { A.lever(l.x, GY - 22, l.p, l === nextLever(st), l.done && !l.burnt, l.flash, t); if (l.burnt) for (let q = 0; q < 3; q++) { const u = (t * 0.8 + q / 3 + K.hash(l.x)) % 1; ctx.globalAlpha = 1 - u; A.smoke(l.x + 10 - u * 60, GY - 70 - u * 60, 6 + u * 12, q); ctx.globalAlpha = 1; } }
     ctx.restore();
   }
   function drawTop(st) {
@@ -469,17 +470,18 @@
     const front = st.state === 'push' && st.lt > 1.0 || st.state === 'end';
     if (!front) drawHero(st, R, t);
     if (b) {
-      if (b.state === 'warn') { const r = (18 * (0.6 + 0.4 * Math.sin(t * 18)) + 12), y = 132; ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2, r2 = k % 2 ? r * 0.72 : r * 1.12; ctx.lineTo(b.x + Math.cos(a) * r2, y + Math.sin(a) * r2); } ctx.closePath(); K.inkFill('#e8222e', 2); K.word('!', b.x, y + 2, 32, '#ffe14a', { lw: 5 }); if (st.k === 0 || b.t > 0.4) A.load(st.k, b.x + Math.sin(t * 50) * 2, b.y + 6, Math.sin(t * 40) * 0.03); }
-      else if (b.state === 'held') A.load(st.k, R.x, R.y - S.bh * HS - 10 + Math.sin(t * 22) * 1.4, Math.sin(t * 9) * 0.03); else A.load(st.k, b.x, b.y, Math.sin(b.t * 9) * 0.07);
+      if (b.state === 'held') A.load(st.k, R.x, R.y - S.bh * HS - 10 + Math.sin(t * 22) * 1.4, Math.sin(t * 9) * 0.03);
+      else { const [, x, y] = loadAt(st, b), u = b.state === 'warn' ? b.t / S.warnT : 1; A.load(st.k, x + (b.state === 'warn' ? Math.sin(t * 50) * 2 * u : 0), y, b.state === 'warn' ? Math.sin(t * 40) * 0.03 + 0.12 * u * u : Math.sin(b.t * 9) * 0.07); }
+      if (b.state === 'warn') { const r = 1 + 0.2 * Math.sin(t * 18); K.put('warn', b.x, 128, [-44, -44, 44, 44], () => { ctx.beginPath(); for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, r2 = k % 2 ? 25 : 34 + K.hash(k) * 8; ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2); } ctx.closePath(); ctx.strokeStyle = INK; ctx.lineWidth = 4; ctx.stroke(); ctx.fillStyle = '#c2352f'; ctx.fill(); INKER.letters('!', 0, 2, 42, '#ffe08a', { lw: 6 }); }, 1.6, r); }
     }
     if (st.flying) A.load(st.k, st.flying.x, st.flying.y, st.flying.r, clamp((1.4 - st.flying.t) * 3, 0, 1));
-    if (st.state === 'end') { const u = st.gull, gx = nose(st) - 6, gy = ROOF + 20; A.gull(K.lerp(gx + 300, gx - 26, K.smooth(u)), K.lerp(gy - 190, ROOF - 14, K.smooth(u)), t * 10, 1.2, u >= 1); }
+    if (st.state === 'end') { const u = st.gull, gx = nose(st) - 96; A.gull(K.lerp(gx + 330, gx, K.smooth(u)), K.lerp(ROOF - 170, ROOF - 23, K.smooth(u)), t * 10, 1.2, u >= 1); }
     ctx.restore();
     // the walkway is nearest of all: the speedster and what lies on it (in the leap the land sinks away and there is a hole)
     const cut = st.state === 'leap' && st.lt > 1 ? hole(st).map(x => x - cx) : front ? [nose(st) + st.left - cx, 1e5] : null;
-    ctx.save(); ctx.translate(0, st.up); if (st.state === 'leap' && cut && cut[0] < W + 700) { const x = cut[0] - 210; if (x > -200) { K.inkRect(x, GY - 120, 9, 120, '#a8552a', 2); ctx.save(); ctx.translate(x + 4, GY - 128); ctx.rotate(0.06); K.inkRect(-66, -28, 132, 54, '#ffe14a', 3); K.word('Bridge', 0, -11, 24, INK, { lw: 0 }); K.word('out!', 0, 11, 26, '#e8222e', { lw: 0 }); ctx.restore(); } }
+    ctx.save(); ctx.translate(0, st.up); if (st.state === 'leap' && cut && cut[0] < W + 700) { const x = cut[0] - 210; if (x > -200) A.bridgeOut(x, GY); }
     A.ground(st, st.k, st.dist + cx, GY, cut); ctx.restore();
-    streaks(GY + 30, H - 30, 8, t, st.v * 1.3);
+    streaks(GY + 30, H - 30, 7, t, st.v * 1.3);
     onTrain(st);
     for (const h of st.haz) if (h.kind === 'crate' && seen(h.x)) A.junk(st.k, h.look, h.x, GY, h.w, h.h, t);
     for (const q of st.toks) if (!q.got && !q.roof && seen(q.x)) A.token(q.x, q.y, t);
@@ -488,23 +490,25 @@
     K.drawParts(st, cx);
     ctx.restore();
     // something is coming, still outside the picture: a small burst at the edge
-    if (st.state === 'go') for (const h of st.haz) { const x = Lens.sx(h.x - cx), tt = (h.x - (h.kind === 'pipe' ? R.x : Z.x)) / Math.max(60, st.v); if (h.hit || x < W + 20 || tt > 2.2) continue; const y = Lens.sy(h.kind === 'pipe' ? ROOF - 34 : GY - 22), r = 15 + 3 * Math.sin(t * 16); ctx.beginPath(); for (let k = 0; k < 14; k++) { const a = k / 14 * Math.PI * 2, r2 = k % 2 ? r * 0.7 : r * 1.1; ctx.lineTo(W - 34 + Math.cos(a) * r2, y + Math.sin(a) * r2); } ctx.closePath(); K.inkFill(h.kind === 'pipe' ? PCOL[st.lift] : PCOL[st.zoom], 2); K.word('!', W - 34, y + 1, 20, '#ffffff', { lw: 3 }); }
+    if (st.state === 'go') for (const h of st.haz) { const x = Lens.sx(h.x - cx), tt = (h.x - (h.kind === 'pipe' ? R.x : Z.x)) / Math.max(60, st.v); if (h.hit || x < W + 20 || tt > 2.2) continue; K.callout(W - 38, Lens.sy(h.kind === 'pipe' ? ROOF - 34 : GY - 22), '!', h.kind === 'pipe' ? st.lift : st.zoom, t); }
     K.drawPops(st, cx, 0);
     K.drawWords(st, cx, 0, st.run);
   }
   function drawHero(st, r, t) {
-    const zoom = r.job === 'zoom', lift = r.job === 'lift', air = !r.grounded, float = st.up > 4 || r.st === 'jump', push = r.st === 'push';
+    const zoom = r.job === 'zoom', lift = r.job === 'lift', air = !r.grounded, float = st.up > 4 || r.st === 'jump', push = r.st === 'push', kit = zoom ? 'speed' : 'strong', run = st.v > 60 ? st.v * 0.55 : 0;
     let sy = 1 - r.sq * 0.18, rot = 0;
-    if (r.duck) sy = 0.55; else if (float) rot = clamp(r.vx / 900, -0.4, 0.4) + (r.st === 'jump' ? st.clock * 9 % 6.283 : 0); else if (air) rot = r.face * clamp(r.vy / 2000, -0.15, 0.15); else if (zoom && !push && st.v > 60) rot = 0.12;
-    if (push) { rot = -0.3 - r.push * 0.12; sy = 1 - r.push * 0.12; }
-    const floor = zoom ? GY : ROOF; if (!float && !push) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, st.state === 'end' ? GY : floor, 17, 5, 0, 0, Math.PI * 2); ctx.fill(); }
-    if (zoom && st.v > 20 && r.stun <= 0 && !float && !push) { // super speed: afterimages and streaks
-      for (let k = 3; k >= 1; k--) { ctx.globalAlpha = 0.13 * (4 - k); K.big(r.id, r.x - k * 13, r.y, HS, { face: 1, rot: 0.12, kit: 'speed', capeV: 1 }); } ctx.globalAlpha = 1;
+    if (r.duck) sy = 0.62; else if (float) rot = clamp(r.vx / 900, -0.4, 0.4) + (r.st === 'jump' ? st.clock * 9 % 6.283 : 0); else if (air) rot = r.face * clamp(r.vy / 2000, -0.15, 0.15);
+    if (push) { rot = -0.26 - r.push * 0.12; sy = 1 - r.push * 0.1; }
+    const floor = zoom ? GY : ROOF; if (!float && !push) { ctx.fillStyle = 'rgba(16,12,30,0.42)'; ctx.beginPath(); ctx.ellipse(r.x - 2, st.state === 'end' ? GY : floor, 18 - Math.min(9, (floor - r.y) * 0.08), 4.4, 0, 0, Math.PI * 2); ctx.fill(); }
+    // (the speedster keeps up with the train: on the walkway the legs always run, standing still means running just as fast)
+    const o = { kit, rot, sy, sx: 2 - sy, face: r.pulling ? 1 : r.face, stun: r.stun > 0, air: air || float, vy: float && !air ? -60 : air ? r.vy : 0, capeV: float ? 1 : zoom ? clamp(0.55 + st.v / 600, 0, 1) : 0.25 + st.v / 900, vx: (zoom && !r.pulling && r.stun <= 0 ? run + Math.max(-60, r.vx * 0.5) : r.vx) / HS };
+    if (r.st === 'hold' || r.flap > 0) o.arms = 'up'; else if (r.pulling) { o.hands = [[7, -20], [13, -17]]; o.mood = 'fierce'; o.tilt = -0.12; } else if (push) { o.hands = [[-17, -15], [-15, -21]]; o.mood = 'fierce'; o.vx = -(40 + r.push * 200); } else if (lift && st.beam && !r.duck && r.stun <= 0) o.arms = 'ready';
+    if (r.st === 'hold') { o.mood = 'fierce'; o.glow = '#f0b93c'; } if (push && r.push > 0.3) o.glow = '#f0b93c'; if (r.duck) { o.pose = 'crouch'; o.sy = 0.78; o.sx = 1.12; } if (st.state === 'end' && st.endT > 0.8) { o.pose = 'cheer'; o.mood = 'happy'; }
+    if (zoom && st.v > 20 && r.stun <= 0 && !float && !push) { // super speed: ghosts of a moment ago, and strokes of light
+      for (let k = 3; k >= 1; k--) { ctx.globalAlpha = 0.12 * (4 - k); K.big(r.id, r.x - k * 13, r.y, HS, { face: 1, kit, capeV: 1, vx: o.vx, noCape: true }); } ctx.globalAlpha = 1;
       K.speedLines(r.x - 8, r.y - 4, 1, t, { n: 6, len: 60 + st.v * 0.09 });
     }
-    K.big(r.id, r.x, r.y, HS, { face: r.pulling ? 1 : r.face, rot, sy, sx: 2 - sy, vy: air ? r.vy : 0, stun: r.stun > 0, capeV: float ? 1 : zoom ? clamp(0.6 + st.v / 600, 0, 1) : 0.3 + st.v / 1200, arms: r.st === 'hold' || (r.flap > 0) ? 'up' : lift && !r.duck && r.stun <= 0 && !push ? 'ready' : null, hands: lift || push, glow: r.st === 'hold' || push && r.push > 0.3 ? '#ffd25a' : null, kit: zoom ? 'speed' : 'strong' });
-    if (push) for (const q of [0, 12]) { ctx.strokeStyle = INK; ctx.lineWidth = 8; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(r.x - 4, r.y - 16 - q); ctx.lineTo(r.x - 15, r.y - 20 - q); ctx.stroke(); ctx.strokeStyle = PCOL[r.id]; ctx.lineWidth = 5; ctx.stroke(); ctx.lineCap = 'butt'; }
-    if (r.stun > 0) for (let k = 0; k < 3; k++) { const a = t * 6 + k * 2.1; K.star(r.x + Math.cos(a) * 20, r.y - 48 + Math.sin(a) * 6, 6, 2.6, a); K.inkFill('#ffe14a', 1); }
+    K.big(r.id, r.x, r.y, HS, o);
   }
 
   /* ---------- HUD ---------- */

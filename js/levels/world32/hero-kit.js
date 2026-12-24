@@ -124,7 +124,7 @@ const HEROCITY = (() => {
     // a new word on the spot of an older one: the older one goes at once (they used to print on top of each other)
     for (let i = st.pops.length - 1; i >= 0; i--) {
       const q = st.pops[i]; if (q.from || q.t > 1.24) continue;
-      const size = q.size * (big ? 1.3 : 1) * 1.35, w = size * 0.6 * String(q.s).length + 14, h = size * 1.3, x = clamp(Lens.sx(q.x - cx), 120, W - 120), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
+      const size = q.size * (big ? 1.3 : 1) * 1.35, w = size * 0.5 * String(q.s).length + 14, h = size * 1.3, x = clamp(Lens.sx(q.x - cx), Math.max(120, w / 2 + 18), W - Math.max(120, w / 2 + 18)), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
       if (box.some(b => Math.abs(b.x - x) < (b.w + w) / 2 && Math.abs(b.y - y) < (b.h + h) / 2)) q.t = Math.max(q.t, 1.2); else box.push({ x, y, w, h });
     }
     st.popBox = box;
@@ -142,9 +142,8 @@ const HEROCITY = (() => {
         ctx.restore(); ctx.globalAlpha = 1;
         continue;
       }
-      const x = clamp(Lens.sx(q.x - cx), 120, W - 120), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
+      const size = q.size * (big ? 1.3 : 1) * 1.35, hw = Math.max(120, size * 0.25 * String(q.s).length + 25), x = clamp(Lens.sx(q.x - cx), hw, W - hw), y = clamp(Lens.sy(q.y - cy) - q.t * 30, 96, H - 110);
       ctx.globalAlpha = a;
-      const size = q.size * (big ? 1.3 : 1) * 1.35;
       ctx.save(); ctx.translate(x, y); ctx.scale(pop, pop);
       K.word(q.s, 0, 0, size, q.col, { rot: q.rot, lw: size * 0.22, shadow: Math.max(2, size * 0.09) });
       ctx.restore();
@@ -156,7 +155,7 @@ const HEROCITY = (() => {
     const cx = st.cam ? (st.cam.x !== undefined ? st.cam.x : st.cam) : 0; // skip a word for something off screen
     if (typeof cx === 'number' && (x < cx - 60 || x > cx + W + 60)) return;
     if (st.words.some(w => w.word === word && w.t < 0.4)) return;
-    st.words.push({ x, y, word, t: 0, life: o.life || 0.8, size: o.size || 26, rot: o.rot === undefined ? (H_(x * 0.13 + word.length) - 0.5) * 0.3 : o.rot, c1: o.c1 || '#ffe14a', c2: o.c2 || '#ff2e3e' });
+    st.words.push({ x, y, word, t: 0, life: o.life || 0.8, size: o.size || 26, rot: o.rot === undefined ? (H_(x * 0.13 + word.length) - 0.5) * 0.3 : o.rot, c1: o.c1 || '#f5cc4a', c2: o.c2 || '#d8362e' });
     while (st.words.length > 2) st.words.shift();
   };
   K.focusAt = (st, x, y) => { st.foc = { x, y, t: 0, seed: Math.floor(x * 7 + y) % 97 }; };
@@ -799,14 +798,14 @@ const HEROCITY = (() => {
   };
   K.pills = st => {
     const L = G.level, big = hudBig(), fs = big ? 22 : 18, h = big ? 36 : 30, w = K.pillW();
-    K.box(14, 10, w, h, '#ffe14a', { sh: 4 });
+    K.box(14, 10, w, h, '#f5cc4a', { sh: 4 });
     K.word(levelCode(G.levelIndex) + '  ' + L.def.name, 28, 10 + h / 2 + 1.5, fs, INK, { align: 'left', lw: 0 });
     if (L.def.rooms && L.def.roomCount && !(st && st.narrT > 5)) {
       const nf = big ? 17 : 13, nh = big ? 30 : 26, y = 10 + h + 8;
       const line = 'PART ' + (L.def.roomIndex + 1) + ' OF ' + L.def.roomCount + ':  ' + (L.def.narr || NARR[L.def.title] || String(L.def.title).toUpperCase() + '!');
       ctx.font = CK.body(nf, true);
       const nw = Math.max(ctx.measureText(line).width + 34, w + 40);
-      K.box(14, y, nw, nh, '#fff3a8', { sh: 4 });
+      K.box(14, y, nw, nh, '#fbeab0', { sh: 4 });
       ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(line, 28, y + nh / 2 + 1);
       return y + nh;
     }
@@ -816,7 +815,7 @@ const HEROCITY = (() => {
     const big = hudBig(), fs = big ? 20 : 15, h = big ? 38 : 30;
     ctx.font = CK.body(fs);
     const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - Math.max(14, HUD.right) - w, cy = 10 + h / 2 + 1;
-    K.box(x0, 10, w, h, '#ffe14a', { sh: 4 });
+    K.box(x0, 10, w, h, '#f5cc4a', { sh: 4 });
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = st.waiting ? '#6a6070' : INK; ctx.fillText(tm, x0 + 15, cy);
     ctx.textAlign = 'right'; ctx.fillStyle = INK; ctx.fillText(n, x0 + w - 15, cy);
@@ -825,7 +824,7 @@ const HEROCITY = (() => {
   K.card = (x, y, w, h, fill = PAPER) => K.box(x, y, w, h, fill, { sh: 4, r: 3 });
   K.chip = (x, y, w, h, str, lit, held, z) => {
     const on = lit && Math.sin(G.clock * 12) > -0.3;
-    K.box(x, y, w, h, lit ? (on ? '#ffe14a' : '#fff3a8') : held ? '#6ee08a' : '#ffffff', { r: 4, sh: lit || held ? 1.5 : 3, lw: 2.2 });
+    K.box(x, y, w, h, lit ? (on ? '#f5cc4a' : '#fbeab0') : held ? '#6ee08a' : '#ffffff', { r: 4, sh: lit || held ? 1.5 : 3, lw: 2.2 });
     let fs = 13 * (z || 1);
     ctx.font = CK.body(fs);
     while (fs > 8 && ctx.measureText(str).width > w - 8) { fs -= 0.5; ctx.font = CK.body(fs); }
@@ -834,12 +833,12 @@ const HEROCITY = (() => {
   K.portrait = (id, x, y, q, kit, tilt) => {
     ctx.save(); ctx.translate(x + q / 2, y + q / 2); ctx.rotate(tilt);
     ctx.fillStyle = INK; ctx.fillRect(-q / 2 + 4, -q / 2 + 4, q, q);
-    ctx.fillStyle = '#ffe14a'; ctx.fillRect(-q / 2, -q / 2, q, q);
+    ctx.fillStyle = '#f5cc4a'; ctx.fillRect(-q / 2, -q / 2, q, q);
     ctx.save(); ctx.beginPath(); ctx.rect(-q / 2, -q / 2, q, q); ctx.clip();
-    ctx.fillStyle = id === 0 ? '#ff8a1e' : '#6fd0ff'; ctx.beginPath();
+    ctx.fillStyle = id === 0 ? '#e8913c' : '#7fb8cf'; ctx.beginPath();
     for (let k = 0; k < 14; k++) { const a = k / 14 * TAU + 0.2; ctx.moveTo(0, 6); ctx.lineTo(Math.cos(a - 0.1) * 80, 6 + Math.sin(a - 0.1) * 80); ctx.lineTo(Math.cos(a + 0.1) * 80, 6 + Math.sin(a + 0.1) * 80); }
     ctx.fill();
-    K.suit(id, 0, q * 0.62, { s: q / 33, face: id === 0 ? 1 : -1, capeV: 0.4, kit });
+    K.suit(id, 0, q * 0.62, { s: q / 33, face: id === 0 ? 1 : -1, capeV: 0.4, kit, who: 'P' });
     ctx.restore();
     ctx.strokeStyle = INK; ctx.lineWidth = 3; ctx.strokeRect(-q / 2, -q / 2, q, q);
     ctx.restore();
@@ -868,12 +867,14 @@ const HEROCITY = (() => {
     K.portrait(id, id ? x + w - q + 4 : x - 4, y + h - q + 4, q, o.kit || K.JOBKIT[job] || null, id ? 0.06 : -0.06);
     return { x, y, w, h };
   };
+  // something is coming from outside the picture: a small burst at the edge, in the colour of the hero it concerns
+  K.callout = (x, y, str, id, t) => { const r = 1 + 0.16 * Math.sin(t * 16); K.put('call' + str + id, x, y, [-26, -24, 26, 24], () => { ctx.beginPath(); for (let k = 0; k < 18; k++) { const a = k / 18 * TAU, q = k % 2 ? 13 : 18 + K.hash(k + id) * 4; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.lineJoin = 'round'; ctx.strokeStyle = INK; ctx.lineWidth = 4.5; ctx.stroke(); ctx.lineJoin = 'miter'; ctx.fillStyle = PCOL[id]; ctx.fill(); K.word(str, 0, 1, 21, '#fff8e4', { lw: 4 }); }, 1.6, r); };
   K.meter = (x, y, w, h, frac, col, mark) => {
     ctx.fillStyle = '#ffffff'; rr(x, y, w, h, 3); ctx.fill();
     const fw = Math.max(h, w * clamp(frac, 0, 1));
     if (frac > 0) { ctx.fillStyle = col && col !== '#ffffff' ? col : '#3d86e8'; rr(x, y, fw, h, 3); ctx.fill(); }
     ctx.strokeStyle = INK; ctx.lineWidth = 2.2; rr(x, y, w, h, 3); ctx.stroke();
-    if (mark !== undefined) { ctx.fillStyle = '#e8222e'; ctx.fillRect(x + w * clamp(mark, 0, 1) - 1.5, y - 3, 3, h + 6); }
+    if (mark !== undefined) { ctx.fillStyle = '#c8322e'; ctx.fillRect(x + w * clamp(mark, 0, 1) - 1.5, y - 3, 3, h + 6); }
   };
   // the message line (gold help, taking a break): a caption box top middle when it fits, else under the captions
   K.drawMsg = (st, m, rightX = W - 14) => {
@@ -891,7 +892,7 @@ const HEROCITY = (() => {
       while (w > W - 40 && fs > 11) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; }
     }
     ctx.globalAlpha = clamp((m.life - m.t) / 0.3, 0, 1);
-    K.box(cx - w / 2, y, w, h, m.gold ? '#ffe14a' : '#fff3a8', { sh: 4 });
+    K.box(cx - w / 2, y, w, h, m.gold ? '#f5cc4a' : '#fbeab0', { sh: 4 });
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, cx, y + h / 2 + 1);
     ctx.globalAlpha = 1;
   };
@@ -911,7 +912,7 @@ const HEROCITY = (() => {
     const btn = (lab, x, y, w, S) => {
       ctx.save(); ctx.translate(x + 1, y - S / 2); w -= 2;
       ctx.fillStyle = INK; rr(1.6, 2.4, w, S, S * 0.24); ctx.fill();
-      ctx.fillStyle = '#ffe14a'; rr(0, 0, w, S, S * 0.24); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
+      ctx.fillStyle = '#f5cc4a'; rr(0, 0, w, S, S * 0.24); ctx.fill(); ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
       ctx.font = `700 ${Math.round(S * 0.66)}px "Atkinson Hyperlegible", system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(lab, w / 2, S / 2 + 1);
       ctx.restore();
     };
