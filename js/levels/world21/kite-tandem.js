@@ -53,13 +53,13 @@ const KT_LAND = Land.make(KT.cols, KT.rows, m => {
   const LV = LEVELS.find(l => l.name === 'Kite Tandem');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'noFalls', 'roomWord', 'signs', 'howTo', 'legend', 'noTime']) delete LV[k];
   Object.assign(LV, KT_LAND, {
-    mode: 'kite', drawn: true, big: true, loadScene: 'w21town', respawn: 'safe', passPartners: true, recordName: 'Kite Tandem 2', theme: { terrain: 'wood' },
+    mode: 'kite', drawn: true, big: true, loadScene: 'w21town', respawn: 'safe', passPartners: true, recordName: 'Kite Tandem 2', theme: { terrain: 'wood' }, noTiles: true, // (every roof is painted by the level: no wooden rim over the sky)
     cam: { zoom: 1, min: 0.8, look: 120, pad: [150, 74], y: 0.6, leash: false },
     act: { label: 'hold' },
     legend: ['<b>Pip</b> <kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> hold in the air: hang on the string', '<b>Bo</b> <kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> fly <kbd>/</kbd> swoop'],
     howTo: ['Pip runs the roofs. For a wide gap: jump and hold the string.', 'Bo flies ahead and pulls up to lift Pip. Swoop to scatter crows and washing.'],
     tip: 'Count it down for the wide gaps: Bo in front first, then Pip jumps.',
-    signs: [{ x: 13 * T, y: 19 * T, text: 'Run, and it flies!', post: true }, { x: 50.4 * T, y: 17 * T, text: 'Jump and hold on.\nKite: pull up!', post: true }],
+    signs: [{ x: 13 * T, y: 19 * T, text: 'Run, and it flies!', post: true }, { x: 47.4 * T, y: 17 * T, text: 'Jump and hold on.\nKite: pull up!', post: true }],
   });
 })();
 Object.assign(Sfx.extra, {
@@ -167,6 +167,7 @@ MODES.kite = {
 
   // ---------- before they move
   pre(dt) {
+    if (!Cam.box) Cam.lock({ x: 0, y: -2.5 * T, w: Cam.mapW(), h: Cam.mapH() + 2.5 * T }); // (a little sky over the top row: a kite up there stays whole in the picture)
     const st = G.mst, R = st.run, K = st.fly; st.t += dt; st.safeT = Math.max(0, (st.safeT || 0) - dt);
     if (st.inR) { R.input = st.inR; st.inR = null; } if (st.inK) { K.input = st.inK; st.inK = null; }
     this.sails(st, dt);
@@ -224,7 +225,8 @@ MODES.kite = {
   seat(st) { const [x, y] = this.body(st, 190); return { x: x - 11, y: y - 31 - PH }; },
   // the line of its back at x, or null
   backAt(st, x) { const h = st.dr.hist; if (!h.length || x > h[7][0] - 22 || x < h[Math.min(h.length - 1, 66)][0]) return null; for (let k = 7; k < Math.min(h.length - 1, 67); k++) if (h[k][0] >= x && h[k + 1][0] < x) { const f = (h[k][0] - x) / (h[k][0] - h[k + 1][0]); return h[k][1] + (h[k + 1][1] - h[k][1]) * f - 31; } return null; },
-  steer(st, tx, ty, v, turn, dt) { const d = st.dr, a = Math.atan2(ty - d.y, tx - d.x); let q = a - d.a; while (q > 3.1416) q -= 6.2832; while (q < -3.1416) q += 6.2832; d.a += clamp(q, -turn * dt, turn * dt); d.v = approach(d.v, v, 420 * dt); d.x += Math.cos(d.a) * d.v * dt; d.y += Math.sin(d.a) * d.v * dt; },
+  // (it turns in a bow, never on the spot: a slow dragon that spun round would fold its own neck)
+  steer(st, tx, ty, v, turn, dt) { const d = st.dr, a = Math.atan2(ty - d.y, tx - d.x); turn = Math.min(turn, d.v / 95); let q = a - d.a; while (q > 3.1416) q -= 6.2832; while (q < -3.1416) q += 6.2832; d.a += clamp(q, -turn * dt, turn * dt); d.v = approach(d.v, v, 420 * dt); d.x += Math.cos(d.a) * d.v * dt; d.y += Math.sin(d.a) * d.v * dt; },
   dragon(st, dt) {
     const d = st.dr, R = st.run, K = st.fly, px = R.x + 11, ox = d.x, oy = d.y; d.t += dt; d.bite = Math.max(0, d.bite - dt); d.shake = Math.max(0, d.shake - dt); d.jaw = approach(d.jaw, d.st === 'chase' ? (px - d.x < 420 ? 0.55 + 0.45 * Math.sin(d.t * 7) : 0.3) : d.st === 'wake' ? 1 : 0.12, dt * 4); st.saddle.off = d.st !== 'ride' && d.st !== 'land';
     if (d.st === 'sleep') { d.y = 8.6 * T + Math.sin(d.t * 1.2) * 5; if (px > 405 * T && st.phase === 'fly') { d.st = 'wake'; d.t = 0; Cam.show(399 * T, 0, 30 * T, 17 * T, 2.6); Sfx.play('ktFizz'); } }
@@ -232,7 +234,11 @@ MODES.kite = {
       if (d.t > 0.5 && !d.pop) { d.pop = 1; this.bang(st, 409 * T, 6 * T, 0.9); this.bang(st, 417 * T, 5 * T, 0.7); fxShake(0.3); } if (d.t > 0.95 && d.pop === 1) { d.pop = 2; Sfx.play('ktSnap'); FX.word('SNAP!', 412 * T, 5.4 * T, '#ffffff', 38); FX.shards(412 * T, 7 * T, 16, ['#e8d3a0', '#c8a870']); hitStop(0.06); }
       if (d.t > 1.35 && d.pop === 2) { d.pop = 3; Sfx.play('ktRoar'); fxShake(0.6); Cam.punch(0.06); }
       if (d.t > 1.2) { this.steer(st, 398 * T, -9 * T, 430, 4.4, dt); } if (d.t > 3.2) { d.st = 'chase'; d.t = 0; d.x = Math.min(px - 640, 412 * T); d.y = 11 * T; d.a = 0; d.v = 200; d.hist = []; for (let k = 0; k < 90; k++) d.hist.push([d.x - k * 6, d.y + Math.sin(k * 0.12) * 30]); HUD.chapter('The Loose Dragon', 'Run! It thinks you are the tail'); Sfx.play('ktRoar'); }
+    } else if (d.st === 'chase' && d.away) { // it has shot past them (they fell and were carried back): up and round, and it comes from behind again
+      d.away += dt; this.steer(st, d.x + 260, -30 * T, 470, 4.4, dt); if (d.away > 2.7 && !st.haul) { d.away = 0; d.x = px - 660; d.y = 10 * T; d.a = 0; d.v = 200; d.hist = []; for (let k = 0; k < 90; k++) d.hist.push([d.x - k * 6, d.y + Math.sin(k * 0.12) * 30]); Sfx.play('ktRoar'); }
+      if (px > KT.ride.x0 * T - 150 && R.grounded && !st.haul) { d.st = 'under'; d.t = 0; d.away = 0; }
     } else if (d.st === 'chase') {
+      if (d.x > (st.haul && (st.haul.s || st.haul.m) ? (st.haul.s || st.haul.m).x - 200 : px + 70)) { d.away = 0.01; Sfx.play('ktFizz'); }
       const gapX = px - d.x, tx = px, ty = (st.haul && st.haul.s ? st.haul.s.y : R.y) - 26 + Math.sin(d.t * 2.3) * 64, v = d.bite > 0 ? 70 : gapX > 760 ? 330 : gapX > 430 ? 212 : gapX > 240 ? 176 : 158; this.steer(st, tx, ty, v, 1.7, dt); if (Math.cos(d.a) < 0.35) d.a = Math.sign(d.a || 1) * 1.2;
       if (st.haul && st.haul.s && d.x > st.haul.s.x - 330) d.x = Math.min(ox, d.x); if (Math.random() < dt * 5) { const r = ktRoof(d.x + 40); if (r) { FX.shards(d.x + 30, r[2] * T, 4, [KT_COL[r[3]].roof, KT_COL[r[3]].wall]); FX.smoke(d.x + 30, r[2] * T, 2, 'rgba(230,210,200,0.6)', 10); } }
       if (gapX < 92 && Math.abs(R.y + 13 - d.y) < 90 && d.bite <= 0 && !st.haul && st.phase === 'fly') { d.bite = 2.4; G.falls++; Sfx.play('ktSnap'); Sfx.play('ktRoar'); FX.word('CHOMP!', px, R.y - 30, '#ff8f6a', 38); FX.hit(px, R.y + 8, { k: 1.4 }); R.vy = -620; R.vx = 300; R.carryVx = 300; R.offT = 0.1; R.grounded = false; Cam.punch(0.08); }
@@ -253,9 +259,14 @@ MODES.kite = {
       if (d.st === 'land' && (R.tileGround || d.t > 1)) { d.st = 'round'; st.safe = { x: 677 * T, y: 17 * T - PH }; /* (never back to before the ride) */ st.saddle.off = true; st.phase = 'fly'; st.lift = KT.lift; if (!st.ropes.length) { st.ropes = [0, 1, 2].map(i => ({ i, d: 110 + i * 110, x: d.x, y: d.y, held: false, tied: -1, k: 0 })); HUD.chapter('Festival Square', 'Kite: bring the ropes down. Runner: tie them!'); st.embers = []; } }
       const t = d.t, cx = 688 * T, cy = 6.4 * T, slow = 1 - st.tied * 0.22, sw = st.swoop; if (sw) { sw.t += dt; if (sw.t < 0.9) this.steer(st, cx - sw.s * 460, 5 * T, 300, 4, dt); else this.steer(st, cx + sw.s * 620, 15 * T, 480, 3.6, dt); if (sw.t > 2.5) { st.swoop = null; st.swT = 7; } } else this.steer(st, cx + Math.cos(t * 0.8 * slow) * 330, cy + Math.sin(t * 1.6 * slow) * 92, 250 * slow + 40, 3.4, dt);
     }
-    if (d.st === 'tied') { this.steer(st, 688 * T + Math.cos(d.t * 0.5) * 190, 6 * T + Math.sin(d.t) * 40, 120, 2.6, dt); d.calm = approach(d.calm, 1, dt); }
+    if (d.st === 'tied') { // the ropes pull it straight above the square, and there it hangs and sways: each rope goes straight up from its ring
+      const h = d.hist, f = d.face || (d.face = h[0][0] > h[h.length - 1][0] ? 1 : -1), cx = KT.rings[1] * T, u = Math.min(1, d.t / 1.6), k0 = 1 - Math.exp(-dt * 5 * u); d.calm = approach(d.calm, 1, dt); d.v = 0;
+      h.forEach((q, k) => { const w = 1 - k / 140; q[0] += (cx + f * (258 - k * 6) - q[0]) * k0; q[1] += (8.6 * T + Math.sin(d.t * 1.1 - k * 0.085) * (9 + k * 0.12) * w - q[1]) * k0; }); [d.x, d.y] = h[0];
+      let q = (f > 0 ? 0 : 3.1416) + Math.sin(d.t * 1.1) * 0.05 * f - d.a; while (q > 3.1416) q -= 6.2832; while (q < -3.1416) q += 6.2832; d.a += clamp(q, -2.6 * dt, 2.6 * dt);
+      for (const r of st.ropes) r.d = approach(r.d, 258 - f * (KT.rings[r.tied] - KT.rings[1]) * T * 0.92, 170 * dt);
+    }
     // the body goes where the head went
-    const h = d.hist; if (d.st !== 'sleep' && !(d.st === 'ride' && d.wait && d.v < 12)) { let [lx, ly] = h[0], s = Math.hypot(d.x - lx, d.y - ly), g = 0; while (s >= 6 && g++ < 12) { lx += (d.x - lx) * 6 / s; ly += (d.y - ly) * 6 / s; h.unshift([lx, ly]); s = Math.hypot(d.x - lx, d.y - ly); } if (h.length > 96) h.length = 96; }
+    const h = d.hist; if (d.st !== 'sleep' && d.st !== 'tied' && !(d.st === 'ride' && d.wait && d.v < 12)) { let [lx, ly] = h[0], s = Math.hypot(d.x - lx, d.y - ly), g = 0; while (s >= 6 && g++ < 12) { lx += (d.x - lx) * 6 / s; ly += (d.y - ly) * 6 / s; h.unshift([lx, ly]); s = Math.hypot(d.x - lx, d.y - ly); } if (h.length > 96) h.length = 96; }
     // the runner's seat: one short board that is always under them, at the height of its back there
     const m = st.saddle; if (!m.off) { const c = px, y0 = this.backAt(st, c), dx = d.st === 'ride' && !d.wait ? d.x - ox : 0, y1 = this.backAt(st, c + dx); if (y0 === null || y1 === null) { m.y = 60 * T; } else { const on = R.onMover === m && R.offT <= 0; m.x = c - 32; if (!on) { m.x += dx; m.y = y1; if (dx && !R.grounded) moveX(R, dx, true); } else Movers.to(m, m.x + dx, y1); } }
     if (st.phase === 'ride' && !st.haul && dt) this.sparks(st, dt);
@@ -296,9 +307,14 @@ MODES.kite = {
     // fireworks over the night town
     if (st.look > 396 && st.phase !== 'won') { st.fwT -= dt; if (st.fwT <= 0) { st.fwT = 1.1 + Math.random() * 1.4; const V = Cam.view(); this.bang(st, V.x + Math.random() * V.w, V.y + 50 + Math.random() * 120, 0.7 + Math.random() * 0.6, true); } }
     for (const f of st.fw.slice()) { f.t += dt / 1.5; if (f.t > 1) st.fw.splice(st.fw.indexOf(f), 1); }
-    Cam.lead = d.st === 'chase' && px - d.x < 760 ? { x: Math.max(d.x + 10, px - 420), y: R.y } : st.phase === 'ride' ? { x: d.x + 330, y: 21.8 * T } : st.ropes.length && st.phase !== 'won' ? { x: 688 * T, y: 5 * T } : null;
+    Cam.lead = d.st === 'chase' && !d.away && px - d.x < 760 ? { x: Math.max(d.x + 10, px - 420), y: R.y } : st.phase === 'ride' ? { x: d.x + 330, y: 21.8 * T } : st.ropes.length && st.phase !== 'won' ? { x: 688 * T, y: 5 * T } : null;
     // the door opens for both when the dragon is tied
     if (st.phase === 'won') { K.grounded = K.tileGround; if (st.t - st.won > 0.4 && !st.end) { st.end = true; } }
+  },
+  // the ring that is next: the one the kite holds a rope over, and otherwise the same as before (a kite that sways between two rings must not send the runner to and fro)
+  goal(st) {
+    const free = [0, 1, 2].filter(j => !st.ropes.some(q => q.tied === j)), h = st.ropes.find(r => r.held); if (!free.length) return -1;
+    if (h && h.ring >= 0) st.goal = h.ring; else if (!free.includes(st.goal)) st.goal = free[0]; return st.goal;
   },
   square(st, dt) {
     const d = st.dr, R = st.run, K = st.fly, kx = K.x + 11, ky = K.y + 13, done = st.tied >= 3; if (!done && !st.swoop) { st.swT -= dt; if (st.swT <= 0) { st.swoop = { t: 0, s: st.tied % 2 ? -1 : 1 }; Sfx.play('ktRoar'); } }
@@ -428,6 +444,6 @@ MODES.kite = {
     const l = st.lan.find(m => !(m.lit > 0) && m.x + 112 > R.x - 30 && m.x < R.x + 420); if (l && R.x > 300 * T && R.x < 384 * T) { if (st.fire > 0) HUD.point(l.x + 56, l.y - 4, { col: '#ffb04a' }); else { const b = KT.bowls.reduce((a, c) => (Math.abs(c[0] * T - R.x - 60) < Math.abs(a[0] * T - R.x - 60) ? c : a)); HUD.point(b[0] * T, b[1] * T - 150, { col: '#ffb04a' }); } }
     if (d.st === 'ride' && d.up && d.wait) HUD.point(d.x - 130, d.y - 40, { text: 'Jump on!' });
     if (st.phase === 'ride') { for (const e of st.embers) if (e.t > 0) HUD.point(e.X, e.Y - 34, { id: R.id }); const g = st.gates.find(g => !g.done); if (g && g.x - d.x < 620) HUD.point(g.x, (g.a + g.b) / 2, { id: K.id }); }
-    if (st.ropes.length) { const h = st.ropes.find(r => r.held); if (!h) { const r = st.ropes.filter(r => r.tied < 0).sort((a, b) => Math.hypot(a.x - K.x, a.y - K.y) - Math.hypot(b.x - K.x, b.y - K.y))[0]; if (r) HUD.point(r.x, r.y - 8, { id: K.id }); } else { const i = h.ring >= 0 ? h.ring : KT.rings.findIndex((x, j) => !st.ropes.some(q => q.tied === j)); HUD.point(KT.rings[i] * T, 15.6 * T, {}); if (h.ring >= 0 && Math.abs(R.x + 11 - KT.rings[i] * T) < 40) HUD.prompt(R.id, 'act', 'Hold: tie!'); } }
+    if (st.ropes.length) { const h = st.ropes.find(r => r.held); if (!h) { const r = st.ropes.filter(r => r.tied < 0).sort((a, b) => Math.hypot(a.x - K.x, a.y - K.y) - Math.hypot(b.x - K.x, b.y - K.y))[0]; if (r) HUD.point(r.x, r.y - 8, { id: K.id }); } else { const i = this.goal(st); HUD.point(KT.rings[i] * T, 15.6 * T, {}); if (h.ring >= 0 && Math.abs(R.x + 11 - KT.rings[i] * T) < 40) HUD.prompt(R.id, 'act', 'Hold: tie!'); } }
   },
 };

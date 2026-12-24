@@ -20,10 +20,10 @@
   const lead = (s, p) => s.fly.x - p.x > 40 && s.fly.y < p.y - 40 && s.tan <= 0 && s.lift > KT.lift - 0.15;
 
   function runner(st, s, p, o, dt, out) {
-    const cx = cpuCx(p), fy = cpuFeet(p), d = s.dr, hot = d.st === 'chase' && cx - d.x < 330; if (s.haul) return;
+    const cx = cpuCx(p), fy = cpuFeet(p), d = s.dr, hot = d.st === 'chase' && !d.away && cx - d.x < 330; if (s.haul) return;
     if (s.phase === 'start') { out.right = true; return; }
     if (s.ropes.length) {
-      const h = s.ropes.find(r => r.held), i = h && h.ring >= 0 ? h.ring : KT.rings.findIndex((x, j) => !s.ropes.some(q => q.tied === j)); if (i < 0) return;
+      const h = s.ropes.find(r => r.held), i = M().goal(s); if (i < 0) return;
       const sw = s.swoop, near = sw && sw.t > 0.9 && Math.abs(d.x - cx) < 210 && (cx - d.x) * Math.cos(d.a) > 0; if (near && p.grounded) out.jump = 'tap'; if (st.hold > 0) { st.hold -= dt; out.jump = true; } if (near) st.hold = 0.3;
       cpuSeek(out, p, KT.rings[i] * T, 10); if (h && h.ring === i && Math.abs(cx - KT.rings[i] * T) < 26 && p.grounded) out.act = true; return;
     }
@@ -66,7 +66,7 @@
     const kx = cpuCx(p), ky = cpuCy(p), rx = cpuCx(o), ry = o.y, d = s.dr; if (s.phase === 'start' || s.tan > 0 || s.haul) { if (s.haul) out.up = true; return; }
     if (s.phase === 'ride') { const g = s.gates.find(g => !g.done), y = g ? (g.a + g.b) / 2 - 24 : 9 * T; flyTo(out, s, p, d.x + 170, y, d.v, 10); return; }
     if (s.ropes.length) {
-      const h = s.ropes.find(r => r.held); if (h) { const i = h.ring >= 0 ? h.ring : KT.rings.findIndex((x, j) => !s.ropes.some(q => q.tied === j)); flyTo(out, s, p, KT.rings[Math.max(0, i)] * T, 12.8 * T); return; }
+      const h = s.ropes.find(r => r.held); if (h) { const i = M().goal(s); flyTo(out, s, p, KT.rings[Math.max(0, i)] * T, 12.8 * T); return; }
       const r = s.ropes.filter(r => r.tied < 0).sort((a, b) => Math.hypot(a.x - rx, a.y - ry) - Math.hypot(b.x - rx, b.y - ry))[0]; if (r) flyTo(out, s, p, r.x, r.y); return;
     }
     const q = M().plan(s), wide = q && (s.hang || (q.fly && q.e - rx < 260)), dash = (x, y) => { if (s.cd > 0) return; out.act = 'tap'; out.right = x > 0.3; out.left = x < -0.3; out.up = y < -0.4; out.down = y > 0.4; };
