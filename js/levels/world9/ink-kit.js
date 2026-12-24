@@ -2,12 +2,13 @@
    Krakatoa share. Everything is drawn with the pen of js/quill.js (light from the upper right).
 
      W9.volcano(c, o)      a cone with ridges and gullies, its rim torn open; o: { x, y, w, h, crater, col, dark, lite, haze, ... }
-     W9.puffs(key, pal)    five heads of smoke (pictures), for a column that rises; W9.plume(...) lets it rise
+     W9.puff(...)          one head of smoke, of which a column is made
      W9.ceiling(...)       the smoke that has spread out under the sky: a long strip that repeats
      W9.plaster(...)       a wall of lime plaster with its stains, its cracks and the bricks that show
      W9.eave / slope       Roman roofs: the edge one stands on, and a pitch seen from the front
-     W9.hamlet(...)        small houses far away
-     W9.crowd ...          people of the town, small, drawn with the pen
+     W9.window, door, flowerBox, vine   what a house front has
+     W9.planks / slab      boards, and a block of anything
+     W9.roman(...)         letters cut or painted with a brush: no computer font in the pictures
      W9.lava(...)          a lake or a stream of it with a crust of cooling plates, live
    The pictures are kept by GAMES.pic / artSprite like all others, so a restart of the graphics chip paints them again. */
 'use strict';
