@@ -21,6 +21,8 @@ cpuBrain('trapeze', {
       if (!wait && b.ok && r.t > 0.4 && (M.gap(S, b) < 700 || q.act)) { out.jump = !CPU.last[p.id].jump; return run(b.dir); }
       return push();
     }
+    // (a friend who hangs on to it for too long: it lets go itself when that arrives)
+    if (r.s === 'held' && r.t > 6 && r.b.ok) { out.jump = !CPU.last[p.id].jump; return out; }
     if (r.s === 'held') return Math.abs(r.b.w) > 0.12 ? run(r.b.w) : out;
     if (r.s === 'air') {
       if (r.up) return out;
