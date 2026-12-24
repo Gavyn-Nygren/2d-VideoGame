@@ -186,7 +186,14 @@ MODES.twocolors = {
   giantStep(st, dt) {
     const g = st.g, ps = G.players, L = G.level, X = TC.giant, live = ps.filter(p => p.alive), was = g.t; g.t += dt; g.shake = Math.max(0, g.shake - dt); g.jaw = Math.max(0, g.jaw - dt * 0.9);
     const eyeOn = g.mode === 'sleep' ? 0 : 1; g.eye = approach(g.eye, eyeOn, dt * 1.3); const q = live[Math.floor(G.time / 2.4) % 2] || live[0]; if (q) { g.lx += (clamp((this.mid(q) - X) / 260, -1, 1) - g.lx) * Math.min(1, dt * 4); g.ly += (clamp((q.y - 15 * T) / 200, -1, 1) - g.ly) * Math.min(1, dt * 4); }
-    if (g.mode === 'sleep') { if (live.length === 2 && live.every(p => this.mid(p) > 137.4 * T && this.feet(p) > 20 * T)) { g.mode = 'wake'; g.t = 0; Sfx.play('tcCrumble'); Cam.show(135 * T, 7 * T, 32 * T, 18 * T, 3); for (let y = 17; y < 22; y++) this.set(133, y, '%'); for (const p of ps) G.safe[p.id] = { x: (138 + p.id * 2) * T, y: TC.top - PH }; } return; }
+    if (g.mode === 'sleep') { if (live.length === 2 && live.every(p => this.mid(p) > 137.4 * T && this.feet(p) > 20 * T)) { g.mode = 'wake'; g.t = 0; Sfx.play('tcCrumble'); Cam.show(135 * T, 7 * T, 32 * T, 18 * T, 3); g.wall = true; for (let y = 17; y < 22; y++) this.set(133, y, '%'); for (const p of ps) G.safe[p.id] = { x: (138 + p.id * 2) * T, y: TC.top - PH }; } return; }
+    // somebody hopped out over the wall: it gives way for them, and stands again once both are inside
+    const wall = g.wall ? !live.some(p => p.grounded && this.mid(p) < 133 * T) : live.length === 2 && live.every(p => this.mid(p) > 136 * T);
+    g.wallU = approach(g.wallU || 0, g.wall ? 1 : 0, dt * 1.6);
+    if (wall !== g.wall) {
+      g.wall = wall; Sfx.play('tcCrumble'); fxShake(0.12);
+      for (let y = 17; y < 22; y++) { this.set(133, y, wall ? '%' : '.'); FX.shards(133.5 * T, (y + 0.5) * T, 4, ['#98a0ac', '#5d9a6c', '#5c6478'], 120); }
+    }
     if (g.mode === 'wake') {
       if (Math.random() < dt * 40) FX.shards(X + (Math.random() - 0.5) * 330, (12.4 + Math.random() * 3) * T, 1, ['#98a0ac', '#5d9a6c', '#5c6478'], 90); fxShake(0.06);
       if (was < 1.1 && g.t >= 1.1) { g.jaw = 1.2; Sfx.play('tcRoar'); fxShake(0.5); FX.ring(X, 17 * T, 260, '#ffffff', 6, 0.7); HUD.chapter('The Guardian', 'Dodge your own color, then climb on'); }
@@ -264,6 +271,14 @@ MODES.twocolors = {
       ctx.fillStyle = Brush.a(TC_COL[id][0], 0.12 + 0.04 * Math.sin(t * 2 + x)); ctx.beginPath(); ctx.ellipse(x * T + 15, y * T + 30, 24, 12, 0, 0, 6.3); ctx.fill(); put(id, e, x * T + dx, y * T + dy); if (soon && x >= 115 && x <= 131) { const k = Math.sin(t * 40) > 0 ? 0.6 : 0.15; put(1 - id, e, x * T, y * T, k); } if (e & 1) Lumen.lamp((x + 1) * T, y * T + 12, 80, TC_COL[id][0], 0.24); }
     for (const q of st.pops) if (q.t > 0) { const u = q.t / 0.32, id = q.ch === 'u' ? 1 : 0; put(id, 0, q.x * T, q.y * T + (1 - u) * (1 - u) * 70, u); }
   },
+  // the way back in the giant's fight: five blocks of the ruin come down one on the other, and tumble out of the way again
+  heap(g) {
+    for (let k = 0; k < 5; k++) {
+      const s = this.sp('fallen' + k % 3, 52, 50, 26, 28, c => TCart.fallen(c, k % 3)), u = clamp((g.wallU || 0) * 2.2 - k * 0.3, 0, 1); if (!u) continue;
+      const x = 133.5 * T + Math.sin(k * 2.4 + 1) * 3.5, y = TC.top - 14.5 - k * 29.6, a = Math.sin(k * 1.9 + 0.6) * 0.07; ctx.save(); ctx.globalAlpha = Math.min(1, u * 3);
+      if (g.wall) this.put(s, x, y - (1 - u) * (1 - u) * 230, a); else this.put(s, x - (1 - u) * (30 + k * 12), y + (1 - u) * k * 26, a - (1 - u) * 1.4); ctx.restore();
+    }
+  },
   river(id, t) { Quill.bare(() => this.ribbon(id, t)); },
   // the bed of a river: at(y, off) = the spot off px beside its middle at y. (Asked for thousands of times a frame, so its
   // course, its slope and its bend are noted once, every 3 px, and read in between)
@@ -284,6 +299,7 @@ MODES.twocolors = {
     const g = st.g; if (Cam.see(TC.giant, 16 * T, 420)) this.drawGiant(st, t);
     Props.draw('mid');
     if (st.bridge !== 'gone' && Cam.see(18 * T, 68 * T, 300)) { const s = sp('bridge', 400, 200, 20, 20, c => art.bridge(c)); if (st.bridge === 'fall') { for (const [k, r] of [[0, -0.5], [1, 0.4]]) { ctx.save(); ctx.translate((14.5 + k * 6.5) * T, TC.gy + 15 + st.by); ctx.rotate(r * Math.min(1, st.bt)); ctx.beginPath(); ctx.rect(k ? -70 : -90, -40, k ? 170 : 170, 200); ctx.clip(); blitSprite(s, k ? -250 : -75, -15); ctx.restore(); } } else put(s, 12 * T + (st.bridge === 'shake' ? Math.sin(t * 70) * 2 : 0), TC.gy); }
+    if (Cam.see(133.5 * T, 19 * T, 200)) this.heap(st.g);
     this.river(0, t); this.river(1, t); drawSigns(G.level, true); for (const r of st.rocks) if (Cam.see(r.x, r.y, 50)) put(sp('rock', 48, 48, 24, 24, c => art.rock(c)), r.x, r.y, r.a);
     this.slabs(st);
     // bells

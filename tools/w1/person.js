@@ -279,7 +279,10 @@ window.Person = (() => {
       S.calm = S.anger = 0;
       return;
     }
-    if ((S.ep && (S.ep.k === 'rest' || S.ep.k === 'away')) || S.read > 0) return;
+    // (not the time the person spends on something of their own, and a little less for every time they miss a jump)
+    if (S.wasUp && !p.alive) S.calm = Math.max(0, S.calm - 3);
+    S.wasUp = p.alive;
+    if ((S.ep && ['rest', 'away', 'odd', 'back'].includes(S.ep.k)) || S.read > 0) return;
     S.calm += dt;
     S.anger += dt;
     if (S.anger > S.K.temper) {

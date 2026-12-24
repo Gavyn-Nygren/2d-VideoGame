@@ -218,6 +218,8 @@ MODES.bigclimb = {
   // stretch the bungee, both on the ground, and jump: you fly to your friend and as far again past them
   flingStep(st, dt) {
     const ps = G.players, f = st.fling, d = G.level.def; if (d.cord !== 'bungee' || st.fly) return;
+    // the kick comes back while you hang. Pressed against a wall you neither land nor get the cord slack, and dangled there for good
+    for (const p of ps) { p.hangT = p.alive && !p.grounded && !p.kickReady ? (p.hangT || 0) + dt : 0; if (p.hangT > 1.4) { p.kickReady = true; p.hangT = 0; } }
     if (!f) for (const p of ps) { const o = other(p), dx = this.mid(o) - this.mid(p), want = p.pendingJump || p.jumpBuf > 0; if (!p.alive || !o.alive || !p.grounded || !o.grounded || p.stun > 0 || !want || Math.abs(dx) < 196 || Math.abs(o.y - p.y) > 80) continue;
       const s = Math.sign(dx), v = clamp((Math.abs(dx) + 250) / 0.72, 560, 740); st.fling = { id: p.id, d: s, v, t: 0 }; st.flung++; p.pendingJump = false; p.jumpBuf = 0; p.coyote = 0; p.grounded = false; p.offT = 0.06; p.vx = s * v; p.vy = -770; p.jumping = false; p.face = s; p.sx = 1.4; p.sy = 0.7; d.tether = 262; Sfx.play('bcTwang', p.id ? 1.12 : 1); rumble(p.id, 0.6, 0.5, 140); FX.dust(this.mid(p), this.feet(p), -s, 10); FX.ring(this.mid(p), this.cy(p), 70, '#ff8cc0', 6, 0.35); FX.word('TWANG!', (this.mid(p) + this.mid(o)) / 2, p.y - 46, '#ffb0d4', 26); Cam.punch(0.05); return; }
     if (!f) return; f.t += dt; const p = ps[f.id], brake = f.d > 0 ? p.input.left && !p.input.right : p.input.right && !p.input.left; if (!p.alive || (p.grounded && f.t > 0.08) || f.t > 1.15 || (f.t > 0.2 && Math.abs(p.vx) < 60)) { st.fling = null; d.tether = BC.len.bungee; if (p.alive && p.grounded) { p.vx *= 0.35; FX.dust(this.mid(p), this.feet(p), f.d, 8); } return; }

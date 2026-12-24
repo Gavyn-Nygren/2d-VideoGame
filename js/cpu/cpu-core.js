@@ -231,12 +231,17 @@ function cpuUnjam(st, p, out) {
   if (st.unjam) { st.jamT = 0; out.jump = !CPU.last[p.id].jump; }
   return out;
 }
-// beside a person who hops about, a brain can change its mind many times a second. After a few turns on the spot: stand
-// still for a moment (brain.calm)
+// beside a person who hops about, a brain can change its mind many times a second. No turning round again before a
+// finger could, and after a few turns on the spot: stand still for a moment (brain.calm)
 function cpuCalm(st, p, out, dt) {
   const d = !!out.left === !!out.right ? 0 : out.left ? -1 : 1;
   st.calmT = Math.max(0, (st.calmT || 0) - dt); st.turns = Math.max(0, (st.turns || 0) - dt * 3);
-  if (d && p.grounded && st.turnD && d !== st.turnD && ++st.turns > 3) { st.turns = 0; st.calmT = 0.8; }
+  st.turnT = (st.turnT || 0) + dt;
+  if (d && st.turnD && d !== st.turnD) {
+    if (st.turnT < 0.18) { out.left = out.right = false; return out; }
+    st.turnT = 0;
+    if (p.grounded && ++st.turns > 3) { st.turns = 0; st.calmT = 0.8; }
+  }
   if (d) st.turnD = d;
   if (st.calmT > 0 && p.grounded) out.left = out.right = false;
   return out;
