@@ -306,12 +306,40 @@ const TOY = {
   // for a mode's hook pictures(): what shows up only later is painted by the painters in the background as well, so that nothing is
   // painted in the middle of play. M: the mode (its drawing hooks are used); views: [x, y, zoom, set(st)]: set changes a copy of the state
   later(M, views) {
-    if (!Quill.scouting || !Painters.on) return; for (const n of G.level.def.scenes) Backdrop.get(n); /* (the skies, one ahead: Backdrop.warm) */ const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object' || o instanceof Path2D) return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
+    if (!Quill.scouting || !Painters.on) return; for (let i = 0; i < this.PUFFS.length; i++) for (let v = 0; v < 3; v++) this.puff(i, v); for (const n of G.level.def.scenes) Backdrop.get(n); /* (the skies, one ahead: Backdrop.warm) */ const was = [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy], copy = (o, m = new Map()) => { if (!o || typeof o !== 'object' || o instanceof Path2D) return o; if (m.has(o)) return m.get(o); const n = Array.isArray(o) ? [] : {}; m.set(o, n); for (const k in o) n[k] = copy(o[k], m); return n; };
     try { for (const [x, y, z, set] of views) { const st = G.mst = copy(was[0]); G.clock = 0.3; Object.assign(Cam, { x: x - W / z / 2, y: y - H / z / 2, z, cx: x, cy: y }); if (set) set(st); for (const k of ['back', 'draw', 'drawTop']) if (M[k]) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: later: ' + k + ': ' + e.message); } } }
     finally { [G.mst, G.clock, Cam.x, Cam.y, Cam.z, Cam.cx, Cam.cy] = was; }
   },
   // is this scene painted? If not, it is asked for now, and the level keeps the one before it up a little longer
   whole(name) { if (!Painters.on || Backdrop.cache.has(Backdrop.key(name))) return true; Backdrop.get(name); return false; },
+  // the rooms of a level, side by side: L = [[scene, x where it begins], ...]. Each shows only between its own walls, so that none
+  // shines through the next; a post() stands on every joint. A room still being painted waits behind the one before it
+  rooms(st, L) {
+    const V = Cam.view(), z = Cam.on ? Cam.z : 1, q = canvas.width / W, w = st.rmW || (st.rmW = []), X = L.map(([, x], i) => (i ? Math.round((x - V.x) * z * q) / q : -20)), dt = clamp(G.clock - (st.rmT === undefined ? G.clock : st.rmT), 0, 0.1); st.rmT = G.clock;
+    let a = 0, b = 0; for (let i = 1; i < L.length; i++) { if (X[i] <= 0) a = i; if (X[i] < W) b = i; }
+    for (let i = a; i <= b; i++) if (w[i] !== 1) w[i] = !i ? 1 : !this.whole(L[i][0]) ? 0 : w[i] === undefined ? 1 : Math.min(1, w[i] + dt * 3);
+    let f = a; while (f && w[f] < 1) f--;
+    for (let i = f; i <= b; i++) if (w[i] > 0) { const x0 = i === f ? -20 : X[i], x1 = i < b && w[i + 1] === 1 ? X[i + 1] : W + 20; ctx.save(); ctx.beginPath(); ctx.rect(x0, -20, x1 - x0, H + 40); ctx.clip(); if (w[i] < 1) ctx.globalAlpha *= w[i]; Backdrop.draw(L[i][0]); ctx.restore(); }
+  },
+  kept(key, w, h, ox, oy, fn) { return artSprite(key, w, h, ox, oy, c => { const u = Quill.pure; Quill.pure = true; try { fn(Quill.raw(c)); } finally { Quill.pure = u; } }, Cam.art()); },
+  // what stands between two rooms: the end of the wall with its door frame, from the floor at y up as far as one can see
+  post(x, y, m = '#7a4a34') {
+    const V = Cam.view(), T = this, k = (key, h, oy, fn) => T.kept('tpost-' + key + m, 100, h, 50, oy, fn); if (x + 50 < V.x || x - 50 > V.x + V.w) return; const n0 = Math.max(0, Math.floor((y - V.y - V.h) / 320));
+    const sp = k('up', 330, 5, c => T.within(c, T.B(-50, 0, 100, 320.5), () => { T.F(c, T.B(-30, -20, 60, 370), m, { w: 1.5, per: 300 }); T.wood(c, -24, -20, 12, 370, T.dk(m, 0.1), 4); T.wood(c, -12, -20, 26, 370, T.lt(m, 0.08), 6); T.wood(c, 14, -20, 10, 370, T.dk(m, 0.16), 8); T.brass(c, T.B(-6, 124, 14, 46, 2), { w: 1.1 }); for (const d of [8, 23, 38]) T.rivet(c, 1, 124 + d, 1.8); }));
+    for (let i = n0, Y; (Y = y - 320 * (i + 1)) > V.y - 325; i++) blitSprite(sp, x, Y); if (y - 30 < V.y + V.h) blitSprite(k('foot', 40, 32, c => T.wood(c, -34, -26, 68, 28, m, 3)), x, y);
+  },
+  // smoke, dust and steam of js/fx.js (a mode's softOf): curls of ink and wash, in the colour nearest to the one asked for
+  PUFFS: ['#ece4d2', '#d3c19c', '#d2d4e2', '#98929a', '#5e5662', '#e0a24c', '#c65f3a', '#b9d0d6'], _pf: new Map(), _pn: 0,
+  puffOf(q, u) {
+    if (q.grow < 0) { const r = q.size; ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); return; } // (a streak behind a hero)
+    let k = this._pf.get(q.col); if (k === undefined) { const m = /rgba?\(([^)]+)\)/.exec(q.col), v = m ? m[1].split(',').map(Number) : hexRgb(q.col) || [236, 228, 210]; let best = 1e9; this.PUFFS.forEach((c, i) => { const h = hexRgb(c), d = (h[0] - v[0]) ** 2 + (h[1] - v[1]) ** 2 + (h[2] - v[2]) ** 2; if (d < best) { best = d; k = i; } }); if (this._pf.size > 200) this._pf.clear(); this._pf.set(q.col, k); }
+    const n = q.nth || (q.nth = this._pn = this._pn % 997 + 1), s = Math.min(q.size * 0.8, 26 + q.size * 0.3) / 30 * (0.7 + 0.3 * Math.min(1, u * 3)); Quill.bare(() => { ctx.save(); ctx.translate(q.x, q.y); ctx.rotate(n * 2.4 + (1 - u) * (n & 1 ? 0.5 : -0.5)); ctx.scale(n & 2 ? s : -s, s); blitSprite(this.puff(k, n % 3), 0, 0); ctx.restore(); });
+  },
+  puff(k, v) {
+    return this.kept('tpuff' + k + v, 84, 84, 42, 42, c => { const T = this, m = this.PUFFS[k], n = 7 + v, pts = [], at = (a, r) => [Math.cos(a) * r, Math.sin(a) * r * 0.92]; for (let i = 0; i <= n; i++) { const a = i / n * 6.2832, r = 21 + (hash(i % n, v + 3) % 7); if (!i) pts.push(at(a, r)); else pts.push([...at(a - 3.1416 / n, r * 1.62), ...at(a, r)]); }
+      const P = T.P(pts), I = T.dk(m, 0.62); T.F(c, P, m, { w: 1.9, per: 16, shade: 0.5, ink: hexOf(I) }); T.within(c, P, () => { Quill.dabs(c, [-32, -32, 64, 64], [T.lt(m, 0.4), T.dk(m, 0.22)], 14, { size: [10, 26], turn: 2, a: 0.4, seed: v }); Quill.fill(c, T.O(9, -10, 13, 10, -0.5), rgbaOf(T.lt(m, 0.6), 0.5)); });
+      const Q = []; for (let i = 0; i < 4; i++) { const a = i * 1.6 + v, x = Math.cos(a) * 13, y = Math.sin(a) * 12, l = []; for (let j = 0; j < 8; j++) { const b = a + 1 + j * 0.6, r = 8.6 - j * 0.8; l.push(x + Math.cos(b) * r, y + Math.sin(b) * r); } Q.push(l); } Quill.lines(c, Q, 1.5, rgbaOf(I, 0.8), { smooth: true, a: 0.2, b: 0.6 }); Quill.ink(c, P, 1.9, hexOf(I), { seed: v }); });
+  },
   // ---------- helpers for levels that move and paint their heroes themselves
   // the clock and one number at the top right
   chip(label, v) { const big = hudBig() ? 1.25 : 1, s = `${fmtTime(G.time)}   ${label} ${v}`; ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(s).width + 28 * big; pill(W - HUD.right, 12, w, 28 * big, 'right'); ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; text(s, W - HUD.right - 14 * big, 12 + 14.5 * big, 14 * big, C.paper, 'right', 'body'); },

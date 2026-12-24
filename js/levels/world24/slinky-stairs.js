@@ -72,6 +72,7 @@ const SLK = {
 };
 
 MODES.slinky = {
+  softOf(q, u) { TOY.puffOf(q, u); },
   setup(st) { Object.assign(st, SLK.fresh()); st.starN = st.stars.length + st.plats.filter(p => p.lit).length; this.pose(st); },
   pose(st) { st.e.forEach((e, k) => { const p = G.players[k]; p.x = e.x - PW / 2; p.y = e.y - PH; p.vx = st.phase === 'slide' ? 420 : 120; p.vy = 0; p.grounded = true; }); },
   idle(dt) { const st = G.mst; st.t += dt; this.pose(st); },

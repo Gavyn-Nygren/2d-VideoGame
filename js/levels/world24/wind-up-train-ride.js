@@ -64,7 +64,7 @@ const RAIL = {
   loopAt(x, y, u) { const a = u * 6.2832; return [x + Math.sin(a) * this.LR + u * 56, y - (1 - Math.cos(a)) * this.LR]; },
   // ---------- the track: a point every 8 px. kind 0 track, 1 thin air (the last jump), 2 broken
   point(st, x, y, a, k = 0) {
-    const T = st.tk, n = T.x.length; T.x.push(x); T.y.push(y); T.a.push(a); T.k.push(k); if (k || n % 14 || Math.abs(Math.cos(a)) < 0.3 || st.truck && st.truck.loop) return; const g = st.humps[0].h > 60 && Math.abs(x - 12050) < 105 ? 4000 : this.under(st, x, y + 4); if (g < 3000 && g - y > 34) st.pil.push({ x, y: y + 5, g, t: st.t, n, c: (n / 14 | 0) });
+    const T = st.tk, n = T.x.length; T.x.push(x); T.y.push(y); T.a.push(a); T.k.push(k); if (k || n % 14 || Math.abs(Math.cos(a)) < 0.3 || st.truck && st.truck.loop) return; const g = st.humps[0].h > 60 && Math.abs(x - 12050) < 105 ? 4000 : this.under(st, x, y + 4); if (st.solid.some(s => s.k === 'bowl' && g === s.y0)) return; /* (nothing stands on open water: the track bridges the bowl) */ const h = st.humps.find(h => h.h > 1 && Math.abs(x - h.x) < h.w && g > 2600 - h.h - 1 && g < 2592); /* (over the puppy: it stands on the floor behind him) */ if (g < 3000 && g - y > 34) st.pil.push({ x, y: y + 5, g: h ? 2600 : g, t: st.t, n, c: (n / 14 | 0), b: h ? 1 : 0 });
   },
   // the first thing under (x, y): ground or the top of something solid
   under(st, x, y, m = 0) { let g = this.floor(st, x); if (g < y - 30) g = 4000; for (const s of st.solid) if (!s.off && !s.mv && x > s.x0 - m && x < s.x1 + m && s.y0 >= y - 16 && s.y0 < g) g = s.y0; return g; },
@@ -265,6 +265,7 @@ const RAIL = {
 };
 
 MODES.windtrain = {
+  softOf(q, u) { TOY.puffOf(q, u); },
   setup(st) { Object.assign(st, RAIL.fresh()); st.plan = RAIL.plan(st); RAIL.rider(st, 0); RAIL.camera(st, 0); this.pose(st); },
   pose(st) { const p = st.pip, q = st.truck, a = G.players[0], b = G.players[1]; a.x = p.x - PW / 2; a.y = p.y - PH; a.vx = p.walk ? 200 * p.face : 0; a.vy = 0; a.grounded = p.h <= 0; b.x = q.x - PW / 2; b.y = q.y - 40; b.vx = q.v; b.vy = 0; b.grounded = true; if (st.fin && q.st === 'aboard') { b.x = p.x + 30; b.y = p.y - PH; } },
   idle(dt) { const st = G.mst; st.t += dt * 0; this.pose(st); RAIL.camera(st, dt); },

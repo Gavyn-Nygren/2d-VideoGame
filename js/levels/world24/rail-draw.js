@@ -14,14 +14,23 @@ const RAILdraw = {
   LOOKS: [[1, '#fff0dc', 0.4, '#ffd890'], [0.94, '#ffe8d8', 0.26, '#ffb080'], [0.8, '#ece2da', 0.12, '#ffc878'], [0.8, '#ece2da', 0.12, '#ffc878'], [0.5, '#b4c0d4', 0, '#ffffff'], [0.78, '#bcc8e8', 0.14, '#c8d8ff'], [0.84, '#c8d0ec', 0.12, '#c8d8ff'], [0.84, '#c8d0ec', 0.12, '#c8d8ff']],
 
   // ---------- behind it all
+  // the rooms, and what stands where they meet: two door frames, the sofa, the curtain of the big bed
+  ROOMS: [['rail-rug', 0], ['rail-block', 3196], ['rail-book', 5620], ['rail-night', 12300], ['rail-quilt', 16530]],
+  joints() {
+    const T = TOY, V = Cam.view(); TOY.post(3196, 2602, '#7a4a34'); TOY.post(5620, 2602, '#7a4a34');
+    if (Cam.see(16530, V.y + V.h / 2, 520)) for (let y = 2606 - 640; y > V.y - 640; y -= 640) if (y < V.y + V.h) this.pic('drape' + (y > 1900 ? 1 : 0), 190, 650, 95, 5, 16530, y, c => { T.within(c, T.B(-95, 0, 190, 640.6), () => LUCKD.curtain(c, -72, -90, 144, y > 1900 ? 728 : 900, '#4a4a78', { n: 5 })); });
+    // under the sofa it gets dark little by little
+    for (const [x, f] of [[9900, 1], [12300, -1]]) if (Cam.see(x, 2370, 460)) this.pic('gloom', 520, 480, 200, 0, x, 2126, c => { for (let i = 0; i < 52; i++) { const X = -200 + i * 10, u = X < 0 ? 1 + X / 200 : 1 - X / 300, a = X < 0 ? u * u * 0.94 : Math.min(1, Math.max(0, u) * 1.05), g = c.createLinearGradient(0, 0, 0, 474), q = X < 0 ? 0.12 + 0.3 * (1 - u) : 0; for (let k = 0; k <= 4; k++) { const v = k / 4; g.addColorStop(q * v, `rgba(13,14,24,${q ? a * v * v * (3 - 2 * v) : a})`); } g.addColorStop(1, `rgba(13,14,24,${a})`); c.fillStyle = g; c.fillRect(X, 0, 10, 474); } }, { fx: f });
+  },
   backdrop(st) {
-    if (!st || !st.truck) return false; if (!st.t) { RAIL.camera(st, 0); Cam.place(); } const z = Math.max(0, st.zone), N = ['rail-rug', 'rail-block', 'rail-book', 'rail-book', 'rail-book', 'rail-night', 'rail-quilt', 'rail-quilt'], V = Cam.view(), now = N[z], old = st.scn || (st.scn = now), dt = clamp(G.clock - (st.scT || G.clock), 0, 0.1); st.scT = G.clock; st.scB = old === now ? 0 : TOY.whole(now) ? Math.min(1, (st.scB || 0) + dt / 0.9) : 0; const bw = old === now ? 1 : st.scB; if (bw >= 1) st.scn = now;
+    if (!st || !st.truck) return false; if (!st.t) { RAIL.camera(st, 0); Cam.place(); } const z = Math.max(0, st.zone), V = Cam.view();
     const L = this.LOOKS[z], q = st.lk || (st.lk = L.slice()), D = st.dawn; for (const i of [0, 2]) q[i] += ((D ? [1, 0, 0.5][i] : L[i]) - q[i]) * 0.03; const col = D > 0.05 ? tMix('#c8d0ec', '#ffeed8', D) : L[1]; q[1] = tMix(q[1], col, 0.05); Lumen.look({ day: q[0], dayCol: q[1], rays: q[2], sunCol: D ? '#ffe0a0' : L[3], mist: 0, shadow: 0.4, deep: 0.14, bloom: 0.24, soft: 0.3 });
-    const base = z >= 6 ? 1960 : 2760, bot = V.y + V.h; TOY.horizon(Math.max(bot - 10, bot + (base - bot) * (z >= 6 ? 0.3 : 0.34)), () => { if (bw < 1) { Backdrop.draw(old); if (bw > 0) { ctx.save(); ctx.globalAlpha = bw; Backdrop.draw(now); ctx.restore(); } } else Backdrop.draw(now); if (D > 0.01 && TOY.whole('rail-dawn')) { ctx.save(); ctx.globalAlpha = D; Backdrop.draw('rail-dawn'); ctx.restore(); } });
-    if (V.x + V.w > 9900 && V.x < 12300 && V.y + V.h > 2140 && TOY.whole('rail-sofa')) { const k = Cam.z, x0 = Math.max(0, (9900 - V.x) * k), x1 = Math.min(W, (12300 - V.x) * k), y0 = Math.max(0, (2130 - V.y) * k), y1 = Math.min(H, (2604 - V.y) * k); if (x1 > x0 && y1 > y0) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); TOY.horizon(Math.max(bot, 2660), () => Backdrop.draw('rail-sofa')); ctx.restore(); } }
+    // (up on the bed the floor of the room is further down than the rails)
+    const bot = V.y + V.h, u = clamp((V.x + V.w / 2 - 16100) / 1300, 0, 1), e = u * u * (3 - 2 * u); TOY.horizon(Math.max(bot - 10, bot + (2760 - 800 * e - bot) * (0.34 - 0.04 * e)), () => { TOY.rooms(st, this.ROOMS); if (D > 0.01 && TOY.whole('rail-dawn')) { ctx.save(); ctx.globalAlpha = D; Backdrop.draw('rail-dawn'); ctx.restore(); } });
+    if (V.x + V.w > 9900 && V.x < 12300 && bot > 2140 && TOY.whole('rail-sofa')) { const k = Cam.z, x0 = Math.max(0, (9900 - V.x) * k), x1 = Math.min(W, (12300 - V.x) * k), y0 = Math.max(0, (2130 - V.y) * k), y1 = Math.min(H, (2604 - V.y) * k); if (x1 > x0 && y1 > y0) { ctx.save(); ctx.beginPath(); ctx.rect(x0, y0, x1 - x0, y1 - y0); ctx.clip(); TOY.horizon(Math.max(bot, 2660), () => Backdrop.draw('rail-sofa')); ctx.restore(); } }
     return true;
   },
-  back(st) { if (!st || !st.truck) return; const t = reduceMotion ? 0 : G.clock; this.t = t; Quill.bare(() => { if (st.homeT || st.dawn > 0.4) this.child(st, t); RAILart.draw(false); this.castle(st, t); if (Cam.see(8330, 1290, 200)) this.bowl(t); }); },
+  back(st) { if (!st || !st.truck) return; const t = reduceMotion ? 0 : G.clock; this.t = t; Quill.bare(() => { this.joints(); if (st.homeT || st.dawn > 0.4) this.child(st, t); RAILart.draw(false); this.castle(st, t); if (Cam.see(8330, 1290, 200)) this.bowl(t); }); },
   // the goldfish, and the glass in front of it
   bowl(t) {
     const T = TOY, a = t * 0.9, x = 8330 + Math.cos(a) * 58, f = Math.sin(a) > 0 ? -1 : 1, y = 1300 + Math.sin(a * 2.3) * 20; this.pic('gold', 80, 54, 42, 27, x, y, c => { T.F(c, [[-10, -2], [-26, -18, -32, -13], [-24, -1, -32, 12], [-24, 16, -10, 4]], '#c9723a', { w: 1.3 }); T.F(c, [[-6, -9], [2, -20, 12, -11]], '#c9723a', { w: 1.1 }); const P = T.P([[-13, 0], [-6, -13, 8, -13], [22, -10, 24, 1], [18, 12, 4, 12], [-8, 11, -13, 0]]); T.F(c, P, '#d6813a', { w: 1.5, per: 20 }); T.within(c, P, () => { const Q = []; for (let i = 0; i < 9; i++) Q.push([-9 + i % 5 * 5, -6 + (i / 5 | 0) * 7, -6 + i % 5 * 5, -3 + (i / 5 | 0) * 7, -9 + i % 5 * 5, 1 + (i / 5 | 0) * 7]); Quill.lines(c, Q, 0.9, '#8a4320', { smooth: true }); c.fillStyle = 'rgba(255,236,190,0.4)'; c.fillRect(-14, 6, 40, 8); }); T.L(c, [11, -9, 8, -1, 11, 8], 1.1); Quill.fill(c, T.O(17, -3, 3.6), '#efe8d2'); Quill.fill(c, T.O(17.8, -3, 2.1), T.I); }, { fx: f });
@@ -31,18 +40,18 @@ const RAILdraw = {
   // ---------- the level
   draw(st) { if (!st || !st.truck) return; Quill.bare(() => this.all(st)); },
   all(st) {
-    Lumen.mark(); const T = TOY, t = this.t = reduceMotion ? 0 : G.clock, V = Cam.view(), see = (x, y, m) => Cam.see(x, y, m), d = st.dog; TOY.veil(true); if (d.st === 'sleep' || d.st === 'wake') this.sleeper(st, t);
+    Lumen.mark(); const T = TOY, t = this.t = reduceMotion ? 0 : G.clock, V = Cam.view(), see = (x, y, m) => Cam.see(x, y, m), d = st.dog; TOY.veil(true); this.pillars(st, V, 1); if (d.st === 'sleep' || d.st === 'wake') this.sleeper(st, t);
     this.falling(st, t); for (const s of st.solid) if (s.mv && see(s.x1, s.y0, 260)) this.pic('slide' + s.n, 214, 66, 10, 8, s.x0, s.y0, c => { c.translate(98, 50); T.flat(c, 190, 50, s.n % 2 ? '#4a6a55' : '#6a4a62', s.n); });
     for (const s of st.soft) if (!s.hit && see(s.x, s.y - 50, 160)) this.softy(s, t); for (const y of st.toys) if (y.st === 'wait' && see(y.x, y.y, 200)) this.waiting(y, t);
     if (d.st !== 'sleep' && d.st !== 'gone' && !(d.st === 'wake' && d.t < 1)) this.dog(st, t, 0);
-    this.pillars(st, V); this.track(st, V); for (const m of st.marb) if ((!m.got || m.got < 0.25) && see(m.x, m.y, 30)) { const g = m.got ? 1 + m.got * 4 : 1; this.pic('mb' + m.c, 28, 28, 14, 14, m.x, m.y + (m.got ? -m.got * 60 : Math.sin(t * 2.6 + m.x * 0.02) * 2.4), c => T.marble(c, 9, ['#b04a3a', '#d0a040', '#5f8a4a', '#3f7096', '#7a5a86', '#c07a80'][m.c]), m.got ? { s: g, al: 1 - m.got * 4 } : undefined); }
+    this.pillars(st, V, 0); this.track(st, V); for (const m of st.marb) if ((!m.got || m.got < 0.25) && see(m.x, m.y, 30)) { const g = m.got ? 1 + m.got * 4 : 1; this.pic('mb' + m.c, 28, 28, 14, 14, m.x, m.y + (m.got ? -m.got * 60 : Math.sin(t * 2.6 + m.x * 0.02) * 2.4), c => T.marble(c, 9, ['#b04a3a', '#d0a040', '#5f8a4a', '#3f7096', '#7a5a86', '#c07a80'][m.c]), m.got ? { s: g, al: 1 - m.got * 4 } : undefined); }
     this.layer(st, t); this.train(st, t); if (d.st !== 'sleep' && d.st !== 'gone' && !(d.st === 'wake' && d.t < 1) && d.st !== 'bow') this.dog(st, t, 1);
     const b = st.ballOut; if (b) this.pic('ball', 60, 60, 30, 30, b.x, b.y, c => this.ball(c, 22), { rot: b.x * 0.03 });
     for (const o of st.bits) this.bit(o); if (st.fin === 'home') this.lamp(st);
   },
   top(st) { if (!st || !st.truck) return; const t = this.t || 0; Quill.bare(() => { RAILart.draw(true); if (st.homeT) for (const f of [-1, 1]) { const u = clamp((st.homeT - 0.9) / 0.4, 0, 1); if (u > 0) RAILart.grip(22860 + f * 104, 1496 + (1 - u) * 60, f); } });
     // the spring: a little bar over the key
-    if (G.mode === 'play' && st.pip.x !== undefined) { const r = st.tr, [x, y, a] = RAIL.onTrain(st, 30, 46); if (st.fin === 'both') HUD.meter(x, y - 46, 150, st.big, '#d6a848'); else if (!st.fin && (r.spring < 0.62 || st.pip.wind || st.t < 6)) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); HUD.meter(0, -6, 52, r.spring, r.spring < 0.3 ? (Math.sin(t * 12) > 0 ? '#c8503e' : '#e0a090') : r.spring < 0.6 ? '#d6a848' : '#7a9a5a'); ctx.restore(); } }
+    if (G.mode === 'play' && st.pip.x !== undefined) { const r = st.tr, [x, y, a] = RAIL.onTrain(st, 30, 46); if (st.fin === 'both') HUD.meter(x + 10, y + 112, 150, st.big, '#d6a848'); else if (!st.fin && (r.spring < 0.62 || st.pip.wind || st.t < 6)) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); HUD.meter(0, -6, 52, r.spring, r.spring < 0.3 ? (Math.sin(t * 12) > 0 ? '#c8503e' : '#e0a090') : r.spring < 0.6 ? '#d6a848' : '#7a9a5a'); ctx.restore(); } }
     // dust in the light
     const V = Cam.view(), z = st.zone, col = z === 4 ? '#c8d0d8' : z >= 5 && !st.dawn ? '#d4dcf0' : '#fff2cc'; Quill.bare(() => { ctx.fillStyle = col; for (let i = 0; i < 24; i++) { const h = hash(i, 7), x = V.x + (((h % 997) / 997 * V.w * 1.2 - V.x * 0.35 + t * (3 + h % 6)) % V.w + V.w) % V.w, y = V.y + (((((h >>> 10) % 997) / 997 * V.h - V.y * 0.3 + Math.sin(t * 0.5 + i) * 12) % V.h) + V.h) % V.h; ctx.globalAlpha = 0.1 + 0.26 * Math.abs(Math.sin(t * 0.8 + i)); circle(x, y, 0.9 + (h % 3) * 0.4); ctx.fill(); } ctx.globalAlpha = 1; });
     if (!Lumen.on() && z === 4) { const e = RAIL.at(st, st.tr.s), q = st.truck; TOY.dark(0.42, [[e[0] + 60, e[1] - 30, 330], [q.x + 40, q.y - 20, 300], [st.pip.x, st.pip.y, 170]], '#0e1220'); }
@@ -65,13 +74,13 @@ const RAILdraw = {
   },
   plank(c) { TOY.wood(c, -18, -4.4, 36, 9, '#c0935c', 2); c.fillStyle = '#a4503c'; c.fillRect(-17, 2, 34, 2); },
   // towers of toys hold the track up: each grows from the ground when the layer has gone by
-  pillars(st, V) {
-    const bx = st.dog.st === 'bow' ? st.dog.x : -1e9;
+  pillars(st, V, behind) {
     for (const p of st.pil) {
-      if (p.x > bx - 330 && p.x < bx - 40) { p.t = st.t; continue; } // (not in front of the puppy's face: he carries the track there)
+      if (p.b !== behind) continue;
       if (p.x < V.x - 40 || p.x > V.x + V.w + 40 || p.y > V.y + V.h || p.g < V.y) continue; const H2 = p.g - p.y, u = clamp((st.t - p.t) / 0.4, 0, 1), k = u >= 1 ? 1 : 1 + 2.2 * Math.pow(u - 1, 3) + 1.2 * Math.pow(u - 1, 2), kind = H2 > 330 ? 4 + p.c % 2 : p.c % 4, sg = 48, n = Math.max(1, Math.round(H2 / sg)), s = H2 / n;
       ctx.save(); ctx.translate(p.x, p.g); ctx.scale(1, Math.max(0.02, k)); ctx.fillStyle = 'rgba(24,14,20,0.26)'; ctx.beginPath(); ctx.ellipse(-3, 0, 24, 4, 0, 0, 6.3); ctx.fill(); for (let i = 0; i < n; i++) { const y = -i * s; if (p.g + y < V.y - 50 || p.g + y - s > V.y + V.h + 50) continue; ctx.save(); ctx.translate(0, y); ctx.scale(1, s / sg); const v = kind < 4 ? (p.c * 3 + i) % 8 : i % 2; this.pic('pl' + kind + v, 64, 56, 32, 52, 0, 0, c => this.post(c, kind, v)); ctx.restore(); } this.pic('plcap', 50, 16, 25, 6, 0, -H2 + 2, c => TOY.wood(c, -20, -3, 40, 10, '#a87c4a', 4)); ctx.restore();
     }
+    if (behind) return;
     // the braces of a loop, crossed behind it, and the star at its hub
     for (const l of st.loops) if (Cam.see(l.x, l.y, 260)) { const g = RAIL.under(st, l.x, l.y + 100); if (g < 3000) { const p = (x0, x1) => { this.cord([x0, l.y - 96, x1, g], 6.4, '#a87c4a', false); Quill.line(ctx, [x0 + 1.4, l.y - 96, x1 + 1.4, g], 1.3, 'rgba(255,240,206,0.5)', { a: 0, b: 0, wob: 0 }); }; p(l.x - 8, l.x - 74); p(l.x + 8, l.x + 74); this.cord([l.x - 46, l.y + (g - l.y) * 0.42, l.x + 46, l.y + (g - l.y) * 0.42], 4.4, '#8a6238', false); } this.pic('lstar', 60, 60, 30, 30, l.x, l.y, c => TOY.star(c, 19, '#d6a848'), { rot: this.t * (l.done ? 3 : 0.6), s: l.done ? 1.2 : 1 }); }
   },
