@@ -103,7 +103,7 @@ const DEEP = Object.assign(Object.create(DPEN), {
   },
   _landPiece(x, y, sharp, later) {
     const id = this.key + '|' + x + ',' + y + '|' + sharp, M = DEEP.pieces, CH = Crag.CH; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); return q; }
-    const kind = DEEP.fills(this, x * CH, y * CH, CH); if (kind !== 1) { M.set(id, q = kind === 0 ? {} : { col: hexOf(qMix(DEEP.lookOf(this.looks((x + 0.5) * CH, (y + 0.5) * CH)).deep, '#04060f', 0.2)) }); return q; }
+    const mid = DEEP.lookOf(this.looks((x + 0.5) * CH, (y + 0.5) * CH)), in0 = DEEP.fills(this, x * CH, y * CH, CH), kind = in0 === 2 && mid.core === 0 ? 1 : in0; if (kind !== 1) { M.set(id, q = kind === 0 ? {} : { col: hexOf(qMix(mid.deep, '#04060f', 0.2)) }); return q; }
     const make = () => { const n = Math.round((CH + 2) * sharp), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(x * CH - 1) * sharp, -(y * CH - 1) * sharp); const p = Quill.pure, a = Quill.air; Quill.pure = true; Quill.air = 0; try { DEEP.paintLand(c, this, x * CH - 1, y * CH - 1, CH + 2); } finally { Quill.pure = p; Quill.air = a; } return cv; };
     const far = Quill._whole ? false : Painters.ask('L|deep|' + id, make, null, later); if (far === true) return null; if (!far && later) return null;
     let n = 0; for (const v of M.values()) if (v.cv) n++; if (!Pictures.more(n, 26)) { if (Loading.unseen) return null; for (const [k, v] of M) if (v.cv && v.at !== Pictures.frame) { Pictures.free(v.cv); M.delete(k); break; } }
@@ -120,7 +120,7 @@ const DEEP = Object.assign(Object.create(DPEN), {
   },
   bodyOf(c, land, t, X, Y, S, D) {
     const H = this.wall(c, [X, Y, S, S], this.bedOf(t), t, { n: 1 }), ink = hexOf(Quill.inkOf(hexOf(qMix(t.col, t.deep, 0.5))));
-    if (t.veins) this.veins(c, t, X, Y, S, D); D.on(c, hexOf(t.deep), t.dark || 0.95); const k = hexOf(qMix(t.deep, '#04060f', 0.2)); D.on(c, k, 0.55);
+    if (t.veins) this.veins(c, t, X, Y, S, D); D.on(c, hexOf(t.deep), t.dark || 0.95); const k = hexOf(qMix(t.deep, '#04060f', 0.2)); if (t.core !== 0) D.on(c, k, 0.55); // (core: 0 for a small rock, lit all through)
     Quill.hatch(c, [X, Y, S, S], { ang: -0.95, gap: 5.4, len: 17, w: 1.2, col: ink, a: 0.5, dens: (x, y) => { const v = D.at(x, y); return v > 0.93 ? 0 : clamp((v - 0.12) * 1.1, 0, 0.8); }, seed: 3 }); return H;
   },
   slab(c0, P, look, seed = 1, o = {}) {
