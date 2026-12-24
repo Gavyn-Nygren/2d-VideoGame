@@ -254,6 +254,7 @@ IRON_PHASES.thumbs = {
   step(st, dt) { ironThumbStep(st, dt); },
   busy() { return true; },
   plan() { return [{ why: 'thumb' }, { why: 'thumb' }]; },
+  pictures() { for (const col of PCOL) for (const k of [0, 1]) ITH.scrap(k, col); ITH.scrap(2, '#f2b632'); },
   labels() { return ['slam', 'slam']; },
   asks(st) { return ironThumbAsks(st); },
   hero(st, p) { return ironThumbHero(st, p); },

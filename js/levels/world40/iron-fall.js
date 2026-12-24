@@ -402,6 +402,7 @@ IRON_PHASES.fall = {
   setup(st, L) { ironFallSetup(st, L); },
   step(st, dt) { ironFallStep(st, dt); },
   plan(st) { return ironFallPlan(st); },
+  pictures() { IC.linkSp(false, 10); IC.linkSp(true, 10); IFA.slat(); },
   busy(st, p) { const ph = st.ph; return !!ph.end || !!(p && ph.fly[p.id]); },
   labels(st) {
     const ph = st && st.ph;

@@ -9,7 +9,13 @@
 
 const IC = {
   // ----- words
-  WORDS: { chase: ['THOOM!', 'thoo...', 'KRAK!', 'CREEAK', 'KRUMP!', 'WHIP!', 'GOT IT!', 'HOLD ON!', 'WAVE HOP!', 'WHOA!', 'BONK', 'UP!', 'OUCH!', 'BONK!'], all: ['CLANG!', '+1', '!'] },
+  // (what the painters get ready for each part; 'ink:word' where it is not in its usual ink)
+  WORDS: {
+    all: ['CLANG!', '+1', '!'], chase: ['THOOM!', 'thoo...', 'KRAK!', 'CREEAK', 'KRUMP!', 'WHIP!', 'GOT IT!', 'HOLD ON!', 'WAVE HOP!', 'WHOA!', 'BONK', 'UP!', 'OUCH!', 'BONK!'], leg: ['kla...', 'KLANG!'],
+    fists: ['PBBT!', 'skree...', 'KLANG!', 'cream:KLANG!', 'CLANK!', 'CRACK!', 'THUD!', 'KA-CHUNK!'], boiler: ['steam:HUFF...', 'KA-BLAM!', 'CLUNK!'], heart: ['cream:tick', 'cream:tock', 'CLUNK!', 'BUCK!'], brain: ['CLANK', 'POP!'],
+    fall: ['BOING!', 'CLANK!', 'cream:READY.', 'cream:READY..', 'cream:READY...', 'red:JUMP!', 'JUMP!', 'THUMP!'],
+    thumbs: ['cream:ROUND 1', 'cream:ROUND 2', 'cream:ROUND 3', 'cream:READY...', 'red:WAR!', 'red:PIN!', 'ONE!', 'TWO!', 'red:THREE!', 'KNOCK!', 'DOUBLE KNOCK!', 'WHIFF!', 'CLONK!', 'red:CRAMP!', 'orange:POP!', 'blue:POP!', 'TIME!', 'red:SLAM-OFF!', 'orange:Pip is the Thumb champ!', 'blue:Bo is the Thumb champ!'].concat([1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => 'red:' + n)),
+  },
   INKS: { gold: ['#f7c548', '#d9862c', '#2a1f1a'], cream: ['#f6ecd4', '#d8c49c', '#2a1f1a'], red: ['#d8573a', '#9c3327', '#2a1f1a'], blue: ['#8fc0c8', '#4f8a9c', '#2a1f1a'], steam: ['#ffffff', '#b9c6cc', '#2a1f1a'], ochre: ['#e0a94c', '#a8683a', '#2a1f1a'], orange: ['#ff9a5c', '#e0582e', '#2a1f1a'], pale: ['#fff6da', '#f0cf7a', '#4a2f1c'] },
   wordSp(s, ink = 'gold') {
     const F = 64, w = s.length * F * 0.72 + 70; return IW.sp('word:' + ink + ':' + s, w, F * 1.9, w / 2, F * 1.1, c => {

@@ -123,8 +123,8 @@ const IS = {
   },
   // ----- the painters look through the whole adventure (js/painters.js): every part, and in it what only shows later
   pictures(st) {
-    const tryIt = (f, w) => { try { f(); } catch (e) { console.warn('painter: 40-1 ' + (w || '') + ': ' + e.message); } }, inWorker = typeof importScripts === 'function', all = () => { const s = G.mst, V = [Cam.x, Cam.y, Cam.z]; for (const f of ['backdrop', 'back', 'draw', 'top']) tryIt(() => { ctx.save(); this[f](s); ctx.restore(); }, s.phase + ' ' + f); tryIt(() => ironCall(ironPh(s), 'pictures', s), s.phase + ' pictures'); [Cam.x, Cam.y, Cam.z] = V; for (const w of (IC.WORDS[s.phase] || []).concat(IC.WORDS.all)) tryIt(() => IC.wordSp(w, ironInkOf(w))); };
-    tryIt(() => { IC.frame(); IC.impact(); for (const k of Object.keys(IC.PUFF).slice(0, 3)) for (let i = 0; i < 3; i++) IC.puffSp(k, i); IC.rivetSp(); IC.tick(0, 0, {}); IC.T.mega(); IC.streak(); }); all(); if (!inWorker) return;
+    const tryIt = (f, w) => { try { f(); } catch (e) { console.warn('painter: 40-1 ' + (w || '') + ': ' + e.message); } }, inWorker = typeof importScripts === 'function', all = () => { const s = G.mst, V = [Cam.x, Cam.y, Cam.z]; for (const f of ['backdrop', 'back', 'draw', 'top']) tryIt(() => { ctx.save(); this[f](s); ctx.restore(); }, s.phase + ' ' + f); tryIt(() => ironCall(ironPh(s), 'pictures', s), s.phase + ' pictures'); [Cam.x, Cam.y, Cam.z] = V; for (const w of (IC.WORDS[s.phase] || []).concat(IC.WORDS.all)) tryIt(() => { const i = w.indexOf(':'); IC.wordSp(w.slice(i + 1), i < 0 ? ironInkOf(w) : w.slice(0, i)); }); };
+    tryIt(() => { IC.frame(); IC.impact(); for (const k in IC.PUFF) for (let i = 0; i < 3; i++) IC.puffSp(k, i); for (let w = 160; w <= 640; w += 40) for (const h of [36, 42]) IC.slip(0, 0, w, h); IC.rivetSp(); IC.tick(0, 0, {}); IC.T.mega(); IC.streak(); }); all(); if (!inWorker) return;
     for (let k = 1; k < IRON_ORDER.length; k++) tryIt(() => { IC.pageSp(k + 1, IRON_PARTS[IRON_ORDER[k]].title); ironNextRoom(); all(); }, 'part ' + (k + 1)); tryIt(() => { ironEnding(G.mst); for (const f of ['sky', 'back', 'draw', 'top']) IRON_END[f] && IRON_END[f](G.mst); }, 'ending');
   },
 };

@@ -458,6 +458,7 @@ IRON_PHASES.fists = {
   step(st, dt) { ironFistStep(st, dt); },
   plan(st) { return ironFistPlan(st); },
   asks(st) { return ironFistAsks(st); },
+  pictures() { for (const k of [0, 1]) { for (let l = 32; l <= 320; l += 32) GT.forearm(l, k); GT.sleeve(k); for (const s of [-1, 1]) GT.fist(s, k); } GT.pin(); IFS.sternum(true); IFS.door(); },
   // whoever taunts bounces on their toes with a grin; at the elbow they lean back and haul
   hero(st, p) { const ph = st.ph, A = ph.arm; if (p.tauntT > 0) { p.tauntT -= DT; return { pose: 'cheer', mood: 'happy' }; } if (A && p.ground === A.elbow && p.input.act && ph.eye.st === 'stuck') return { face: A.ex >= p.x + p.w / 2 ? 1 : -1, pose: 'pull', tilt: (A.ex >= p.x + p.w / 2 ? -1 : 1) * 0.16, mood: 'fierce' }; return null; },
   // the whole stage of the lock they are at: lock, arm, and the face it all belongs to
