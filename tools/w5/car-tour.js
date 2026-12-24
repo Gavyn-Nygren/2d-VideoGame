@@ -12,12 +12,12 @@ const args = process.argv.slice(2), [out, list] = args.filter(a => !a.startsWith
   page.on('pageerror', e => console.log('ERR', e.stack || e)); page.on('console', m => { if (m.type() === 'error') console.log(m.text().slice(0, 300)); });
   await page.goto('file://' + path.resolve(opt('root', path.join(__dirname, '..', '..')), 'index.html') + (args.includes('--flat') ? '?lumen=0' : '?lumen=1'));
   await page.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded');
-  await page.evaluate(() => { window.requestAnimationFrame = () => 0; const P = __pipbo, G = P.G; document.getElementById('overlay').style.display = 'none'; G.manual = true; G.cpuOn = [false, false]; P.loadLevel(P.LEVELS.findIndex(l => l.mode === 'car')); G.introT = 0; });
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none'; __pipbo.G.manual = true; __pipbo.G.cpuOn = [false, false]; });
   let n = 0;
   for (const spot of list.split(';')) {
     const [tag, d] = spot.split(',');
     const ms = await page.evaluate(({ tag, d, l }) => {
-      const P = __pipbo, G = P.G, st = G.mst, s = tripS(tag, d); Object.assign(st.car, tripCar(s, l)); st.camAt = null; st.car.i = tripNear(st.car.x, st.car.y).i; st.t = Math.max(st.t, 10);
+      const P = __pipbo, G = P.G; P.loadLevel(P.LEVELS.findIndex(q => q.mode === 'car')); G.introT = 0; const st = G.mst, s = tripS(tag, d); if (s > tripS('ferryOut')) { st.ferry.state = 'done'; st.ferry.y = 3160; } Object.assign(st.car, tripCar(s, l)); st.camAt = null; st.car.i = tripNear(st.car.x, st.car.y).i; st.t = Math.max(st.t, 10);
       const part = TRIP.parts.reduce((a, p, i) => (tripS(p[0]) <= s ? i : a), 0); st.part = part; if (s > tripS('snap') + 40 && s < tripS('harbor')) st.brk = 'gone'; else st.brk = 'ok';
       for (let k = 0; k < 40; k++) { P.step(P.DT); G.clock += P.DT; } Cam.reset(); for (let k = 0; k < 6; k++) { P.step(P.DT); G.clock += P.DT; } for (const p of G.players) P.heroAnim && P.heroAnim(p);
       P.HUD.title = null; const t0 = performance.now(); for (let r = 0; r < 3; r++) P.render(r === 2 ? 1 / 60 : 1 / 15); return Math.round(performance.now() - t0);
