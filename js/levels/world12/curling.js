@@ -144,7 +144,8 @@ MODES.curling = {
   chase(st, dt) {
     const s = st.s; if (s.z > 0 || s.vz) { s.vz -= 900 * dt; s.z = Math.max(0, s.z + s.vz * dt); if (s.z <= 0) { s.vz = 0; s.wob = 0.4; FX.smoke(s.x, s.y + 10, 12, 'rgba(255,255,255,0.9)', 12); Sfx.play('cuHit', 0.8); fxShake(0.2); } }
     if (st.crack < 0) return; const gap = s.x - st.crack; st.crack += clamp(gap * 0.5, 150, 262) * dt; if (st.T % 0.22 < dt) { Sfx.play('cuCrack'); FX.shards(st.crack, cuMid(st.crack) + (Math.random() - 0.5) * 180, 5, ['#eaf8ff', '#a8dcff'], 220); fxShake(0.08); }
-    for (const h of st.h) if (h.x < st.crack + 6 && !h.on) { h.x = st.crack + 14; h.vx = 420; if (!h.down) { FX.splash(h.x, h.y, 1, '#c9f2ff'); h.z = 0; } } if (gap < 20) { this.sink(st, s.x, s.y); }
+    for (const h of st.h) if (h.x < st.crack + 6 && !h.on) { h.x = st.crack + 14; h.vx = 420; if (!h.down) { FX.splash(h.x, h.y, 1, '#c9f2ff'); h.z = 0; } } for (const q of st.items) if (q.k === 'pen' && !q.dead && !(q.slide > 0) && q.x < st.crack - 4 && q.x > st.crack - 120) { q.dead = true; FX.splash(q.x, q.y, 1, '#c9f2ff'); }   // (it dives: ice breaking is no trouble to a penguin)
+    if (gap < 20) { this.sink(st, s.x, s.y); }
   },
 
   // down the frozen falls: both on top, both lean
@@ -239,7 +240,7 @@ Object.assign(MODES.curling, {
   // the leap: the valley far below with the lake in it, sliding slowly by
   valley(st, x0, x1) { const a = CU_JUMP + 10, b = CU_LAND - 190, sp = GAMES.pic('cuValley', 860, 700, 1, (c, w, h) => CUD.valley(c, w, h)), y0 = cuBack(a) - 74, dx = (Cam.cx - (a + b) / 2) * 0.2, y1 = Cam.y + H / Cam.z + 80; ctx.fillStyle = '#2f465f'; ctx.fillRect(a, y0 + 110, b - a, y1 - y0); if (sp.wait) return; const k = sp.width / 860, X = (a + b) / 2 - 430 + dx, l = Math.max(a, X), r = Math.min(b, X + 860); ctx.drawImage(sp, (l - X) * k, 0, (r - l) * k, sp.height, l, y0, r - l, 700); },
   broken(st, x0, x1) { // everything the crack has reached: black water and rocking floes
-    const X = st.crack, a = Math.max(x0 - 30, CU.parts[4].x - 340), t = reduceMotion ? 0 : G.clock; if (X < a) return; const w = GAMES.pic('cuWater', 360, 470, 1, (c, W2, H2) => CUD.water(c, W2, H2)), end = X - 24; ctx.fillStyle = '#173e54'; ctx.fillRect(a, cuMid(X) - 330, end - a, 660); if (!w.wait) for (let x = Math.floor(a / 360) * 360; x < end; x += 360) { const l = Math.max(a, x), r = Math.min(end, x + 360), q = w.width / 360; if (r > l) ctx.drawImage(w, (l - x) * q, 0, (r - l) * q, w.height, l, cuMid(X) - 235, r - l, 470); }
+    const X = st.crack, a = Math.max(x0 - 30, CU.parts[4].x - 340), t = reduceMotion ? 0 : G.clock; if (X < a) return; const w = GAMES.pic('cuWater', 360, 470, 1, (c, W2, H2) => CUD.water(c, W2, H2)), end = X - 28; ctx.save(); ctx.beginPath(); for (let x = a; x < end + 20; x += 20) ctx.lineTo(Math.min(x, end), cuMid(x) - cuHalf(x) - 8); for (let x = end; x > a - 20; x -= 20) ctx.lineTo(Math.max(x, a), cuMid(x) + cuHalf(x) + 8); ctx.closePath(); ctx.fillStyle = '#173e54'; ctx.fill(); ctx.clip(); if (!w.wait) for (let x = Math.floor(a / 360) * 360; x < end; x += 360) ctx.drawImage(w, x, cuMid(X) - 235, 360, 470); ctx.restore();
     for (let i = Math.floor(a / 62); i * 62 < X - 20; i++) for (let j = 0; j < 4; j++) { const h = hash(i * 5 + j, 13), x = i * 62 + h % 34, y = cuMid(x) - cuHalf(x) + (j + 0.3 + (h >>> 9) % 40 / 100) * cuHalf(x) / 2, r = 15 + (h >>> 5) % 15; if (x > X - 26) continue; cuPut(cuArt('Flo' + (h & 3), 90, 70, 45, 30, c => CUD.floe(c, h & 3), 1.6), x, y + Math.sin(t * 1.7 + h) * 3, Math.sin(t * 1.1 + h) * 0.1, r / 27 * (h & 64 ? -1 : 1), r / 27); }
     cuPut(cuArt('Crk', 180, 480, 50, 20, c => CUD.crack(c, 440)), X, cuMid(X) - 225);
   },
