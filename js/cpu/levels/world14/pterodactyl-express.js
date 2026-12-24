@@ -14,6 +14,7 @@
   // a danger ahead that isn't safe to pass now: the place to wait in front of it, or null
   const closed = (m, x) => { for (const z of m.bolts) { const c = z.t % 4.4, d = z.x - x; if (d > 30 && d < 190 && x < 11300 && c > 1.9 && c < 4.35) return z.x - 124; } for (const j of m.jets) { const c = j.t % 3.7, d = j.x - x; if (d > 30 && d < 170 && c > 1.1 && c < 3.6 && m.P.y > j.y - 400) return j.x - 108; } return null; };
   cpuBrain('ptero', {
+    noIdleStop: true, // (whoever hangs on the vine may just enjoy the ride for half a minute, and needs a pilot who stays awake)
     reset(st) { st.wait = 0; st.act = 0; st.long = false; },
     think(st, p, o, dt, info) {
       const m = info.mst, out = {}; if (!m || !m.P || info.intro || m.reset || m.lock > 0 || m.phase === 'land') return out;

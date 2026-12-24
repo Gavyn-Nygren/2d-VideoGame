@@ -672,7 +672,7 @@ MODES.eggrescue = {
     if (c.fly) { const f = c.fly, u = Math.min(1, f.t += dt / f.d), m = f.m; c.x = f.x + (m.x - 8 - f.x) * u; c.y = f.y + (m.y - E.herd.back - f.y) * u - Math.sin(u * 3.1416) * 130; c.vx = 0; c.bvx = m.vx || 0; if (u >= 1) { c.fly = null; c.on = null; c.vy = 60; } return; }
     // home: they make room, one on each side of the nest
     if (st.phase === 'nest' && st.end > 0.9) { const s = c.aside || (c.aside = { x: c.x, y: c.y, t: 0 }), to = E.nest + (c === st.H[0] ? 158 : -158), u = Math.min(1, s.t += dt / (c === st.H[0] ? 0.85 : 0.6)); if (!s.go) { s.go = true; Sfx.play('egHop', c.id); } c.x = s.x + (to - s.x) * u; c.y = s.y + ((this.land(to) || s.y) - s.y) * u - Math.sin(u * 3.1416) * (c === st.H[0] ? 128 : 40); c.vx = c.bvx = c.vy = 0; return; }
-    let nx = c.x + (c.vx + c.bvx) * dt; if (this.wall(st, nx + Math.sign(c.vx) * 8, c.y)) { nx = c.x; c.vx = 0; if (!c.on) c.bvx = 0; } c.x = nx;
+    let nx = c.x + (c.vx + c.bvx) * dt; if (this.wall(st, nx + Math.sign(c.vx) * 8, c.y) && !this.wall(st, c.x, c.y)) { nx = c.x; c.vx = 0; if (!c.on) c.bvx = 0; } c.x = nx; // (whoever is inside a log, however that came, may walk out)
     if (c.jb > 0 && (c.on || c.coy < 0.1)) { c.jb = 0; c.on = null; c.coy = 1; c.vy = -E.hop + Math.min(0, c.svy || 0) * 0.5; c.hopT = st.t; Sfx.play('egHop', c.id); FX.dust(c.x, c.y, 0, 3); }
     if (c.on) {
       const q = this.at(st, c.x, c.y - 18, c.y + 16); if (q) { c.svy = c.on === q.s || c.on.k === q.s.k ? (q.y - c.y) / dt : 0; c.y = q.y; c.on = q.s; c.bvx = q.s.vx; c.coy = 0; c.vy = 0; }
@@ -684,10 +684,12 @@ MODES.eggrescue = {
     }
   },
   hands(c) { return c.y - EGGR.hand - c.lift * EGGR.lift + c.low * EGGR.low; },
-  leash(st) { // the leaf only stretches so far; it never drags a friend along
-    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = E.dMax + (air ? 44 : 0); if (F.fly || B.fly || F.aside) return;
-    if (d > hi) { let k = d - hi; const fo = F.vx + F.bvx > B.vx + B.bvx && F.vx > 0, bo = B.vx < 0; if (fo && !bo) { F.x -= k; F.vx = Math.min(F.vx, Math.max(0, B.vx)); } else if (bo && !fo) { B.x += k; B.vx = Math.max(B.vx, Math.min(0, F.vx)); } else { F.x -= k / 2; B.x += k / 2; } }
-    if (d < E.dMin) { const k = E.dMin - d; if (F.vx < 0 && B.vx <= 0) { F.x += k; F.vx = 0; } else if (B.vx > 0 && F.vx >= 0) { B.x -= k; B.vx = Math.min(B.vx, F.vx); } else { F.x += k / 2; B.x -= k / 2; } }
+  leash(st, dt) { // the leaf only stretches so far; it never drags a friend along
+    const [F, B] = st.H, E = EGGR, air = !F.on || !B.on, d = F.x - B.x, hi = st.reach = air ? E.dMax + 44 : Math.max(E.dMax, (st.reach || 0) - 240 * dt); if (F.fly || B.fly || F.aside) return; // (after a hop it draws in again, no jerk)
+    // never into a log or a step: what stands in one's way, the other one gives
+    const pull = (c, q, by) => { if (this.wall(st, c.x + by, c.y) && !this.wall(st, c.x, c.y)) { if (!this.wall(st, q.x - by, q.y)) q.x -= by; } else c.x += by; };
+    if (d > hi) { let k = d - hi; const fo = F.vx + F.bvx > B.vx + B.bvx && F.vx > 0, bo = B.vx < 0; if (fo && !bo) { pull(F, B, -k); F.vx = Math.min(F.vx, Math.max(0, B.vx)); } else if (bo && !fo) { pull(B, F, k); B.vx = Math.max(B.vx, Math.min(0, F.vx)); } else { pull(F, B, -k / 2); pull(B, F, k / 2); } }
+    if (d < E.dMin) { const k = E.dMin - d; if (F.vx < 0 && B.vx <= 0) { pull(F, B, k); F.vx = 0; } else if (B.vx > 0 && F.vx >= 0) { pull(B, F, -k); B.vx = Math.min(B.vx, F.vx); } else { pull(F, B, k / 2); pull(B, F, -k / 2); } }
   },
 
   // ---------- the egg
@@ -845,7 +847,7 @@ MODES.eggrescue = {
     if (st.reset) { const r = st.reset; r.t += dt; if (r.t > 0.5 && !r.done) { r.done = true; this.goBack(st); } if (r.t > 1) st.reset = null; if (r.t < 0.5) for (const c of st.H) { c.vy = Math.min(300, c.vy + 900 * dt); } }
     for (const c of st.H) { const i = ps[c.id].input; c.act = !!i.act; c.jump = !!i.jump; c.down = !!i.down; c.inX = (i.right ? 1 : 0) - (i.left ? 1 : 0); ps[c.id].pendingAct = ps[c.id].pendingJump = false; ps[c.id].jumpBuf = 0; }
     st.mid = (F.x + B.x) / 2; this.machines(st, dt); this.chase(st, dt); this.herdStep(st, dt); this.thief(st, dt); this.flyers(st, dt); st.S = this.surfaces(st);
-    if (!(st.reset && !st.reset.done)) for (const c of st.H) this.carrier(st, c, dt); this.leash(st);
+    if (!(st.reset && !st.reset.done)) for (const c of st.H) this.carrier(st, c, dt); this.leash(st, dt);
     st.mid = (F.x + B.x) / 2; const mv = (F.vx + B.vx) / 2; st.acc = clamp((mv - (st.mvx || 0)) / dt, -1500, 1500); st.mvx = mv; st.bvx = (F.bvx + B.bvx) / 2; st.shake *= Math.exp(-dt * 2.6);
     const hf = this.hands(F), hb = this.hands(B), lm = (hf + hb) / 2; st.lvy = st.lm === undefined || st.reset ? 0 : clamp((lm - st.lm) / dt, -700, 900); st.lm = lm; st.hf = hf; st.hb = hb;
     st.sagV = (st.sagV || 0) + (((e.m === 'leaf' ? 8 : 2) - (st.sag || 0)) * 260 - (st.sagV || 0) * 15) * dt; st.sag = clamp((st.sag || 0) + st.sagV * dt, -6, 20);
