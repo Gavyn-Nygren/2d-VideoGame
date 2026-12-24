@@ -85,7 +85,7 @@
     const c = st.he; if (st.state === 'ditch') return 'pull'; if (fireAt(st, c)) return 'fire'; if (c.lvl === 3 && st.boards.some(b => b.on && Math.abs(b.x - c.x) < 40)) return 'bonk'; if (c.lvl === 1 && c.x > 0) return 'ram';
     return c.lvl === 3 && c.x > 6 && !st.volley && target(st) ? 'shoot' : 'roof';
   }
-  const fireAt = (st, c) => st.fires.find(f => !f.out && f.lvl === c.lvl && Math.abs(f.x - c.x) < 28);
+  const fireAt = (st, c) => st.fires.find(f => !f.out && f.lvl === c.lvl && Math.abs(f.x - c.x) < 44);
   const target = st => st.items.find(it => it.kind === 'target' && !it.done && it.hp > 0 && it.x - (st.tx + T.half) < it.from && it.x > st.tx);
 
   /* ---------- the tick ---------- */
@@ -125,7 +125,7 @@
     c.act = 0.24; const x = st.tx + c.x, y = gyAt(st.tx) - T.deck[c.lvl];
     if (job === 'fire') { const f = fireAt(st, c); f.taps++; f.hit = 0.16; Sfx.play('siegetowerSlap'); A().fx(st, st.tx + f.x, y - 12, (X, Y) => { FX.smoke(X, Y, 4, 'rgba(190,195,205,0.7)', 9); FX.sparks(X, Y, 5, '#ffb04a'); }); if (f.taps >= S.taps) { f.out = true; st.stats.fires++; Sfx.play('siegetowerHiss'); A().fx(st, st.tx + f.x, y - 14, (X, Y) => { FX.smoke(X, Y, 12, 'rgba(205,210,220,0.8)', 14); FX.word('Out!', X, Y - 26, '#d9ffd0', 17); }); } return; }
     if (job === 'bonk') { const b = st.boards.find(b => b.on && Math.abs(b.x - c.x) < 40); b.on = false; b.st = 'off'; b.t = 0; b.vx = (b.x < 0 ? -1 : 1) * 210 || 210; b.vy = -330; c.face = Math.sign(b.x - c.x) || 1; st.stats.bonks++; Sfx.play('siegetowerBonk'); hitStop(0.06); rumble(0, 0.5, 90); A().fx(st, st.tx + b.x, y - 34, (X, Y) => { FX.hit(X, Y, { k: 0.7, dir: b.x < 0 ? -2.4 : -0.7 }); FX.word('BONK!', X, Y - 24, '#ffe9a0', 22); }); return; }
-    if (job === 'ram') { if (st.ramT > 0) return; st.ramT = 0.42; Sfx.play('siegetowerSwing'); const r = st.rollers.find(r => !r.out && r.x - (st.tx + T.half) < 128 && r.x > st.tx + 20); if (r) burstRoller(st, r, true); return; }
+    if (job === 'ram') { if (st.ramT > 0) return; st.ramT = 0.42; Sfx.play('siegetowerSwing'); const r = st.rollers.find(r => !r.out && r.x - (st.tx + T.half) < 144 && r.x > st.tx + 20); if (r) burstRoller(st, r, true); return; }
     if (job === 'shoot') { shoot(st); return; }
   }
   const aim = st => Math.sin(st.T * S.sight), wide = g => 0.44 + 0.14 * ((g && g.miss) || 0), onMark = st => Math.abs(aim(st)) < wide(target(st)); // (every miss makes the next shot a little easier)
@@ -271,7 +271,7 @@
   }
 
   /* ---------- the ditch: out of the mud, turn by turn ---------- */
-  function startDitch(st) { st.state = 'ditch'; st.sT = 0; st.v = 0; st.tilt = 0.05; st.tv = 0; st.giant = null; st.ditch = { goal: st.tx, oil: BANK + 20, last: -1, lt: -9, cd: [0, 0], n: 0 }; }
+  function startDitch(st) { st.state = 'ditch'; st.sT = 0; st.v = 0; st.tilt = 0.05; st.tv = 0; st.giant = null; st.ditch = { goal: st.tx, oil: BANK - 80, last: -1, lt: -9, cd: [0, 0], n: 0 }; }
   function ditchStep(st, dt) {
     const D = st.ditch, c = st.he, ready = [c.lvl === 0 && !c.climb && c.x > T.half + 14 && c.knock <= 0, atBar(st)];
     for (const id of [0, 1]) { if (D.cd[id] > 0) D.cd[id] -= dt; if (!st.edges[id].act || !ready[id] || D.cd[id] > 0) continue; const turnOk = D.last !== id && st.T - D.lt < 1.2 || D.last === -1; D.goal = Math.min(OUT + 6, D.goal + (turnOk ? 46 : 12)); D.n = turnOk ? D.n + 1 : 0; D.last = id; D.lt = st.T; D.cd[id] = 0.42; st['pull' + id] = 0.34; rumble(id, 0.4, 80); Sfx.play('siegetowerHeave', 1 + D.n * 0.04); const x = st.tx + (id ? T.bar : T.rope); A().fx(st, x, gyAt(x) - 6, (X, Y) => { FX.splash(X, Y, 0.7, '#6a5a4e'); if (turnOk && D.n > 1) FX.word(id ? 'Ho!' : 'Heave!', X, Y - 50, PCOL[id], 17 + Math.min(8, D.n)); }); }
@@ -295,14 +295,17 @@
   }
   const mk = x => ({ x, y: 0, vx: 0, vy: 0, g: true, face: 1, trip: 0, safe: x, inv: 0 });
   const pit = x => HOLES.find(q => x > q[0] && x < q[1]), hole = x => { const q = pit(x), L = G.mst.planks; return q && !(L && L[HOLES.indexOf(q)]) ? q : undefined; }; // (whoever falls three times at one breach gets a plank laid across it)
+  // whoever jumps a little early at a breach leaps a little farther (1: a plain jump, less: lighter)
+  const nextHole = a => HOLES.find((z, n) => z[0] > a.x - 4 && !(G.mst.planks && G.mst.planks[n])), leapNeeds = (a, o) => 2 * 452 / ((o[1] + 10 - a.x) / 232) / 1240, LIGHT = 0.68;
+  function leapOver(a) { const o = nextHole(a), k = o ? leapNeeds(a, o) : 1; return k < LIGHT || k > 1 ? 1 : k; }
   function dashStep(st, dt) {
     const D = st.dash, lead = Math.max(D.r[0].x, D.r[1].x), b = D.b;
     D.r.forEach((a, id) => {
       const i = G.players[id].input, e = st.edges[id], dir = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (a.inv > 0) a.inv -= dt;
       if (a.back > 0) { a.back -= dt; if (a.back <= 0) { a.x = a.safe; a.y = 60; a.vy = 0; a.vx = 0; a.g = false; a.inv = 1.2; } return; }
       if (a.trip > 0) { a.trip -= dt; a.vx = approach(a.vx, 0, 500 * dt); } else { a.vx = approach(a.vx, dir * 232, (a.g ? 1500 : 900) * dt); if (dir) a.face = dir; }
-      if ((e.jump || e.act) && a.g && a.trip <= 0) { a.vy = 452; a.g = false; Sfx.play('jump'); A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 4)); }
-      a.x = clamp(a.x + a.vx * dt, STOP - 40, END - 46); if (!a.g) { a.vy -= 1240 * dt; a.y += a.vy * dt; }
+      if ((e.jump || e.act) && a.g && a.trip <= 0) { a.vy = 452; a.g = false; a.light = leapOver(a); Sfx.play('jump'); A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 4)); }
+      a.x = clamp(a.x + a.vx * dt, STOP - 40, END - 46); if (!a.g) { a.vy -= 1240 * (a.light || 1) * dt; a.y += a.vy * dt; }
       const o = hole(a.x); if (a.g && o) a.g = false; if (a.y <= 0 && a.vy <= 0 && !o && a.y > -26) { if (!a.g) { a.g = true; if (a.vy < -200) A().fx(st, a.x, gyAt(GATE) - WALK, (X, Y) => FX.dust(X, Y, 0, 5)); } a.y = 0; a.vy = 0; if (!hole(a.x - 30) && !hole(a.x + 30)) a.safe = a.x; }
       if (a.y < -150) { a.back = 0.55; st.stats.falls++; const q = HOLES.find(q => a.safe < q[0] + 5) || HOLES[0], n = HOLES.indexOf(q); a.safe = Math.min(a.safe, q[0] - 112); D.falls = D.falls || [0, 0]; if (++D.falls[n] === 3) plank(st, n); Sfx.play('tourneyBoing'); A().fx(st, a.x, gyAt(GATE) - 90, (X, Y) => { FX.leaves(X, Y, 14, ['#e8bf64', '#b98434']); }); }
       for (const it of st.items) if (it.lvl === 8 && !it.done && Math.abs(it.x - a.x) < 28 && Math.abs(a.y - 62) < 44) got(st, it, it.x, gyAt(GATE) - WALK - 78);
@@ -357,14 +360,14 @@
   function planNow(st) {
     const c = st.he, u = st.pu, front = st.tx + T.half, he = { lvl: 3, x: 0, why: 'ready' }, pu = { why: 'push', push: true, brake: false, duck: false, heave: false }, out = { he, pu };
     if (st.state === 'roll') {
-      const w = st.tilt + 0.5 * st.tv, ar = st.items.find(it => it.kind === 'arch' && !it.done && it.x > st.tx + c.x - 20); he.why = 'balance'; he.dir = Math.abs(w) < 0.035 ? (Math.abs(c.x) > 12 ? -Math.sign(c.x) : 0) : -Math.sign(w); he.lean = Math.abs(w) > 0.09 || Math.abs(c.x) > 26 && !!he.dir; const d = ar ? ar.x - (st.tx + c.x) : 1e9; he.duck = c.lvl === 3 && d < st.v * 0.26 + 16; he.soon = d < st.v * 0.75;
+      const w = st.tilt + 0.5 * st.tv, ar = st.items.find(it => it.kind === 'arch' && !it.done && it.x > st.tx + c.x - 20); he.why = 'balance'; he.dir = Math.abs(w) < 0.035 ? (Math.abs(c.x) > 12 ? -Math.sign(c.x) : 0) : -Math.sign(w); he.lean = Math.abs(w) > 0.09 || Math.abs(c.x) > 26 && !!he.dir; const d = ar ? ar.x - (st.tx + c.x) : 1e9; he.duck = c.lvl === 3 && d < st.v * 0.26 + 16; he.soon = d < st.v * 0.95 + 14;
       const lg = st.items.find(it => it.kind === 'log' && !it.gone && it.x > st.tx + 40), dl = lg ? lg.x - (st.tx + 46) : 1e9, gap = st.tx + T.bar - 70 - st.giant.x; pu.brake = dl < Math.max(30, (st.v - S.drag) * 0.9 + 60) && gap > 60; pu.why = pu.brake ? 'drag' : 'run'; pu.push = false; if (st.tx > LIP - T.half - 215) { he.hop = !st.hop[0]; pu.hop = !st.hop[1]; pu.brake = false; pu.why = 'hop'; } return out;
     }
     if (st.state === 'ditch') { he.lvl = 0; he.x = T.rope - 4; he.why = 'pull'; he.nav = nav(st, c, 0, he.x); const D = st.ditch, ok = id => D.cd[id] <= 0 && (D.last !== id || st.T - D.lt > 1.25); he.act = !!he.nav.at && ok(0); pu.push = false; pu.why = 'pull'; pu.heave = ok(1) && (c.lvl === 0 && !c.climb && he.nav.at || st.T - D.lt > 1.25); return out; }
     if (st.state === 'bridge') { he.x = 30; he.why = 'bridge'; he.nav = nav(st, c, 3, 30); he.hold = !!he.nav.at || c.lvl === 3 && c.x > 8; pu.why = 'hold'; return out; }
-    if (st.state === 'dash') { const D = st.dash; [he, pu].forEach((q, id) => { const a = D.r[id]; q.why = 'dash'; q.right = a.x < END - 60; const o = HOLES.find((z, n) => z[0] > a.x - 4 && !(st.planks && st.planks[n])), r = D.rol.find(r => r.x > a.x - 8 && r.x - a.x < 74); q.jump = a.g && (o && o[0] - a.x < 26 || r && r.x - a.x < 62); q.soon = o && o[0] - a.x < 120 || !!r; }); return out; }
+    if (st.state === 'dash') { const D = st.dash; [he, pu].forEach((q, id) => { const a = D.r[id]; q.why = 'dash'; q.right = a.x < END - 60; const o = nextHole(a), r = D.rol.find(r => r.x > a.x - 8 && r.x - a.x < 200); q.jump = a.g && (o && o[0] - a.x < 26 || r && r.x - a.x < 62); q.soon = o && leapNeeds(a, o) > LIGHT + 0.03 || !!r; }); return out; }
     // ---- Pip: the soonest thing first
-    const g = target(st), on3 = c.lvl === 3 && !c.climb, inFlight = st.arrows.some(a => a.fire && !a.in), wind = g && g.t !== 'treb' && g.wind > 0.35, sp = st.items.find(it => it.kind === 'spout' && Math.abs(it.x - st.tx) < T.half + 26 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.5)), fs = st.fires.filter(f => !f.out).sort((a, b) => b.t - a.t), bd = st.boards.find(b => b.on || b.st === 'in'), ro = st.rollers.find(r => !r.out && r.k === 'hay' && r.x > front - 20) || st.items.find(it => it.kind === 'hay' && !it.done && it.x - front < 420), rx = ro ? ro.x : 0;
+    const g = target(st), on3 = c.lvl === 3 && !c.climb, inFlight = st.arrows.some(a => a.fire && !a.in), wind = g && g.t !== 'treb' && g.wind > 0.35, sp = st.items.find(it => it.kind === 'spout' && Math.abs(it.x - st.tx) < T.half + 26 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.9)), fs = st.fires.filter(f => !f.out).sort((a, b) => b.t - a.t), bd = st.boards.find(b => b.on || b.st === 'in'), ro = st.rollers.find(r => !r.out && r.k === 'hay' && r.x > front - 20) || st.items.find(it => it.kind === 'hay' && !it.done && it.x - front < 520), rx = ro ? ro.x : 0;
     const nextV = st.items.find(it => it.kind === 'volley' && !it.done && it.x - 170 - front < 150); let job;
     if (st.volley && !st.volley.done && (on3 || st.volley.t < 0.9)) job = { lvl: 3, x: on3 ? c.x : 0, hold: true, why: 'roof' };
     else if (ro && (!st.rollers.includes(ro) || rx - front < 480)) job = { lvl: 1, x: T.ram, why: 'ram', tap: st.rollers.includes(ro) && rx - front < 112 && st.ramT <= 0 };
@@ -379,6 +382,7 @@
     const bx = st.tx + T.bar, ba = st.rollers.find(r => r.k === 'barrel' && !r.out && r.x > bx - 6 && r.x - bx < 78), vol = st.volley, roofed = st.roof >= 1 || vol && !vol.rain && on3 && c.knock <= 0;
     if (u.knock > 0 || u.off < 0) { pu.push = false; pu.why = 'knocked'; return out; }
     const gs = st.items.find(it => it.kind === 'shield' && !it.done && it.lvl === 0 && Math.abs(it.x - bx) < 34);
+    pu.low = !!(vol && vol.t > S.tell - 0.7 && !vol.done && !roofed || st.rollers.some(r => r.k === 'barrel' && !r.out && !r.hit && r.x > bx - 6 && r.x - bx < 90 + (S.barrelV + Math.max(0, st.v)) * 0.5)); // (what a person is told: half a second sooner)
     if (ba || vol && vol.t > S.tell - 0.25 && !vol.done && !roofed || gs) { pu.duck = true; pu.push = false; pu.why = gs && !ba ? 'scoop' : 'duck'; return out; }
     const stop = st.stones.find(q => q.x - S.boulderR - front < 46 && q.x - S.boulderR > front - 8) || st.items.find(it => it.kind === 'spout' && it.x - bx > 14 && it.x - bx < 58 && (it.on || it.p > S.spoutOn + S.spoutOff - 0.55)); if (stop) { pu.push = false; pu.brake = true; pu.why = 'stop'; return out; }
     const wall = st.items.find(it => !it.gone && it.x > st.tx && (it.kind === 'boom' || it.kind === 'target' && it.t === 'treb' && it.hp > 0) && it.x - (it.kind === 'boom' ? 10 : 128) - front < 14); if (wall) { pu.why = 'wait'; return out; }
@@ -424,7 +428,7 @@
       TOURNEY.strip('sgmer', 0, 0, art.FL, GATE + 20, 360, (c, xa, xb) => art.merlons(c, xa, xb, WALL + 50, GATE), { top: top - 46, k: 1.15 });
       for (let x = WALL + 150; x < GATE - 40; x += 210) if (x > v.x - 60 && x < v.x + v.w + 60) { shine(x, top + 66, 74, 0.45); A().torch(x, top + 70, 1, t, x); Lumen.lamp(x, top + 62, 130, '#ffa650', 0.55 + 0.06 * Math.sin(t * 11 + x)); }
       for (const g of st.items) if (g.t === 'turret') drawTurret(st, g, t, top);
-      for (const it of st.items) if (it.kind === 'spout' && it.x > v.x - 60 && it.x < v.x + v.w + 60) thing('spout', it.x, top + 30, [-26, -38, 26, 16], 1.5);
+      for (const it of st.items) if (it.kind === 'spout' && it.x > v.x - 60 && it.x < v.x + v.w + 60) put('gallows', it.x + POT, top - HOOK, [-20, -24, 100, HOOK + 10], c => V().things.gallows(c, HOOK), 1.4);
     });
   }
   function drawTurret(st, g, t, top) {
@@ -437,15 +441,22 @@
   function road(st, v) {
     const w = 320, i0 = Math.floor(v.x / w), i1 = Math.floor((v.x + v.w) / w); for (let i = i0; i <= i1; i++) {
       const xa = i * w, xb = xa + w, f = x => gyAt(x), lo = Math.min(f(xa), f(xb), f(xa + w / 2)) - 40, hi = Math.max(f(xa), f(xb), f(xa + w / 2)) + 340; if (xa >= LIP && xb <= BANK) continue;
-      put('road' + i, 0, 0, [xa, Math.floor(Math.min(lo, hi - 700)), xb + 0.7, Math.ceil(hi)], c => { const cut = (x0, x1) => { c.save(); c.beginPath(); c.rect(x0 === xa ? xa - 9 : x0, lo - 400, (x1 === xb ? xb + 9 : x1) - (x0 === xa ? xa - 9 : x0), 2400); c.clip(); V().road(c, x0, x1, f, zone); if (x1 > BANK + 20 && x0 < OUT) V().mud(c, x0 - 6, x1 + 6, f, BANK + 4, OUT + 60); c.restore(); }; if (xa < LIP && xb > LIP) { cut(xa, LIP - 4); if (xb > BANK) cut(BANK, xb); } else if (xa < BANK && xb > BANK) cut(BANK, xb); else cut(xa, xb); }, 1.2);
+      put('road' + i, 0, 0, [xa, Math.floor(Math.min(lo, hi - 700)), xb + 0.7, Math.ceil(hi)], c => {
+        const torn = (x, y, d) => [[-60, 21], [-17, 20], [-13, 12], [-9, 15], [-5, 6], [-1, 8], [4, 2], [9, 4], [15, 0], [2000, 0]].map(([v, u]) => [x + u * d, y + v]); // where the moat took the road: its edge is broken stone
+        const cut = (x0, x1) => {
+          const L = x0 === BANK ? torn(BANK, f(BANK), 1) : [[x0 === xa ? xa - 9 : x0, lo - 400], [x0 === xa ? xa - 9 : x0, lo + 2000]], R = x1 === LIP - 4 ? torn(x1, f(x1), -1) : [[x1 === xb ? xb + 9 : x1, lo - 400], [x1 === xb ? xb + 9 : x1, lo + 2000]];
+          c.save(); c.beginPath(); for (const q of L) c.lineTo(q[0], q[1]); for (const q of R.slice().reverse()) c.lineTo(q[0], q[1]); c.closePath(); c.clip(); V().road(c, x0, x1, f, zone); if (x1 > BANK + 20 && x0 < OUT) V().mud(c, x0 - 6, x1 + 6, f, BANK + 4, OUT + 60); c.restore();
+          for (const [E, y] of [[L, f(BANK)], [R, f(LIP - 4)]]) if (E.length > 2) Quill.lines(c, [E.filter(q => q[1] > y - 14 && q[1] < y + 20).flat()], 1.8, '#231d22', { a: 0.4, b: 0.6 });
+        }; if (xa < LIP && xb > LIP) { cut(xa, LIP - 4); if (xb > BANK) cut(BANK, xb); } else if (xa < BANK && xb > BANK) cut(BANK, xb); else cut(xa, xb); }, 1.2);
     }
   }
   const WY = GY + 486;
   function moat(st, v, t) {
     if (v.x > BANK + 200 || v.x + v.w < LIP - 400) return; const w = BANK - LIP + 90; put('pool', LIP - 45, WY, [0, 0, w, 420], c => V().pool(c, w), 1.1);
     ctx.lineCap = 'round'; ctx.lineWidth = 1.6; for (let i = 0; i < 22; i++) { const x = LIP - 10 + (i * 53 % (BANK - LIP - 20)) + Math.sin(t * 1.3 + i) * 7, y = WY + 4 + (i * 37 % 70), q = 7 + (i * 13 % 13); ctx.strokeStyle = i % 3 ? 'rgba(226,236,232,' + (0.3 + 0.2 * Math.sin(t * 2 + i)).toFixed(2) + ')' : 'rgba(246,196,130,0.5)'; ctx.beginPath(); ctx.moveTo(x - q, y); ctx.quadraticCurveTo(x, y - 1.6, x + q, y); ctx.stroke(); }
-    if (st.tx < LIP - 1500) return; put('bankL', LIP - 4, gyAt(LIP - 5), [-12, -4, 64, 336], c => V().bank(c, 1), 1.2); put('bankR', BANK, gyAt(BANK), [-64, -4, 12, 336], c => V().bank(c, -1), 1.2); put('ramp', LIP, gyAt(LIP - 4), [-344, -64, 60, 330], c => V().ramp(c), 1.2); put('stub', BANK + 4, gyAt(BANK), [-40, -60, 110, 60], c => V().stub(c));
+    if (st.tx < LIP - 1500) return; put('ramp', LIP, gyAt(LIP - 4), [-344, -64, 60, 330], c => V().ramp(c), 1.2); put('stub', BANK + 4, gyAt(BANK), [-40, -60, 110, 60], c => V().stub(c));
   }
+  function quays(st, v) { if (st.tx < LIP - 1500 || v.x > BANK + 200 || v.x + v.w < LIP - 400) return; put('bankL', LIP - 4, gyAt(LIP - 5), [-28, -4, 64, 336], c => V().bank(c, 1), 1.2); put('bankR', BANK, gyAt(BANK), [-64, -4, 28, 336], c => V().bank(c, -1), 1.2); } // (over the road's cut ends: their stones reach into the earth)
   function oilFire(st, v, t) { const D = st.ditch; if (!D) return; const x1 = D.oil; for (let x = LIP + 30; x < x1; x += 24) { if (x < v.x - 30 || x > v.x + v.w + 30) continue; const y = x < BANK + 6 ? WY + 6 : gyAt(x) + 8, s = 0.62 + 0.3 * Math.sin(x * 1.7) + (x > x1 - 60 ? 0.3 : 0); A().flame(x, y, s, t, x); } shine(x1 - 40, gyAt(x1) - 20, 150, 0.7); Lumen.lamp(x1 - 20, gyAt(x1) - 24, 220, '#ff9a48', 0.9); }
   function shieldAt(st, it, t) { // on the ground, on a post's arm, over the wall on a rope, in an owl's claws, on the masons' hoist
     const y = gyAt(it.x), n = (it.x / 10 | 0) % 4, k = ['star', 'moon', 'cross', 'sun'][n], col = ['#a5443c', '#4c6a84', '#5c7a56', '#b98544'][n], pic = (X, Y, r) => { turned(X, Y, r, () => put('shield' + k, 0, 0, [-18, -18, 18, 23], c => A().crestShield(c, 0, 0, 14, col, '#ead9ae', k), 1.8)); if (Math.sin(t * 2.2 + it.x) > 0.94) FXglint(X + 6, Y - 7); };
@@ -532,10 +543,28 @@
     for (const b of st.bolts) { const u = L01(b.t / b.T), x = K.lerp(b.x0, b.x1, u), y = K.lerp(b.y0, b.y1, u) - Math.sin(u * 3.14) * 16, an = Math.atan2(b.y1 - b.y0, b.x1 - b.x0) - 0.1 + u * 0.2; ctx.strokeStyle = 'rgba(250,236,206,0.45)'; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(x - Math.cos(an) * 70, y - Math.sin(an) * 70); ctx.lineTo(x, y); ctx.stroke(); turned(x, y, an, () => piece('bolt', 0, 0, [-32, -10, 36, 10], 1.6)); }
     if (st.giant) { const g = st.giant, y = (g.x > LIP ? gyAt(LIP - 6) - 74 + (g.y || 0) : gyAt(g.x) - 74); if (!g.wet || g.y < 190) { ctx.fillStyle = 'rgba(20,14,22,0.4)'; if (!(g.x > LIP)) { ctx.beginPath(); ctx.ellipse(g.x, y + 78, 76, 10, 0, 0, TAU); ctx.fill(); } turned(g.x, y, g.a, () => put('giant', 0, 0, [-88, -88, 88, 88], c => V().things.stone(c, 80, 11), 1.3)); if (!(g.x > LIP) && Math.random() < 0.7) A().fx(st, g.x - 30, y + 76, (X, Y) => FX.dust(X, Y, -1, 3, 'rgba(150,140,140,0.6)')); } }
   }
+  /* The porridge: a cauldron on a gallows above the wall. It leans a little as a warning, then tips right over; the stream falls from
+     its lip at it.x onto the tower's roof, its top deck, or the road. */
+  const POT = 24, HOOK = 124;
   function spoutsDraw(st, v, t) {
-    for (const it of st.items) { if (it.kind !== 'spout' || it.x < v.x - 40 || it.x > v.x + v.w + 40) continue; const y0 = V().FL - 262 + 34, over = Math.abs(it.x - st.tx) < T.half + 34, y1 = over ? gyAt(st.tx) - (st.roof > 0.8 ? T.top + 16 : T.deck[3]) : gyAt(it.x) + 6, warn = !it.on && it.p > S.spoutOn + S.spoutOff - 0.7;
-      if (it.on) { const u = L01(it.p / 0.24), end = K.lerp(y0, y1, u), w = 13 * L01((S.spoutOn - it.p) / 0.2), g = ctx.createLinearGradient(it.x - w, 0, it.x + w, 0); g.addColorStop(0, '#a08250'); g.addColorStop(0.4, '#ead9ae'); g.addColorStop(0.75, '#d9c08a'); g.addColorStop(1, '#8f7244'); ctx.beginPath(); ctx.moveTo(it.x - 6, y0); for (let q = 0; q <= 8; q++) ctx.lineTo(it.x - w - Math.sin(t * 14 + q) * 2, K.lerp(y0, end, q / 8)); for (let q = 8; q >= 0; q--) ctx.lineTo(it.x + w + Math.sin(t * 13 + q * 1.4) * 2, K.lerp(y0, end, q / 8)); ctx.closePath(); ctx.strokeStyle = '#4a3626'; ctx.lineWidth = 3.4; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = g; ctx.fill(); ctx.lineCap = 'round'; for (let q = 0; q < 7; q++) { const yy = y0 + ((t * 420 + q * 53) % Math.max(20, end - y0 - 18)); ctx.strokeStyle = q % 2 ? 'rgba(252,244,220,0.8)' : 'rgba(122,92,54,0.5)'; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(it.x - 5 + (q % 4) * 4, yy); ctx.lineTo(it.x - 5 + (q % 4) * 4, yy + 13); ctx.stroke(); } if (u >= 1 && Math.random() < 0.8) A().fx(st, it.x, end, (X, Y) => { FX.splash(X, Y, 0.35, '#e6d6ac'); FX.smoke(X, Y - 6, 1, 'rgba(250,242,224,0.4)', 14); }); }
-      else if (warn) { for (let q = 0; q < 3; q++) { ctx.fillStyle = '#e6d6ac'; circle(it.x - 5 + q * 5, y0 + ((t * 160 + q * 20) % 40), 2.6); ctx.fill(); } if (Math.random() < 0.3) A().fx(st, it.x, y0, (X, Y) => FX.smoke(X, Y, 1, 'rgba(250,242,224,0.5)', 10)); } }
+    for (const it of st.items) {
+      if (it.kind !== 'spout' || it.x < v.x - 60 || it.x > v.x + v.w + 60) continue; const p = it.p === undefined ? S.spoutOn + 1 : it.p, cyc = S.spoutOn + S.spoutOff, cy = V().FL - 262 - HOOK + 32, over = Math.abs(it.x - st.tx) < T.half + 34, y1 = over ? gyAt(st.tx) - (st.roof > 0.8 ? T.top + 16 : T.deck[3]) : gyAt(it.x) + 6;
+      const lean = p < S.spoutOn ? 0.62 + 0.63 * ease(L01(p / 0.2)) : p < S.spoutOn + 0.6 ? 1.25 * (1 - ease(L01((p - S.spoutOn) / 0.6))) : 0.62 * ease(L01((p - cyc + 0.8) / 0.7)), a = -lean + (lean < 0.05 ? Math.sin(t * 1.3 + it.x) * 0.03 : Math.sin(t * 22) * 0.012), y0 = cy + 9;
+      if (it.on) pour(st, it.x, y0, y1, p, t);
+      turned(it.x + POT, cy - 32, Math.sin(t * 1.3 + it.x) * 0.02, () => { thing('bail', 0, 0, [-30, -8, 30, 42], 1.7); }); turned(it.x + POT, cy, a, () => thing('cauldron', 0, 0, [-32, -24, 32, 38], 1.8));
+      if (lean > 0.3 && Math.random() < 0.25) A().fx(st, it.x + 6, cy - 6, (X, Y) => FX.smoke(X, Y, 1, 'rgba(250,242,224,0.4)', 11));
+    }
+  }
+  function pour(st, x, y0, y1, p, t) {
+    const u = L01(p / 0.16), end = K.lerp(y0, y1, u), off = L01((p - S.spoutOn + 0.24) / 0.24), top = K.lerp(y0, end, off * off), n = 12, wide = q => (4 + 7.5 * Math.min(1, q * 2.4)) * (1 + 0.16 * Math.sin(q * 9 - t * 21) + 0.1 * Math.sin(q * 21 - t * 31)), mid = q => x + Math.sin(q * 5 - t * 8) * 1.8, Y = q => K.lerp(top, end, q), side = s => Array.from({ length: n + 1 }, (_, i) => [mid(i / n) + s * wide(i / n), Y(i / n)]);
+    const L = side(-1), R = side(1).reverse(), curve = P => { for (let i = 0; i < P.length - 1; i++) ctx.quadraticCurveTo(P[i][0], P[i][1], (P[i][0] + P[i + 1][0]) / 2, (P[i][1] + P[i + 1][1]) / 2); };
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; ctx.beginPath(); ctx.moveTo(off > 0 ? x : x + 9, off > 0 ? top : y0 - 9); curve(L); const tip = u < 1 ? 13 : 3; ctx.bezierCurveTo(x - 11, end + tip, x + 11, end + tip, R[0][0], R[0][1]); curve(R); ctx.closePath(); ctx.fillStyle = '#dcc48e'; ctx.fill(); ctx.strokeStyle = '#4a3626'; ctx.lineWidth = 2.2; ctx.stroke(); ctx.clip();
+    ctx.strokeStyle = 'rgba(150,112,62,0.55)'; ctx.lineWidth = 6; ctx.beginPath(); for (let i = 0; i <= n; i++) ctx.lineTo(mid(i / n) + wide(i / n) * 0.8, Y(i / n)); ctx.stroke();
+    for (let i = 0; i < 9; i++) { const q = (t * 1.9 + i * 0.137) % 1, X = mid(q) + Math.sin(i * 2.4) * wide(q) * 0.6, l = 9 + (i * 7) % 13; ctx.strokeStyle = i % 3 === 2 ? 'rgba(134,98,54,0.5)' : 'rgba(253,246,224,0.85)'; ctx.lineWidth = 1.4 + (i % 3) * 0.7; ctx.beginPath(); ctx.moveTo(X, Y(q)); ctx.lineTo(X + Math.sin(i) * 1.5, Y(q) + l); ctx.stroke(); } ctx.restore();
+    if (u >= 1) { // it spreads where it lands, and runs over the edge
+      const r = 15 + 8 * L01(p / 0.6); ctx.fillStyle = '#e4d09e'; ctx.strokeStyle = '#4a3626'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.moveTo(x - r, y1 + 1); for (let i = 0; i <= 8; i++) { const q = i / 8; ctx.lineTo(x - r + 2 * r * q, y1 - 2 - Math.sin(q * Math.PI) * (5 + 2.5 * Math.sin(t * 24 + i * 2.1))); } ctx.quadraticCurveTo(x + r * 1.05, y1 + 3, x + r * 0.7, y1 + 3); ctx.lineTo(x - r * 0.7, y1 + 3); ctx.closePath(); ctx.fill(); ctx.stroke();
+      if (Math.random() < 0.8) A().fx(st, x, y1, (X, Y2) => { FX.splash(X, Y2, 0.35, '#e6d6ac'); FX.smoke(X, Y2 - 6, 1, 'rgba(250,242,224,0.4)', 14); });
+    }
   }
   function boardersDraw(st, t) { for (const b of st.boards) { let x, y, o = { t, seed: 4, face: b.x < 0 ? 1 : -1, hat: 'kettle', beard: b.side > 0 ? '#8a5a2c' : null }; if (b.st === 'in') { const u = L01(b.t / 0.62), [x1, y1] = spot(st, b.x, T.deck[3]), x0 = b.sx, y0 = V().FL - 262; x = K.lerp(x0, x1, u); y = K.lerp(y0, y1, u) - Math.sin(u * 3.14) * 90; o.pose = 'cheer'; o.mood = 'grim'; o.face = Math.sign(x1 - x0) || 1; } else if (b.st === 'work') { [x, y] = spot(st, b.x, T.deck[3]); o.pose = 'hammer'; o.face = b.x < 0 ? -1 : 1; } else { [x, y] = spot(st, b.x, T.deck[3]); y += b.y || 0; o.pose = b.laugh ? 'cheer' : 'panic'; o.mood = b.laugh ? 'happy' : 'dizzy'; o.rot = b.laugh ? 0 : b.t * 9 * Math.sign(b.vx); } A().guard(x, y, o); } }
   function bitsDraw(st, t) {
@@ -551,7 +580,8 @@
     if (v.x + v.w < GATE - 60) return; const art = V(), top = art.FL - WALK, i0 = Math.floor((Math.max(v.x, GATE - 40)) / 320), i1 = Math.floor(Math.min(v.x + v.w, END + 60) / 320);
     // behind the walk: its parapet, torches on posts
     for (let i = i0; i <= i1; i++) put('gmer' + i, 0, 0, [i * 320, top - 46, i * 320 + 320.7, top + 6], c => art.parapet(c, i * 320, i * 320 + 320, GATE + 30, END + 24, HOLES));
-    for (let x = GATE + 120; x < END; x += 230) { if (pit(x)) continue; put('tpost', x, top, [-14, -94, 14, 4], c => { A().wood(c, -3, -80, 6, 82, '#6b4e3a', 4, true); TPen.iron(Quill.raw(c), TPen.poly(-9, -90, 9, -90, 5, -74, -5, -74), '#5d5c62'); TPen.strap(Quill.raw(c), -5, -60, 10, 4); }); shine(x, top - 96, 66, 0.45); A().flame(x, top - 86, 0.62, t, x); Lumen.lamp(x, top - 96, 170, '#ffa650', 0.75); }
+    for (let x0 = GATE + 120; x0 < END; x0 += 230) { if (pit(x0)) continue; const x = x0 + (st.items.some(q => q.lvl === 8 && x0 > q.x - 30 && x0 < q.x + 100) ? 66 : 0); // (never behind a hoist)
+      put('tpost', x, top, [-14, -94, 14, 4], c => { A().wood(c, -3, -80, 6, 82, '#6b4e3a', 4, true); TPen.iron(Quill.raw(c), TPen.poly(-9, -90, 9, -90, 5, -74, -5, -74), '#5d5c62'); TPen.strap(Quill.raw(c), -5, -60, 10, 4); }); shine(x, top - 96, 66, 0.45); A().flame(x, top - 86, 0.62, t, x); Lumen.lamp(x, top - 96, 170, '#ffa650', 0.75); }
     for (let i = i0; i <= i1; i++) put('gate' + i, 0, 0, [i * 320, top - 12, i * 320 + 320.7, top + 430], c => art.gate(c, i * 320, i * 320 + 320, GATE, END + 30, HOLES), 1.15);
     HOLES.forEach(([a, b], n) => { thing('scaffold', (a + b) / 2, top + 176, [-80, -84, 80, 82]); const T = st.planks && st.planks[n]; if (T) { const u = L01((t - T) / 0.3), w = b - a + 44; turned((a + b) / 2, top - 120 * (1 - u) * (1 - u), (1 - u) * 0.3, () => put('plank' + n, 0, 0, [-w / 2 - 6, -8, w / 2 + 6, 14], c => { A().wood(c, -w / 2, -3, w, 8, '#8a6442', 7); for (const q of [-1, 1]) TPen.strap(Quill.raw(c), q * (w / 2 - 14) - 3, -4, 6, 10); })); } });
     // the flagpole at the end, and the spar where the baron's cloak will catch
@@ -569,7 +599,7 @@
 
   function drawAll(st) {
     const t = st.clock; Lens.flow(st.camX, st.camY); Lens.layer(1, st.camX, st.camY, v => {
-      moat(st, v, t); road(st, v); behind(st, v, t); if (st.state !== 'smash') { tower(st, t, 0); if (!st.dash) { if (st.he.lvl > 0 || st.he.climb) pipDraw(st, t); } boardersDraw(st, t); tower(st, t, 1); if (!st.dash) { if (st.he.lvl === 0 && !st.he.climb) { const [px, py] = heroAt(st, 0); J().line(px - 10, py - 22, st.tx + 74, gyAt(st.tx) - 34, 0, '#c2a468', 2.4); pipDraw(st, t); } boDraw(st, t); } }
+      moat(st, v, t); road(st, v); quays(st, v); behind(st, v, t); if (st.state !== 'smash') { tower(st, t, 0); if (!st.dash) { if (st.he.lvl > 0 || st.he.climb) pipDraw(st, t); } boardersDraw(st, t); tower(st, t, 1); if (!st.dash) { if (st.he.lvl === 0 && !st.he.climb) { const [px, py] = heroAt(st, 0); J().line(px - 10, py - 22, st.tx + 74, gyAt(st.tx) - 34, 0, '#c2a468', 2.4); pipDraw(st, t); } boDraw(st, t); } }
       else for (const id of [0, 1]) Lens.hero(id, st.tx - 70 + id * 130, gyAt(st.tx - 70 + id * 130), { s: 1.2, mood: 'dizzy', pose: 'sit', face: id ? -1 : 1 });
       boughs(st, v, t); spoutsDraw(st, v, t); oilFire(st, v, t); movers(st, v, t); gate(st, v, t); bitsDraw(st, t); sight(st, t); Lumen.lamp(st.tx + 20, gyAt(st.tx) - 140, 300, '#ffcf9a', 0.24);
     }); frontLayer(st);
@@ -591,11 +621,11 @@
     if (st.state !== 'go') return;
     if (c.knock <= 0 && he.why !== 'ready') {
       const n = he.nav || {}, w = { fire: 'Beat it', bonk: 'Bonk', ram: 'Ram', shoot: 'Shoot', roof: 'Hold: roof' }[he.why]; if (he.why === 'roof' && c.lvl === 3 && !c.climb && here(st) === 'roof') { if (!G.players[0].input.act) say(0, 'act', w); }
-      else if (w && !c.climb && { fire: c.lvl === he.lvl && he.f && Math.abs(he.f.x - c.x) < 24, bonk: here(st) === 'bonk', shoot: here(st) === 'shoot' && st.reload <= 0 }[he.why]) say(0, 'act', w); // (from here it works: no fussing about the last step)
+      else if (w && !c.climb && { fire: c.lvl === he.lvl && he.f && Math.abs(he.f.x - c.x) < 40, bonk: here(st) === 'bonk', shoot: here(st) === 'shoot' && st.reload <= 0 }[he.why]) say(0, 'act', w); // (from here it works: no fussing about the last step)
       else if (he.why === 'shoot' && here(st) === 'shoot') void 0;
-      else if (n.up) say(0, 'jump', w ? { fire: 'Fire!', bonk: 'Boarder!', shoot: 'Ballista', roof: 'Arrows!' }[he.why] || '' : ''); else if (n.down) say(0, 'down', { fire: 'Fire!', ram: 'Ram' }[he.why] || ''); else if (n.dir && he.why !== 'shield') say(0, n.dir < 0 ? 'left' : 'right', ''); else if (w && he.why !== 'roof' && !c.climb && (he.why !== 'shoot' || st.reload <= 0) && (he.why !== 'ram' || st.rollers.some(r => r.k === 'hay' && r.x - st.tx - T.half < 200))) say(0, 'act', w);
+      else if (n.up) say(0, 'jump', w ? { fire: 'Fire!', bonk: 'Boarder!', shoot: 'Ballista', roof: 'Arrows!' }[he.why] || '' : ''); else if (n.down) say(0, 'down', { fire: 'Fire!', ram: 'Ram' }[he.why] || ''); else if (n.dir && he.why !== 'shield') say(0, n.dir < 0 ? 'left' : 'right', ''); else if (w && he.why !== 'roof' && !c.climb && (he.why !== 'shoot' || st.reload <= 0) && (he.why !== 'ram' || st.rollers.some(r => r.k === 'hay' && r.x - st.tx - T.half < 165))) say(0, 'act', w);
     }
-    if (pu.duck && !st.pu.duck) say(1, 'down', pu.why === 'scoop' ? 'Scoop' : 'Duck'); else if (pu.brake && st.v > 6) say(1, 'left', 'Stop'); else if (pu.heave && (pu.bar || st.stats.heaves < 3)) say(1, 'act', 'Heave'); else if (pu.push && !G.players[1].input.right && st.v < 30) say(1, 'right', st.v < -8 ? 'Hold it!' : 'Push');
+    if (pu.duck || pu.low) say(1, 'down', pu.why === 'scoop' && !pu.low ? 'Scoop' : 'Duck'); else if (pu.brake && st.v > 6) say(1, 'left', 'Stop'); else if (pu.heave && (pu.bar || st.stats.heaves < 3)) say(1, 'act', 'Heave'); else if (pu.push && !G.players[1].input.right && st.v < 30) say(1, 'right', st.v < -8 ? 'Hold it!' : 'Push');
   }
 
   MODES.siegetower = {

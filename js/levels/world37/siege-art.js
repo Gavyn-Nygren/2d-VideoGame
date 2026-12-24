@@ -19,7 +19,7 @@ TOURNEY.siege = (() => {
   const TC = J.TC, FL = GY + 430; V.FL = FL; // the foot of the wall: the road there is 430 px below the camp's
 
   /* ---------- the sky ---------- */
-  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed); }); };
+  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed, { whole: true }); }); };
   const SKY = [
     { st: [[0, '#2b3f5c'], [0.36, '#53647f'], [0.6, '#a08c90'], [0.75, '#dca67c'], [1, '#b87c5a']], o: { stars: 70, seed: 4 }, fn: c => { P.glow(c, 470, 520, 460, '#ffd096', 0.5); clouds(c, 5, 9, 110, 380, 170, 360, { lite: '#edbd98', mid: '#a08088', dark: '#59566e' }, 0.5); } },
     { st: [[0, '#2a2a38'], [0.34, '#553f42'], [0.6, '#9c5c48'], [0.78, '#dc9254'], [1, '#b87044']], o: { stars: 20, seed: 6 }, fn: c => { P.glow(c, 640, 540, 520, '#ffb25c', 0.55); clouds(c, 21, 7, 90, 330, 220, 420, { lite: '#d28c64', mid: '#7f5452', dark: '#40353e' }, 0.55);
@@ -63,6 +63,8 @@ TOURNEY.siege = (() => {
     near: [[120, 1], [560, 1], [980, 1], [1390, 1], [2080, 1.7], [2560, 1.4], [2990, 1.9], [6240, 1], [6660, 1]],
   };
   const banner = (c, x, y, h, col, torn) => { P.wood(c, x - 2, y - h, 4, h + 4, '#5f4b3c', Math.round(x) % 90, true); P.cloth(c, torn ? Quill.path(g => { g.moveTo(x + 2, y - h + 2); g.quadraticCurveTo(x + 18, y - h, x + 34, y - h + 8); g.lineTo(x + 26, y - h + 14); g.lineTo(x + 35, y - h + 25); g.lineTo(x + 20, y - h + 28); g.lineTo(x + 24, y - h + 38); g.quadraticCurveTo(x + 12, y - h + 32, x + 2, y - h + 36); g.closePath(); }) : soft(x + 2, y - h + 2, x + 18, y - h, x + 34, y - h + 6, x + 27, y - h + 17, x + 34, y - h + 30, x + 18, y - h + 26, x + 2, y - h + 28), [col], { n: 3, w: 1 }); };
+  // a place's haze lies on its own land only, not on the land before it: that one ends where the piece ends, and a joint would show
+  const veil = (c, xa, xb, f, x0, ...o) => { c.save(); c.beginPath(); c.moveTo(xa - 40, 2000); for (let x = xa - 40; x <= xb + 40; x += 4) c.lineTo(x, x < x0 ? f(x) : -900); c.lineTo(xb + 40, 2000); c.closePath(); c.clip(); haze(c, xa, xb, ...o); c.restore(); };
   V.mid = (c, xa, xb) => {
     const M0 = 170, near = x => x > xa - M0 && x < xb + M0;
     if (xa < 1400) { // the host's camp
@@ -73,17 +75,17 @@ TOURNEY.siege = (() => {
     if (xb > 850 && xa < 2700) { // fields on fire: black stubble, a farm with a hole in its roof, the old mill, dead trees
       const f = from(mid, 1310, 90); land(c, xa, xb, f, { top: '#5b4638', bot: '#2e262a', rim: '#d08a54', y0: 380, y1: 560, seed: 8, tex: 'field', ink: '#2a1e20' });
       if (near(1500)) { at(c, 1500, f(1500) + 20, () => { QB.house(c, 0, 0, 92, { wall: '#7d6a58', roof: '#5a4038', glass: '#ffb95e' }, 3); P.glow(c, 12, -66, 46, '#ff8a3c', 0.5); }); } if (near(1980)) QB.house(c, 1980, f(1980) + 16, 78, { wall: '#6f6054', roof: '#4c3a38', glass: '#ffb95e' }, 6); if (near(2330)) J.tower(c, 2330, f(2330) + 10, 1.12);
-      cells(xa, xb, 90, 1e6, 120, 24, (X, j, R) => { const x = X + R(0, 60); if (x < 1390 || x > 2520 || Math.abs(x - 1500) < 90 || Math.abs(x - 1980) < 80 || Math.abs(x - 2330) < 70) return; if (R() < 0.6) QB.tree(c, x, f(x) + 24, R(74, 110), { trunk: '#3a2c2c', leaf: '#3a2c2c' }, mod(j, 40), 'dead'); else J.sheaf(c, x, f(x) + 26, 0.6, '#8a6236'); }); haze(c, xa, xb, 380, 640, '#a0583c', 0.03, 0.3);
+      cells(xa, xb, 90, 1e6, 120, 24, (X, j, R) => { const x = X + R(0, 60); if (x < 1390 || x > 2520 || Math.abs(x - 1500) < 90 || Math.abs(x - 1980) < 80 || Math.abs(x - 2330) < 70) return; if (R() < 0.6) QB.tree(c, x, f(x) + 24, R(74, 110), { trunk: '#3a2c2c', leaf: '#3a2c2c' }, mod(j, 40), 'dead'); else J.sheaf(c, x, f(x) + 26, 0.6, '#8a6236'); }); veil(c, xa, xb, f, 1310, 380, 640, '#a0583c', 0.03, 0.3);
     }
     if (xb > 2100 && xa < 4200) { // the valley: pines, a ruined chapel, a lake with the moon in it
       const f = from(mid, 2600, 90); land(c, xa, xb, f, { top: '#48606a', bot: '#2a3c4c', rim: '#9dbac0', y0: 380, y1: 560, seed: 9, ink: '#22303e' });
       if (near(3270)) at(c, 3270, f(3270) + 52, () => { const O = disc(0, 0, 134, 27); Quill.fill(c, O, lg(c, 0, -26, 0, 26, ['#a6c2ca', '#5a7c8e', '#38566a'])); P.inside(c, O, () => { const L = [], R = B.rng(4); for (let i = 0; i < 26; i++) { const y = -24 + i * 1.9, w = R(10, 34) * (1 - Math.abs(i - 12) / 20); L.push([18 - w, y, 18 + w, y]); } Quill.lines(c, L, 1.4, 'rgba(238,244,238,0.7)', {}); Quill.lines(c, [[-110, -4, -60, -5], [-84, 6, -40, 6], [70, 8, 104, 7], [60, -12, 96, -13]], 1.1, 'rgba(30,50,66,0.6)', {}); }); Quill.ink(c, O, 1.4, '#22303e', { wob: 0.5 }); });
       if (near(3160)) at(c, 3160, f(3160) + 24, () => { const S = poly(-34, 2, -36, -60, -34, -92, -22, -106, -10, -88, 2, -62, 22, -68, 38, -36, 46, 2); P.wall(c, -40, -110, 90, 114, '#6f828c', 5, { row: 11, P: S, round: 1, w: 1.3, weeds: 0.16, moss: '#5a7466' }); for (const [q, w] of [[-20, 9], [8, 11]]) { const O = Quill.path(g => { g.moveTo(q - w / 2, -22); g.lineTo(q - w / 2, -48); g.quadraticCurveTo(q, -62, q + w / 2, -48); g.lineTo(q + w / 2, -22); g.closePath(); }); Quill.fill(c, O, '#33475a'); Quill.ink(c, O, 1.2, '#22303e'); } });
-      cells(xa, xb, 21, 1e6, 90, 33, (X, j, R) => { const x = X + R(0, 16), d = R(0, 1); if (x < 2590 || x > 4120 || x > 3110 && x < 3420 && d < 0.8) return; QB.tree(c, x, f(x) + 4 + d * 56, R(70, 150), { leaf: ['#3d5a58', '#35505a', '#46645a'][mod(j, 3)], dark: '#24384a', trunk: '#3a3c48' }, mod(j, 60), 'pine'); }); haze(c, xa, xb, 380, 620, '#8fb0ba', 0.02, 0.34);
+      cells(xa, xb, 21, 1e6, 90, 33, (X, j, R) => { const x = X + R(0, 16), d = R(0, 1); if (x < 2590 || x > 4120 || x > 3110 && x < 3420 && d < 0.8) return; QB.tree(c, x, f(x) + 4 + d * 56, R(70, 150), { leaf: ['#3d5a58', '#35505a', '#46645a'][mod(j, 3)], dark: '#24384a', trunk: '#3a3c48' }, mod(j, 60), 'pine'); }); veil(c, xa, xb, f, 2600, 380, 620, '#8fb0ba', 0.02, 0.34);
     }
     if (xb > 3600) { // the marsh
       const f = from(mid, 4100, 90); land(c, xa, xb, f, { top: '#565f66', bot: '#323c4a', rim: '#a09a9c', y0: 380, y1: 560, seed: 10, ink: '#28303e' });
-      cells(xa, xb, 44, 1e6, 80, 41, (X, j, R) => { const x = X + R(0, 30), y = f(x) + 20 + R(0, 40); if (x < 4090) return; if (j % 3) { const L = []; for (let q = 0; q < 8; q++) L.push([x + q * 3, y, x + q * 3 + R(-2, 3), y - 20, x + q * 3 + R(-6, 9), y - R(30, 52)]); Quill.lines(c, L, 1.8, '#4f5c58', { smooth: true, a: 0, b: 0.7 }); Quill.lines(c, L.slice(0, 4), 0.9, '#9aa094', { smooth: true, a: 0, b: 0.7 }); } else QB.tree(c, x, y, R(60, 110), { leaf: '#3f5358', dark: '#2a3a46', trunk: '#3a3c46' }, mod(j, 50), 'pine'); }); haze(c, xa, xb, 380, 620, '#8c8590', 0.02, 0.32);
+      cells(xa, xb, 44, 1e6, 80, 41, (X, j, R) => { const x = X + R(0, 30), y = f(x) + 20 + R(0, 40); if (x < 4090) return; if (j % 3) { const L = []; for (let q = 0; q < 8; q++) L.push([x + q * 3, y, x + q * 3 + R(-2, 3), y - 20, x + q * 3 + R(-6, 9), y - R(30, 52)]); Quill.lines(c, L, 1.8, '#4f5c58', { smooth: true, a: 0, b: 0.7 }); Quill.lines(c, L.slice(0, 4), 0.9, '#9aa094', { smooth: true, a: 0, b: 0.7 }); } else QB.tree(c, x, y, R(60, 110), { leaf: '#3f5358', dark: '#2a3a46', trunk: '#3a3c46' }, mod(j, 50), 'pine'); }); veil(c, xa, xb, f, 4100, 380, 620, '#8c8590', 0.02, 0.32);
     }
   };
 
@@ -116,7 +118,8 @@ TOURNEY.siege = (() => {
       slopeLand(c, xa, xb, f2, { top: '#3c5256', bot: '#18222e', rim: '#92b0ac', seed: 15, ink: '#1a2632' }); P.turf(c, xa, xb, x => f2(x) + 2, 15, [['#192a30', '#20353a'], ['#33504f', '#3e5c58'], ['#7d9c94', '#5f8280']], 11);
     }
     const f3 = from(f, 6120, 110); if (xb > 5600) { // wet ground before the wall
-      for (let x = 6150; x < 9600; x += 118) if (on(x)) { const k = (x / 118 | 0) % 3, y = f3(x) + 6; if (k === 0) reeds(c, x, y + 6, 70, B.rng(x)); else if (k === 1) J.stakes(c, x + 20, y + 4, 0.8, '#5c4c44'); else QB.rock(c, x, y + 6, 48, { mid: '#646872' }, x % 30); }
+      for (let x = 6150; x < 9600; x += 118) if (on(x) && Math.abs(f3(x + 60) - f3(x - 30)) < 44) { // (nothing over the broken edge)
+        const k = (x / 118 | 0) % 3, y = f3(x) + 6; if (k === 0) reeds(c, x, y + 6, 70, B.rng(x)); else if (k === 1) J.stakes(c, x + 20, y + 4, 0.8, '#5c4c44'); else QB.rock(c, x, y + 6, 48, { mid: '#646872' }, x % 30); }
       slopeLand(c, xa, xb, f3, { top: '#4b525c', bot: '#1d222e', rim: '#a49c9c', seed: 16, ink: '#20262f' }); P.turf(c, xa, xb, x => f3(x) + 2, 11, [['#2a333a', '#333c42'], ['#535c58', '#5e665e'], ['#98988c', '#7e8480']], 12); for (const [x, s] of V.lights.near.slice(7)) if (on(x)) hearth(c, x, f3(x) + 6, 0.9 * s);
     }
   };
@@ -150,15 +153,15 @@ TOURNEY.siege = (() => {
   };
   const L01 = u => Math.max(0, Math.min(1, u));
   V.mud = (c, xa, xb, f, x0, x1) => { // the ditch's floor: deep mud, churned up, the fire in its puddles
-    const a = Math.max(xa, x0), b = Math.min(xb, x1); if (b <= a) return; const e = x => { const u = L01(Math.min((x - x0) / 120, (x1 - x) / 160)); return u * u * (3 - 2 * u); }, top = x => f(x) - 9 + Math.sin(x * 0.05) * 2.4 + Math.sin(x * 0.13) * 1.2 + (1 - e(x)) * 26;
-    const S = Quill.path(g => { g.moveTo(a, top(a)); for (let x = a; x <= b; x += 5) g.lineTo(x, top(x)); for (let x = b; x >= a; x -= 5) g.lineTo(x, f(x) + 6 + 44 * e(x)); g.closePath(); }), g = Quill.cut(c, S); g.fillStyle = '#6b5344'; g.fillRect(a - 20, -9999, b - a + 40, 19999);
+    const a = Math.max(xa, x0), b = Math.min(xb, x1); if (b <= a) return; const e = x => { const u = L01(Math.min((x - x0) / 120, (x1 - x) / 160)); return u * u * (3 - 2 * u); }, top = x => f(x) - 9 + Math.sin(x * 0.05) * 2.4 + Math.sin(x * 0.13) * 1.2 + (1 - e(x)) * 26, low = x => f(x) + 6 + e(x) * (46 + Math.sin(x * 0.027) * 12 + Math.sin(x * 0.071 + 1) * 7 + Math.sin(x * 0.19) * 2.5);
+    const S = Quill.path(g => { g.moveTo(a, top(a)); for (let x = a; x <= b; x += 5) g.lineTo(x, top(x)); for (let x = b; x >= a; x -= 5) g.lineTo(x, low(x)); g.closePath(); }), g = Quill.cut(c, S); g.fillStyle = '#6b5344'; g.fillRect(a - 20, -9999, b - a + 40, 19999);
     every(a, b, 60, 60, (X, i) => Quill.dabs(g, [X, f(X) - 14, 70, 66], ['#8a6e58', '#4a3a34', '#5d483c', '#a2866a'], 16, { size: [18, 60], ang: 0, turn: 0.2, a: 0.5, seed: mod(i, 300) })); every(a, b, 54, 60, (X, i, R) => { const x = X + R(0, 40), y = f(x) + R(2, 34), w = R(12, 32), O = disc(x, y, w, 4); Quill.fill(g, O, i % 2 ? '#7d8c96' : '#b98a66'); ln(g, [x - w * 0.5, y - 1.2, x + w * 0.4, y - 1.2], 1.3, 'rgba(255,232,200,0.7)', {}); Quill.ink(g, O, 1.1, 'rgba(36,24,24,0.7)', { wob: 0.3 }); const L = []; for (let q = 0; q < 5; q++) { const X2 = X + R(0, 54), Y = f(X2) + R(-4, 38); L.push([X2, Y, X2 + R(4, 9), Y - R(3, 6), X2 + R(12, 20), Y + 1]); } Quill.lines(g, L, 1.3, 'rgba(40,26,24,0.7)', { smooth: true }); });
-    Quill.glue(g); const Q = []; for (let x = a; x <= b; x += 5) Q.push(x, top(x)); ln(c, Q, 1.8, INK, { a: 0, b: 0, wob: 0.5 });
+    Quill.glue(g); const Q = []; for (let x = a; x <= b; x += 5) Q.push(x, top(x)); ln(c, Q, 1.8, INK, { a: 0, b: 0, wob: 0.5 }); const D = []; for (let x = a; x <= b; x += 5) D.push(x, low(x)); ln(c, D, 1.4, 'rgba(34,22,24,0.55)', { a: 0, b: 0, wob: 0.8 });
   };
 
   /* ---------- the water ---------- */
   V.bank = (c, side) => { // where the road breaks off: an old quay wall, its top stones gone. 0, 0 = the road's end; side -1 = the land is on the left
-    c.save(); c.scale(side, 1); P.wall(c, -10, 6, 70, 330, '#6b7078', side + 4, { row: 21, moss: '#5f7466', weeds: 0.2, w: 2, P: poly(-8, 16, 8, 8, 10, 30, 30, 26, 32, 52, 47, 50, 50, 92, 56, 334, -8, 334) }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = lg(c, 0, 0, 0, 330, ['rgba(20,24,38,0.04)', 'rgba(20,24,38,0.5)', 'rgba(16,20,34,0.86)']); c.fillRect(-10, 0, 72, 340); c.fillStyle = lg(c, -8, 0, 18, 0, ['rgba(16,18,30,0.6)', 'rgba(16,18,30,0)']); c.fillRect(-10, 0, 40, 340); c.restore();
+    c.save(); c.scale(side, 1); P.wall(c, -24, 6, 84, 330, '#6b7078', side + 4, { row: 21, moss: '#5f7466', weeds: 0.2, w: 2, P: poly(-8, 16, 8, 8, 10, 30, 30, 26, 32, 52, 47, 50, 50, 92, 56, 334, -17, 334, -17, 300, -6, 298, -6, 256, -21, 254, -21, 214, -7, 212, -7, 172, -18, 170, -18, 130, -6, 128, -6, 88, -20, 86, -20, 50, -8, 48) }); c.globalCompositeOperation = 'source-atop'; c.fillStyle = lg(c, 0, 0, 0, 330, ['rgba(20,24,38,0.04)', 'rgba(20,24,38,0.5)', 'rgba(16,20,34,0.86)']); c.fillRect(-24, 0, 86, 340); c.fillStyle = lg(c, -8, 0, 18, 0, ['rgba(16,18,30,0.6)', 'rgba(16,18,30,0)']); c.fillRect(-24, 0, 54, 340); c.restore();
   };
   // a piece of the water, w wide, its surface at 0: painted strokes, the moon and the fire in it
   V.pool = (c, w) => {

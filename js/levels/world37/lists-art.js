@@ -16,7 +16,7 @@ TOURNEY.lists = (() => {
   // things that stand every `step` px of the ground's own 1920
   const each = (xa, xb, step, m, seed, fn) => cells(xa, xb, step, LEN / step, m, seed, fn);
   const skyOf = (stops, o, fn) => c => { c.save(); c.translate(-90, -90); QB.sky(c, 1140, 720, stops, o); if (fn) fn(c); c.restore(); };
-  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k = 1) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed); }); };
+  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k = 1) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed, { whole: true }); }); };
   const ice = '#b9d3de';
 
   /* ---------- floors ---------- */

@@ -20,7 +20,7 @@ TOURNEY.joust = (() => {
   const TC = [['#a5443c', '#ddcfae'], ['#4c6a84', '#ddcfae'], ['#b98544', '#e6d8b6'], ['#5c7a56', '#ddcfae'], ['#76566e', '#ddcfae']]; J.TC = TC;
   const skyOf = (stops, o, fn) => c => { c.save(); c.translate(-90, -90); QB.sky(c, 1140, 720, stops, o); if (fn) fn(c); c.restore(); };
   // n clouds over the whole sky, y0..y1, w0..w1 wide, pressed flat by k
-  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k = 1) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed); }); };
+  const clouds = (c, seed, n, y0, y1, w0, w1, pal, k = 1) => { const R = B.rng(seed); for (let i = 0; i < n; i++) at(c, -30 + (i + R(0.1, 0.9)) * 1200 / n, y0 + (y1 - y0) * R(), () => { c.scale(1, k); QB.cloud(c, 0, 0, R(w0, w1), pal, i + seed, { whole: true }); }); };
   const NIGHT = { trunk: '#3b3f50', leaf: [{ leaf: '#34525a', trunk: '#3b3f50' }, { leaf: '#2d4a56', trunk: '#3b3f50' }, { leaf: '#3a5a58', trunk: '#3b3f50' }], moss: ['#4a6a66', '#38565a'], shelf: ['#7a7a78', '#8c8a80', '#6a6a70'] }; J.NIGHT = NIGHT;
 
   /* ---------- things of the fields ---------- */

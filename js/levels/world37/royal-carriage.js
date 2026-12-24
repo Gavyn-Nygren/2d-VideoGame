@@ -26,7 +26,7 @@
    MODES.royalcarriage.plan(st) says what each job should do now; the prompts and the computer's brain read it. */
 (() => {
   const K = TOURNEY, TAU = Math.PI * 2, A = () => TOURNEY.art, Q = () => TOURNEY.ride, M = () => TOURNEY.realm, GY = 436;
-  const S = { cruise: 262, fast: 345, slow: 176, jumpH: 76, hang: 0.72, whipR: 330, whipCd: 0.6, run: 226, jv: 470, g: 1250, whack: 54, prank: 2.6, crowns: 5, outT: 1.05, idleWait: 12, goldT: 176, silverT: 230 };
+  const S = { cruise: 262, fast: 345, slow: 176, jumpH: 76, hang: 0.72, whipR: 330, whipCd: 0.6, run: 226, jv: 470, g: 1250, whack: 54, prank: 3.1, crowns: 5, outT: 1.05, idleWait: 12, goldT: 176, silverT: 230 };
   const LEAD = 345, ROOF = 146, BACK = 80, PART = [0, 9400, 19700, 29900], GATE = 8800, WAY = [[GATE - 92, 9420, 0], [19050, 19760, 1], [28980, 29640, 1]], LIP = 38300, BANK = 38770, CAKE = BANK + 1290;
   const CP = [{ x: 0, k: 0 }, { x: 4650, k: 0 }, { x: 9560, k: 1 }, { x: 13420, k: 1 }, { x: 19860, k: 2 }, { x: 24300, k: 2 }, { x: 27350, k: 2 }, { x: 30060, k: 3 }, { x: 34300, k: 3 }];
   const EV = { gate: GATE - 1230, loose: 13800, looseEnd: 17000, bolt: 24700, boltEnd: 27200, fox: 31100, foxEnd: 37000 };
@@ -53,7 +53,7 @@
     [14900, 15040, 15180, 15900, 16040, 16180].forEach(x => rib(x, 128)); low(17500, 'hedge'); add(17900, 'rope'); who(17200, 'nick', { on: 40, from: 'top' }); over(18060, 1); low(18500, 'log'); arc(18500);
     // 3 the pass
     low(20350, 'rock', { fall: 1 }); arc(20350); over(20700, 2); who(20150, 'moll', { on: -40 }); gap(21100, 104); arc(21152); add(21650, 'rider'); low(22150, 'rock', { fall: 1 }); skim(22350); hop(22350); gap(22800, 104); who(22250, 'nick', { on: 40, from: 'top' }); who(22330, 'slim'); over(23250, 2); low(23500, 'wall'); arc(23500); gap(24050, 168);
-    low(25700, 'rock', { fall: 1 }); low(26450, 'wall'); gap(27800, 168); arc(27884); top(27480); over(27700, 2); who(27450, 'nick', { on: -30, from: 'top' }); low(28400, 'rock', { fall: 1 }); add(28500, 'rider'); over(28760, 2); low(28900, 'rock', { fall: 1 });
+    low(25700, 'rock', { fall: 1 }); low(26450, 'wall'); gap(27800, 168); arc(27884); top(27480); over(28080, 2); who(27450, 'nick', { on: -30, from: 'top' }); low(28400, 'rock', { fall: 1 }); add(28500, 'rider'); over(28640, 2); low(28900, 'rock', { fall: 1 });
     // 4 the bridge
     gap(30500, 104); arc(30552); over(30900, 3); add(31500, 'rider'); gap(31900, 104); low(32600, 'planks'); skim(32450); gap(33200, 168); arc(33284); over(33700, 3); gap(34750, 104); low(35250, 'crates'); skim(35500); hop(35500); gap(35850, 168); arc(35934); over(36250, 3); low(36500, 'planks'); gap(37100, 104); arc(37152); top(37500);
     [0.3, 0.5, 0.7].forEach(u => rib(LIP + u * (BANK - LIP), 250));
@@ -96,11 +96,17 @@
   /* ---------- Pip: the reins, the jump, the whip ---------- */
   const lift = (st, x) => { let y = 0; for (const j of st.jumps) if (x > j.x0 && x < j.x0 + j.len) { const u = (x - j.x0) / j.len; y = Math.max(y, 4 * u * (1 - u) * j.H); } return y; };
   const leadX = st => st.x + LEAD + (st.loose ? st.loose.gap : 0), jumpLen = st => Math.max(136, st.v * S.hang);
+  // the part of a leap that is high enough for a thing on the road (0 to 1)
+  const upTo = need => 0.5 + 0.5 * Math.sqrt(Math.max(0, 1 - need / S.jumpH));
+  // how long a leap from here must be to clear the next thing ahead: whoever jumps early leaps farther, up to a third (a half over a hole)
+  function leapFor(st, n) { const from = leadX(st) - 6; return n.kind === 'gap' ? n.x + n.w + 16 - from : (n.x - from) / upTo(LOW[n.w][1] - 3); }
+  const nextOf = st => st.items.find(it => !it.done && (it.kind === 'low' || it.kind === 'gap') && it.x > leadX(st) - 14 && it.x < leadX(st) + 420);
+  const stretch = n => (n.kind === 'gap' ? 1.5 : 1.34);
   function drive(st, dt) {
     const i = G.players[0].input, e = st.edges[0], cart = st.items.find(it => it.kind === 'cart' && it.on && !it.gone), slim = st.bad.some(b => b.k === 'slim' && b.st === 'work'); if (st.whip > 0) st.whip -= dt; if (st.whipCd > 0) st.whipCd -= dt; st.reined = !!i.left && st.state === 'go'; st.fast = !!i.right && !st.reined;
     let goal = st.state === 'leap' ? S.fast : st.reined ? S.slow : st.fast ? S.fast : S.cruise; if (slim) goal *= 0.72; if (st.stag > 0) { st.stag -= dt; goal *= 0.6; } st.v = approach(st.v, goal, (st.v > goal ? 260 : 210) * dt); st.x += st.v * dt; st.roll += st.v * dt; const was = st.gal; st.gal += dt * (6 + st.v * 0.028); if (Math.floor(was / Math.PI) !== Math.floor(st.gal / Math.PI) && !st.quietHoof) Sfx.play('royalcarriageHoof', st.v / 262);
     if (st.v > 90 && Math.random() < dt * st.v / 22) { const x = st.x + [-60, 70, 215, 335][Math.random() * 4 | 0]; if (!inGap(x) && lift(st, x) < 4 && (x < LIP || x > BANK)) A().fx(st, x - 20, gyAt(x) + 4, (X, Y) => FX.dust(X, Y, -1, 2, ['rgba(200,190,185,0.5)', 'rgba(190,160,110,0.6)', 'rgba(150,170,200,0.4)', 'rgba(255,205,150,0.45)', 'rgba(240,200,130,0.6)'][kind(x)])); }
-    if (st.state === 'go' && e.jump && !st.jumps.some(j => leadX(st) < j.x0 + j.len + 6)) { const len = jumpLen(st); st.jumps.push({ x0: leadX(st) - 6, len, H: S.jumpH, own: true }); st.stats.jumps++; Sfx.play('royalcarriageJump'); A().fx(st, leadX(st) - 20, gyAt(leadX(st)), (X, Y) => FX.dust(X, Y, -1, 8)); }
+    if (st.state === 'go' && e.jump && !st.jumps.some(j => leadX(st) < j.x0 + j.len + 6)) { const l0 = jumpLen(st), n = nextOf(st), far = n ? leapFor(st, n) : 0, len = far > l0 && far <= l0 * stretch(n) + 4 ? far : l0; st.jumps.push({ x0: leadX(st) - 6, len, H: S.jumpH, own: true }); st.stats.jumps++; Sfx.play('royalcarriageJump'); A().fx(st, leadX(st) - 20, gyAt(leadX(st)), (X, Y) => FX.dust(X, Y, -1, 8)); }
     for (const j of st.jumps) { const end = j.x0 + j.len; if (!j.l1 && leadX(st) - 10 > end) { j.l1 = true; Sfx.play('royalcarriageLand'); land(st, end, 5); } if (!j.l2 && st.x + 60 > end) { j.l2 = true; st.bumpV = 130; Lens.kick(0, 7); rumble(0, 0.35, 90); rumble(1, 0.35, 90); Sfx.play('royalcarriageThud'); land(st, end - 20, 12); if (j.own) shake(st); } }
     st.jumps = st.jumps.filter(j => st.x - 330 < j.x0 + j.len); st.bumpV += (-st.bump * 210 - st.bumpV * 9) * dt; st.bump += st.bumpV * dt; if (st.king > 0) st.king -= dt;
     if (st.state === 'go' && e.act && st.whipCd <= 0 && st.x < LIP - 720) crack(st);
@@ -166,9 +172,10 @@
     const b = st.bo, i = G.players[1].input, e = st.edges[1]; if (b.act > 0) b.act -= dt; if (b.cd > 0) b.cd -= dt; if (b.inv > 0) b.inv -= dt; b.vx = 0; b.hook = false;
     if (b.out > 0) { b.out -= dt; if (b.out <= 0) { b.x = b.back || -20; b.y = ROOF + 60; b.vy = 0; b.g = false; b.inv = 0.7; Sfx.play('royalcarriageHop'); } return; }
     const L = st.loose, near = L && !L.home && b.g && b.x > 176 && b.x < 262; b.duck = !!i.down && b.g; if (near && L.gap < 40 && i.act) { b.hook = true; b.face = 1; b.duck = false; }
-    const dir = b.hook || b.duck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0); if (dir) b.face = dir; const x0 = b.x; b.x = clamp(b.x + dir * S.run * dt, st.wag.on ? -286 : -106, 366 + (L ? L.gap : 0)); b.vx = dir * S.run;
-    if (b.y < ROOF - 8) { if (x0 <= -106 && b.x > -106) b.x = -106; if (x0 >= 106 && b.x < 106) b.x = 106; } // the coach's own walls
+    const dir = b.over && !b.g ? b.over : b.hook || b.duck ? 0 : (i.right ? 1 : 0) - (i.left ? 1 : 0); if (dir) b.face = dir; const x0 = b.x; b.x = clamp(b.x + dir * S.run * dt, st.wag.on ? -286 : -106, 366 + (L ? L.gap : 0)); if (L && L.gap > 34 && b.g && x0 <= 246 && b.x > 246) b.x = 246; /* (nobody rides off the end of a horse) */ b.vx = dir * S.run;
+    if (b.y < ROOF - 8) { if (x0 <= -97 && b.x > -106) b.x = Math.max(-106, x0 - 1.6); if (x0 >= 97 && b.x < 106) b.x = Math.min(106, x0 + 1.6); } // the coach's own walls (and off its edge: beside it, never into it)
     if (e.jump && b.g && !b.duck) { b.vy = S.jv; b.g = false; Sfx.play('royalcarriageHop'); }
+    if (b.g) { b.over = 0; const a = dir && under(st, x0), n = a && (dir > 0 ? b.x > a[1] - 5 : b.x < a[0] + 5) && surfs(st).find(q => (dir > 0 ? q[0] - a[1] : a[0] - q[1]) > 1 && (dir > 0 ? q[0] - a[1] : a[0] - q[1]) < 52); if (n) { b.over = dir; b.vy = 265; b.g = false; Sfx.play('royalcarriageHop'); } } // from the box to a horse, from horse to horse: a hop of his own accord
     const s = under(st, b.x); if (b.g) { if (!s || Math.abs(s[2] - b.y) > 4) { if (s && s[2] < b.y || !s) b.g = false; else b.y = s[2]; } }
     if (!b.g) { const y0 = b.y; b.vy -= S.g * dt; b.y += b.vy * dt; if (b.vy <= 0 && s && b.y <= s[2] && y0 >= s[2] - 8) { b.y = s[2]; b.g = true; b.vy = 0; Sfx.play('royalcarriageStep'); } if (b.y < 26) knock(st, 'fall'); }
     if (e.act && b.cd <= 0 && !near && b.out <= 0 && !b.duck && st.x < LIP - 1000) whack(st, b); if (b.out > 0) return; if (Math.abs(b.vx) > 1 && b.g) { const f = Math.floor(st.clock * 7); if (f !== b.f) { b.f = f; Sfx.play('royalcarriageStep'); } }
@@ -210,21 +217,23 @@
       if (q.k === 'rider') { const goal = LEAD + 66; if (q.st === 'in') { q.x += (goal - q.x) * Math.min(1, dt * 1.9); if (q.x - goal < 26) { q.st = 'work'; q.t = 0; } } else { q.x += (goal - 20 + Math.sin(q.t * 2) * 12 - q.x) * Math.min(1, dt * 4); if (q.t > 3.1) { hurt(st, st.x + q.x); st.stag = 1; laugh(st, q, 260); q.ride = true; } } continue; }
       if (q.st === 'in') { if (q.t >= (q.k === 'fox' ? 0.9 : 0.72)) { q.st = q.k === 'slim' ? 'work' : q.k === 'fox' ? 'stand' : 'walk'; q.t = 0; Sfx.play(q.k === 'moll' ? 'royalcarriageThud' : 'royalcarriageStep'); if (q.k === 'moll') { Lens.kick(0, 7); st.bumpV = 90; } } continue; }
       if (q.k === 'nick') { const goal = q.y < 100 ? -248 : 6; if (q.st === 'walk') { const d = goal - q.x; if (Math.abs(d) < 6) { q.st = 'work'; q.t = 0; } else { q.face = Math.sign(d); q.x += q.face * 92 * dt; } } else if (q.t > S.prank) { hurt(st, st.x + q.x); laugh(st, q); q.held = 1; } }
-      else if (q.k === 'slim') { if (st.loose) q.x = LEAD - 12 + st.loose.gap; if (q.t > 5.2) { hurt(st, st.x + q.x); laugh(st, q, 120); } }
+      else if (q.k === 'slim') { if (st.loose) q.x = LEAD - 12 + st.loose.gap; if (q.t > 6) { hurt(st, st.x + q.x); laugh(st, q, 120); } }
       else if (q.k === 'moll') moll(st, q, b, dt); else if (q.k === 'fox') fox(st, q, b, dt);
     }
     st.bad = st.bad.filter(q => !(q.st === 'off' && q.t > 1.8));
   }
+  const sweeps = (st, T) => st.items.some(it => (it.kind === 'over' || it.kind === 'skim') && !it.hitB && it.x > st.x - 110 && it.x < st.x + 110 + T * st.v); // something is about to sweep over the roof: one thing at a time
   function moll(st, q, b, dt) {
     const up = b.out <= 0 && b.y > ROOF - 30, d = b.x - q.x;
-    if (q.st === 'walk') { q.turn = (q.turn || 0) + (Math.sign(d) !== q.face ? dt : -dt); if (q.turn < 0) q.turn = 0; if (q.turn > 0.55) { q.face = Math.sign(d) || 1; q.turn = 0; } if (up) { if (Math.abs(d) > 52) q.x = clamp(q.x + q.face * 50 * dt, -84, 84); if (q.t > 1.1 && Math.abs(d) < 78) { q.st = 'slam'; q.t = 0; q.face = Math.sign(d) || q.face; Sfx.play('royalcarriageHey'); } q.idle = 0; } else { q.idle = (q.idle || 0) + dt; if (q.idle > 3.4) { q.idle = 0; hurt(st, st.x + q.x); word(st, st.x + q.x, spotY(st, q.x, ROOF) - 70, 'STOMP!', '#ffb0a0', 22); } } }
+    if (q.st === 'walk') { q.turn = (q.turn || 0) + (Math.sign(d) !== q.face ? dt : -dt); if (q.turn < 0) q.turn = 0; if (q.turn > 0.55) { q.face = Math.sign(d) || 1; q.turn = 0; } if (up) { if (Math.abs(d) > 52) q.x = clamp(q.x + q.face * 50 * dt, -84, 84); if (q.t > 1.1 && Math.abs(d) < 78 && !sweeps(st, 1.3)) { q.st = 'slam'; q.t = 0; q.face = Math.sign(d) || q.face; Sfx.play('royalcarriageHey'); } q.idle = 0; } else { q.idle = (q.idle || 0) + dt; if (q.idle > 3.4) { q.idle = 0; hurt(st, st.x + q.x); word(st, st.x + q.x, spotY(st, q.x, ROOF) - 70, 'STOMP!', '#ffb0a0', 22); } } }
     else if (q.st === 'slam') { if (q.t > 0.62 && !q.done) { q.done = true; Sfx.play('royalcarriageBoom'); Lens.kick(0, 10); st.bumpV = 120; A().fx(st, st.x + q.x + q.face * 34, spotY(st, q.x, ROOF), (X, Y) => { FX.hit(X, Y - 4, { k: 1, dir: -1.57 }); FX.dust(X, Y, 0, 9); }); if (up && b.g && d * q.face > -16 && Math.abs(d) < 92) knock(st, 'slam', q.face); } if (q.t > 0.85) { q.st = 'open'; q.t = 0; q.done = false; } }
     else if (q.t > (q.on2 || 1.25)) { q.st = 'walk'; q.t = 0; q.on2 = 0; }
   }
+  const CROUCH = 0.85, dashAt = (q, b) => CROUCH - q.t + Math.max(0, Math.abs(b.x - q.x) - 20) / 540; // how long he gathers himself; when he will be at Bo
   function fox(st, q, b, dt) {
     const up = b.out <= 0 && b.y > ROOF - 30, on = b.y < ROOF + 24 && up; if (st.x > EV.foxEnd) { word(st, st.x + q.x, spotY(st, q.x, ROOF) - 80, 'Next time!', '#ffd0b0', 20); laugh(st, q, -200); return; }
-    if (q.st === 'stand') { q.face = q.x > 0 ? -1 : 1; if (up) { q.idle = 0; if (q.t > 0.85) { q.st = 'crouch'; q.t = 0; Sfx.play('royalcarriageHey'); } } else { q.idle = (q.idle || 0) + dt; q.t = Math.min(q.t, 0.4); if (q.idle > 3.6) { q.idle = 0; hurt(st, st.x + q.x); } } }
-    else if (q.st === 'crouch') { if (q.t > 0.62) { q.st = 'dash'; q.t = 0; q.fx = q.x; Sfx.play('royalcarriageDash'); } }
+    if (q.st === 'stand') { q.face = q.x > 0 ? -1 : 1; if (up) { q.idle = 0; if (q.t > 0.85 && !sweeps(st, 1.9)) { q.st = 'crouch'; q.t = 0; Sfx.play('royalcarriageHey'); } } else { q.idle = (q.idle || 0) + dt; q.t = Math.min(q.t, 0.4); if (q.idle > 3.6) { q.idle = 0; hurt(st, st.x + q.x); } } }
+    else if (q.st === 'crouch') { if (q.t > CROUCH) { q.st = 'dash'; q.t = 0; q.fx = q.x; Sfx.play('royalcarriageDash'); } }
     else if (q.st === 'dash') { const was = q.x; q.x += q.face * 540 * dt; if (on && (b.x - was) * (b.x - q.x) <= 0 | Math.abs(b.x - q.x) < 20) { if (b.inv > 0 || b.out > 0) void 0; else { knock(st, 'dash', q.face); hurt(st, st.x); } } if (Math.abs(q.x) > 78 && Math.sign(q.x) === q.face) { q.x = q.face * 78; q.st = 'dizzy'; q.t = 0; Sfx.play('tourneyBoing'); } }
     else if (q.st === 'dizzy') { if (q.t > 1.5) { q.st = 'stand'; q.t = 0; } }
     else if (q.st === 'back') { const u = L01(q.t / 0.5); q.x = q.fx + (q.tx - q.fx) * u; q.hop = Math.sin(u * Math.PI) * 78; if (u >= 1) { q.st = 'stand'; q.t = 0.25; q.hop = 0; } }
@@ -300,15 +309,15 @@
     // ---- Pip: the next thing on the road
     const free = !st.jumps.some(j => lx < j.x0 + j.len + 6), rd = st.bad.find(q => q.k === 'rider' && ['in', 'work'].includes(q.st) && q.x < LEAD + S.whipR - 20);
     const n = st.items.find(it => !it.done && ['low', 'gap', 'geese', 'rope'].includes(it.kind) && it.x + (it.w > 0 ? it.w : 0) > lx - 20), d = n ? n.x - lx : 1e9; p.d = d;
-    if (n && (n.kind === 'low' || n.kind === 'gap')) { const c = d + (n.kind === 'gap' ? n.w / 2 : 0) + 6, wide = n.kind === 'gap' && n.w > 140; if (wide && d < 1000) { p.fast = true; p.wide = true; } p.jump = free && c <= len / 2 + 5; p.soon = c < len / 2 + st.v * 0.62; p.why = 'jump'; p.near = d < 520; }
+    if (n && (n.kind === 'low' || n.kind === 'gap')) { const c = d + (n.kind === 'gap' ? n.w / 2 : 0) + 6, wide = n.kind === 'gap' && n.w > 140; if (wide && d < 1000) { p.fast = true; p.wide = true; } p.jump = free && c <= len / 2 + 5; p.soon = leapFor(st, n) <= len * stretch(n) - 6; p.why = 'jump'; p.near = d < 520; }
     if (n && (n.kind === 'geese' || n.kind === 'rope')) { p.why = 'whip'; p.whip = d < S.whipR - 30 && st.whipCd <= 0; p.soon = d < S.whipR + 80; }
     if (rd) { p.rider = true; if (!p.jump && (rd.st === 'work' || rd.x < LEAD + 230)) { p.whip = st.whipCd <= 0; p.soonW = true; } }
     const ct = st.items.find(it => it.kind === 'cart' && it.on && !it.away && !it.gone); if (ct && ct.x - 104 - lx < 300) { p.slow = ct.x - 104 - lx < 215 || st.v > 230; p.fast = false; p.cart = true; }
     if (st.gate && st.gate.t >= 0 && st.x < GATE + 100 || st.loose && !st.loose.home) p.fast = true; if (st.x > LIP - 1000) { p.fast = true; p.jump = false; p.hop = !st.hop[0] && lx > LIP - 520; o.hop = !st.hop[1] && lx > LIP - 520; p.why = 'hop'; }
     // ---- Bo: duck and jump first, then the job, then the bandits
     if (b.out > 0) return out; const wx = st.x + b.x, up = b.y > ROOF - 34, ov = st.items.find(it => (it.kind === 'over' || it.kind === 'skim') && !it.hitB && it.x > wx - 4), t = ov ? (ov.x - wx) / Math.max(60, st.v) : 9; o.t = t; o.ov = ov;
-    if (ov && up) { if (ov.kind === 'over') { if (t < 0.9) o.warn = 'down'; if (t < 0.24) { o.duck = true; o.why = 'duck'; return out; } } else { if (t < 0.9) o.warn = 'jump'; if (t < 0.24 && b.g) { o.jump = true; o.why = 'skim'; return out; } } }
-    const go = (x, r = 12) => { const dx = x - b.x; if (Math.abs(dx) <= r) return true; o.dir = Math.sign(dx); if (o.dir > 0 && (b.x < -98 && b.x > -128 && b.y < ROOF - 10 || b.x > 124 && b.x < 146 || b.x > 232 && b.x < 256 && x > 262) && b.g) o.jump = true; if (o.dir < 0 && (b.x < 194 && b.x > 176 || b.x > 98 && b.x < 122 && b.y < ROOF - 10 || b.x > 296 && b.x < 312 + (st.loose ? st.loose.gap : 0) && b.x > 270) && b.g) o.jump = true; if (o.dir > 0 && ov && ov.kind === 'over' && up && t < 0.5 && Math.abs(dx) > 60) o.dir = 0; return false; };
+    if (ov && up) { if (ov.kind === 'over') { if (t < 0.9) o.warn = 'down'; if (t < 0.24) { o.duck = true; o.why = 'duck'; return out; } } else { if (t < 0.66) o.warn = 'jump'; if (t < 0.24 && b.g) { o.jump = true; o.why = 'skim'; return out; } } }
+    const go = (x, r = 12) => { const dx = x - b.x; if (Math.abs(dx) <= r) return true; o.dir = Math.sign(dx); if (o.dir > 0 && (b.x < -98 && b.x > -128 && b.y < ROOF - 10) && b.g) o.jump = true; if (o.dir < 0 && b.x > 98 && b.x < 122 && b.y < ROOF - 10 && b.g) o.jump = true; if (o.dir > 0 && ov && ov.kind === 'over' && up && t < 0.5 && Math.abs(dx) > 60) o.dir = 0; return false; };
     if (st.loose && !st.loose.home) { o.why = 'hook'; if (go(222, 26)) { o.hold = st.loose.gap < 40; } return out; }
     if (st.fuse) { o.why = 'coupling'; if (up ? go(-78, 12) : b.x < -97 ? go(-120, 20) : go(-78, 12)) o.act = b.cd <= 0; return out; }
     const L = st.bad.filter(q => q.k !== 'rider' && q.st !== 'off').sort((q, r) => (q.k === 'nick' ? (q.st === 'work' ? 0 : 1) : 2) - (r.k === 'nick' ? (r.st === 'work' ? 0 : 1) : 2) || Math.abs(q.x - b.x) - Math.abs(r.x - b.x)), q = L[0];
@@ -317,7 +326,7 @@
       if (q.k === 'nick' || q.k === 'slim') { if (Math.abs(dx) < 42 && Math.abs(q.y - b.y) < 56) { if (b.face !== Math.sign(dx) && Math.abs(dx) > 20) o.dir = Math.sign(dx); else o.act = b.cd <= 0 && q.st !== 'in'; } else go(q.x - Math.sign(dx) * 34, 6); return out; }
       if (!up) { go(clamp(q.x > 0 ? -60 : 60, -80, 80)); return out; }
       if (q.k === 'moll') { if (q.st === 'slam') { if (q.t > 0.36 && q.t < 0.62 && b.g) o.jump = true; else if (Math.abs(dx) < 100 && q.t < 0.3) o.dir = -Math.sign(dx); } else if (q.st === 'open' || Math.sign(-dx) !== q.face && Math.abs(dx) < 50) { if (Math.abs(dx) < 46) { if (b.face !== Math.sign(dx)) o.dir = Math.sign(dx); else o.act = b.cd <= 0; } else o.dir = Math.sign(dx); } else if (Math.abs(dx) < 62) o.dir = -Math.sign(dx) * (Math.abs(b.x) > 84 && Math.sign(b.x) === -Math.sign(dx) ? 0 : 1); return out; }
-      if (q.k === 'fox') { const far = q.x > 0 ? -30 : 30; if (q.st === 'dizzy') { if (Math.abs(dx) < 46) { if (b.face !== Math.sign(dx)) o.dir = Math.sign(dx); else o.act = b.cd <= 0; } else o.dir = Math.sign(dx); } else if (q.st === 'crouch') { if (q.t > 0.5 && b.g) o.jump = true; else if (Math.abs(b.x - far) > 14) o.dir = Math.sign(far - b.x); } else if (q.st === 'dash') { if (b.g && dx * q.face < 0) o.jump = true; } else go(far, 14); return out; }
+      if (q.k === 'fox') { const far = q.x > 0 ? -30 : 30; if (q.st === 'dizzy') { if (Math.abs(dx) < 46) { if (b.face !== Math.sign(dx)) o.dir = Math.sign(dx); else o.act = b.cd <= 0; } else o.dir = Math.sign(dx); } else if (q.st === 'crouch') { o.leap = dashAt(q, b) < 0.64; if (q.t > CROUCH - 0.12 && b.g) o.jump = true; else if (Math.abs(b.x - far) > 14) o.dir = Math.sign(far - b.x); } else if (q.st === 'dash') { if (b.g && dx * q.face < 0) o.jump = true; } else go(far, 14); return out; }
     }
     const r = st.items.find(it => it.kind === 'rib' && !it.done && it.y > 200 && it.x > wx - 10 && it.x < LIP - 10); if (r && up && b.g && (r.x - wx) / st.v < 0.3) { o.jump = true; o.why = 'ribbon'; return out; } if (o.hop) return out; o.why = 'ready'; go(-6, 20); return out;
   }
@@ -338,7 +347,7 @@
   function backdrop(st) {
     const c = st.x + 215, [a, b, m] = zone(c), t = st.clock, wi = WAY.findIndex(q => q[0] < c + 900 && q[1] > c - 900), cut = wi < 0 ? 0 : Lens.sx((WAY[wi][0] + WAY[wi][1]) / 2 - st.camX), side = (k, x0, x1, fn) => { ctx.save(); ctx.beginPath(); ctx.rect(x0, -80, x1 - x0, H + 160); ctx.clip(); fn(k); ctx.restore(); };
     const two = fn => { if (wi < 0) fn(m > 0.5 ? b : a); else if (cut > W + 60) fn(wi); else if (cut < -60) fn(wi + 1); else { side(wi, -80, cut, fn); side(wi + 1, cut, W + 80, fn); } }; two(k => scene(st, k, 0)); const pass = (a === 2 ? 1 - m : 0) + (b === 2 ? m : 0), wood = (a === 1 ? 1 - m : 0) + (b === 1 ? m : 0);
-    if (st.flash && pass > 0.2) bolt(st, pass); if (st.fw) for (const f of st.fw) firework(f); birds(st, t, a, m); two(k => scene(st, k, 1)); two(k => scene(st, k, 2));
+    if (st.flash && pass > 0.2) bolt(st, pass); if (st.fw) for (const f of st.fw) firework(f); birds(st, t, m > 0.5 ? b : a); two(k => scene(st, k, 1)); two(k => scene(st, k, 2));
     if (wood > 0.05) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 7; i++) { const x = ((i * 190 - st.camX * 0.25) % 1330 + 1330) % 1330 - 190, g = ctx.createLinearGradient(x + 120, 0, x - 40, 470), q = wood * (0.13 + 0.05 * Math.sin(t * 0.8 + i * 2)); g.addColorStop(0, 'rgba(255,226,130,' + q.toFixed(3) + ')'); g.addColorStop(1, 'rgba(255,200,90,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x + 90, -20); ctx.lineTo(x + 170 + i * 6, -20); ctx.lineTo(x + 40, 480); ctx.lineTo(x - 80, 480); ctx.fill(); } ctx.restore(); }
     if (pass > 0.05) { const g = ctx.createLinearGradient(0, 300, 0, H); g.addColorStop(0, 'rgba(120,140,170,0)'); g.addColorStop(1, 'rgba(120,140,170,' + (0.3 * pass).toFixed(2) + ')'); ctx.fillStyle = g; ctx.fillRect(0, 300, W, 240); }
     if (st.show > 0 || st.fw && st.fw.length) { ctx.fillStyle = 'rgba(255,220,150,0.05)'; ctx.fillRect(0, 0, W, H); } return true;
@@ -490,10 +499,12 @@
     const X = x => Lens.sx(x - st.camX), Y = y => Lens.sy(y - st.camY), out = st.state === 'tip' ? L01((st.sT - 0.85) / 0.36) : 0, k = Math.max(ease(st.irisIn), ease(out)); if (k > 0) Lens.iris(k, X(st.x + 40), Y(gyAt(st.x) - 110));
     if (st.fuse) { const u = 1 - st.fuse.t / st.fuse.T; HUD.meter(X(st.x - 180), Y(spotY(st, -180, 82) - 92), 90, u, u < 0.35 ? '#ff5a3a' : '#ffb04a'); } if (st.loose && st.loose.hook > 0 && !st.loose.home) { const [x, y] = heroAt(st, 1); HUD.meter(X(x), Y(y - 70), 80, st.loose.hook); }
     if (st.waiting || k > 0.3 || G.introT > 0) return; const P = plan(st), p = P.p, o = P.o, b = st.bo, i0 = G.players[0].input, i1 = G.players[1].input, say = (id, w, s, up = 62) => { const [x, y] = heroAt(st, id); A().prompt(st, id, x + (id ? 0 : 12), y - up, w, s); };
+    const step = w => { if (o.dir) say(1, o.jump || b.vy > 0 && !b.g ? [o.dir > 0 ? 'right' : 'left', 'jump'] : o.dir > 0 ? 'right' : 'left', w); };
     if (st.state === 'haul') { if (!i0.left && !i0.act) say(0, 'left', 'Whoa!'); if (!i1.left && !i1.act) say(1, 'act', 'Brake!'); return; } if (st.state !== 'go') return;
-    if (p.hop) say(0, 'act', 'Jump!'); else if (p.soonW && p.whip) say(0, 'act', 'Whip'); else if (p.cart && !i0.left) say(0, 'left', 'Slow'); else if (p.soon && p.why === 'jump') say(0, 'jump', p.wide ? 'Far!' : ''); else if (p.soon && p.why === 'whip') { if (p.whip) say(0, 'act', 'Whip'); } else if (p.fast && !i0.right) say(0, 'right', 'Gallop');
-    if (b.out > 0) return; if (o.hop) say(1, 'act', 'Jump!'); else if (o.warn === 'down' && !b.duck) say(1, 'down', 'Duck'); else if (o.warn === 'jump' && b.g) say(1, 'jump', '');
-    else if (o.why === 'hook') { if (o.hold) { if (!b.hook) say(1, 'act', 'Hold'); } else if (o.dir) say(1, o.jump ? 'jump' : o.dir > 0 ? 'right' : 'left', 'Catch them'); } else if (o.why === 'coupling') { if (o.dir) say(1, o.dir > 0 ? 'right' : 'left', 'Unhook it'); else say(1, 'act', 'Whack!'); }
+    if (p.hop) say(0, 'act', 'Jump!'); else if (p.soonW && p.whip) say(0, 'act', 'Whip'); else if (p.cart && !i0.left) say(0, 'left', 'Slow'); else if (p.soon && p.why === 'jump') say(0, p.wide ? ['right', 'jump'] : 'jump', p.wide ? 'Far!' : ''); else if (p.soon && p.why === 'whip') { if (p.whip) say(0, 'act', 'Whip'); } else if (p.fast && (p.wide || !i0.right)) say(0, 'right', 'Gallop');
+    if (b.out > 0) return; if (o.hop) say(1, 'act', 'Jump!'); else if (o.warn === 'down') say(1, 'down', 'Duck'); else if (o.warn === 'jump' && b.g) say(1, 'jump', '');
+    else if (o.why === 'hook') { if (o.hold) { if (!b.hook) say(1, 'act', 'Hold'); } else step('Catch them'); } else if (o.why === 'coupling') { if (o.dir) step('Unhook it'); else say(1, 'act', 'Whack!'); }
+    else if (o.q) { const q = o.q; if (q.k === 'moll' && q.st === 'slam') say(1, 'jump', ''); else if (q.k === 'fox' && ['crouch', 'dash'].includes(q.st)) { if (o.leap || q.st === 'dash' && b.g) say(1, 'jump', ''); } else if (Math.abs(q.x - b.x) < 60 && Math.abs(q.y - b.y) < 56 && (q.k !== 'moll' || q.st === 'open') && (q.k !== 'fox' || q.st === 'dizzy') && q.st !== 'in' && b.g) say(1, 'act', 'Whack'); else if (q.k !== 'moll' && q.k !== 'fox' && q.st !== 'in' || q.st === 'open' || q.st === 'dizzy') step(''); }
     else if (o.q) { const q = o.q; if (q.k === 'moll' && q.st === 'slam') say(1, 'jump', ''); else if (q.k === 'fox' && q.st === 'crouch') { if (q.t > 0.3) say(1, 'jump', ''); } else if (Math.abs(q.x - b.x) < 60 && Math.abs(q.y - b.y) < 56) { if ((q.k !== 'moll' || q.st === 'open') && (q.k !== 'fox' || q.st === 'dizzy')) say(1, 'act', 'Whack'); } else if (q.k !== 'moll' && q.k !== 'fox' && q.st !== 'in' || q.st === 'open' || q.st === 'dizzy') say(1, q.x > b.x ? 'right' : 'left', ''); }
   }
 

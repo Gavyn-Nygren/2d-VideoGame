@@ -40,7 +40,8 @@ const QB = {
     Quill.ink(c, P, 1, moon ? 'rgba(90,86,90,0.6)' : rgbaOf(qMix(col, '#8a5a2c', 0.5), 0.5), { seed: 3, wob: 0.5 });
   },
   // a cloud, w wide, its foot at y: a few great heads with smaller ones growing out of them, lit as one mass from the upper
-  // right, a flat grey foot. o: { foot: false = no flat foot (a bank of them), lines: how strong the pen is, tall: 1 }
+  // right, a flat grey foot. o: { foot: false = no flat foot (a bank of them), lines: how strong the pen is, tall: 1,
+  // whole: true = no small scrap of it hangs beside it on its own }
   cloud(c, x, y, w, pal, seed = 1, o = {}) {
     const R = Brush.rng(seed * 7 + 3), P = Object.assign({ lite: '#ffffff', mid: '#e8eef8', dark: '#b9c7e0' }, pal), lite = qMix(this.T(P.lite), '#fff3dc', 0.3), mid = this.T(P.mid), dark = this.T(P.dark), low = qMix(dark, '#4a5568', 0.3), line = hexOf(qMix(dark, '#37404e', 0.55)), B = [], g0 = y - w * 0.012, tall = (o.tall || 1) * R(0.8, 1.15);
     // the heads: one tall, lower ones to its sides, each grown out of the last
@@ -52,6 +53,7 @@ const QB = {
     const H = QForm.heap(B, [x0, y0, x1 - x0, y + w * 0.09 - y0], w > 330 ? 0.9 : w < 90 ? 2 : 1.4, { mean: w * 0.05, big: 0.45, deep: 0.36, dim: 0.42, fine: 0.13, wide: 0.9, warp: [w * 0.02, w * 0.085] });
     // its foot is flat: what hangs below thins out in level wisps
     if (o.foot !== false) for (let j = 0, k = 0; j < H.h; j++) for (let i = 0; i < H.w; i++, k++) { if (H.V[k] < 0) continue; const X = H.x0 + i / H.n, Y = H.y0 + j / H.n, d = (Y - g0) / (w * 0.045) + (QForm.n2(X * 11 / w + seed, Y * 34 / w) - 0.5) * 0.9; if (d > 0.3) H.V[k] = -1; else if (d > -2) H.V[k] *= 0.72 + 0.28 * clamp(-d / 2, 0, 1); }
+    if (o.whole) QForm.oneOf(H);
     c.save(); c.lineCap = 'round'; QForm.wash(c, H, [low, dark, qMix(dark, mid, 0.5), mid, qMix(mid, lite, 0.6), lite, qMix(lite, '#fffdf4', 0.6)], { seed, grain: clamp(6 / w, 0.02, 0.09), rag: 0.55, soft: 0.3 });
     for (const [bx, by, r] of B) { if (r < w * 0.03) continue; for (let i = 0; i < 4; i++) { const a = R(-2.4, 0.6), q = r * R(0.3, 0.8), X = bx + Math.cos(a) * q, Y = by + Math.sin(a) * q, l = r * R(0.6, 1.2), v = H.at(X, Y); if (v < 0 || H.at(X + l * 0.5, Y) < 0 || H.at(X - l * 0.5, Y) < 0 || H.at(X, Y - l * 0.3) < 0) continue; c.save(); c.translate(X, Y); c.rotate(a + 1.57 + R(-0.2, 0.2)); c.globalAlpha = 0.34; c.drawImage(Quill.stamp(hexOf(v > 0.62 ? '#fffdf4' : v > 0.4 ? lite : mid), 1 + i % 4), -l / 2, -l * 0.16, l, l * 0.32); c.restore(); } }
     // the pen, where one head stands in front of another; hardly any where the light falls

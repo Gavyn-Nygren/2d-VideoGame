@@ -15,6 +15,7 @@
 //   rusher  runs ahead, jumps and hits all the time        kid     late, and every third press never comes
 //   mixed   is somebody else every 10 to 25 s              away    puts the controls down for 25 to 50 s, then comes back
 //   reader  has never seen the level: presses only what the hints on the screen say
+//   late    like slow, but starts to react only at the last good moment, so nearly every jump comes too late
 //   holder  keeps one or two keys down for 3 to 9 s        chaos   presses anything about half of the time
 //   idle    never touches a key; kright, kleft, kjump, kact, kdown, kup, krj (right and jump), kra (right and button) hold
 //           theirs down from beginning to end; masher presses anything (these needn't finish, but nothing may break)
@@ -29,7 +30,7 @@ const code = args.find(a => !a.startsWith('--')), shots = opt('shots', ''), quie
 if (!code) { console.log('usage: people.js <level code> [--styles=] [--as=] [--seeds=] [--max=] [--skill=] [--trace=] [--shots=] [--runs=] [--quiet]'); process.exit(1); }
 const list = [], runs = opt('runs', '');
 if (runs) for (const r of runs.split(',')) { const m = /^([a-z]+)([01])s(\d+)$/.exec(r); list.push([m[1], +m[2], +m[3]]); }
-else for (const s of opt('seeds', '1').split(',')) for (const st of opt('styles', 'good,slow,waiter,wander,rusher,kid,mixed,reader').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, +s]);
+else for (const s of opt('seeds', '1').split(',')) for (const st of opt('styles', 'good,slow,late,waiter,wander,rusher,kid,mixed,reader').split(',')) for (const as of opt('as', '0,1').split(',')) list.push([st, +as, +s]);
 
 /* runs in the page */
 async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
@@ -59,9 +60,9 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
 
   // ---- the person. RT: how long a step of the game takes on the clock (longer in slow motion)
   let RT = DT;
-  const LAG = { good: 0.1, slow: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, kid: 0.3, away: 0.15, holder: 0.15, chaos: 0.15 };
-  const RATE = { good: 6, slow: 4, waiter: 5, wander: 5, rusher: 6.3, kid: 4.3 };
-  const PAUSE = { good: [16, 0.8], slow: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], kid: [9, 1.4], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8] };
+  const LAG = { good: 0.1, slow: 0.34, late: 0.34, waiter: 0.18, wander: 0.2, rusher: 0.14, kid: 0.3, away: 0.15, holder: 0.15, chaos: 0.15 };
+  const RATE = { good: 6, slow: 4, late: 4, waiter: 5, wander: 5, rusher: 6.3, kid: 4.3 };
+  const PAUSE = { good: [16, 0.8], slow: [5, 1.8], late: [5, 1.8], waiter: [15, 10], wander: [14, 1], rusher: [18, 0.6], kid: [9, 1.4], away: [30, 37], holder: [15, 0.8], chaos: [15, 0.8] };
   const HOLD = { idle: '', kright: 'right', kleft: 'left', kjump: 'jump', kact: 'act', kdown: 'down', kup: 'up', krj: 'right jump', kra: 'right act' };
   const q = { late: [], pause: 0, next: 3 + R() * 5, stray: 0, dir: 1, snext: 4 + R() * 6, tap: 0, kind: style, knext: 0, beat: false, none: 0, miss: {} };
   const any = p => ({ left: R() < p, right: R() < p + 0.1, up: R() < p * 0.7, down: R() < p * 0.7, jump: R() < p, act: R() < p + 0.15 });
@@ -96,10 +97,20 @@ async function play({ code, style, as, seed, maxT, skill, trace, shots }) {
       want[n] = o[n] === 'tap' ? !CPU.last[as][n] : !!o[n];
       if (k === 'kid') { if (want[n] && !(clock < q.miss[n + 'to'])) { q.miss[n] = R() < 0.33; q.miss[n + 'to'] = clock + 0.4 + R() * 0.6; } if (q.miss[n]) want[n] = false; }
     }
+    /* Pip on the road (37-1, 37-2): somebody who sees a fence coming, or the hint above his head, presses a moment after it. (The brain
+       says "jump" at the last good moment; a person who only starts to react then, style `late`, hits every one.) */
+    if (as === 0 && k !== 'late' && (code === '37-1' || code === '37-2') && M.plan) {
+      const p = M.plan(st).p, coming = p.why === 'jump' && p.soon;
+      if (!coming) q.saw = 0; else if (!q.saw) { q.saw = 1; q.press = clock + 0.1 + LAG[k] * 0.8 + R() * 0.16; if (k === 'kid' && R() < 0.2) q.press = 1e9; }
+      want.jump = coming && clock > q.press && clock < q.press + (p.hold ? 0.3 : 0.12); if (p.low) want.down = true;
+    }
+    if (as === 1 && k !== 'late' && code === '37-2' && st.state === 'go') { // (Bo: "Thrust!", and a moment later the lance goes out)
+      const o2 = M.plan(st).o; if (o2.why === 'hit') { want.act = false; if (!o2.soon) q.thr = 0; else if (!q.thr) q.thr = clock + 0.08 + R() * 0.1; else if (clock > q.thr) { want.act = true; if (clock > q.thr + 0.1) q.thr = clock + 0.3; } }
+    }
     q.late.push(want);
     const lag = Math.round(LAG[k] / RT), L = q.late.length > lag ? q.late.shift() : {};
     while (q.late.length > lag) q.late.shift();
-    const out = { left: !!o.left, right: !!o.right, jump: L.jump, act: L.act, down: L.down, up: L.up }, [every, len] = PAUSE[k];
+    const out = { left: !!o.left, right: !!o.right, jump: as === 0 && k !== 'late' && /37-[12]/.test(code) ? want.jump : L.jump, act: L.act, down: L.down, up: L.up }, [every, len] = PAUSE[k];
     q.next -= RT;
     if (q.next <= 0) { q.pause = len * (0.5 + R()); q.next = q.pause + every * (0.6 + R() * 0.8); }
     if (q.pause > 0) { q.pause -= RT; return {}; }
