@@ -551,7 +551,7 @@
   cpuBrain('zombiefort', {
     // (for bot tests: the planner's pieces)
     dbg: { buildJob: (...a) => buildJob(...a), waveJob: (...a) => waveJob(...a), predict: (...a) => predict(...a), mapInfo: (...a) => mapInfo(...a), stands: (...a) => stands(...a), wayHome: (...a) => wayHome(...a) },
-    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.miss = {}; S.missT = 0; S.air = null; S.rel = 0; S.look = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.owe = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
+    reset(S, p) { S.m = p.id === 0 ? 1 : -1; wide[p.id] = 0; S.job = null; S.planT = 0; S.block = {}; S.again = {}; S.miss = {}; S.missT = 0; S.air = S.shy = null; S.rel = 0; S.look = 0; S.jobT = 0; S.airTries = {}; S.said = {}; S.climb = null; S.paid = 0; S.owe = 0; S.stX = S.stY = S.stT = S.dir = S.rest = S.rests = 0; S.restAt = S.shotAt = S.hitAt = -99; S.fails = S.escape = 0; S.turns = []; S.bad = null;
       // the partner's half, for helping a person build it (the same plan in the other mirror)
       S.help = { m: -S.m, block: S.block, airTries: S.airTries, helper: true };
     },
@@ -608,14 +608,17 @@
         return out;
       }
       const j = S.job;
-      // danger: a zombie right next to us
-      const near = st.zs.find(z => z.hp > 0 && Math.abs(z.px - cpuCx(p)) < 34 && Math.abs(z.py - cpuFeet(p)) < 34);
-      if (near && st.inv[p.id] <= 0 && p.grounded && !(j && j.what === 'heal' && st.heart < 40)) {
-        const facing = Math.sign(near.px - cpuCx(p)) === p.face;
+      // danger: a zombie right next to us. Some steps back; then it turns round and shoots, and doesn't run up to the same crowd again at once
+      const cx = cpuCx(p), near = st.zs.find(z => z.hp > 0 && Math.abs(z.px - cx) < 34 && Math.abs(z.py - cpuFeet(p)) < 34);
+      if (!p.grounded || (j && j.what === 'heal' && st.heart < 40)) S.shy = null;
+      else if (near && st.inv[p.id] <= 0) {
+        const facing = Math.sign(near.px - cx) === p.face;
         if (facing && st.php[p.id] > 45 && st.cd[p.id] <= 0) { out.act = 'tap'; return out; }
-        const away = near.px < cpuCx(p) ? 1 : -1;
-        out.left = away < 0; out.right = away > 0;
-        const fx = Math.floor((cpuCx(p) + away * 16) / TT);
+        S.shy = { d: near.px < cx ? 1 : -1, back: G.time + 0.3, end: G.time + 1.3 };
+      }
+      const shy = S.shy && G.time < S.shy.end ? S.shy : null, fx = shy && Math.floor((cx + shy.d * 16) / TT);
+      if (shy && ((near && st.inv[p.id] <= 0) || (G.time < shy.back && wallAt(Math.floor((cx + shy.d * 26) / TT), feetRow(p) + 1) && !wallAt(fx, feetRow(p))))) {
+        out.left = shy.d < 0; out.right = shy.d > 0;
         if (wallAt(fx, feetRow(p))) out.jump = 'tap';
         return out;
       }
@@ -623,7 +626,11 @@
       // it gets no further (somebody stands in the way), or turns to and fro on one spot: something else, somewhere else
       if ((S.stT > 1.4 && S.jobT > 1.4 && !j.holding && j.kind !== 'ready' && j.kind !== 'guard') || S.turns.length > 5) { giveUp(S, j); return out; }
       if (S.jobT > (j.kind === 'fetch' ? 16 : 9) && !j.holding) { S.block[j.key] = G.time + 12; S.job = null; return out; }
-      return doJob(S, st, p, o, info, g, j, out);
+      doJob(S, st, p, o, info, g, j, out);
+      if (shy && !S.climb && (shy.d > 0 ? out.left : out.right) && st.zs.some(z => z.hp > 0 && !z.hid && (cx - z.px) * shy.d > 0 && (cx - z.px) * shy.d < 110 && Math.abs(z.py - cpuFeet(p)) < 34)) {
+        out.jump = false; if (p.face === -shy.d) { out.left = out.right = false; opportunistic(S, st, p, out); }
+      }
+      return out;
     },
   });
 
