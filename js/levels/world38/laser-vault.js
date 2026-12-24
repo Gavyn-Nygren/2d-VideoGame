@@ -804,8 +804,11 @@
   }
 
   const medal = t => K.medal(t <= S.goldT, t <= S.silverT);
+  // puts the two into hall k at its checkpoint n, -1 = its door (the card on the world page, tests)
+  function at(st, k, n) { room(st, null, k); st.cp = st.L.cps[n] || null; place(st, !!st.cp); st.radio = st.radioDue = null; st.irisOut = 0; }
+
   MODES.spyvault = {
-    S, CH, TILT, HAZ, RUN, plan, medal, build, pathClear, safeToLower, traceAt, boxOf, gridX, emOn, holdOpen, needs,
+    at, S, CH, TILT, HAZ, RUN, plan, medal, build, pathClear, safeToLower, traceAt, boxOf, gridX, emOn, holdOpen, needs,
     medals: { bronze: 'Escape with the Sunrise Diamond', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'zaps', gold: 0, silver: 6, text: n => (n === 0 ? 'Never zapped or tripped' : 'Zapped or tripped ' + n + ' times at most'), gap: (v, n) => Math.ceil(v - n) + ' fewer zaps and trips' }, { key: 'loot', gold: S.loot, silver: 14, more: true, text: n => 'At least ' + n + ' keycards and gems', gap: (v, n) => Math.ceil(n - v) + ' more keycards and gems' }] },
     medalValues() { const st = G.mst; return { zaps: st.stats.zaps + st.stats.trips + st.stats.flat, loot: st.loot }; },
     music() { const st = G.mst; if (!st || !st.L) return null; return st.coin && st.state !== 'end' || st.eye && st.eye.on && !st.eye.dead || st.state === 'run' || st.state === 'leap' || st.state === 'lock2' || st.state === 'cat' && st.dia.button ? { song: 'spychase' } : { song: 'spysneak' }; },
@@ -837,7 +840,7 @@
 
   /* ---------- the level ---------- */
   SPY.defs.spyvault = {
-    name: 'Laser Vault Heist', world: 37, kind: 'team', mode: 'spyvault', drawn: true, outfit: 'spyvault', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Hall', flowRooms: true, noTiles: true, recordName: 'Laser Vault Heist 2',
+    name: 'Laser Vault Heist', world: 37, kind: 'team', mode: 'spyvault', drawn: true, loadScene: 'spynight', outfit: 'spyvault', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Hall', flowRooms: true, noTiles: true, recordName: 'Laser Vault Heist 2',
     theme: { look: { day: 0.94, dayCol: '#f2f0ff', rays: 0, haze: 0, soft: 0.14, shadow: 0.45, rim: 0.3, bevel: 0.2, deep: 0.1, bloom: 0.34, vignette: 0.36, shadowTint: '#141434', lightTint: '#fff0d6', sat: 1.12, contrast: 1.06 } },
     jobs: {
       mirror: { title: 'Mirror', act: 'mirror', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> hold to raise the mirror',

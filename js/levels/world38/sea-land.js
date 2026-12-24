@@ -177,4 +177,16 @@
     N.slab(c, 0, -32, W0, 14, '#c9973a', { shade: 0.2, w: 1.2 }); for (let x = 0; x < W0; x += 42) Quill.fill(c, poly(x, -31, x + 20, -31, x + 12, -19, x - 8, -19), '#1a1c22'); wash(c, 0, -330, W0, 200, ['rgba(8,12,20,0.7)', 'rgba(8,12,20,0)']); wet(c, R);
   };
   S.crate = crate; S.drum = drum; S.sack = sack; S.lantern = lantern; S.casement = casement; S.stoneArch = arch;
+
+  /* ---------- the loading screen of the whole world (loadScene): the promenade by the river, with Zero's city over the water ---------- */
+  Backdrop.scene('spynight', {
+    sky(c, w, h) {
+      c.save(); c.translate(w / 2, h * 0.8); c.scale(w / 1200, w / 1200); heaven(c, ['#070b1f', '#0f1c3c', '#1b3856', '#3f667c', '#c69a78'], 13, 420); clouds(c, [[-420, -190, 300], [340, -250, 340], [40, -390, 360]], NIGHTLY, 21); N.moon(c, 190, -330, 34); mist(c, '#c69a78', 150, 0.45); c.restore(); c.fillStyle = '#3d5a70'; c.fillRect(0, h * 0.8 + 3, w, h * 0.2);
+    },
+    layers: [
+      { par: 0.06, w: 1.7, blur: 0.6, paint(c, w, h) { c.save(); c.translate(0, h * 0.8); N.city(c, w, 8, { tall: 210, s: 0.72, far: 0.62, lit: 0.36, seed: 21, haze: '#4d6680' }); c.fillStyle = '#3d5a70'; c.fillRect(0, 6, w, h * 0.2); c.restore(); } },
+      { par: 0.16, w: 1.9, paint(c, w, h) { c.save(); c.translate(0, h * 0.86); N.city(c, w, 8, { tall: 170, s: 0.9, far: 0.3, lit: 0.36, seed: 5, haze: '#3a5570' }); const g = lg(c, 0, 4, 0, h * 0.14, ['#28445e', '#0d1d3a']); c.fillStyle = g; c.fillRect(0, 6, w, h * 0.14); const R = B.rng(3), L = []; for (let i = 0; i < 90; i++) { const x = R(0, w - 60), y = R(12, h * 0.13), l = R(14, 54); L.push([x, y, x + l * 0.5, y - 1.4, x + l, y]); } soft(c, L, 1.3, 'rgba(255,211,146,0.5)'); c.restore(); } },
+      { par: 0.4, w: W0 * 4 / 960, paint(c) { for (let i = 0; i < 4; i++) { c.save(); c.translate(i * W0, 560); S.bank(c, i); c.restore(); } } },
+    ],
+  });
 })();

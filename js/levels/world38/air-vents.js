@@ -871,8 +871,11 @@
   }
 
   const medal = t => K.medal(t <= S.goldT, t <= S.silverT);
+  // puts the two into floor k at its checkpoint n, -1 = its start (the card on the world page, tests)
+  function at(st, k, n) { room(st, null, k); st.grates = grates(st); st.cp = st.L.cps[n] || null; st.cpN = st.cp ? n + 1 : 0; if (st.cp) place(st, true); st.radio = st.radioDue = null; Lens.cut(1.5, st.ag[0].x - st.camX, st.ag[0].y - st.camY); }
+
   MODES.spyvents = {
-    S, Z, plan, medal, build, bfs, passable, chAt, cellOf, inCone, grateRisk, zeroX, steamPhase, steamAt, readable, strobeSince, cx, cy, DIRS, plungeAim, fireDist, ROWS, solid,
+    at, S, Z, plan, medal, build, bfs, passable, chAt, cellOf, inCone, grateRisk, zeroX, steamPhase, steamAt, readable, strobeSince, cx, cy, DIRS, plungeAim, fireDist, ROWS, solid,
     medals: { bronze: 'Get the diamond down to the boathouse', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'heard', gold: 0, silver: 3, text: n => (n === 0 ? 'Never heard or caught' : 'Heard or caught ' + n + ' times at most'), gap: (v, n) => Math.ceil(v - n) + ' fewer times heard or caught' }, { key: 'reels', gold: S.goldReels, silver: 16, more: true, word: 'Microfilm reel' }] },
     medalValues() { const st = G.mst; return { heard: st.stats.heard + st.stats.caught + st.stats.burnt, reels: st.reels }; },
     music() { const st = G.mst; if (!st || !st.snif) return null; if (st.state === 'plunge' || st.state === 'splash' || st.fire && st.fire.on) return { song: 'spychase' }; const near = st.snif.some(s => s.on && st.ag.some(a => Math.hypot(a.x - s.x, a.y - s.y) < 250)); return { song: near ? 'spychase' : 'spysneakLow' }; },
@@ -904,7 +907,7 @@
 
   /* ---------- the level ---------- */
   SPY.defs.spyvents = {
-    name: 'Air Vent Crawl', world: 37, drawn: true, kind: 'team', mode: 'spyvents', outfit: 'spyvents', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Air Vent Crawl 2',
+    name: 'Air Vent Crawl', world: 37, drawn: true, loadScene: 'spynight', kind: 'team', mode: 'spyvents', outfit: 'spyvents', ownStep: true, ownHUD: true, noFalls: true, roomWord: 'Stretch', flowRooms: true, noTiles: true, recordName: 'Air Vent Crawl 2',
     theme: { look: { day: 0.9, dayCol: '#e6eefa', rays: 0, haze: 0, soft: 0.12, shadow: 0.6, rim: 0.3, bevel: 0.25, deep: 0.12, bloom: 0.36, vignette: 0.4, shadowTint: '#0c1a34', lightTint: '#fff0d4', sat: 1.12, contrast: 1.06 } },
     jobs: {
       light: { title: 'Light', act: 'cover', legend: '<kbd>A</kbd><kbd>D</kbd> crawl <kbd>W</kbd><kbd>S</kbd> climb',

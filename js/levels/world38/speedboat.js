@@ -94,7 +94,7 @@
     const wy = waterAt(st, st.d, st.u); let on = null; for (const r of st.items) if (r.k === 'ramp' && st.d >= r.d && od < r.d + r.len && Math.abs(st.u - r.u) < r.hw + 20 && (st.y < r.H * (st.d - r.d) / r.len + 40 || st.ramp === r)) on = r;
     if (on && st.d < on.d + on.len) { st.y = Math.max(st.y, wy + on.H * (st.d - on.d) / on.len); st.vy = 0; if (!st.ramp) { play('RampLaunch'); jolt(0.4); } st.ramp = on; st.air = false; st.bend += (0.1 - st.bend) * Math.min(1, dt * 8); }
     else if (st.ramp) { st.vy = st.jet > 0 ? st.ramp.vj : st.ramp.v; if (st.ramp.big && st.jet > 0) st.slow = 1.1; if (st.ramp.last) st.slow = 1.5; st.air = true; st.airT = 0; st.ramp = null; st.stats.jumps++; st.cheer = 1.1; play('Whoosh'); st.y += st.vy * dt; }
-    else { const free = st.y + st.vy * dt - R.grav * dt * dt / 2; if (st.air || free > wy + 1.5) { if (!st.air) st.airT = 0; st.air = true; st.airT += dt; st.vy -= R.grav * dt; st.y += st.vy * dt; if (st.y <= wy) { st.air = false; const hit = -st.vy; st.y = wy; st.vy = 0; if (st.airT > 0.22) { play('LandSplash'); splash(st, st.d + 40, st.u - 90, L01(hit / 700) + 0.5, st.v * 0.7); splash(st, st.d + 40, st.u + 90, L01(hit / 700) + 0.5, st.v * 0.7); jolt(L01(hit / 800)); } } } else { st.vy = clamp((wy - st.y) / dt, -600, 460); st.y = wy; } st.bend += (clamp(st.vy / 2600, -0.16, 0.16) - st.bend) * Math.min(1, dt * 7); }
+    else { const free = st.y + st.vy * dt - R.grav * dt * dt / 2; if (st.air || free > wy + 1.5) { if (!st.air) st.airT = 0; st.air = true; st.airT += dt; st.vy -= R.grav * dt; st.y += st.vy * dt; if (st.y <= wy) { st.air = false; const hit = -st.vy; st.y = wy; st.vy = 0; if (st.airT > 0.22) { play('LandSplash'); for (const q of [-150, 150]) splash(st, st.d + 40, st.u + q, L01(hit / 700) * 0.55 + 0.4, st.v * 0.9); jolt(L01(hit / 800)); } } } else { st.vy = clamp((wy - st.y) / dt, -600, 460); st.y = wy; } st.bend += (clamp(st.vy / 2600, -0.16, 0.16) - st.bend) * Math.min(1, dt * 7); }
     st.roll += (st.steer * 0.17 + clamp(st.vu / 5200, -0.1, 0.1) + (st.hurt > 0 ? Math.sin(st.T * 34) * 0.12 * st.hurt : 0) - st.roll) * Math.min(1, dt * 10); if (st.safe > 0) st.safe -= dt; if (st.hurt > 0) st.hurt -= dt; if (st.cheer > 0) st.cheer -= dt;
     const T = st.trail; if (!T.length || st.d - T[T.length - 1].d > 34) T.push({ d: st.d, u: st.u, a: st.air || st.ramp ? 0 : 1, j: st.jet > 0 ? 1 : 0 }); while (T.length && T[0].d < st.d - 900) T.shift();
     st.eng = (st.eng || 0) - dt; if (st.eng <= 0) { st.eng = 0.2; engV.v = st.v * 0.7; engV.boost = st.jet > 0; play('Engine'); } return od;
@@ -283,8 +283,11 @@
     const q = b.q; if (q && q.x !== undefined && (st.stats.shots < 8 || q.kind === 'lock' || q.kind === 'mouth' || q.kind === 'eye' && st.sub.ph === 0) && !K.quiet(1)) { const on = st.lockOn === q.ref; say(1, on ? 'act' : Math.abs(q.x - st.aim.x) > Math.abs(q.Y - st.aim.y) ? (q.x > st.aim.x ? 'right' : 'left') : q.Y > st.aim.y ? 'down' : 'jump', on ? 'Fire!' : q.kind === 'lock' ? 'The lock!' : q.kind === 'eye' ? 'The red window!' : q.kind === 'mouth' ? 'Into the mouth!' : 'Aim', Lens.sx(q.x), q.Y < 190 ? Lens.sy(q.Y) + Math.min(80, q.R) + 46 : Lens.sy(q.Y) - Math.min(70, q.R) - 16); }
   }
 
+  // puts the boat at checkpoint n, on its way (the card on the world page, tests)
+  function at(st, n) { st.cp = n; place(st); st.state = 'go'; st.v = R.v; st.safe = 0; for (let k = 0; k < 4; k++) st.seen['p' + k] = true; st.seen.door = true; st.radio = null; cam(st, 0, true); }
+
   MODES.spyboat = {
-    R, S: R, plan, C, LIM, CP, script, lock, waterAt,
+    at, R, S: R, plan, C, LIM, CP, script, lock, waterAt,
     medals: { bronze: 'Get the diamond to the seaplane', goals: [{ key: 'time', gold: R.goldT, silver: R.silverT }, { key: 'hits', gold: 5, silver: 11, text: n => 'At most ' + n + ' knocks to the hull', gap: (v, n) => Math.ceil(v - n) + ' fewer knocks' }, { key: 'bottles', gold: 44, silver: 24, more: true, text: n => 'At least ' + n + ' of the ' + BOTTLES + ' bottles', gap: (v, n) => Math.ceil(n - v) + ' more bottles' }] },
     medalValues() { const st = G.mst; return { hits: st.stats.hits, bottles: st.bottles }; },
     music() { const st = G.mst; return { song: st && st.d > 98000 ? 'spychaseUp' : 'spychase' }; },
@@ -295,7 +298,7 @@
 
   /* ---------- the level ---------- */
   SPY.defs.spyboat = {
-    name: 'Speedboat Getaway', world: 37, kind: 'team', mode: 'spyboat', drawn: true, outfit: 'spyboat', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, recordName: 'Speedboat Getaway 2',
+    name: 'Speedboat Getaway', world: 37, kind: 'team', mode: 'spyboat', drawn: true, loadScene: 'spynight', outfit: 'spyboat', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, recordName: 'Speedboat Getaway 2',
     theme: { look: { day: 0.96, dayCol: '#f4f0ff', rays: 0, haze: 0, soft: 0.1, shadow: 0.3, rim: 0.3, bevel: 0.16, deep: 0.06, bloom: 0.34, vignette: 0.26, shadowTint: '#141638', lightTint: '#fff0d6', sat: 1.12, contrast: 1.05 } },
     jobs: {
       driver: { title: 'Driver', act: 'nitro', legend: '<kbd>A</kbd><kbd>D</kbd> steer', howTo: ['Dodge what floats. Steer into jet skis to ram them.', 'Nitro goes through crates and over the big gaps. Blue cans refill it.'] },

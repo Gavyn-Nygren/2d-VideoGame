@@ -271,8 +271,11 @@
     }
   }
 
+  // puts the two on terrace n, as if they had just climbed there (the card on the world page, tests)
+  function at(st, n) { st.cp = n; place(st); st.state = 'go'; st.cx = 0; st.cy = -st.ag[0].h - 44; st.radio = st.radioDue = null; cam(st, 0); }
+
   MODES.spyclimb = {
-    S, plan, danger, INTEL, SW, SOL, PART, RIDE, REST, startRide, good, place,
+    S, plan, danger, INTEL, SW, SOL, PART, RIDE, REST, startRide, good, place, at,
     medals: { bronze: 'Climb in through the dome', goals: [{ key: 'time', gold: S.goldT, silver: S.silverT }, { key: 'slips', gold: 3, silver: 9, text: n => 'Slip, get spotted or bump the cradle ' + n + ' times at most', gap: (v, n) => Math.ceil(v - n) + ' fewer slips and bumps' }, { key: 'intel', gold: 18, silver: 11, more: true, text: n => 'At least ' + n + ' of the ' + S.intel + ' envelopes', gap: (v, n) => Math.ceil(n - v) + ' more envelopes' }] },
     medalValues() { const s = G.mst.stats; return { slips: s.slips + s.spotted + s.bumps, intel: G.mst.intel }; },
     music() { const st = G.mst; if (!st || !st.ag) return null; return { song: st.state === 'ride' || st.state === 'fly' || st.sg && st.sg.on || st.bu && st.bu.t > S.burstTell && st.bu.t < 5 ? 'spychase' : 'spysneak' }; },
@@ -283,7 +286,7 @@
 
   /* ---------- the level ---------- */
   SPY.defs.spyclimb = {
-    name: 'Skyscraper Window Climb', world: 37, kind: 'team', mode: 'spyclimb', outfit: 'spywall', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, recordName: 'Skyscraper Window Climb 2',
+    name: 'Skyscraper Window Climb', world: 37, kind: 'team', mode: 'spyclimb', outfit: 'spywall', drawn: true, loadScene: 'spynight', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, recordName: 'Skyscraper Window Climb 2',
     theme: { look: { day: 0.94, dayCol: '#eef2ff', rays: 0, haze: 0, soft: 0.12, shadow: 0.4, rim: 0.34, bevel: 0.2, deep: 0.1, bloom: 0.32, vignette: 0.3, shadowTint: '#12183a', lightTint: '#fff0d6', sat: 1.12, contrast: 1.05 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd><kbd>W</kbd><kbd>S</kbd> climb', bo: '<kbd>←</kbd><kbd>→</kbd><kbd>↑</kbd><kbd>↓</kbd> climb' },
     tip: 'One clamps, one swings. Freeze when a light comes over you.',
