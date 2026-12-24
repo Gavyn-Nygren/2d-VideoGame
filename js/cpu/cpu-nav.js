@@ -25,6 +25,8 @@
        works again: every move into the cell ends in the twin, and no move may pass through one). 4-4 uses both.
      rows / r0 / r1: a tall map (5-4's towers): the grid has `rows` rows (default ROWS) and the map is built only for
      the cells in rows r0..r1 (a window round the players); the key includes the window.
+     flow: true (5-4): jumps from where it stands and runs if that lands just as well, instead of going back to the
+     middle of the cell first, and stops steering in the air once it will land anyway.
    cpuNavCell(p) -> { tx, ty } the cell the player stands in (or null in the air).
    cpuNavReach(p, x, feetY, opts) -> seconds the way takes from the player's cell, or Infinity.
    While walking, a partner standing right in the way is hopped over (opts.noHop turns that off). */
