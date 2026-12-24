@@ -124,6 +124,8 @@ function wizFFAt(st, kind) {
 const wizFFCx = p => p.x + p.w / 2;
 const wizFFPc = ph => ph.pieces[Math.min(ph.pc, ph.pieces.length - 1)];
 const wizFFIceLife = st => (st.ph.gold ? WIZFF.goldIce : WIZFF.ice);
+// how long the way across a pool will still hold at x (a raft in the middle always does)
+const wizFFIceAt = (ph, o, x) => (ph.solids.some(r => r.kind === 'raft' && x > r.x0 && x < r.x1) ? 1e9 : o.ice[Math.max(0, Math.min(o.n - 1, Math.floor((x - o.x0) / WIZFF.tile)))]);
 const wizFFPoolAt = (ph, x) => ph.pools.find(o => x > o.x0 && x < o.x1) || null;
 // the ice slabs and the geyser pillar as solids (rebuilt each tick)
 function wizFFSolids(ph) {
@@ -427,12 +429,12 @@ function wizFFPlan(st) {
       const goal = thornUp ? island.x0 + 30 : o.x1 + 70;
       if (fcx < o.x0 - 10 && !near) A = { why: 'wait', x: o.x0 - 20 };
       else A = { why: 'bridge', x: fcx > o.x0 && fcx - lcx > 80 ? fcx : goal, hold: fcx < goal - 10 && fcx > o.x0 - 44 };   // (on the bridge: waits for FLAME to catch up)
-      B = { why: 'follow', x: Math.min(fcx - 34, goal - 34) };
+      B = { why: 'follow', x: Math.min(fcx - 34, goal - 34), trail: fcx - 34 < goal - 34 };
       if (thornUp && fcx > island.x0 + 4 && lcx > island.x0 - 4) B = { why: 'burn', x: island.x0 + 24, hold: true };
       if (thornUp && fcx > island.x0) { A = { why: 'wait', x: island.x0 + 46 }; if (lcx < island.x0 + 4) B = { why: 'follow', x: island.x0 + 24 }; }
       // FLAME left behind (the ice melted under them, or they lagged): FROST comes back for them, laying ice that way
       // (or the ice between them is melting and FLAME won't step on it)
-      const ti = Math.floor((lcx + 20 - o.x0) / WIZFF.tile), weak = ti >= 0 && ti < o.n && o.ice[ti] <= 1.2;
+      const weak = lcx + 20 > o.x0 && lcx + 20 < o.x1 && wizFFIceAt(ph, o, lcx + 20) <= 1.2;
       if (fcx > o.x0 - 10 && lcx < o.x1 + 4 && fl.grounded && (Math.abs(fcx - lcx) > 110 || (weak && fcx - lcx > 60))) A = { why: 'bridge', x: lcx + (fcx > lcx ? 44 : -44), hold: true, back: true };
       // Old Gulper close behind: FLAME turns round and singes his nose
       const g = ph.gulp;
@@ -449,7 +451,7 @@ function wizFFPlan(st) {
     case 'fire': {
       const nx = pc.fire.out.findIndex(o => !o), fx = nx < 0 ? pc.fire.x1 + 80 : pc.fire.x0 + nx * K.tile - 26;
       A = { why: 'freeze', x: fx, tap: nx >= 0 && Math.abs(fcx - fx) < 12 };
-      B = { why: 'follow', x: Math.min(fcx - 30, nx < 0 ? pc.fire.x1 + 40 : pc.fire.x0 - 40) };
+      { const lim = nx < 0 ? pc.fire.x1 + 40 : pc.fire.x0 - 40; B = { why: 'follow', x: Math.min(fcx - 30, lim), trail: true }; }
       break;
     }
     case 'lamp': A = { why: 'wait', x: pc.lamp.x - 110 }; B = { why: 'burn', x: pc.lamp.x - 70, hold: Math.abs(lcx - (pc.lamp.x - 70)) < 20 }; break;
