@@ -27,10 +27,12 @@ PICKUP_ART.bolt = (c, t) => Quill.bare(() => { ctx.save(); ctx.rotate(Math.sin(t
 
 /* ---------- painters ---------- */
 const P27 = {
-  // what moves in the backgrounds (cogs, rotors, crowds) has small pictures of its own: names them for the painters in the
-  // background, so that a new hall doesn't stop play for a moment (called from `pictures()`)
+  // The painters in the background only know the scene the level opens with. This names the later ones for them (painted when
+  // Backdrop.warm() asks for the next one), and the small pictures of what moves in them (cogs, rotors, crowds). Without it the
+  // page paints a whole hall in the middle of play. Called from `pictures()`
   lively(names) {
-    const at = () => ({ x: W / 2, y: 200, on: true }); for (const n of names) { const S = SCENES[n]; if (!S) continue; try { if (S.liveSky) S.liveSky(0); for (let k = 0; k < S.layers.length; k++) if (S.live) S.live(0, k, at); } catch (e) { console.warn('painter: lively ' + n + ': ' + e.message); } }
+    const at = () => ({ x: W / 2, y: 200, on: true }); if (Painters.on) { Painters.aside = true; try { for (const n of names) Backdrop.get(n); } finally { Painters.aside = false; } }
+    for (const n of names) { const S = SCENES[n]; if (!S) continue; try { if (S.liveSky) S.liveSky(0); for (let k = 0; k < S.layers.length; k++) if (S.live) S.live(0, k, at); } catch (e) { console.warn('painter: lively ' + n + ': ' + e.message); } }
   },
   flash: 0,
   // sheet metal, lit from above
