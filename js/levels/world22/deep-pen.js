@@ -129,7 +129,7 @@ const DEEP = Object.assign(Object.create(DPEN), {
   bodyOf(c, land, t, X, Y, S, D) {
     const H = this.wall(c, [X, Y, S, S], this.bedOf(t), t, { n: 1 }), ink = hexOf(Quill.inkOf(hexOf(qMix(t.col, t.deep, 0.5))));
     if (t.veins) this.veins(c, t, X, Y, S, D); D.on(c, hexOf(t.deep), t.dark || 0.95); const k = hexOf(qMix(t.deep, '#04060f', 0.2)); if (t.core !== 0) D.on(c, k, 0.55); // (core: 0 for a small rock, lit all through)
-    Quill.hatch(c, [X, Y, S, S], { ang: -0.95, gap: 5.4, len: 17, w: 1.2, col: ink, a: 0.5, dens: (x, y) => { const v = D.at(x, y); return v > 0.93 ? 0 : clamp((v - 0.12) * 1.1, 0, 0.8); }, seed: 3 }); return H;
+    Quill.hatch(c, [X, Y, S, S], { ang: -0.95, gap: 5.4, len: 17, w: 1.2, col: ink, a: t.hatch || 0.5, dens: (x, y) => { const v = D.at(x, y); return v > 0.93 ? 0 : clamp((v - 0.12) * 1.1, 0, 0.8); }, seed: 3 }); return H;
   },
   slab(c0, P, look, seed = 1, o = {}) {
     const t = this.lookOf(look), b = P.box(), m = Math.min(b[2], b[3]), L = this.reef(Object.assign({}, t.K, { S: o.S || clamp(m * 0.4, 12, 60), seed: seed + 2, big: m * 3, fold: 0 }, o.K)), c = Quill.cut(c0, P), H = this.wall(c, b, L, o.t ? Object.assign({}, t, o.t) : t, { pen: o.pen }, P); if (o.over) o.over(c, H, b);

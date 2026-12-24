@@ -163,6 +163,6 @@ Object.assign(DEEP.LOOKS, {
   chalktop: { base: 'chalk', col: '#b4ab92', deep: '#2a3436', stone: '#ddd4b8', top: 'grass', grass: '#7d9a4c', grass2: '#45653a', moss: '#7a9448', much: 0.45, crusty: 0.05, flowers: ['#f0e2bc', '#d98a6a'] },
   duskrock: { base: 'islet', col: '#8f6f6c', deep: '#2a1a30', stone: '#c49a84', grass: '#8f8448', grass2: '#5a5a3a', moss: '#8a7f4a', warm: '#ffd8a8' },
 });
-for (const k of new Set(DOLF.ROCK.flat())) DEEP.LOOKS[k + 'Isle'] = { base: k, dark: 0.42, core: 0 }; // (a small rock is not dark at its heart)
+for (const k of new Set(DOLF.ROCK.flat())) DEEP.LOOKS[k + 'Isle'] = { base: k, dark: DOLF.ROCK.some(q => q[1] === k && q[0] !== k) ? 0.1 : 0.2, core: 0, hatch: 0.16 }; // (a small rock is not dark at its heart, least of all in the open air)
 DOLF.rounds.forEach((Q, i) => { const b = Object.assign({}, DEEP.LOOKS.reef, DEEP.LOOKS[DOLF.ROCK[i][0]]), lo = Q.tint[1], m = (a, k) => hexOf(qMix(a, lo, k)); DEEP.LOOKS['dolpier' + i] = { base: DOLF.ROCK[i][0], col: m(b.col, 0.5), deep: hexOf(qMix(lo, '#0a1a2c', 0.45)), stone: m(b.stone, 0.5), grass: m(b.grass, 0.5), grass2: m(b.grass2, 0.5), tints: b.tints.map(c => m(c, 0.5)), crust: b.crust.map(c => m(c, 0.5)), crusty: 0.2, moss: m(b.moss || '#6f8f5c', 0.5) }; });
 Object.assign(DPEN.LOOKS, DEEP.LOOKS);   // (as deep-pen.js does: the outline of a rock looks there)
