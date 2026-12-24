@@ -46,7 +46,7 @@
       if (me.st === 'swing') { if (web && job.act) out.act = 'tap'; return out; }
       const dx = job.x - me.x;
       let dir = 0;
-      if (me.st !== 'aim') { if (dx > 6) { out.right = true; dir = 1; } else if (dx < -6) { out.left = true; dir = -1; } }
+      if (me.st !== 'aim') { if (Math.abs(dx) > 6 && job.over) { out[dx > 0 ? 'right' : 'left'] = true; dir = Math.sign(dx); } else if (dx > 6) { out.right = true; dir = 1; } else if (dx < -6) { out.left = true; dir = -1; } }
       if (job.act === 'tap') out.act = 'tap';
       else if (job.act) out.act = true;
       if (me.grounded && (dir && needJump(st, me, dir) || M().pipeIn(st, me, me.vx) < 0.13)) out.jump = 'tap';

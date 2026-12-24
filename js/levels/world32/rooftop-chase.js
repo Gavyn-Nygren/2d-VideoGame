@@ -196,7 +196,7 @@
   }
   function dropped(st, r) {
     st.stats.slips++; st.rc.bad++;
-    r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); r.rx1 = r.safeX; r.ry1 = r.safeY; r.vx = 0; r.vy = 0; r.inv = false;
+    r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = Math.min(r.y, 700); { const R = roofAt(st.c, r.safeX), m = R ? Math.min(60, (R.x1 - R.x0) / 3) : 0; r.rx1 = R ? clamp(r.safeX, R.x0 + m, R.x1 - m) : r.safeX; r.ry1 = r.safeY; if (st.box.some(b => b.bot < 1000 && Math.abs((b.x0 + b.x1) / 2 - r.rx1) < 34)) r.rx1 = r.safeX; } r.vx = 0; r.vy = 0; r.inv = false;
     Sfx.play('roofchaseThwip'); Sfx.play('shrunkSquee');
     K.pop(st, r.x, 420, 'Thwip! Caught!', K.PCOL[st.web], 24);
     goldCheck(st);
@@ -536,7 +536,22 @@
     if (fwd) { const b = c.b.find(q => q.x0 > x); return b ? b.x0 + 30 : x; }
     const b = c.b.slice().reverse().find(q => q.x1 < x); return b ? b.x1 - 30 : x;
   }
+  // a tall house in the way that no jump can climb: the roof fan in front of it is the way up
+  const JUMP = S.jumpV * S.jumpV / 2 / S.g - 4;
+  function viaFan(st, r, x) {
+    if (!r.grounded) return null; const R = roofAt(st.c, r.x), N = R && x > R.x1 && st.c.b.find(b => b.x0 === R.x1); if (!N || R.top - N.top <= JUMP) return null;
+    return st.c.fans.find(f => f.x > R.x0 && f.x < R.x1) || null;
+  }
   function plan(st) {
+    const out = steps(st); if (st.air || st.swing || st.fly) return out;
+    for (const [job, r] of [[out.web, st.run[st.web]], [out.ghost, st.run[st.gho]]]) {
+      const f = viaFan(st, r, job.x); if (f) { job.x = f.x; job.why = 'fan'; }
+      // (over a gap: finish the jump, whatever the partner does meanwhile)
+      if (r.st === 'run' && !r.grounded && !roofAt(st.c, r.x)) { job.x = onRoof(st.c, r.x, Math.abs(r.vx) > 20 ? r.vx > 0 : job.x > r.x); job.over = true; }
+    }
+    return out;
+  }
+  function steps(st) {
     const c = st.c, Wb = st.run[st.web], Gh = st.run[st.gho], back = Math.min(Wb.x, Gh.x);
     if (st.air) { const a = st.air; return { O: null, stage: 'air', web: { x: Wb.x, act: a.ph === 'aim' || a.ph === 'ride' ? 'tap' : false, why: a.ph }, ghost: { x: Gh.x, act: a.ph === 'grab' ? 'tap' : a.ph === 'ride' && a.lw > 0, why: a.ph }, land: null }; }
     const out = { O: null, stage: 'run', web: { x: c.endX + 40 }, ghost: { x: c.endX + 10 }, land: null };
@@ -572,28 +587,32 @@
     }
     const d = O.d;
     // a drone: meet before its beams reach, vanish together (holding hands) and walk past
-    const inside = back > d.enter - 4;
-    const need = (d.exit - Math.max(back, d.enter)) / S.runV * S.drainTwo * (st.gold ? 0.5 : 1) + 0.12;
+    const inside = back > d.enter - 4, beside = (r, dx) => { const R = roofAt(c, r.x); return R ? clamp(r.x + dx, Math.min(R.x0 + 16, r.x), Math.max(R.x1 - 16, r.x)) : r.x; };
+    const need = (d.exit - back) / S.runV * S.drainTwo * (st.gold ? 0.5 : 1) + 0.12;
     if (!inside) {
       // (a little to spare before starting, so a meter right at the line doesn't flick between wait and go)
       const enough = st.meter >= 1 || st.meter >= need + (Gh.inv ? 0 : 0.08);
       out.stage = enough && !st.lock ? 'sneak' : 'charge';
       const meet = onRoof(c, d.enter - 12, false);
-      const together = Math.abs(Gh.x - meet) < 30 && Math.abs(Wb.x - (meet - 26)) < 30;
-      out.ghost = { x: meet, why: 'meet' }; out.web = { x: meet - 26, why: 'meet' };
+      // (each comes to the other where they stand, if that is near the spot: a person rarely stops on the very pixel)
+      const by = r => r.st === 'run' && r.x > meet - 170 && r.x < d.enter + 6 && Math.abs(r.vx) < 60, together = Math.abs(Gh.x - Wb.x) < S.shareR - 8 && Math.abs(Gh.y - Wb.y) < 60 && Gh.x < d.enter + 40 && Wb.x > meet - 190;
+      out.ghost = { x: by(Wb) ? Math.min(d.enter, beside(Wb, 25)) : meet, why: 'meet' }; out.web = { x: by(Gh) ? beside(Gh, -25) : meet - 26, why: 'meet' };
+      if (together && Math.abs(Gh.x - Wb.x) > 12) { out.ghost.x = Gh.x; out.web.x = Wb.x; }
       // vanish at the meeting spot, and only set off once the two are holding hands (sharing the power)
       if (out.stage === 'sneak' && (together || Gh.inv)) {
         out.ghost = { x: Wb.inv ? onRoof(c, d.exit + 44, true) : Gh.x, act: true, why: 'sneak' };
-        out.web = { x: Gh.x - 24, why: 'hand' };
+        out.web = { x: beside(Gh, -24), why: 'hand' };
       }
       return out;
     }
     out.stage = 'sneak';
     const lag = Gh.x - Wb.x;
     // (the ghost leads far enough past the beams that the web-slinger, a step behind, is past them too)
-    out.ghost = { x: lag > S.shareR - 14 ? Gh.x : onRoof(c, d.exit + 44, true), act: true, why: 'sneak' };
-    out.web = { x: Gh.x - 24, why: 'hand' };
-    if (Wb.x > Gh.x + 10) out.web.x = Gh.x + 14;
+    out.ghost = { x: lag > S.shareR - 14 ? Gh.x : onRoof(c, d.exit + 44, true), act: lag < 100 || Math.abs(d.x - Gh.x) < 260, why: 'sneak' };
+    out.web = { x: beside(Gh, -24), why: 'hand' };
+    if (Wb.x > Gh.x + 10) out.web.x = beside(Gh, 14);
+    // the web-slinger was left behind: go back for them, they can't hide on their own
+    if (lag > 130 && Wb.st === 'run' && Wb.grounded) out.ghost.x = beside(Wb, 25);
     return out;
   }
 

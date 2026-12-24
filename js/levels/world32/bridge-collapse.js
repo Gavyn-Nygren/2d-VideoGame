@@ -302,10 +302,14 @@
     st.stats.slips++; st.rc.bad++;
     r.st = 'rescue'; r.rt = 0; r.rx0 = r.x; r.ry0 = r.y; r.vx = 0; r.vy = 0; r.onSpan = false;
     r.rx1 = r.safeX;
+    // the strong hero comes out on the bus's side of the gap, so nobody is ever cut off from it
+    if (r.job === 'lift' && !st.bus.held) { const g = apart(st, r.x), back = g && segAt(st, st.bus.x < g.a ? g.a - 24 : g.b + 24); if (back) r.rx1 = st.bus.x < g.a ? Math.max(back.x0 + 20, g.a - 40) : Math.min(back.x1 - 20, g.b + 40); }
     Sfx.play('shrunkSquee'); Sfx.play('cityBoing', 0.8);
     K.pop(st, r.x, GY + 40, 'Gotcha!', K.PCOL[st.str], 26);
     goldCheck(st);
   }
+  // the gap nearest to x that lies between x and the bus (x may be right over it)
+  function apart(st, x) { const b = st.bus.x, gs = gaps(st).filter(g => (b < x ? g.a > b && g.a < x : g.b < b && g.b > x)); return gs.length ? (b < x ? gs[gs.length - 1] : gs[0]) : null; }
   function rescueStep(st, r, dt) {
     r.rt += dt;
     const u = clamp(r.rt / S.rescueT, 0, 1);
@@ -478,6 +482,12 @@
       out.lift = { x: b.x, act: Math.abs(T.x - b.x) < S.liftR - 16 && T.grounded ? 'tap' : false, why: 'lift' };
       out.str = Gp ? { x: Gp.a - 8, why: 'wait' } : { x: Math.max(Y.x, b.x + 90), why: 'wait' };
       if (Gp && Y.x > Gp.b) out.str = { x: Gp.b + 8, why: 'wait' };
+      // the strong hero ran ahead without the bus: a stretch to come back over
+      const far = apart(st, T.x);
+      if (far && far.b - far.a <= S.maxSpan) {
+        const x = Y.x > far.b - 2 && Y.st !== 'span' ? far.b + 6 : far.a - 6, here = sp && Math.abs(sp.a - far.a) < 2;
+        out.str = here ? { x: Y.x, act: true, why: 'hold' } : { x, act: Math.abs(Y.x - x) < S.edgeR - 10 && Y.grounded && T.grounded && Math.min(Math.abs(T.x - far.a), Math.abs(T.x - far.b)) < 150, why: 'edge' };
+      } else if (sp) out.str = { x: Y.x, act: T.onSpan, why: 'hold' };
     } else if (!Gp) {
       out.stage = 'end';
       out.lift = { x: c.endX + 60, why: 'go' };
@@ -679,8 +689,8 @@
     motes() { K.motes(); },
     pictures() {
       K.pictures((look, k, st) => {
-        const end = st.c.endX + 360 - W, T = st.run[st.lift], b = st.bus, crack = n => ({ c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { t: n * 0.6 }) : s)) }) });
-        for (let i = 0; i < 34; i++) look({ clock: i * 2.3, cam: { x: i * 260 % Math.max(1, end) } }); for (let n = 0; n < 5; n++) look({ x: [0, end, 500], ...crack(n) }); look({ x: [0, end, 500], c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { gone: true, fall: 1 }) : s)) }) });
+        const end = st.c.endX + 360 - W, T = st.run[st.lift], b = st.bus, crack = n => ({ c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { t: n * 0.46 }) : s)) }) });
+        for (let i = 0; i < 34; i++) look({ clock: i * 2.3, cam: { x: i * 260 % Math.max(1, end) } }); for (let n = 0; n < 6; n++) look({ x: [0, end, 500], joy: n % 2, ...crack(n) }); look({ x: [0, end, 500], c: Object.assign({}, st.c, { segs: st.c.segs.map(s => (s.crack ? Object.assign({}, s, { gone: true, fall: 1 }) : s)) }) });
         look({ x: 0, bus: Object.assign({}, b, { x: 300, held: true, y: GY - 60 }) }); look({ x: 0, joy: 1, lumps: [0.2, 0.6, 0.9].map((q, i) => ({ x: 200 + i * 90, y: 300, r: 0, q })), bus: Object.assign({}, b, { x: 420 }) });
         if (!st.edge) return; const sl = o => Object.assign({ ph: 'set', t: 0.8, pull: 0, tight: false, px: st.edge - 44, tx0: T.x, yx0: T.x, bx0: b.x, oy: 0, vy: 0 }, o), at = st.edge - W * 0.56;
         look({ x: at, state: 'sling', sl: sl({}) }); look({ x: at, state: 'sling', sl: sl({ ph: 'aim', pull: 0.5, tight: true }) }); for (let i = 0; i < 8; i++) look({ x: st.edge + i * 300, state: 'sling', sl: sl({ ph: 'fly', t: i * 0.3, land: st.edge + 2100 }), bus: Object.assign({}, b, { x: st.edge + 400 + i * 300, y: 200, held: false, rot: 0.1 }) });
