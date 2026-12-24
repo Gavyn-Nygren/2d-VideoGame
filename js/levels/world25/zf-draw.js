@@ -104,7 +104,7 @@ const ZFD = (() => {
 
   /* ---------- HUD ---------- */
   const bar = (x, y, w, h, k, col, back, ghost) => { ctx.fillStyle = 'rgba(12,12,20,0.86)'; rr(x - 2, y - 2, w + 4, h + 4, h / 2 + 2); ctx.fill(); ctx.fillStyle = back || 'rgba(255,255,255,0.12)'; rr(x, y, w, h, h / 2); ctx.fill(); if (ghost > k + 0.004) { ctx.fillStyle = 'rgba(255,240,220,0.85)'; rr(x, y, Math.max(h, w * ghost), h, h / 2); ctx.fill(); } if (k > 0.003) { const g = ctx.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, Brush.lite(col, 0.35)); g.addColorStop(0.5, col); g.addColorStop(1, Brush.dark(col, 0.22)); ctx.fillStyle = g; rr(x, y, Math.max(h, w * k), h, h / 2); ctx.fill(); } };
-  const heartIcon = (x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s / 60, s / 60); blitSprite(artSprite('zfheart0', 72, 66, 36, 33, AP.pen(c => AP.heartStone(c, 0)), 1.5), 0, 0); ctx.restore(); };
+  const heartPic = () => artSprite('zfheart0', 72, 66, 36, 33, AP.pen(c => AP.heartStone(c, 0)), 1.5), heartIcon = (x, y, s) => { ctx.save(); ctx.translate(x, y); ctx.scale(s / 60, s / 60); blitSprite(heartPic(), 0, 0); ctx.restore(); };
   const mmss = s => { s = Math.max(0, Math.ceil(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
   // a little window on the sky: sun and moon go over it
   const orb = sun => AV.pic('dial' + sun, -12, -12, 12, 12, 2, c => { if (sun) { const L = []; for (let i = 0; i < 12; i++) { const a = i * 0.5236; L.push([Math.cos(a) * 7.4, Math.sin(a) * 7.4, Math.cos(a) * 10.6, Math.sin(a) * 10.6]); } Quill.lines(c, L, 1.7, '#e0a63c', { a: 0.1, b: 0.5 }); Quill.form(c, AP.disc(0, 0, 6), '#e6b04a', { w: 1.2, ink: '#6b421a', shade: 0.35 }); } else { const P = AP.soft(-3, -7, 3, -7.4, 7.4, -2, 7, 4, 2, 7.6, -4, 6.4, 1, 4, 3, 0, 1, -4); Quill.form(c, P, '#d9d6c4', { w: 1.2, ink: '#3c3b48', shade: 0.35 }); } });
@@ -134,7 +134,7 @@ const ZFD = (() => {
     }
   }
   function tiers(st) { // how strong each block is, in build time
-    const L = ['dirt', 'wood', 'stone', 'metal', 'crystal'], g = 78, w = L.length * g + 4, x0 = W / 2 - w / 2, y = H - 40; pill(W / 2, y, w, 32, 'center'); L.forEach((k, i) => { const x = x0 + 14 + i * g; ctx.save(); ctx.translate(x, y + 5); ctx.scale(0.74, 0.74); blitSprite(ZFT.icon(k), 0, 0); ctx.restore(); text(ZF.kinds[k].name, x + 27, y + 11, 10.5, C.paper); shield(x + 32, y + 22, 4.6); text(String(ZF.kinds[k].hp), x + 40, y + 22.6, 11.5, '#ffd98a'); if (i < L.length - 1) { ctx.fillStyle = 'rgba(255,246,228,0.5)'; ctx.beginPath(); ctx.moveTo(x + g - 13, y + 11); ctx.lineTo(x + g - 7, y + 16); ctx.lineTo(x + g - 13, y + 21); ctx.fill(); } });
+    const L = ['dirt', 'wood', 'stone', 'metal', 'crystal'], g = 84, w = L.length * g + 4, x0 = W / 2 - w / 2, y = H - 40; pill(W / 2, y, w, 32, 'center'); L.forEach((k, i) => { const x = x0 + 14 + i * g; ctx.save(); ctx.translate(x, y + 5); ctx.scale(0.74, 0.74); blitSprite(ZFT.icon(k), 0, 0); ctx.restore(); text(ZF.kinds[k].name, x + 27, y + 11, 10.5, C.paper); shield(x + 32, y + 22, 4.6); text(String(ZF.kinds[k].hp), x + 40, y + 22.6, 11.5, '#ffd98a'); if (i < L.length - 1) { ctx.fillStyle = 'rgba(255,246,228,0.5)'; ctx.beginPath(); ctx.moveTo(x + g - 12, y + 11); ctx.lineTo(x + g - 6, y + 16); ctx.lineTo(x + g - 12, y + 21); ctx.fill(); } });
   }
   const shield = (x, y, r) => { ctx.fillStyle = '#a9b0ae'; ctx.beginPath(); ctx.moveTo(x, y - r); ctx.lineTo(x + r, y - r * 0.6); ctx.quadraticCurveTo(x + r, y + r * 0.6, x, y + r * 1.1); ctx.quadraticCurveTo(x - r, y + r * 0.6, x - r, y - r * 0.6); ctx.closePath(); ctx.fill(); };
   function boss(st) { const L = st.zs.filter(z => z.boss && z.hp > 0); L.slice(0, 2).forEach((z, i) => { const n = L.length, w = n > 1 ? 210 : 330, x = W / 2 + (n > 1 ? (i ? 8 : -218) : -165), y = H - 34; text(ZF.zombies[z.kind].boss, x + w / 2, y - 12, 16, '#ffe2cc', 'center'); bar(x, y, w, 12, clamp(z.hp / z.max, 0, 1), '#a8493a'); }); }
@@ -161,6 +161,8 @@ const ZFD = (() => {
     for (const p of G.players) {
       if (!p.alive || cpuOn(p.id)) continue; const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
       if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
+      // a while under the earth, with nothing but ground overhead: there is a way up
+      { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { HUD.prompt(k, ['jump', 'act'], 'hold to dig up'); continue; } }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { HUD.prompt(k, 'act', 'tap to shoot'); continue; }
       if (st.carry[k]) { if (!d.setT) HUD.prompt(k, 'act', 'hold to set it up'); continue; }
       if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; } }
@@ -173,7 +175,7 @@ const ZFD = (() => {
       else if (st.phase === 'build' && d.place && !d.dig && st.playT > 20 && Math.abs(p.vx) < 30 && p.grounded && !h && !pad) HUD.prompt(k, ['down', 'act'], 'hold to dig');
       if (d.chop) d.n_chop = 1;
     }
-    if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st) && !G.players.some(p => p.alive && Math.abs(p.x + 11 - HX) < 60)) HUD.point(HX, HY - 84, { col: '#ffe08a', text: 'blast ready' });
+    if (st.phase === 'wave' && st.charge >= ZFG.blastNeed(st) && !(st.card && st.card.t < 4) && !G.players.some(p => p.alive && Math.abs(p.x + 11 - HX) < 60)) HUD.point(HX, HY - 84, { col: '#ffe08a', text: 'blast ready' });
     for (const c of st.crates) if (!c.air) { HUD.point(c.x, c.y - 40, { col: '#ffd36b' }); break; }
   }
 
@@ -204,7 +206,7 @@ const ZFD = (() => {
     for (const p of G.players) { const b = st.say[p.id]; if (!b || !p.alive) continue; ctx.save(); ctx.font = '12.5px "Lilita One", sans-serif'; const w = ctx.measureText(b.s).width + 18, y = p.y - 40 - (st.carry[p.id] ? 22 : 0); ctx.globalAlpha = Math.min(1, (1.6 - b.t) * 4, b.t * 12); pill(p.x + 11, y, w, 21, 'center'); text(b.s, p.x + 11, y + 11, 12.5, '#ffe2cc', 'center'); ctx.restore(); }
   }
   function hud(st) { const v = st.v; if (!v) return; bolt(); rain(st, v.dt); if (st.hurtFlash[0] > 0 || st.hurtFlash[1] > 0) {} edges(st); topBar(st, v); stock(st, v); cards(st, v); const wave = st.phase === 'wave'; if (wave) boss(st); else if (st.phase === 'build') tiers(st); waveCard(st); lines(st); }
-  const later = () => { lampPic(0); lampPic(1); arm(); tagPic(0); tagPic(1); orb(0); orb(1); };
+  const later = () => { lampPic(0); lampPic(1); arm(); tagPic(0); tagPic(1); orb(0); orb(1); heartPic(); };
   return { draw, drawTop, hud, coin, seen, later };
 })();
 

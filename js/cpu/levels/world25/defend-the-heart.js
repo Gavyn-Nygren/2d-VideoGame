@@ -39,13 +39,15 @@
           stone mined first goes into the inner column. The pits also slow zombies down.
        5. build the wall: inner column, outer column, floor holes, then the top rows. The top waits while a person is still
           outside on that side
-       6. first build time only: a tunnel from the pit past gold and iron to the old farmer's chest
+       6. first build time only: a stepped shaft from the pit past gold and iron to the old farmer's chest. It never digs
+          away the floor its own way home needs (leavesWay), and makes room overhead where a step needs it (kind 'up')
        7. buy a turret (15 coins) once its wall stands, while its three turret spots aren't all full
        8. upgrade the inner column's low blocks (dirt -> wood -> stone -> metal), keeping 15 coins for a turret
        9. buy the next gun at the Guns pad when there are coins to spare
       10. more wood and stone for repairs, while there is time to get back
        With a person it leaves half of all the coins to them (S.paid), and when its own list is done and the person's half
-       has no wall, it builds the same wall there too, and helps to fix theirs. Then it stands next to the heart holding ▼
+       has no wall, it builds the same wall there too, and helps to fix theirs. After that it uses what is left of the
+       evening (spareTime): better blocks further out, wood, seams of ore and stone. Then it stands next to the heart holding ▼
        (ready), so two computers start the next wave early; with a person, it also goes there as soon as the person
        stands by the heart holding ▼.
 
@@ -61,7 +63,9 @@
        - otherwise it keeps watch on top of its wall and shoots at what comes over the fields (or inside the wall, x 20,
          while the top isn't built); when nothing comes on its own side, it goes and helps on the other.
        - a zombie right next to it (they hurt and knock you back): it backs off, unless it is healthy and facing it.
-     The two computers never deadlock in a doorway: when they walk into each other, Bo waits and Pip hops over.
+     STUCK: the two walk through each other. watch() sees when it gets no further or turns to and fro; giveUp() then leaves
+     that job and that spot alone for a while. Shut out or down a hole it comes home by a pillar of blocks, or digs up
+     through the ceiling, never up through the fort (homeJob); walled in all round, it breaks out.
      It talks in short bubbles in 1-player mode only, each line now and then at most ("I'll build the wall on this
      side!", "I'll help build your wall too!", "Ready! Stand by the heart and hold down", "One got in!", "Turret up!").
      Team brains always play at full skill. It never changes level state: it only presses buttons. */

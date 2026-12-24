@@ -132,6 +132,6 @@ const ZFC = (() => {
     ctx.restore(); return g.t < life;
   }
   // every picture they are made of, for the painters
-  function later() { for (const L of [...LOOK, ...Object.values(KIND)]) for (const n of ['head', 'jaw', 'chest', 'upper', 'fore', 'thigh', 'shin', 'shoe']) AP.dead.part(n, L); AP.dead.part('chest', KIND.behemoth, true); for (const L of BARE) AP.dead.part('head', L); for (const n of ['bucket', 'dent', 'crowBody', 'crowHead', 'crowWing']) AP.dead.part(n); for (const n of ['body', 'head', 'leg']) AP.dead.big('boar', n); for (const k of [0, 1, 2]) AP.dead.big('worm', 'seg', k); for (const n of ['maw', 'mound']) AP.dead.big('worm', n); for (const n of ['body', 'head', 'jaw', 'wing', 'foot']) AP.dead.big('queen', n); }
+  function later() { for (const L of [...LOOK, ...Object.values(KIND)]) for (const n of ['head', 'jaw', 'chest', 'upper', 'fore', 'thigh', 'shin', 'shoe']) AP.dead.part(n, L); AP.dead.part('chest', KIND.behemoth, true); for (const L of BARE) AP.dead.part('head', L); for (const n of ['bucket', 'dent', 'crowBody', 'crowHead', 'crowWing']) AP.dead.part(n); for (const n of ['body', 'head', 'leg']) AP.dead.big('boar', n); for (const k of [0, 1, 2]) AP.dead.big('worm', 'seg', k); for (const n of ['maw', 'mound']) AP.dead.big('worm', n); for (const n of ['body', 'head', 'jaw', 'wing', 'foot']) AP.dead.big('queen', n); gourd(); }
   return { draw, ghost, puppet, later, LOOK, KIND, bird, pumpkin, show, tone, glowEye };
 })();

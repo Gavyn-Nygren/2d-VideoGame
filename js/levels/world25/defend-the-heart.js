@@ -27,12 +27,16 @@
          An upgrade paid in coins ends the hold.
        - holding down: the column below-front, 3 deep: digs, takes back one of your blocks, or fills a hole from the bottom
        - in the air: the cell under your feet (jump and hold to build a tower under you)
+       - jump held under natural ground: digs upwards, so nobody is ever stuck in a hole. A hero who is walled in all
+         round breaks out with down and the action (shutIn(), wayOut())
+     The two pass each other, and a turret on its bracket is in nobody's way (only the zombies have to knock it down).
      CLIMBING: jump at a wall the team has built and keep holding jump: up you go (ZF.climbV). The way in and out of a fort.
      Materials and coins are shared. Nothing can be built in the zombie lanes, on the pads or the 3 cells above them, in
      the heart or right on top of it, or above row ZF.ceilRow.
    - NOTHING FLOATS (zf-fall.js): a block needs a neighbour to hold it, and what loses its hold comes down in one piece.
      At an edge a hold builds a plank out at the height you stand on. A turret stands on a block, or a bracket holds it to
-     a wall's side; shots fly past the team's own turrets. The old stones under the heart and the stalls can't be dug.
+     a wall's side; shots fly past the team's own turrets. The old stones under the heart and the stalls can't be dug,
+     nor the spur of bedrock they stand on; zombies climb its sides, so not even a pit all round keeps them out for ever.
    - ZOMBIES (zf-zombies.js) come from both edges, a new kind nearly every wave, a boss every ZF.bossEvery waves.
    - PLAYERS have ZF.playerHp; a hit hurts and knocks you back; at 0 you are back on your pad after ZF.respawn s.
    - FLOW: build time (5:00: a whole evening, the sun goes down with the clock), then a wave every night; between them a
@@ -611,7 +615,7 @@ const ZFG = (() => {
             if (!h.op) h.op = tg.op;
             if (h.op) {
               const ok = doHold(st, p, tg, h.op);
-              if (ok) st.did[k][h.op] = true;
+              if (ok) { st.did[k][h.op] = true; if (tg.up) st.did[k].up = true; }
               if (h.op === 'buy' || ok === 'stop') h.done = true;
               h.next = h.t + (ok ? (h.op === 'chop' ? ZF.chopRep : ZF.buildRep) : 0.12);
             } else if (tg.why) { say(st, p, tg.why); h.next = h.t + 0.5; }
@@ -692,7 +696,7 @@ LEVELS.push(
     act: { label: 'shoot, hold to build' },
     legend: { down: 'aim low, dig', padDown: 'down aims low' },
     tip: 'Chop, dig and build a fort round the heart before dark. Then hold out as long as you can!',
-    howTo: ['Tap to shoot. Hold to build in front of you. Every block needs something to hold it.', 'Hold at a tree to chop. Jump at your own wall and keep jump held to climb it.', 'Hold down and the action to dig, or to buy on a pad.', 'Ready early? Both stand by the heart and hold down.'],
+    howTo: ['Tap to shoot. Hold to build in front of you. Every block needs something to hold it.', 'Hold at a tree to chop. Jump at your own wall and keep jump held to climb it.', 'Hold down and the action to dig, or to buy on a pad. Jump and the action digs up.', 'Ready early? Both stand by the heart and hold down.'],
     switches: {}, signs: [],
     map: Array.from({ length: ZF.rows }, (_, y) => { const r = new Array(ZF.cols).fill(y >= ZF.ground ? '#' : '.'); if (y === ZF.pads.row) { r[ZF.pads.guns] = '1'; r[ZF.pads.turret] = '2'; } return r.join(''); }),
   },
