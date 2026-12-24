@@ -112,7 +112,7 @@ const IHE = {
     for (let k = 0; k <= 4; k++) { const y = -K.lvl * k; if (!IS.seenY(y - 130, y + 90)) continue; for (let i = 0; i < 2; i++) IW.put(k ? this.catwalk(i) : this.ground(i), i * 480, y); if (k < 4) this.boothAt(st, k); }
     for (const l of ph.lifts) if (IS.seenY(l.base - 480, l.base + 20)) this.lift(st, l); if (IS.seenY(-1900, -1400)) this.core(st);
   },
-  wallClock(st, k) { const g = ironHeartLeg(k), x = 480 - g.dir * 70, y = g.y0 - 312, ph = st.ph; IW.put(this.clock(23), x, y); const e = Math.min(1, ph.tickT / 0.12), a = (ph.tickN - 1 + e) * 0.5236; IW.put(this.hand(23), x, y, a - 1.571); IW.put(this.hand(15), x, y, 0.8 + a / 12); },
+  wallClock(st, k) { const g = ironHeartLeg(k), x = ironHeartClockX[k], y = g.y0 - 312, ph = st.ph; IW.put(this.clock(23), x, y); const e = Math.min(1, ph.tickT / 0.12), a = (ph.tickN - 1 + e) * 0.5236; IW.put(this.hand(23), x, y, a - 1.571); IW.put(this.hand(15), x, y, 0.8 + a / 12); },
   signs(k) { return [[[812, -300, ['MIND THE GAP', 'and the teeth'], 108, 32, { seed: 4 }]], [[180, -306, ['NO RIDING', 'the pendulum'], 90, 32, { seed: 6 }]], [[850, -306, ['THIS WAY UP'], 96, 26, { seed: 5 }]], [[150, -306, ['QUIET PLEASE', 'heart at work'], 104, 32, { seed: 8 }]]][k]; },
   boothAt(st, k) {
     const ph = st.ph, b = ironHeartBooth(k), d = b.left ? 1 : -1, a = [-0.55, 0, 0.55][ph.lever[k]], x = b.lever; ph.show = ph.show || [0, 0, 0, 0]; ph.show[k] += (a - ph.show[k]) * 0.35; IW.put(this.booth(d, k), x, b.y); IW.put(this.lamps(), x - d * 66, b.y - 14); if (Quill.scouting) this.lit(); if (k === ph.leg || k < ph.leg) IW.put(this.lit(), x - d * 66, b.y - 74 + ph.lever[k] * 18); ctx.save(); ctx.translate(x + d * 50, b.y - 22); ctx.scale(d, 1); IW.put(this.handle(), 0, 0, -ph.show[k]); ctx.restore();

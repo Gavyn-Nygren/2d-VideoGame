@@ -48,6 +48,8 @@ function ironHeartSteps(a, b, out) {
   for (let i = 1; i <= n; i++) out.push({ x: a.x + (b.x - a.x) * i / n, y: a.y + (b.y - a.y) * i / n });
   return out;
 }
+// where the wall clock of each leg hangs
+const ironHeartClockX = [410, 452, 410, 550];
 const ironHeartGold = st => ironHasGold(st, 'heart');
 // the rail a junction leads to on each lever position: 'ok' | 'crush' | 'dead'
 const ironHeartFate = (L, j, r) => (r === (j === 1 ? L.j1 : L.j2) ? 'ok' : r === (j === 1 ? L.c1 : L.c2) ? 'crush' : 'dead');
@@ -115,7 +117,7 @@ function ironHeartStep(st, dt) {
 function ironHeartTick(st) {
   const ph = st.ph, K = IRONHEART, c = ph.car;
   Sfx.play(ph.tickN % 2 ? 'ironheartTick' : 'ironheartTock');
-  { const g = ironHeartLeg(Math.min(3, ph.leg)), s = ph.tickN % 2 ? -1 : 1; if (ph.leg < 4) ironWord(st, ph.tickN % 2 ? 'tick' : 'tock', 480 - g.dir * 70 + s * 48, g.y0 - 312, 13, { life: 0.7, rise: 5, grow: 0.2, fill: 'cream', key: 'tick' }); }
+  { const g = ironHeartLeg(Math.min(3, ph.leg)), s = ph.tickN % 2 ? -1 : 1; if (ph.leg < 4) ironWord(st, ph.tickN % 2 ? 'tick' : 'tock', ironHeartClockX[Math.min(3, ph.leg)] + s * 48, g.y0 - 312, 13, { life: 0.7, rise: 5, grow: 0.2, fill: 'cream', key: 'tick' }); }
   // the lifts: step 120 px a tick toward where they are going
   for (const l of ph.lifts) {
     l.fy = l.y; l.ty = l.y;

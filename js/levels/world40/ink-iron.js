@@ -27,6 +27,8 @@ const IR = {
     c.fillStyle = lt; c.beginPath(); for (let i = 0; i < n; i++) { const x = q[i * 2] + r * 0.32, y = q[i * 2 + 1] - r * 0.36, s = r * 0.27; c.moveTo(x + s, y); c.arc(x, y, s, 0, 6.3); } c.fill();
   },
   row(c, x0, y0, x1, y1, gap = 12, r = 1.8, col, sd = 1) { const l = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.round(l / gap)), q = [], R = Brush.rng(sd * 3 + 1); for (let i = 0; i <= n; i++) { if (R() < 0.02) continue; const u = i / n; q.push(x0 + (x1 - x0) * u + R(-0.3, 0.3), y0 + (y1 - y0) * u + R(-0.3, 0.3)); } this.rivets(c, q, r, col); },
+  // points along an outline, one every d px
+  along(P, d) { const o = []; for (const { q } of P.s) { let left = 0; for (let i = 2; i < q.length; i += 2) { const dx = q[i] - q[i - 2], dy = q[i + 1] - q[i - 1], l = Math.hypot(dx, dy); let u = left; while (u < l) { o.push(q[i - 2] + dx * u / l, q[i - 1] + dy * u / l); u += d; } left = u - l; } } return o; },
   // rivets along the inside of an outline
   rim(c, P, inset, gap, r, col, sd = 1) {
     const q = [], R = Brush.rng(sd * 7 + 2); for (const { q: z } of P.s) { const m = z.length / 2; let ar = 0; for (let i = 0; i < m; i++) { const j = (i + 1) % m; ar += z[i * 2] * z[j * 2 + 1] - z[j * 2] * z[i * 2 + 1]; } const sg = ar > 0 ? 1 : -1, S = [0]; for (let i = 1; i <= m; i++) { const a = (i - 1) * 2, b = (i % m) * 2; S.push(S[i - 1] + Math.hypot(z[b] - z[a], z[b + 1] - z[a + 1])); } const L = S[m], n = Math.round(L / gap); let i = 1;
