@@ -64,10 +64,18 @@ TTH_BRAINS.dino = {
       return true;
     };
 
+    // never walk into a ring, a pit behind it or not: is there one right ahead on the way to x? Then wait until it is over
+    // (measured from the middle, as the way out of a ring is: or it would step in and out)
+    const ringAhead = (d, x) => !rows.some(r => cx > r[0] && cx < r[1]) && rows.some(r => {
+      const near = d > 0 ? r[0] : r[1], gap = (near - cx) * d;
+      return gap >= 0 && gap < hw + 26 && (x - near) * d > 0;
+    });
+
     // ---- walking: jump the pits and ledges on the way when my hands are free, stop at them with the egg ----
     const travel = (x, dead = 4) => {
       const d = Math.sign(x - cx);
       if (!d) return true;
+      if (ringAhead(d, x)) return false;
       const lead = cx + d * hw;
       for (const g of ph.pits) {
         if (g.taut) continue;                                   // a tight bridge is ground
@@ -94,8 +102,6 @@ TTH_BRAINS.dino = {
           if (gy < feet - 16) { if (feet - gy <= 100 && (x - (lead + d * q)) * d > 6) { hop(); out.left = d < 0; out.right = d > 0; return false; } break; }
         }
       }
-      // never walk into a ring
-      if (!rows.some(r => cx > r[0] && cx < r[1])) for (const r of rows) { const gap = d > 0 ? r[0] - cx : cx - r[1]; if (gap >= 0 && gap < hw + 26 && (x - (d > 0 ? r[0] : r[1])) * d > 0) return false; }   // (measured from the middle, as the way out of a ring is: or it would step in and out)
       return cpuSeek(out, p, x - cam.x, dead);
     };
     // stand anywhere in [a, c] (no fiddling about for an exact spot); -> true once there
@@ -108,6 +114,7 @@ TTH_BRAINS.dino = {
     const creep = x => {
       const d = Math.sign(x - cx);
       if (Math.abs(x - cx) < 8) return true;
+      if (ringAhead(d, x)) return false;
       if ((b.creepT = (b.creepT || 0) + dt) % 0.4 < 0.11) { out.left = d < 0; out.right = d > 0; }
       return false;
     };
