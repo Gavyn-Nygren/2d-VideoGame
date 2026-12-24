@@ -480,7 +480,7 @@ Object.assign(MODES.takeone, {
     if (st.veil > 0) { c.globalAlpha = st.veil; c.fillStyle = st.veilCol; c.fillRect(V.x - 900, V.y - 900, V.w + 1800, V.h + 1800); c.globalAlpha = 1; } if (st.cut) MODES.stuntfall.clap(st, V);
   },
   hud() {
-    const st = G.mst; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.all); if (G.mode !== 'play' || st.cut || st.flow !== 'drive') return; const at = h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }, P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1;
+    const st = G.mst; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.all); if (G.mode !== 'play' || st.cut || st.flow !== 'drive') return; const at = h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - (G.introT > 0 ? 180 : 150)]; /* (over the name tags) */ }, P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1;
     for (const h of st.P) {
       if (h.out) continue; const p = this.plan(st, h.id); if (st.sq) { const s = h.z < st.van.z ? 1 : -1; P(h, s > 0 ? 'down' : 'up', h.push ? 'Push!' : 'Squeeze!'); continue; } if (st.X > 72640) { if (h.x > 72900) P(h, 'act', 'Jump together!'); continue; }
       if (st.X > 800 && st.X < 1500) { P(h, h.id ? 'up' : 'down', 'Steer'); continue; } const o = p.near; if (o && o.t === 'gate' && (st.X < 34000 || help) && h.tilt < 0.5) { P(h, 'act', 'Hold: two wheels!'); continue; } if (o && o.h < 80 && o.t !== 'oil' && (st.X < 20000 || help) && o.x - h.x < 420 && h.on) { P(h, 'act', 'Hop!'); continue; } if (h.on) for (const [a] of CH.GAPS) if (a - h.x > 0 && a - h.x < 330 && (st.X < 61000 || help)) P(h, 'act', 'Hop!');

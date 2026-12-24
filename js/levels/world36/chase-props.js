@@ -33,7 +33,7 @@
   const P3 = (x, z, h) => [x + z * F.SK, z * F.DZ - h], quad = (...q) => K.poly(...q.flatMap(v => P3(...v)));
   for (const i of [0, 1]) {
     const col = ['#c98494', '#4b7472'][i], iron = ['#b98a3c', '#6d7276'][i];
-    pen('bed' + i, [-150, -112, 146, 50], c => {
+    pen('bed' + i, [-150, -120, 146, 50], c => {
       K.shadow(c, 0, 14, 122, 26, 0.4); for (const z of [-0.17, 0.17]) for (const x of [-108, 108]) { const [a, b] = P3(x, z, 0), top = x < 0 ? 78 : 44; K.limb(c, [a, b, a, b - top], 7, iron); K.body(c, K.ell(a, b - top - 5, 6.4), lite(iron, 0.3), { w: 1.3 }); }
       for (const x of [-108, 108]) { const top = x < 0 ? 72 : 38, L = [[...P3(x, -0.17, top), ...P3(x, 0.17, top)], [...P3(x, -0.17, 22), ...P3(x, 0.17, 22)]]; for (let k = 1; k < 6; k++) { const z = -0.17 + k * 0.0567; L.push([...P3(x, z, 22), ...P3(x, z, top)]); } K.bars(c, L, 3.4, iron); }
       K.body(c, quad([-106, -0.17, 24], [106, -0.17, 24], [106, 0.17, 24], [-106, 0.17, 24]), dark(iron, 0.35), { w: 1.6 }); K.body(c, quad([-106, 0.17, 24], [106, 0.17, 24], [106, 0.17, 13], [-106, 0.17, 13]), iron, { w: 1.6 });

@@ -412,6 +412,8 @@ Object.assign(MODES.stuntfall, {
     for (let i = 0; i < 4; i++) for (const m of 'ab') S('crowd' + i + m); for (let i = 0; i < 3; i++) for (let f = 0; f < 4; f++) S('penn' + i + f); for (const i of [1, 3]) for (let m = 0; m < 3; m++) S('cloth' + i + m);
   },
   opening(st) { st.cam = null; this.film(st, 0); this.places(st, 0); },
+  // where the name tags go (js/render.js): over their heads
+  tagSpot(id) { const h = G.mst.P[id]; return { x: h.x - PW / 2, y: h.y - 86, h: 90 }; },
 
   backdrop() {
     const st = G.mst, y = this.mid(st)[1], was = Cam.y, up = v => { Cam.y = Cam.mapH() - H / Cam.z - v; }; if (st.flow === 'fall') { if (y < SF.DECK) { up(1700 * (1 - clamp((y - 800) / 5000, 0, 1))); Backdrop.draw('w36high'); } else { up(1300 * (1 - clamp((y - 7000) / 21000, 0, 1))); Backdrop.draw('w36gold'); } }
@@ -610,7 +612,7 @@ Object.assign(MODES.stuntfall, {
   },
 
   hud() {
-    const st = G.mst, [a, b] = st.P; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.so.length); if (G.mode !== 'play' || st.cut || st.flow === 'land' || st.topple) return; const at = h => [h.x, h.y - 78], P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1, L = st.link;
+    const st = G.mst, [a, b] = st.P; HUD.count(0, c => { FILM.star(c, '#7a4410', null, 13); FILM.star(c, '#ffd447', null, 10.5); }, st.got, st.so.length); if (G.mode !== 'play' || st.cut || st.flow === 'land' || st.topple) return; const at = h => [h.x, h.y - (G.introT > 0 ? 122 : 78)], P = (h, w, s) => HUD.prompt(h.id, w, s, { at: at(h) }), help = st.tries > 1, L = st.link;
     if (!st.act) { for (const h of st.P) if (!h.reach) P(h, 'act', 'Hold: take hands'); else HUD.point(h.x, h.y - 96, { id: h.id, text: 'Ready!' }); return; }
     for (const h of st.P) {
       const p = this.plan(st, h.id), r = p.r; if (!r || h.pole || h.hole) continue;
