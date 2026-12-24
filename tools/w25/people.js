@@ -13,6 +13,7 @@
 //   taker    pulls blocks out of the walls the computer has built
 //   shadow   goes and stands where the computer is            rush   calls the next wave whenever it can
 //   chaos    any keys at all
+//   shelter  shuts itself in with the heart, walls and a roof, and patches the hole after every wave (its blocks cost nothing)
 // Usage: node tools/w25/people.js [--styles=good,slow] [--who=pip,bo] [--seeds=1,2] [--max=2700] [--jobs=1]
 //        [--trace=5] [--shots=folder --every=20] [--from=6 (start with this wave due and coins for it)] [--window=700,720,6 (log every 6th step)]
 // Without --shots nothing is drawn; with it one step in 30 is (--pace=60: one a second). A run is clean when the game ends by itself, nothing threw, nothing hung in the air, nobody
@@ -21,7 +22,7 @@
 const fs = require('fs'), path = require('path');
 const { chromium } = require('playwright');
 const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const ALL = 'good,slow,late,mash,away,gunner,outside,builder,digger,taker,shadow,rush,chaos', shots = opt('shots', ''), trace = +opt('trace', 0);
+const ALL = 'good,slow,late,mash,away,gunner,outside,builder,digger,taker,shadow,rush,chaos,shelter', shots = opt('shots', ''), trace = +opt('trace', 0);
 
 /* runs in the page */
 async function run({ human, style, seed, max, trace, every, pace, from, win }) {
@@ -29,7 +30,7 @@ async function run({ human, style, seed, max, trace, every, pace, from, win }) {
     good: { react: 0.14, jit: 0.03 }, slow: { react: 0.34, jit: 0.07, pause: [1.5, 4], pevery: [4, 9] }, late: { react: 0.5, jit: 0.12, miss: 0.33, start: 40 },
     mash: { react: 0.16, jit: 0.06, mash: 1.2, hop: 0.7 }, away: { react: 0.2, jit: 0.05, pause: [40, 50], pevery: [60, 160] },
     gunner: { react: 0.2, jit: 0.05, own: true }, outside: { react: 0.2, jit: 0.05, own: true }, builder: { react: 0.2, jit: 0.05, own: true }, digger: { react: 0.2, jit: 0.05, own: true }, taker: { react: 0.2, jit: 0.05, own: true },
-    shadow: { react: 0.2, jit: 0.05, own: true }, rush: { react: 0.12, jit: 0.03, own: true }, chaos: { react: 0.1, jit: 0.05, own: true },
+    shadow: { react: 0.2, jit: 0.05, own: true }, rush: { react: 0.12, jit: 0.03, own: true }, chaos: { react: 0.1, jit: 0.05, own: true }, shelter: { react: 0.2, jit: 0.05, own: true },
   }[style];
   window.__seed(seed * 7919 + human * 101 + style.length * 13 + style.charCodeAt(0) * 977);
   const R = Math.random, pick = ([a, b]) => a + R() * (b - a);
@@ -65,6 +66,11 @@ async function run({ human, style, seed, max, trace, every, pace, from, win }) {
     if (style === 'digger') { if (near && Math.abs(near.px - cx) < 90) { shoot(near); return w; } wander(150, 1290, [2, 9]); if (own.op < 4) { w.act = true; w.down = own.op < 3; if (Math.floor(t * 2) % 5) w.left = w.right = false; } return w; }
     if (style === 'taker') { if (near && Math.abs(near.px - cx) < 90) { shoot(near); return w; } const side = own.op % 2 ? 1 : -1; wander(HXc + (side > 0 ? 130 : -280), HXc + (side > 0 ? 280 : -130), [2, 7]); if (own.op < 4 && own.goal !== null) { w.down = true; w.act = Math.floor(t * 1.4) % 3 > 0; w.jump = false; } return w; }
     if (style === 'shadow') { const d = A.x + 11 - cx; if (near && Math.abs(near.px - cx) < 160 && Math.floor(t / 5) % 2) { shoot(near); return w; } go(A.x + 11, 6); if (Math.abs(d) < 40 && A.y < H.y - 50) w.jump = Math.floor(t * 3) % 2 === 0; return w; }
+    if (style === 'shelter') {
+      const [x0, x1, top] = [[20, 27, 9], [19, 28, 8], [16, 31, 7]][seed % 3]; own.pt = (own.pt || 0) - 1 / 60;
+      if (t > 25 && st.phase === 'build' && own.pt <= 0) { const l = []; for (let y = 13; y >= top; y--) l.push([x0, y], [x1, y]); for (let k = 1; x0 + k < x1 - k + 1; k++) l.push([x0 + k, top], [x1 - k, top]); const c = l.find(q => !M.cellAt(...q) && !M.canPlace(...q, 'wood') && !G.players.some(p => Math.abs(p.x + 11 - q[0] * 30 - 15) < 27 && Math.abs(p.y + 13 - q[1] * 30 - 15) < 29)); own.pt = 0.35; if (c) { ZFK.setCell(c[0], c[1], ZFK.mk('wood', human)); own.pw = t; } }
+      if (near && Math.abs(near.px - cx) < 240) { shoot(near); return w; } if (go(HXc + (human ? 20 : -20), 12) && st.phase === 'build' && t - (own.pw || 0) > 9 && t > 60) w.down = true; return w;
+    }
     if (style === 'rush') { if (st.phase === 'wave') { if (near && Math.abs(near.px - cx) < 420) { shoot(near); return w; } go(HXc + (human ? 60 : -60)); return w; } if (go(HXc + (human ? 20 : -20), 12)) w.down = true; return w; }
     return w;
   };

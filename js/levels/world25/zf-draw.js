@@ -162,7 +162,7 @@ const ZFD = (() => {
     for (const p of G.players) {
       if (!p.alive || cpuOn(p.id)) continue; if (card && Cam.sy(p.y) > 120 && Cam.sy(p.y) < 320) continue;   // (the wave's card is up there: hints wait)
       const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
-      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
+      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && (!d.out || ZFG.room(p).length < 14) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
       // a while under the earth, with nothing but ground overhead: there is a way up
       { const v = st.v, over = [1, 2, 3].map(i => ZFK.cellAt(col, feet - i)).find(Boolean), low = feet > ZF.ground && ZFK.natural(over); v.deep = v.deep || [0, 0]; v.deep[k] = low ? v.deep[k] + v.dt : 0; if (v.deep[k] > 5 && !d.up && p.grounded && !(h && h.op)) { HUD.prompt(k, ['jump', 'act'], 'hold to dig up'); continue; } }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { HUD.prompt(k, 'act', 'tap to shoot'); continue; }

@@ -63,6 +63,9 @@
        - otherwise it keeps watch on top of its wall and shoots at what comes over the fields (or inside the wall, x 20,
          while the top isn't built); when nothing comes on its own side, it goes and helps on the other.
        - a zombie right next to it (they hurt and knock you back): it backs off, unless it is healthy and facing it.
+     A SHELTER: a person may close the heart in, roof and all (room() in the level). Shut out, the computer has its home
+     outside (S.open), goes on building and fighting there and is ready where it stands; shut in with the person or in a
+     wave it stays and guards (S.stay); shut in alone before a wave it breaks out.
      STUCK: the two walk through each other. watch() sees when it gets no further or turns to and fro; giveUp() then leaves
      that job and that spot alone for a while. Shut out or down a hole it comes home by a pillar of blocks, or digs up
      through the ceiling, never up through the fort (homeJob); walled in all round, it breaks out.
@@ -193,17 +196,20 @@
     }
     if (S.g !== g) {
       S.g = g;
-      // the cells from which the player can walk back home (inside the fort)
-      const home = g.at.get(PLAN.guard[1] * ZF.cols + RX(S, PLAN.heal)); // (before the heart: nobody can build there)
-      const back = new Uint8Array(g.cells.length);
-      if (home) {
-        const rev = g.cells.map(() => []);
-        for (const a of g.cells) for (const e of a.edges) rev[e.to].push(a.i);
-        const q = [home.i]; back[home.i] = 1;
-        while (q.length) { const u = q.pop(); for (const v of rev[u]) if (!back[v]) { back[v] = 1; q.push(v); } }
-      }
-      S.back = back;
+      // the cells from which the player can walk back home (inside the fort). Somebody may have closed the heart in, roof
+      // and all: then home is the place outside with the most ground around it, for everybody who isn't in there
+      const wayTo = (x, y) => {
+        const home = g.at.get(y * ZF.cols + x), back = new Uint8Array(g.cells.length); if (!home) return [back, 0, null];
+        const q = [home.i]; let n = 1; back[home.i] = 1;
+        while (q.length) { const u = q.pop(); for (const v of rev[u]) if (!back[v]) { back[v] = 1; n++; q.push(v); } }
+        return [back, n, home];
+      };
+      const rev = g.cells.map(() => []); for (const a of g.cells) for (const e of a.edges) rev[e.to].push(a.i);
+      const [back, n, home] = wayTo(RX(S, PLAN.heal), PLAN.guard[1]); // (before the heart: nobody can build there)
+      S.heart = { back, home }; S.open = null; let most = 2 * n;
+      if (n < 120) for (const c of [PLAN.guard, PLAN.watch, [12, 13], [6, 13], [29, 13], [35, 13]]) { const [b, m, h] = wayTo(...RC(S, c)); if (m > most) { most = m; S.open = { back: b, home: h }; } }
     }
+    const at = S.open && !S.stay ? S.open : S.heart; S.back = at.back; S.home = at.home;
     return g;
   }
   // seconds from the player's cell to every map cell (Infinity where there is no way)
@@ -262,7 +268,7 @@
   function leavesWay(S, c, x, y) {
     const g = S.g, n = g && g.at.get((y - 1) * ZF.cols + x); if (!n || !S.back || !S.back[c.i]) return true;
     if (n.i === c.i) return false;
-    const home = g.at.get(PLAN.guard[1] * ZF.cols + RX(S, PLAN.heal)); if (!home) return true;
+    const home = S.home; if (!home) return true;
     const seen = new Uint8Array(g.cells.length), q = [c.i]; seen[c.i] = seen[n.i] = 1;
     while (q.length) { const u = q.pop(); if (u === home.i) return true; for (const e of g.cells[u].edges) if (!seen[e.to]) { seen[e.to] = 1; q.push(e.to); } }
     return false;
@@ -432,6 +438,10 @@
     const list = stands(S, p, g, from), soon = st.wave === 1 ? 35 : 12; if (st.buildT < soon || st.carry[p.id]) return null;
     const time = q => q.d < st.buildT - soon + 6, near = list.filter(time);
     let j = upgradeJob(S, st, near, PLAN.outer.concat(PLAN.top, PLAN.upgrade), 40, 3); if (j) return j;
+    if (S.open) { // (the person's own shelter round the heart: stronger walls, from the bottom up)
+      const own = []; for (let y = ZF.ground - 1; y > ZF.ceilRow; y--) for (let x = 0; x < ZF.cols; x++) { const c = cellAt(x, y); if (isPl(c) && c.k !== 'turret' && mine(S, x)) own.push([RX(S, x), y]); }
+      j = upgradeJob(S, st, near, own, 40, 0); if (j) { say(S, p, "I'll make your shelter stronger!", 2.2, 60); return j; }
+    }
     if (st.res.wood < 60) for (const tc of PLAN.trees) { const x = RX(S, tc), t = st.trees.find(q => q.col === x); if (t && M().treeUp(t) && !blocked(S, 'chop:' + x)) { j = chopJob(S, near, x); if (j) return j; } }
     let best = null;
     for (const { c, d } of near) {
@@ -507,6 +517,8 @@
       S.human = !info.partnerCpu;
       if (!p.alive || info.intro || st.phase === 'over' || st.idle) { S.job = null; S.air = null; S.climb = null; return out; }
       if (!S.hello) { S.hello = true; say(S, p, "I'll build the wall on this side!", 2.4); }
+      // shut in with the heart, and with the person too, or in a wave: a bunker, stay and guard it
+      const room = p.grounded ? M().room(p) : null; if (p.grounded) S.stay = S.help.stay = !!room && M().withHeart(p) && (st.phase === 'wave' || (o.alive && M().withHeart(o)));
       const g = mapInfo(S, p);
       const from = p.grounded ? navFrom(g, p) : null;
       watch(S, p, dt);
@@ -516,7 +528,7 @@
       S.planT -= dt; S.jobT += dt;
       if (S.rel > 0) { S.rel--; return out; } // let go of everything for a step (so the next hold starts fresh)
       // walled in on every side: out it goes
-if (p.grounded && M().shutIn(p)) {
+      if (p.grounded && !S.stay && M().shutIn(p)) {
         S.job = null; say(S, p, "I'm walled in!", 1.8, 30);
         if (!M().wayOut(p)) { if (S.stT > 0.7) { S.outDir = -(S.outDir || p.face); S.stT = 0; } out[(S.outDir || p.face) < 0 ? 'left' : 'right'] = true; return out; } // (to the nearest wall first)
         out.down = true; const tg = M().target(p); out.act = p.input.down && (tg.op === 'take' || tg.op === 'dig') && !(st.hold[p.id] && st.hold[p.id].done); return out;
@@ -532,7 +544,7 @@ if (p.grounded && M().shutIn(p)) {
       }
       // standing somewhere off the walking map (on the partner's head, a block corner): step off toward the fort
       if (p.grounded && !from && (!S.job || p.onPartner)) {
-        Object.assign(out, cpuNav(S, p, RX(S, PLAN.guard[0]) * TT + TT / 2, (PLAN.guard[1] + 1) * TT, Object.assign({ tol: 6 }, navArea(p))));
+        const [hx, hy] = S.open && S.home ? [S.home.tx, S.home.ty] : RC(S, PLAN.guard); Object.assign(out, cpuNav(S, p, hx * TT + TT / 2, (hy + 1) * TT, Object.assign({ tol: 6 }, navArea(p))));
         if (p.onPartner && !out.left && !out.right) out.right = S.m < 0, out.left = S.m > 0;
         return out;
       }
@@ -589,7 +601,7 @@ if (p.grounded && M().shutIn(p)) {
     if (S.escape > G.time) { const j = from.ty >= ZF.ground && homeJob(S, st, p, g, from, 0.4); if (j) return j; S.escape = 0; }
     if (st.phase === 'wave') return waveJob(S, st, p, o, info, g, from);
     // a person stands by the heart holding ▼: join them
-    if (S.human && o.alive && o.input.down && Math.abs(cpuCx(o) - M().HX) < 2.2 * TT && feetRow(o) === ZF.pads.row) return readyJob(S);
+    if (S.human && o.alive && o.input.down && Math.abs(cpuCx(o) - M().HX) < 2.2 * TT && feetRow(o) === ZF.pads.row) return readyJob(S, stands(S, p, g, from));
     const j = buildJob(S, st, p, o, info, g, from);
     if (j) return j;
     // with a person: when our half is done and theirs has no wall yet, help build it
@@ -599,9 +611,14 @@ if (p.grounded && M().shutIn(p)) {
       if (k) { k.frame = S.help; say(S, p, k.key.startsWith('fix') ? "I'll patch up your side!" : "I'll help build your wall too!", 2.2, 200); return k; }
     }
     if (S.human) { const k = spareTime(S, st, p, o, info, g, from); if (k) return k; }
-    return readyJob(S);
+    return readyJob(S, stands(S, p, g, from));
   }
-  function readyJob(S) { return { kind: 'ready', tx: RX(S, PLAN.ready), ty: ZF.pads.row, f: -S.m, key: 'ready' }; }
+  // the place [x, y], or the nearest one to it that can be reached (somebody has put a wall there)
+  function standBy(S, list, x, y) {
+    let best = null, bd = Infinity; for (const { c } of list) { const d = Math.abs(c.tx - x) + 1.5 * Math.abs(c.ty - y); if (d < bd) { bd = d; best = c; } }
+    return best ? { tx: best.tx, ty: best.ty } : { tx: x, ty: y };
+  }
+  const readyJob = (S, list) => Object.assign({ kind: 'ready', f: -S.m, key: 'ready' }, standBy(S, list, RX(S, PLAN.ready), ZF.pads.row));
   function waveJob(S, st, p, o, info, g, from) {
     // the heart is getting low: heal it at the heart pad (Pip first when both are computers; Bo joins when it's very
     // low). Below 40 HP this comes before shooting.
@@ -649,7 +666,7 @@ if (p.grounded && M().shutIn(p)) {
     // (a shot only just now from a step beside it: stay there a moment, for crows fly in and out again)
     const [wx, wy] = RC(S, PLAN.watch); if (G.time - S.shotAt < 1.2 && from.ty === wy && from.tx !== wx && Math.abs(from.tx - wx) < 3) return { kind: 'guard', tx: from.tx, ty: wy, f: -S.m, key: 'watch' + from.tx };
     for (const [W, c] of [[F, PLAN.watch], [S, PLAN.watch]]) { const [x, y] = RC(W, c); if (isPl(cellAt(x, y + 1)) && !blocked(S, 'watch' + x) && list.some(q => q.c.tx === x && q.c.ty === y)) return { kind: 'guard', tx: x, ty: y, f: -W.m, key: 'watch' + x }; }
-    return { kind: 'guard', tx: RX(S, PLAN.guard[0]), ty: PLAN.guard[1], f: -S.m, key: 'guard' };
+    return Object.assign({ kind: 'guard', f: -S.m, key: 'guard' }, standBy(S, list, ...RC(S, PLAN.guard)));
   }
 
   // the first move of the shortest way from cell i to `goal`

@@ -28,7 +28,8 @@
        - holding down: the column below-front, 3 deep: digs, takes back one of your blocks, or fills a hole from the bottom
        - in the air: the cell under your feet (jump and hold to build a tower under you)
        - jump held under natural ground: digs upwards and climbs the shaft it makes, out at the top (shaft()), so nobody is
-         ever stuck in a hole. A hero who is walled in all round breaks out with down and the action (shutIn(), wayOut())
+         ever stuck in a hole. A hero who is walled in all round, in a hole or in a closed room of any size, breaks out with down and
+         the action at a wall (room(), shutIn(), wayOut())
      The two pass each other, and a turret on its bracket is in nobody's way (only the zombies have to knock it down).
      CLIMBING: jump at any wall, built or earth, and keep holding jump: up you go (ZF.climbV). The way in and out of a fort
      or a pit.
@@ -83,19 +84,29 @@ const ZFG = (() => {
   }
 
   /* ---------- players: work ---------- */
-  // walled in: no way out of the few cells round a hero without taking a block away (cheap: at most 14 cells are looked at)
-  function shutIn(p) {
-    const c0 = Math.floor((p.x + p.w / 2) / T), r0 = Math.floor((p.y + p.h - 1) / T), seen = [r0 * CO + c0];
-    for (let i = 0; i < seen.length; i++) {
-      const x = seen[i] % CO, y = (seen[i] / CO) | 0; if (y < ZF.ceilRow + 1 || x < 1 || x >= CO - 1) return false;
-      for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.includes(n) && !wallAt(n % CO, (n / CO) | 0)) { if (seen.length >= 14) return false; seen.push(n); }
+  // the closed room a hero stands in, as the list of its free cells: walls, earth or a roof on every side, so there is no way
+  // out without taking a block away; null when it leads to the open sky
+  const rooms = [{}, {}];
+  function room(p) {
+    const st = G.mst, at = Math.floor((p.y + p.h - 1) / T) * CO + Math.floor((p.x + p.w / 2) / T), was = rooms[p.id];
+    if (was.st === st && was.at === at && was.ver === st.ver) return was.r;
+    const r = [at], seen = new Set(r); let open = false;
+    for (let i = 0; i < r.length && !open; i++) {
+      const x = r[i] % CO, y = (r[i] / CO) | 0; if (y <= ZF.ceilRow || x < 1 || x >= CO - 1) { open = true; break; }
+      for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.has(n) && !wallAt(n % CO, (n / CO) | 0)) { seen.add(n); r.push(n); }
     }
-    return true;
+    rooms[p.id] = { st, at, ver: st.ver, r: open ? null : r }; return rooms[p.id].r;
   }
+  // walled in: in a hole of a few cells, or in a bigger room built above the ground (under it, jump and the action lead up)
+  const shutIn = p => { const r = room(p); return !!r && (r.length < 14 || r[0] < ZF.ground * CO); };
+  // is this hero shut in together with the heart?
+  const withHeart = p => { const r = room(p); return !!r && r.includes(H0.r1 * CO + H0.c0); };
   // ... and the block to take away then: the one in front, or the one overhead
   function wayOut(p) {
-    const col = Math.floor((p.x + p.w / 2) / T), feet = Math.floor((p.y + p.h - 1) / T), fx = p.face > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1;
-    for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y }; if (natural(c) && !isLane(x)) return { op: 'dig', x, y }; }
+    const cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), fx = p.face > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1;
+    // (on a stall or at the heart, where the same hold buys: only right up against the wall)
+    if (feet === ZF.pads.row && (isPad(col, feet) || inHeart(col, feet)) && (p.face > 0 ? fx * T - p.x - p.w : p.x - (fx + 1) * T) > 3) return null;
+    for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y, out: true }; if (natural(c) && !isLane(x)) return { op: 'dig', x, y, out: true }; }
     return null;
   }
   // what a hold of the action would do right now: { op: 'place'|'dig'|'take'|'fix'|'buy'|'chop'|null, x, y, ... }
@@ -104,6 +115,7 @@ const ZFG = (() => {
   function target(p, lock) {
     if (!p.alive) return { op: null };
     const st = G.mst, cxp = p.x + p.w / 2, col = Math.floor(cxp / T), feet = Math.floor((p.y + p.h - 1) / T), f = p.face;
+    const free = p.grounded && p.input.down && shutIn(p) && wayOut(p); if (free) return free;
     if (p.grounded && p.input.down && feet === ZF.pads.row) {
       if (col === ZF.pads.guns) return { op: 'buy', what: 'gun', x: col, y: feet };
       if (col === ZF.pads.turret) return { op: 'buy', what: 'turret', x: col, y: feet };
@@ -129,7 +141,6 @@ const ZFG = (() => {
     if (!p.grounded) { for (const y of [feet + 1, feet + 2]) if (y < RO && !cellAt(col, y) && held(col, y)) return { op: 'place', x: col, y, under: true }; return { op: null }; }
     if (fx < 0 || fx >= CO || isLane(fx)) return { op: null, why: 'The zombies’ side!' };
     if (p.input.down) {
-      const out = shutIn(p) && wayOut(p); if (out) return out;
       // the column below-front, 3 deep: dig natural ground out (a dig hold goes on down), take back one of your
       // blocks, or fill a hole from the bottom up
       if (lock === 'dig') for (let y = feet + 1; y <= feet + 3 && y < RO; y++) { const c = cellAt(fx, y); if (!c) continue; if (natural(c)) return { op: 'dig', x: fx, y }; break; }
@@ -639,7 +650,7 @@ const ZFG = (() => {
             if (!h.op) { h.op = tg.op; h.up = !!tg.up; }
             if (h.op) {
               const ok = doHold(st, p, tg, h.op);
-              if (ok) { st.did[k][h.op] = true; if (tg.up) st.did[k].up = true; }
+              if (ok) { st.did[k][h.op] = true; if (tg.up) st.did[k].up = true; if (tg.out) st.did[k].out = true; }
               if (h.op === 'buy' || ok === 'stop') h.done = true;
               h.next = h.t + (ok ? (h.op === 'chop' ? ZF.chopRep : ZF.buildRep) : 0.12);
             } else if (tg.why) { say(st, p, tg.why); h.next = h.t + 0.5; }
@@ -662,7 +673,9 @@ const ZFG = (() => {
         // ready early: both stand still by the heart holding down (not the action: that's digging or healing)
         const atHeart = p => p.alive && p.grounded && p.input.down && !p.input.act && !p.input.left && !p.input.right &&
           Math.abs(p.x + p.w / 2 - HX) < 2.2 * T && Math.floor((p.y + p.h - 1) / T) === ZF.pads.row;
-        if (ps.every(atHeart)) { st.readyT += dt; if (st.readyT >= ZF.readyHold) st.buildT = 0; } else st.readyT = 0;
+        // (somebody has shut themselves in with the heart: a computer outside is ready where it stands, holding down)
+        const outside = p => cpuOn(p.id) && p.alive && p.grounded && p.input.down && !p.input.act && !p.input.left && !p.input.right && !withHeart(p) && ps.some(q => q !== p && q.alive && withHeart(q));
+        if (ps.every(p => atHeart(p) || outside(p))) { st.readyT += dt; if (st.readyT >= ZF.readyHold) st.buildT = 0; } else st.readyT = 0;
         if (st.buildT <= 0) startWave(st);
       } else if (st.phase === 'wave') {
         st.waveT += dt;
@@ -699,10 +712,10 @@ const ZFG = (() => {
     quietClear() { return true; },
     resultTitle() { const n = G.mst.stats ? G.mst.stats.waves : 0; return 'You held ' + n + ' wave' + (n === 1 ? '' : 's') + '!'; },
     // for the computer brain and tests
-    target, shutIn, wayOut, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
+    target, shutIn, wayOut, room, withHeart, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
-  return { news, pop, heartHit, hurtPlayer, blastNeed, target, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
+  return { news, pop, heartHit, hurtPlayer, blastNeed, target, room, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
 })();
 
 /* ---------- World 25 and its level ----------
