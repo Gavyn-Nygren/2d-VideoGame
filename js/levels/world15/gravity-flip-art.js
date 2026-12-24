@@ -480,7 +480,7 @@ Object.assign(MODES.gravflip, {
     if (u < 0.34) { const v = u / 0.34, S = []; for (let i = 0; i < 16; i++) { const a = i * 0.3927 + b.y, m = 1 + 0.35 * Math.sin(i * 5.1); S.push([b.x + Math.cos(a) * b.r * (0.5 + v * 0.8), b.y + Math.sin(a) * b.r * (0.5 + v * 0.8), b.x + Math.cos(a) * b.r * (0.8 + v * 1.1) * m, b.y + Math.sin(a) * b.r * (0.8 + v * 1.1) * m]); } Quill.lines(ctx, S, 4.6 * (1 - v) + 0.6, '#fbe9bc', { a: 0.5, b: 0.7 }); L.glow(b.x, b.y, b.r * 1.3, '#f6c878', 1 - v); } if (u < 0.5) Lumen.lamp(b.x, b.y, r * 3, '#f0a050', 1);
   },
   paintTop() {
-    const st = G.mst, L = GRAVlive, V = Cam.view(), t = G.clock; for (const h of st.H) if (h.out) L.bubble(h); if (!(st.big > 0.12)) for (const e of st.C.E) if (e.k === 'globe' && Cam.see(e.x, e.y, 130)) L.globeTop(e, t); L.fire(st, V); for (const p of G.players) p.alive = true;
+    const st = G.mst, L = GRAVlive, V = Cam.view(), t = G.clock; SPACE.puffs(); for (const h of st.H) if (h.out) L.bubble(h); if (!(st.big > 0.12)) for (const e of st.C.E) if (e.k === 'globe' && Cam.see(e.x, e.y, 130)) L.globeTop(e, t); L.fire(st, V); for (const p of G.players) p.alive = true;
     for (const b of st.blasts) if (b.t < 1.1) this.blast(b); if (Quill.scouting) for (const i of [0, 1]) L.sp('call' + i, 38, 38, 19, 19, c => L.callArt(c, i));
     for (const h of st.H) { // which way they fall, and a call for help
       if (h.out || h.seat || st.phase !== 'run') continue; if (h.call > 0) L.put(L.sp('call' + h.id, 38, 38, 19, 19, c => L.callArt(c, h.id)), h.x, h.y - h.g * 36 + Math.sin(t * 16) * 2, 0, 1, h.g > 0 ? 1 : -1);

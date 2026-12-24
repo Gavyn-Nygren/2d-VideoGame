@@ -85,7 +85,7 @@
 
   cpuBrain('buggy', {
     noIdleStop: true,
-    bubblePos(p) { const st = G.mst; if (!st || !st.b) return null; const q = MODES.buggy.pt(st.b, p.id ? -17 : 17, -64); return { x: q.x, y: q.y }; },
+    bubblePos(p) { const st = G.mst; if (!st || !st.b) return null; const q = MODES.buggy.pt(st.b, p.id ? -17 : 17, -64), x = Cam.sx(q.x), on = HUD.tags.filter(b => x > b.x0 - 80 && x < b.x1 + 80 && b.y1 > Cam.sy(q.y) - 60 && b.y0 < Cam.sy(q.y) + 30), up = on.length ? Math.max(0, Cam.sy(q.y) - Math.min(...on.map(b => b.y0)) + 8) / Cam.z : 0; return { x: q.x, y: q.y - up }; }, // (above the button tags: both sit in one buggy)
     reset(S) { S.t = 0; S.plan = null; S.hold = 0; S.rel = 0; },
     think(S, p, o, dt, info) { const st = info.mst; if (!st || !st.b || info.frozen || st.phase !== 'run' || st.wipe || st.eaten || st.b.boot > 0) return {}; if (!cpuOn(o.id)) tell(S, st, p, dt); return p.id ? claw(S, st, dt) : driver(S, st, dt, info); },
   });

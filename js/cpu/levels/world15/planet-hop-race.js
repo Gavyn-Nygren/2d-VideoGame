@@ -25,7 +25,7 @@
   function choose(c, r, plan) { const q = c.pl[r.pi]; let best = null, bc = 1e9; for (const e of plan.tab[q.i] || []) { if (e.cost === null || e.cost === undefined) continue; let k = phopArc(q, r.a, e.a, e.dir) + e.cost; if (r.s * e.dir < -60) k += 0.25; if (c.pl[e.land].gone) k += 2; if (k < bc) { bc = k; best = e; } } return best; }
 
   cpuBrain('planethop', {
-    noIdleStop: true, bubblePos(p) { const r = G.mst && G.mst.R && G.mst.R[p.id]; return r ? { x: Cam.sx(r.x), y: Cam.sy(r.y - 34) } : null; },
+    noIdleStop: true, bubblePos(p) { const r = G.mst && G.mst.R && G.mst.R[p.id]; return r ? { x: r.x, y: r.y - 34, k: Cam.view().w / W } : null; },
     reset(S) { Object.assign(S, { e: null, pi: -1, thinkT: 0, hold: null, wait: 0, lazy: 0 }); },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst, m = G.match; if (!st || !st.c || !st.R.length) return out; const c = st.c, r = st.R[p.id], u = st.R[1 - p.id], sk = skOf(info.skill), P = PHOP;

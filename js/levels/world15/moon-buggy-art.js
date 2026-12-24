@@ -122,7 +122,7 @@ Object.assign(MBUGlive, {
   sea(st, V) {
     const S = st.C.sea, t = G.clock; if (V.x > S.x1 + 60 || V.x + V.w < S.x0 - 60) return; this.rows(V, S.x0 - 40, S.x1 + 40, S.y, 0, [[0, 0, -26, 4], [1, 26, -44, 5], [2, 56, -66, 6], [3, 92, -92, 6]]); const y = S.y + 212; if (V.y + V.h > y) { ctx.fillStyle = '#57362b'; ctx.fillRect(Math.max(V.x, S.x0 - 40), y, Math.min(V.x + V.w, S.x1 + 40) - Math.max(V.x, S.x0 - 40), V.y + V.h - y); }
     if (!reduceMotion) { const W2 = []; for (let i = 0; i < 9; i++) { const x = V.x + ((i * 271 - t * 160) % (V.w + 200) + V.w + 200) % (V.w + 200) - 100, y2 = S.y - 6 + (i * 41) % 90; if (x > S.x0 && x < S.x1 - 90) W2.push([x, y2, x + 40, y2 - 4, x + 84, y2 + 1]); } Quill.lines(ctx, W2, 1.7, 'rgba(255,240,206,0.5)', { smooth: true, a: 0.5, b: 0.5, wob: 0 }); }
-    const R = st.ride; if (R && R.go && R.v > 80 && Math.random() < 0.9) for (let i = 0; i < 2; i++) fxAdd({ kind: 'soft', x: R.x + 40 - Math.random() * 60, y: S.y + 4, vx: -60 - Math.random() * 120, vy: -90 - Math.random() * 120, life: 0.6, col: 'rgba(236,206,152,0.6)', size: 8, grow: 12, grav: 260, drag: 1 });
+    const R = st.ride; if (R && R.go && R.v > 80 && Math.random() < 0.6) SPACE.waft({ x: R.x + 40 - Math.random() * 60, y: S.y + 4, vx: -60 - Math.random() * 120, vy: -90 - Math.random() * 120, life: 0.6, tone: 'sand', size: 9, grow: 18, grav: 260, drag: 1 });
   },
   // (two goes: behind the stones in it, and in front of them)
   lake(st, V, front) {
@@ -132,12 +132,12 @@ Object.assign(MBUGlive, {
 
   rocket(st, V) {
     const r = st.rocket; if (!r || r.y < V.y - 700) return; const t = G.clock, sh = r.lit ? Math.sin(t * 70) * 1.4 : 0;
-    if (r.lit) { const l = 160 + (st.phase !== 'run' ? 130 : 0); for (const x of [-32, 32, 0]) SPACE.flame(ctx, r.x + x + sh, r.y + 220, 1.5708 - x * 0.0011, l * (x ? 0.84 : 1.15), 27, t + x, this.FIRE); Lumen.lamp(r.x, r.y + 270, 520, '#ff9a4a', 1.1); if (Math.random() < 0.8) fxAdd({ kind: 'soft', x: r.x + (Math.random() - 0.5) * 90, y: r.y + 340, vx: (Math.random() - 0.5) * 260, vy: 160, life: 1.1, col: Math.random() < 0.3 ? 'rgba(238,170,104,0.6)' : 'rgba(226,220,206,0.55)', size: 26, grow: 60, grav: -40, drag: 1.2 }); }
+    if (r.lit) { const l = 160 + (st.phase !== 'run' ? 130 : 0); for (const x of [-32, 32, 0]) SPACE.flame(ctx, r.x + x + sh, r.y + 220, 1.5708 - x * 0.0011, l * (x ? 0.84 : 1.15), 27, t + x, this.FIRE); Lumen.lamp(r.x, r.y + 270, 520, '#ff9a4a', 1.1); if (Math.random() < 0.6) SPACE.waft({ x: r.x + (Math.random() - 0.5) * 90, y: r.y + 340, vx: (Math.random() - 0.5) * 260, vy: 160, life: 1.1, tone: Math.random() < 0.25 ? 'sand' : 'steam', size: 26, grow: 60, grav: -40, drag: 1.2 }); }
     this.put(this.sp('rocket', null, 300, 580, 150, 340, 1.2), r.x + sh, r.y); if (st.phase !== 'run') st.aboard.slice(0, 2).forEach((n, k) => { ctx.save(); ctx.beginPath(); ctx.arc(r.x + 4, r.y - [196, 136][k], [15, 18][k], 0, 6.3); ctx.clip(); this.moonling(n, r.x + 4, r.y - [196, 136][k] + 22, 1.05, 2); ctx.restore(); }); this.ring(r.x - 96 + sh, r.y, 1.2, r.lit && st.phase === 'run'); Lumen.lamp(r.x - 60, r.y - 150, 280, '#fff2d8', 0.6);
   },
   pod(st) { // where they came down in 15-2's pod: its door is open, the buggy stands in front of it
     const x = 96, y = 1492; if (!Cam.see(x, y, 300)) return; this.put(this.sp('podDown', null, 230, 150, 115, 75, 1.7), x, y, 0.24, 1.5, 1.5);
-    if (Math.random() < 0.25) fxAdd({ kind: 'soft', x: x - 130, y: y - 60, vx: -20, vy: -60 - Math.random() * 40, life: 2.4, col: 'rgba(96,90,92,0.4)', size: 12, grow: 40, grav: -14, drag: 0.4 }); Lumen.lamp(x, y - 20, 200, '#ffc27a', 0.6);
+    if (Math.random() < 0.12) SPACE.waft({ x: x - 130, y: y - 60, vx: -20, vy: -60 - Math.random() * 40, life: 2.4, tone: 'smoke', thin: 0.75, size: 12, grow: 30, grav: -14, drag: 0.4 }); Lumen.lamp(x, y - 20, 200, '#ffc27a', 0.6);
   },
   stars(st) {
     for (const s of st.stars) {
@@ -218,7 +218,7 @@ Object.assign(MODES.buggy, {
     L.rocks(st); L.cheese(st); if (!st.eaten) { L.shadow(st); if (zip) L.armDraw(st); L.buggy(st); if (!zip) L.armDraw(st); } for (const p of G.players) p.alive = false;
   },
   paintTop() {
-    const st = G.mst, V = Cam.view(); for (const p of G.players) p.alive = true; if (st.wipe) { const u = st.wipe < 0.5 ? st.wipe / 0.5 : 1 - (st.wipe - 0.5) / 0.4; ctx.fillStyle = 'rgba(16,14,20,' + clamp(u * 1.15 - 0.1, 0, 1) + ')'; ctx.fillRect(V.x - 10, V.y - 10, V.w + 20, V.h + 20); }
+    const st = G.mst, V = Cam.view(); SPACE.puffs(); for (const p of G.players) p.alive = true; if (st.wipe) { const u = st.wipe < 0.5 ? st.wipe / 0.5 : 1 - (st.wipe - 0.5) / 0.4; ctx.fillStyle = 'rgba(16,14,20,' + clamp(u * 1.15 - 0.1, 0, 1) + ')'; ctx.fillRect(V.x - 10, V.y - 10, V.w + 20, V.h + 20); }
   },
   hud() {
     const st = G.mst, L = MBUGlive; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); QThings.pickup('mooncrystal', c, 0); c.restore(); }, Pickups.got, Pickups.total); HUD.count(1, () => { this.bare(() => L.moonling(0, 0, 11, 0.56, 1)); }, st.aboard.length, st.moons.length); if (G.mode !== 'play' || st.phase !== 'run' || st.wipe || st.eaten) return;

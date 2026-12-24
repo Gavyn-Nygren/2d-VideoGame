@@ -74,7 +74,7 @@ const PHOPart = {
   // ---------- puffs, flames, splinters
   dust(q, x, y, nx, ny, n) { const st = G.mst, col = q.path ? 'rgba(214,236,234,0.9)' : q.kind === 'gear' || q.kind === 'moon' ? 'rgba(226,212,180,0.8)' : q.kind === 'jelly' ? 'rgba(190,226,214,0.85)' : this.SYS[st.k].dust; for (let i = 0; i < n; i++) { const s = i & 1 ? 1 : -1, v = _fxR(20, 95); fxAdd({ kind: 'soft', x: x + nx * 2, y: y + ny * 2, vx: -ny * s * v + nx * _fxR(6, 40) + q.vx, vy: nx * s * v + ny * _fxR(6, 40) + q.vy, life: _fxR(0.28, 0.55), col, size: _fxR(3, 6), grow: 8, grav: 0, drag: 2.4 }); } if (q.path) FX.sparks(x, y, 5, '#e8f4ee', Math.atan2(ny, nx), 1, 170); },
   jet(r, ux, uy) { FX.sparks(r.x - ux * 14, r.y - uy * 14, 10, this.GLOW[r.id], Math.atan2(-uy, -ux), 0.5, 380); for (let i = 0; i < 7; i++) fxAdd({ kind: 'soft', x: r.x - ux * 16, y: r.y - uy * 16, vx: -ux * _fxR(60, 220) + _fxR(-40, 40), vy: -uy * _fxR(60, 220) + _fxR(-40, 40), life: _fxR(0.3, 0.6), col: 'rgba(232,226,212,0.7)', size: _fxR(5, 9), grow: 16, grav: 0, drag: 3 }); },
-  shatter(q) { FX.shards(q.cx, q.cy, 20, ['#e8eef0', '#b9c9cc', '#8aa4ae', '#fffdf4'], 330); FX.smoke(q.cx, q.cy, 10, 'rgba(236,242,242,0.8)', 14); },
+  shatter(q) { FX.shards(q.cx, q.cy, 20, ['#e8eef0', '#b9c9cc', '#8aa4ae', '#fffdf4'], 330); SPACE.smoke(q.cx, q.cy, 7, 'steam', 17); },
 };
 KEPT.push(PHOPart.worlds); Pictures.stores.push(() => { let n = 0; for (const p of PHOPart.worlds.values()) n += p.cv.width * p.cv.height; return n; });
 // (a painter in the background gets its orders through Terra.order: js/painter-worker.js)
@@ -84,7 +84,7 @@ KEPT.push(PHOPart.worlds); Pictures.stores.push(() => { let n = 0; for (const p 
 Object.assign(MODES.planethop, {
   // (everything here is painted with the bare pen: the wrapped one of the hooks would go over it a second time)
   bare(fn) { const g = ctx; ctx = Quill.raw(g); try { fn(); } finally { ctx = g; } },
-  draw() { if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { for (const p of G.players) p.alive = true; },
+  draw() { if (Quill.scouting) PHOPart.all(); if (G.mst.c) this.bare(() => this.paintAll()); }, drawTop() { SPACE.puffs(); for (const p of G.players) p.alive = true; },
   paintAll() {
     const A = PHOPart, st = G.mst, c = st.c, t = st.t, V = Cam.view(); if (Lumen.mark) Lumen.mark(); const see = (x, y, m) => x > V.x - m && x < V.x + V.w + m && y > V.y - m && y < V.y + V.h + m; A.made = 0;
     // where each world's pull ends

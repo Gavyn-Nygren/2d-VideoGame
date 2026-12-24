@@ -13,6 +13,9 @@
      SPACE.grip(c) SPACE.socket(c, live)           a handrail, a power socket
      SPACE.bleep(c, t)           the tow robot (drawn live)
      SPACE.zap(x0, y0, x1, y1, k)  lightning along a cable      SPACE.flame(g, x, y, a, l, w, t)  an engine's fire (live)
+     SPACE.boom(x, y, k)  SPACE.smoke(x, y, n, tone, size)  SPACE.waft({..})   explosions, clouds and single puffs, drawn with
+                                 the pen (the soft ones of js/fx.js look like blots in a drawn picture). tone: fire, smoke,
+                                 steam, sand. A level draws them with SPACE.puffs() in its top layer
      SPACE.sun (0..1)            how far the sun has come up in the scene 'orbit'
    All painters are written with the bare pen (Quill.pens): the colours are taken as they are.
    Scenes: 'orbit' (15-1): the night side of a blue planet, and a sunrise. */
@@ -30,11 +33,11 @@ const SPACE = {
   ss: (a, b, x) => { const u = clamp((x - a) / (b - a), 0, 1); return u * u * (3 - 2 * u); },
   // each kind: (x, y, z on the ball, seed) -> [r, g, b, glow] (0..255; glow = its own light: lava, cities)
   KINDS: {
-    earth(x, y, z, s, S, lat) { // seas, woods, dry land and bare hills, a pen line along every coast, clouds with a lit and a shaded side
+    earth(x, y, z, s, S, lat) { // seas, woods, dry land and bare hills, a pen line along every coast, clouds with a lit and a shaded side; towns are many small lights (larger ones read as signs written on the ground)
       const h = S.fbm(x * 2.1 + 3, y * 2.1, z * 2.1, 6, s), land = S.ss(0.52, 0.53, h), wet = S.fbm(x * 3.3, y * 3.3 + 9, z * 3.3, 4, s + 20), cap = S.ss(0.8, 0.88, Math.abs(lat) + (h - 0.5) * 0.4), deep = S.ss(0.36, 0.52, h), T = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
       let p = T(T([24, 56, 96], [44, 112, 138], deep), [116, 172, 168], S.ss(0.497, 0.522, h) * 0.7); if (land > 0) { let g = T([82, 108, 62], [190, 156, 96], S.ss(0.44, 0.56, wet)); const hill = S.ss(0.6, 0.66, h + (S.n3(x * 19, y * 19, z * 19, s + 31) - 0.5) * 0.09); g = T(g, [122, 88, 62], hill * 0.8); g = T(g, [226, 212, 184], S.ss(0.68, 0.72, h)); const m = (S.n3(x * 34, y * 34, z * 34, s + 33) - 0.5) * 34; p = T(p, [g[0] + m, g[1] + m, g[2] + m * 0.8], land); } const coast = 1 - S.ss(0.0012, 0.0055, Math.abs(h - 0.5255)); p = T(p, [34, 34, 42], coast * 0.62); p = T(p, [236, 232, 220], cap);
       const w = S.fbm(x * 1.4 + 7, y * 2.6, z * 1.4, 3, s + 40), C = (dx, dy) => S.fbm(x * 2.6 + w * 2.2 + dx, y * 5 + w + dy, z * 2.6, 6, s + 50), c0 = C(0, 0), cl = S.ss(0.55, 0.585, c0); let glow = 1; if (cl > 0) { const li = S.ss(-0.035, 0.03, c0 - C(0.09, -0.16)); p = T(p, T([158, 170, 182], [246, 240, 224], li), cl * (0.62 + 0.36 * S.ss(0.57, 0.66, c0))); glow = 1 - cl * 0.7; } else if (c0 > 0.515) p = T(p, [26, 44, 66], S.ss(0.515, 0.55, c0) * 0.28);
-      const city = land * (1 - cap) * S.ss(0.62, 0.76, S.n3(x * 46, y * 46, z * 46, s + 70)) * S.ss(0.42, 0.6, S.fbm(x * 6, y * 6, z * 6, 2, s + 80)); return [p[0], p[1], p[2], city * glow];
+      const city = land * (1 - cap) * S.ss(0.6, 0.78, S.n3(x * 118, y * 118, z * 118, s + 70)) * S.ss(0.44, 0.62, S.fbm(x * 9, y * 9, z * 9, 3, s + 80)); return [p[0], p[1], p[2], city * glow];
     },
     gas(x, y, z, s, S) { const w = S.fbm(x * 2, y * 5, z * 2, 4, s), l = y * 7 + (w - 0.5) * 2.4, k = 0.5 + 0.5 * Math.sin(l * 2.1 + s), q = 0.5 + 0.5 * Math.sin(l * 5.3 + s * 3); return [186 + k * 40 - q * 26, 136 + k * 62 - q * 24, 98 + k * 56 - q * 12, 0]; },
     moon(x, y, z, s, S) { const h = S.fbm(x * 3, y * 3, z * 3, 5, s), sea = S.ss(0.42, 0.52, S.fbm(x * 1.5 + 4, y * 1.5, z * 1.5, 3, s + 9)); const v = 124 + h * 96 - sea * 46; return [v * 1.02, v * 0.985, v * 0.92, 0]; },
@@ -258,7 +261,28 @@ const SPACE = {
     for (let i = 2; i < n; i += 3) { const a = Math.sin(i * 5.1 + f * 3.3) * 1.4 + Math.atan2(dy, dx), m = 12 + 8 * Math.sin(i + f); S.push([A[i * 2], A[i * 2 + 1], A[i * 2] + Math.cos(a) * m, A[i * 2 + 1] + Math.sin(a) * m, A[i * 2] + Math.cos(a + 0.5) * m * 1.7, A[i * 2 + 1] + Math.sin(a + 0.5) * m * 1.7]); } const ga = c.globalAlpha; for (const [w, col, a] of [[8, '#5fa9c4', 0.3], [4, '#bfe6ea', 0.85], [1.8, '#fffdf0', 1]]) { c.globalAlpha = ga * a * k; Quill.lines(c, S, i => (i ? w * 0.5 : w), col, { a: 0.05, b: 0.3, wob: 0.2, seed: 3 }); } c.globalAlpha = ga;
   },
 };
-Quill.pens(SPACE, ['sky', 'star', 'disc', 'tubes', 'truss', 'hull', 'window', 'glass', 'foil', 'cell', 'dish', 'sat', 'rock', 'crystal', 'comet', 'plate', 'grip', 'socket', 'tow', 'pit']);
+Quill.pens(SPACE, ['sky', 'star', 'disc', 'tubes', 'truss', 'hull', 'window', 'glass', 'foil', 'cell', 'dish', 'sat', 'rock', 'crystal', 'comet', 'plate', 'grip', 'socket', 'tow', 'pit', 'puffArt']);
+
+/* ---------- smoke, steam, sand and fire as drawn puffs ----------
+   They are effects like any other (G.particles: js/fx.js moves them and lets them go), but SPACE.puffs() draws them. */
+SPACE.TONE = {
+  fire: { lite: '#fbdf94', mid: '#e8882f', dark: '#a8351f', ink: '#3a1410' }, smoke: { lite: '#8a7a74', mid: '#544a4c', dark: '#332c32', ink: '#161218' },
+  steam: { lite: '#f2efe4', mid: '#cbd0cb', dark: '#8d999c', ink: '#3a444a' }, sand: { lite: '#f2d6a4', mid: '#d6a468', dark: '#9a683e', ink: '#4a2e1e' },
+};
+SPACE.puffArt = (c, k, tone) => { const R = Brush.rng(k * 7 + 3), L = []; for (let i = 0; i < 5; i++) { const a = i * 1.2566 + R(-0.3, 0.3); L.push([Math.cos(a) * 20, Math.sin(a) * 17, R(15, 22)]); } L.push([0, 0, 24]); QB.billow(c, L, SPACE.TONE[tone], k + 3); };
+SPACE.puff = (k, tone) => artSprite('spPuff' + tone + k, 120, 110, 60, 58, c => SPACE.puffArt(c, k, tone), 1.2);
+SPACE.waft = o => fxAdd({ vx: 0, vy: 0, life: 0.8, size: 10, grow: 14, grav: -20, drag: 1.4, tone: 'steam', thin: 1, ...o, kind: 'puff', col: 'rgba(0,0,0,0)', v: Math.random() * 4 | 0, rot: _fxR(0, 6.283), vr: _fxR(-0.9, 0.9) });
+SPACE.smoke = (x, y, n, tone = 'steam', size = 12, thin = 0.9) => { for (let i = 0; i < n; i++) { const a = _fxR(0, 6.283), s = _fxR(12, 60) * Math.sqrt(size / 10); SPACE.waft({ x: x + Math.cos(a) * size * 0.4, y: y + Math.sin(a) * size * 0.4, vx: Math.cos(a) * s, vy: Math.sin(a) * s - 18, life: _fxR(0.45, 0.95), tone, size: size * _fxR(0.6, 1.1), grow: size * 1.1, thin }); } };
+SPACE.boom = (x, y, k = 1) => {
+  FX.ring(x, y, 110 * k, '#ffd98a', 9 * k, 0.42); FX.ring(x, y, 70 * k, '#fff6e0', 5 * k, 0.28); const q = Math.sqrt(k), add = (n, tone, s0, s1, l0, l1, z0, z1, up) => { for (let i = 0; i < n; i++) { const a = i / n * 6.283 + _fxR(-0.4, 0.4), s = _fxR(s0, s1) * k; SPACE.waft({ x: x + Math.cos(a) * 8 * k, y: y + Math.sin(a) * 8 * k, vx: Math.cos(a) * s, vy: Math.sin(a) * s - up, life: _fxR(l0, l1), tone, size: _fxR(z0, z1) * k, grow: 26 * k, grav: -50, drag: 3 }); } };
+  add(Math.round(7 * q), 'smoke', 60, 150, 0.6, 1.1, 14, 22, 20); add(Math.round(7 * q), 'fire', 30, 120, 0.28, 0.5, 16, 24, 10);
+  FX.sparks(x, y, Math.round(26 * k), '#ffcf5a', null, 0, 520 * q); Lumen.flash('#ffe2a8', 0.34 * k); fxShake(0.26 + 0.14 * k); hitStop(0.07); Cam.punch(0.08 * k);
+};
+// smoke lies behind, fire on top of it
+SPACE.puffs = () => {
+  if (Quill.scouting) { for (const t in SPACE.TONE) for (let k = 0; k < 4; k++) SPACE.puff(k, t); return; }
+  for (const pass of [0, 1]) for (const q of G.particles) { if (q.kind !== 'puff' || (q.tone === 'fire') !== !!pass || !Cam.see(q.x, q.y, q.size + 20)) continue; const s = q.size / 40; ctx.save(); ctx.globalAlpha *= Math.min(1, q.life / q.max * 2.4) * q.thin; ctx.translate(q.x, q.y); ctx.rotate(q.rot); ctx.scale(s, s); blitSprite(SPACE.puff(q.v, q.tone), 0, 0); ctx.restore(); }
+};
 
 /* ---------- 'orbit': high over a blue planet. SPACE.sun brings the morning ---------- */
 // the planet's edge filling the bottom of the picture: night, and the day that spreads over it
