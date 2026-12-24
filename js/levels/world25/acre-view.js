@@ -72,7 +72,7 @@ const AV = (() => {
       at(c, 1232, 427, 1, () => AP.scarecrow(c)); at(c, 1302, 397, 1, () => AP.board(c, [['KEEP OUT', 12], ['(please)', 8.5]], 68, 36)); at(c, 1400, 366, 1, () => AP.truck(c)); at(c, 1186, 428, 1, () => AP.pumpkin(c, 12, 3, {}));
       QB.grass(c, 1016, 1262, () => 427, 13, DRY, 6); QB.grass(c, 1258, 1352, () => 397, 15, DRY, 7); QB.grass(c, 1348, 1510, () => 367, 15, DRY, 8); } },
   ];
-  const wheel = () => pic('wheel', -52, -52, 52, 52, 1.15, c => AP.sails(c)), PUMP = [438, 189];
+  const wheel = () => pic('wheel', -52, -52, 52, 52, 1.15, c => AP.sails(c)), PUMP = [438, 189], cock = () => pic('cock', -30, -46, 30, 6, 1.4, c => AP.cock(c)), RIDGE = [720, 149];
 
   /* ---------- the sky ---------- */
   const air = () => pic('air', 0, 0, W, H, 0.7, c => { const R = Brush.rng(5); for (let i = 0; i < 210; i++) { const y = R(-10, H * 0.9), l = R(140, 440), x = R(-80, W); c.save(); c.translate(x, y); c.rotate(R(-0.08, 0.05)); c.globalAlpha = R(0.04, 0.15); c.drawImage(Quill.stamp(R() < 0.6 ? '#fff6e2' : '#1c2a4a', R.int(1, 4)), -l / 2, -l * 0.06, l, l * R(0.07, 0.15)); c.restore(); } });
@@ -113,9 +113,11 @@ const AV = (() => {
   function yard(st, K, gust) {
     const V = Cam.view(), z = Cam.z, t = reduceMotion ? 0 : G.clock, X = x => (x - V.x) * z, Y = y => (y - V.y) * z, w = wash(K, 0.1, 0.8);
     const W0 = wheel(); if (W0 && Cam.see(PUMP[0], PUMP[1], 60)) { ctx.save(); ctx.translate(X(PUMP[0]), Y(PUMP[1])); ctx.rotate(t * gust); put(lit(W0, K.key, (o, a, b) => shade(o, a, b, K, 0.8)), W0, 0, 0, z); ctx.restore(); }
+    // the weathercock on the barn's ridge swings with the gusts and never quite comes to rest
+    const C0 = cock(); if (C0 && Cam.see(RIDGE[0], RIDGE[1], 50)) { ctx.save(); ctx.translate(X(RIDGE[0]), Y(RIDGE[1])); ctx.scale(Math.cos(0.45 + 0.5 * Math.sin(t * 0.31) + 0.22 * Math.sin(t * 1.7) * (0.4 + gust)), 1); put(lit(C0, K.key, (o, a, b) => shade(o, a, b, K, 0.8)), C0, 0, 0, z); ctx.restore(); }
     for (const q of YARD) { const p = pic(q.id, q.x0, 40, q.x1, 440, 1.12, c => { Quill.air = 0.1; q.paint(c); }); if (p && q.x1 > V.x && q.x0 < V.x + V.w) put(lit(p, K.key, w), p, X(0), Y(0), z); }
   }
   // the whole view once, for the painters: what only shows later in a night or a storm is asked for as well
-  function all() { air(); stars(); CLOUDS.forEach(cloud); for (const n in ORBS) orb(n, ...ORBS[n]); wheel(); bank(); }
+  function all() { air(); stars(); CLOUDS.forEach(cloud); for (const n in ORBS) orb(n, ...ORBS[n]); wheel(); cock(); bank(); }
   return { pic, lit, put, sky, land, yard, all, glow, FALL, YARD, LAND, low, PUMP };
 })();

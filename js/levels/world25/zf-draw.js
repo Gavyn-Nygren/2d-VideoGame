@@ -80,9 +80,9 @@ const ZFD = (() => {
   const words = c => (c ? Object.entries(c).map(([k, n]) => n + ' ' + (k === 'coins' ? (n > 1 ? 'coins' : 'coin') : k)).join(', ') : '');
   function cursor(st, p) {
     if (!p.alive || st.phase === 'over' || (cpuOn(p.id) && !st.hold[p.id])) return; const h = st.hold[p.id], tg = ZFG.target(p, h && h.op); if (!tg || !tg.op || tg.op === 'buy' || tg.op === 'chop' || (tg.under && !(h && h.t > 0.1))) return;
-    const idle = !h && (st.phase !== 'build' || Math.abs(p.vx) > 40 || !p.grounded || (tg.op === 'place' && ZFG.canPlace(tg.x, tg.y))); if (idle) return;
+    const idle = !h && (st.phase !== 'build' || Math.abs(p.vx) > 40 || !p.grounded || (tg.op === 'place' && ZFG.canPlace(tg.x, tg.y, ZFG.material(st, p)))); if (idle) return;
     const X = tg.x * T, Y = tg.y * T, a = h ? 1 : 0.62, col = PCOL[p.id], c = cellAt(tg.x, tg.y); ctx.save(); ctx.globalAlpha = a; let label = '';
-    if (tg.op === 'place') { const m = ZFG.material(st, p), no = ZFG.canPlace(tg.x, tg.y); if (m && !no) { ctx.save(); ctx.globalAlpha = a * 0.5; blitSprite(ZFT.icon(m, m === 'turret' && st.carry[p.id] ? st.carry[p.id].lv : 0), X, Y); ctx.restore(); if (h && m !== 'turret') label = ZF.kinds[m].name + ' ' + ZF.kinds[m].hp; } }
+    if (tg.op === 'place') { const m = ZFG.material(st, p), no = ZFG.canPlace(tg.x, tg.y, ZFG.material(st, p)); if (m && !no) { ctx.save(); ctx.globalAlpha = a * 0.5; blitSprite(ZFT.icon(m, m === 'turret' && st.carry[p.id] ? st.carry[p.id].lv : 0), X, Y); ctx.restore(); if (h && m !== 'turret') label = ZF.kinds[m].name + ' ' + ZF.kinds[m].hp; } }
     if (tg.op === 'fix' && c) { const up = ZFG.payCost(st, c); label = c.hp < c.max - 0.01 ? 'fix' : up ? words(up) : 'best'; if (h) { const k = c.hp / c.max; HUD.meter(X + 15, Y - 5, 26, k, k > 0.6 ? '#8fb05a' : k > 0.3 ? '#dba53d' : '#c5543f'); } }
     ctx.lineCap = 'round'; for (const [w, q] of [[4.6, 'rgba(16,14,26,0.8)'], [2.4, tg.op === 'dig' || tg.op === 'take' ? '#f3e8cf' : col]]) { ctx.strokeStyle = q; ctx.lineWidth = w; const s = 1 + Math.sin(G.clock * 6) * 1; for (const [x, y, dx, dy] of [[X - s, Y - s, 1, 1], [X + T + s, Y - s, -1, 1], [X + T + s, Y + T + s, -1, -1], [X - s, Y + T + s, 1, -1]]) { ctx.beginPath(); ctx.moveTo(x + dx * 8, y); ctx.lineTo(x, y); ctx.lineTo(x, y + dy * 8); ctx.stroke(); } }
     if (h && h.t < ZF.holdBuild && h.t > 0.06) { ctx.strokeStyle = '#f3e8cf'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X + 15, Y + 15, 9, -1.571, -1.571 + 6.283 * h.t / ZF.holdBuild); ctx.stroke(); }
@@ -160,7 +160,7 @@ const ZFD = (() => {
     if (st.phase === 'over' || st.idle) return;
     for (const p of G.players) {
       if (!p.alive || cpuOn(p.id)) continue; const k = p.id, d = st.did[k], h = st.hold[k], cx = p.x + p.w / 2, col = Math.floor(cx / T), feet = Math.floor((p.y + p.h - 1) / T), pad = feet === ZF.pads.row && p.grounded, over = { at: [col * T + 15, ZF.pads.row * T - 34] };
-      if (p.grounded && !(h && h.op) && ZFG.shutIn(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
+      if (p.grounded && !(h && h.op) && ZFG.shutIn(p) && ZFG.wayOut(p)) { HUD.prompt(k, ['down', 'act'], 'hold to break out'); continue; }
       if (st.phase === 'wave' && !d.tap && st.zs.length && !h) { HUD.prompt(k, 'act', 'tap to shoot'); continue; }
       if (st.carry[k]) { if (!d.setT) HUD.prompt(k, 'act', 'hold to set it up'); continue; }
       if (pad && col === ZF.pads.guns && !(h && h.done)) { const nx = st.gun[k] + 1; if (nx < ZF.guns.length) { HUD.prompt(k, ['down', 'act'], 'buy', over); continue; } }

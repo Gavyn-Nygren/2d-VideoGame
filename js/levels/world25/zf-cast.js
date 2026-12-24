@@ -15,7 +15,7 @@ const ZFC = (() => {
   // the picture p, tinted; kept, for it is wanted in every frame
   function tone(p, v) { if (!v) return p.cv; const key = p.key + v; let q = tinted.get(key); if (!q || q.from !== p.cv) { const cv = document.createElement('canvas'); cv.width = p.cv.width; cv.height = p.cv.height; const c = cv.getContext('2d'); c.drawImage(p.cv, 0, 0); c.globalCompositeOperation = 'source-atop'; c.fillStyle = TINT[v]; c.fillRect(0, 0, cv.width, cv.height); q = { cv: Pictures.still(cv), from: p.cv }; tinted.set(key, q); } return q.cv; }
   const show = (p, v) => { if (p) ctx.drawImage(tone(p, v), p.x0, p.y0, p.w, p.h); };
-  const put = (name, L, x, y, rot, v) => { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); show(AP.dead.part(name, L), v); ctx.restore(); };
+  const put = (name, L, x, y, rot, v, l) => { ctx.save(); ctx.translate(x, y); if (rot) ctx.rotate(rot); show(AP.dead.part(name, L, l), v); ctx.restore(); };
   // two bones to a point: [angle of the first, angle of the second], measured from straight down; bend +1 or -1
   function ik(dx, dy, a, b, bend) { const d = clamp(Math.hypot(dx, dy), Math.abs(a - b) + 0.1, a + b - 0.05), base = Math.atan2(-dx, dy), A = Math.acos(clamp((a * a + d * d - b * b) / (2 * a * d), -1, 1)), B = Math.acos(clamp((a * a + b * b - d * d) / (2 * a * b), -1, 1)); return [base - bend * A, base - bend * A + bend * (Math.PI - B)]; }
   function limb(n1, n2, L, x, y, tx, ty, a, b, bend, v) { const [p, q] = ik(tx - x, ty - y, a, b, bend); put(n2, L, x - Math.sin(p) * a, y + Math.cos(p) * a, q, v); put(n1, L, x, y, p, v); }
@@ -30,7 +30,7 @@ const ZFC = (() => {
     const F = [foot(0), foot(1)], c = Math.cos(o.lean || 0), s = Math.sin(o.lean || 0), at = (x, y) => [hx + x * c - y * s, hip + x * s + y * c], sh0 = at(-sw * 0.62, -hh + 2.6), sh1 = at(sw * 0.8, -hh + 2.8), nk = at(L.big ? 3.4 : 1.4, -hh - (L.huge ? 2.4 : L.big ? 0.8 : 0.2));
     const arm = (sh, H, v) => limb('upper', 'fore', L, sh[0], sh[1], H[0], H[1], UP, FO, 1, v);
     leg(L, hx + 1.4, hip, F[1], dk); arm(sh1, o.hands[1], dk); if (o.behind) o.behind();
-    leg(L, hx - 1.4, hip, F[0], w); put('chest', L, hx, hip + 1, o.lean || 0, w);
+    leg(L, hx - 1.4, hip, F[0], w); put('chest', L, hx, hip + 1, o.lean || 0, w, o.f < 0);
     ctx.save(); ctx.translate(nk[0], nk[1]); ctx.rotate((o.lean || 0) * 0.45 + (o.head || 0)); if (L.big) ctx.scale(L.huge ? 0.92 : 1.06, L.huge ? 0.92 : 1.06); put('jaw', L, 0.25, -3, (o.jaw || 0) * 0.62, w); put('head', o.bare || L, 0, 0, 0, w); if (o.onHead) o.onHead(w); ctx.restore();
     if (o.front) o.front(); arm(sh0, o.hands[0], w); if (o.over) o.over();
     ctx.restore();
@@ -132,6 +132,6 @@ const ZFC = (() => {
     ctx.restore(); return g.t < life;
   }
   // every picture they are made of, for the painters
-  function later() { for (const L of [...LOOK, ...Object.values(KIND)]) for (const n of ['head', 'jaw', 'chest', 'upper', 'fore', 'thigh', 'shin', 'shoe']) AP.dead.part(n, L); for (const L of BARE) AP.dead.part('head', L); for (const n of ['bucket', 'dent', 'crowBody', 'crowHead', 'crowWing']) AP.dead.part(n); for (const n of ['body', 'head', 'leg']) AP.dead.big('boar', n); for (const k of [0, 1, 2]) AP.dead.big('worm', 'seg', k); for (const n of ['maw', 'mound']) AP.dead.big('worm', n); for (const n of ['body', 'head', 'jaw', 'wing', 'foot']) AP.dead.big('queen', n); }
+  function later() { for (const L of [...LOOK, ...Object.values(KIND)]) for (const n of ['head', 'jaw', 'chest', 'upper', 'fore', 'thigh', 'shin', 'shoe']) AP.dead.part(n, L); AP.dead.part('chest', KIND.behemoth, true); for (const L of BARE) AP.dead.part('head', L); for (const n of ['bucket', 'dent', 'crowBody', 'crowHead', 'crowWing']) AP.dead.part(n); for (const n of ['body', 'head', 'leg']) AP.dead.big('boar', n); for (const k of [0, 1, 2]) AP.dead.big('worm', 'seg', k); for (const n of ['maw', 'mound']) AP.dead.big('worm', n); for (const n of ['body', 'head', 'jaw', 'wing', 'foot']) AP.dead.big('queen', n); }
   return { draw, ghost, puppet, later, LOOK, KIND, bird, pumpkin, show, tone, glowEye };
 })();

@@ -91,12 +91,12 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
     const m = G.mst, cell = (x, y) => M.cellAt(x, y);
     if (n % 60 === 0) {
       ZFL.settle(m); // (whatever is loose now must be in the air, not in the grid)
-      for (let y = 0; y < ZF.rows; y++) for (let x = 0; x < ZF.cols; x++) { const c = cell(x, y); if (c && c.k !== 'bed' && !cell(x + 1, y) && !cell(x - 1, y) && !cell(x, y + 1) && !cell(x, y - 1)) bug(`a block hangs in the air at ${x},${y}, ${t.toFixed(0)} s`); if (!!c !== (G.level.grid[y][x] === '#')) bug(`the grid and the blocks differ at ${x},${y}`); }
+      for (let y = 0; y < ZF.rows; y++) for (let x = 0; x < ZF.cols; x++) { const c = cell(x, y); if (c && c.k !== 'bed' && !cell(x + 1, y) && !cell(x - 1, y) && !cell(x, y + 1) && !cell(x, y - 1)) bug(`a block hangs in the air at ${x},${y}, ${t.toFixed(0)} s`); if (!!(c && c.k !== 'turret') !== (G.level.grid[y][x] === '#')) bug(`the grid and the blocks differ at ${x},${y}`); }
       if (m.falls.some(f => f.dy > 900)) bug('a block falls for ever'); for (const z of m.zs) if (!Number.isFinite(z.px) || !Number.isFinite(z.py)) bug('a zombie is nowhere');
     }
     for (const p of G.players) {
       if (!p.alive) { inside[p.id] = 0; continue; } if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) { bug('a hero is nowhere'); break; }
-      const q = cell(Math.floor((p.x + 11) / 30), Math.floor((p.y + 13) / 30)); inside[p.id] = q ? inside[p.id] + 1 / 60 : 0; if (inside[p.id] > 0.5 && inside[p.id] < 0.52) bug(`${p === H ? 'the person' : 'the computer'} is inside a block at ${t.toFixed(0)} s`);
+      const q = M.wallAt(Math.floor((p.x + 11) / 30), Math.floor((p.y + 13) / 30)); inside[p.id] = q ? inside[p.id] + 1 / 60 : 0; if (inside[p.id] > 0.5 && inside[p.id] < 0.52) bug(`${p === H ? 'the person' : 'the computer'} is inside a block at ${t.toFixed(0)} s`);
     }
     if (m.phase === 'wave' && m.wave !== wv) { wv = m.wave; wt0 = t; } if (m.phase === 'wave' && !m.idle && t - wt0 > 240) { bug(`wave ${wv} goes on for ever: ${m.zs.map(z => `${z.kind}@${z.cx},${z.cy} ${z.act ? z.act.type : z.st}`).slice(0, 4).join(' ')}`); break; } if (m.idle) wt0 += 1 / 60;
     if (m.heart < heart0) hurt[m.wave - 1] = (hurt[m.wave - 1] || 0) + heart0 - m.heart; heart0 = m.heart;
@@ -119,6 +119,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
   if (ended && overlay.hidden) bug('no result card'); if (!ended && !bugs.length) bug(`not finished after ${max} s, wave ${m.wave}`); for (const e of CPU.errs) bug('brain error ' + e);
   if (every) pics.push(canvas.toDataURL('image/jpeg', 0.85));
   const map = []; for (let y = 3; y < 24; y++) { let r = ''; for (let x = 0; x < 48; x++) { const c = M.cellAt(x, y), q = G.players.find(p => Math.floor((p.x + 11) / 30) === x && Math.floor((p.y + 25) / 30) === y); r += q ? (q === H ? 'H' : 'A') : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : ' '; } map.push(String(y).padStart(2) + ' ' + r); }
+  if (trace) { const S = CPU.st[A.id], g = S.g; map.push('where the computer can stand: o with a way home, x without'); if (g && S.back) for (let y = 7; y < 23; y++) { let r = ''; for (let x = 0; x < 48; x++) { const c = g.at.get(y * 48 + x); r += c ? (S.back[c.i] ? 'o' : 'x') : M.cellAt(x, y) ? ':' : ' '; } map.push(String(y).padStart(2) + ' ' + r); } }
   return { bugs, said: [...new Set(said)], log, pics, map, time: t, waves: m.stats.waves, heart: waves, hurt: Array.from(hurt, v => Math.round(v || 0)), broke: Array.from(broke, v => v || 0), lasts: Array.from(lasts, v => Math.round(v || 0)), downs: m.stats.downs.slice(), built: m.stats.built.slice(), shots: m.stats.shots.slice(), downed: m.stats.downed.slice(), twitch, slowest: Math.round(slowest), wall: Math.round((performance.now() - wall0) / 1000), human };
 }
 

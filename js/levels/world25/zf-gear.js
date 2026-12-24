@@ -5,7 +5,7 @@
 'use strict';
 
 const ZFW = (() => {
-  const { glowEye } = ZFC, near = f => (f > 0 ? 1 : 0), INK = '#1f1716', show = p => { if (p) ctx.drawImage(p.cv, p.x0, p.y0, p.w, p.h); }, art = (n, k) => show(AP.arms.pic(n, k));
+  const { glowEye } = ZFC, near = f => (f > 0 ? 1 : 0), INK = '#1f1716', show = p => { if (p) ctx.drawImage(p.cv, p.x0, p.y0, p.w, p.h); }, art = (n, k, l) => show(AP.arms.pic(n, k, l));
   // tip: how far the muzzle is from the grip; at: where the other hand holds on
   const GUN = [{ tip: 15, at: [1, 1] }, { tip: 20, at: [12.6, 1] }, { tip: 25, at: [14, 1] }, { tip: 26, at: [11, 0] }, { tip: 31, at: [13, 1] }, { tip: 28, at: [9, 1] }, { tip: 27, at: [13, 2] }];
   const opTool = { chop: 'axe', dig: 'pick', take: 'pick', place: 'hammer', fix: 'hammer' };
@@ -37,7 +37,7 @@ const ZFW = (() => {
     if (o.over) { const y = p.y - 26 + Math.sin(t * 5) * 0.8; blitSprite(ZFT.icon('turret', st.carry[k].lv), cx - 15, y - 8); return; }
     const x = cx + o.x, y = fy + o.y; ctx.save(); ctx.translate(x, y); ctx.scale(f, 1); ctx.rotate(o.a);
     if (o.q.tool) { if (st.swing[k] > 0.35) { const u = st.swing[k]; ctx.save(); ctx.globalAlpha = (u - 0.35) * 0.9; Quill.lines(ctx, [0, 1, 2].map(i => { const L = []; for (let j = 0; j <= 6; j++) { const a = -2.9 + j * 0.2; L.push(Math.cos(a) * (20 + i * 3.4), Math.sin(a) * (20 + i * 3.4)); } return L; }), 1.6, '#f2e6cb', { smooth: true, a: 0.6, b: 0.2, seed: 4 }); ctx.restore(); } ctx.translate(0, 2); art(o.q.tool); }
-    else { art('gun', o.q.gun); if (o.q.gun === 5) glowEye(25, -3.2, 9, '#a8cdf0', 0.35 + 0.25 * Math.sin(t * 21)); const m = st.muz[k]; if (m) flare(GUN[o.q.gun].tip + 3, -2.6, 0, ZF.guns[o.q.gun].kind, m.t / 0.07); }
+    else { art('gun', o.q.gun, f < 0); if (o.q.gun === 5) glowEye(25, -3.2, 9, '#a8cdf0', 0.35 + 0.25 * Math.sin(t * 21)); const m = st.muz[k]; if (m) flare(GUN[o.q.gun].tip + 3, -2.6, 0, ZF.guns[o.q.gun].kind, m.t / 0.07); }
     ctx.restore();
     for (const h of p.hands ? [p.hands[near(f)]] : []) { ctx.fillStyle = S.edge; circle(cx + h[0], fy + h[1], 3.7); ctx.fill(); ctx.fillStyle = S.mid; circle(cx + h[0], fy + h[1], 2.8); ctx.fill(); ctx.fillStyle = S.hi; circle(cx + h[0] + 0.7, fy + h[1] - 0.8, 1); ctx.fill(); }
     if (st.newGun[k] > 0) { const u = st.newGun[k] / 1.4; ctx.save(); ctx.globalAlpha = Math.min(1, u * 3); ctx.translate(cx, p.y - 36 - (1 - u) * 12); ctx.scale(1.5, 1.5); ctx.translate(-4, 0); art('gun', st.gun[k]); ctx.restore(); if (Math.random() < 0.16) ZFE.gleam(cx + (Math.random() - 0.5) * 50, p.y - 40 + (Math.random() - 0.5) * 22, 9); }
@@ -60,7 +60,7 @@ const ZFW = (() => {
     for (const e of st.eggs) fly('egg', e.x, e.y, e.t * 3);
   }
   function sky(st, t) {
-    const a = st.plane; if (a) { const y = 66 + Math.sin(t * 2.2) * 5, D = ZFS.dark(st); ctx.save(); ctx.translate(a.x, y); ctx.scale(a.dir * 0.94, 0.94); ctx.rotate(Math.sin(t * 2.2 + 1) * 0.04); art('plane'); const q = Math.cos(t * 50) * 25; Quill.lines(ctx, [[55, -q, 56, 0, 57, q], [57.4, q * 0.6, 57, 0, 56, -q * 0.7]], 3, '#33292a', { a: 0.3, b: 0.3, seed: 2 }); ctx.fillStyle = 'rgba(222,214,196,0.28)'; ctx.beginPath(); ctx.ellipse(56, 1, 3.2, 26, 0, 0, 6.3); ctx.fill(); ctx.restore(); if (D > 0.3) { Lumen.lamp(a.x + a.dir * 60, y + 10, 150, '#ffe9b0', 0.8); glowEye(a.x - a.dir * 68, y - 22, 8, '#ff5a4a', 0.4 + 0.4 * Math.sin(t * 9)); } if (Math.random() < 0.25) ZFE.puff(a.x - a.dir * 80, y + 2, 1, 'white', 9, { life: 1.1 }); }
+    const a = st.plane; if (a) { const y = 66 + Math.sin(t * 2.2) * 5, D = ZFS.dark(st); ctx.save(); ctx.translate(a.x, y); ctx.scale(a.dir * 0.94, 0.94); ctx.rotate(Math.sin(t * 2.2 + 1) * 0.04); art('plane', 0, a.dir < 0); const q = Math.cos(t * 50) * 25; Quill.lines(ctx, [[55, -q, 56, 0, 57, q], [57.4, q * 0.6, 57, 0, 56, -q * 0.7]], 3, '#33292a', { a: 0.3, b: 0.3, seed: 2 }); ctx.fillStyle = 'rgba(222,214,196,0.28)'; ctx.beginPath(); ctx.ellipse(56, 1, 3.2, 26, 0, 0, 6.3); ctx.fill(); ctx.restore(); if (D > 0.3) { Lumen.lamp(a.x + a.dir * 60, y + 10, 150, '#ffe9b0', 0.8); glowEye(a.x - a.dir * 68, y - 22, 8, '#ff5a4a', 0.4 + 0.4 * Math.sin(t * 9)); } if (Math.random() < 0.25) ZFE.puff(a.x - a.dir * 80, y + 2, 1, 'white', 9, { life: 1.1 }); }
     for (const c of st.crates) { ctx.save(); ctx.translate(c.x, c.y); if (c.air) { ctx.translate(0, -70); ctx.rotate(Math.sin(c.t * 2) * 0.12); ctx.translate(0, 70); ZFT.put('chute', 0, 0); } ZFT.put(c.loot === 'medkit' ? 'med' : 'star', 0, 0); ctx.restore(); if (!c.air) { Lumen.lamp(c.x, c.y - 14, 70 + Math.sin(t * 4) * 6, '#ffd98a', 0.5); if (Math.random() < 0.03) ZFE.gleam(c.x + (Math.random() - 0.5) * 26, c.y - 8 - Math.random() * 18, 7); } }
   }
   return { hands, held, shots, sky, flare, GUN, art };

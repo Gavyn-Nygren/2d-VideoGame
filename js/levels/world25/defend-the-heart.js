@@ -46,7 +46,7 @@
 'use strict';
 
 const ZFG = (() => {
-  const K = ZFK, H0 = ZF.heart, { CO, RO, idx, cellAt, setCell, mk, inHeart, isPad, isLane, HX, HY, playerBlock, natural } = K, held = ZFL.held;
+  const K = ZFK, H0 = ZF.heart, { CO, RO, idx, cellAt, wallAt, setCell, mk, inHeart, isPad, isLane, HX, HY, playerBlock, natural } = K, held = ZFL.held;
   const recKey = () => 'zfwave:' + recordName(G.levelIndex);
   const fx = (st, o) => st.fx.push(o);
 
@@ -83,9 +83,15 @@ const ZFG = (() => {
     const c0 = Math.floor((p.x + p.w / 2) / T), r0 = Math.floor((p.y + p.h - 1) / T), seen = [r0 * CO + c0];
     for (let i = 0; i < seen.length; i++) {
       const x = seen[i] % CO, y = (seen[i] / CO) | 0; if (y < ZF.ceilRow + 1 || x < 1 || x >= CO - 1) return false;
-      for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.includes(n) && !cellAt(n % CO, (n / CO) | 0)) { if (seen.length >= 14) return false; seen.push(n); }
+      for (const n of [x - 1 + y * CO, x + 1 + y * CO, x + (y - 1) * CO, x + (y + 1) * CO]) if (!seen.includes(n) && !wallAt(n % CO, (n / CO) | 0)) { if (seen.length >= 14) return false; seen.push(n); }
     }
     return true;
+  }
+  // ... and the block to take away then: the one in front, or the one overhead
+  function wayOut(p) {
+    const col = Math.floor((p.x + p.w / 2) / T), feet = Math.floor((p.y + p.h - 1) / T), fx = p.face > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1;
+    for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y }; if (natural(c) && !isLane(x)) return { op: 'dig', x, y }; }
+    return null;
   }
   // what a hold of the action would do right now: { op: 'place'|'dig'|'take'|'fix'|'buy'|'chop'|null, x, y, ... }
   // (op null may carry `why`, said when the hold comes due; lock: the kind of job a running hold started with)
@@ -98,6 +104,8 @@ const ZFG = (() => {
       if (col === ZF.pads.turret) return { op: 'buy', what: 'turret', x: col, y: feet };
       if (col >= H0.c0 && col <= H0.c1) return { op: 'buy', what: 'heart', x: col, y: feet };
     }
+    // with jump held, the head against a ceiling of earth: dig up
+    if (p.input.jump && !p.input.down) { const y = Math.floor((p.y - 6) / T); if (y >= 0 && y < feet && natural(cellAt(col, y)) && !isLane(col)) return { op: 'dig', x: col, y, up: true }; }
     // the cell column just in front of your body (not the one you overlap)
     const fx = f > 0 ? Math.ceil((p.x + p.w - 0.01) / T) : Math.floor((p.x + 0.01) / T) - 1; // (0.01: the same inset moveX/moveY use)
     if (p.grounded && !p.input.down) {
@@ -112,8 +120,7 @@ const ZFG = (() => {
     if (!p.grounded) { for (const y of [feet + 1, feet + 2]) if (y < RO && !cellAt(col, y) && held(col, y)) return { op: 'place', x: col, y, under: true }; return { op: null }; }
     if (fx < 0 || fx >= CO || isLane(fx)) return { op: null, why: 'The zombies’ side!' };
     if (p.input.down) {
-      // walled in: out through the block in front, or the one overhead
-      if (shutIn(p)) for (const [x, y] of [[fx, feet], [col, feet - 1]]) { const c = cellAt(x, y); if (playerBlock(c)) return { op: 'take', x, y }; if (natural(c)) return { op: 'dig', x, y }; }
+      const out = shutIn(p) && wayOut(p); if (out) return out;
       // the column below-front, 3 deep: dig natural ground out (a dig hold goes on down), take back one of your
       // blocks, or fill a hole from the bottom up
       if (lock === 'dig') for (let y = feet + 1; y <= feet + 3 && y < RO; y++) { const c = cellAt(fx, y); if (!c) continue; if (natural(c)) return { op: 'dig', x: fx, y }; break; }
@@ -137,7 +144,7 @@ const ZFG = (() => {
   const material = (st, p) => (st.carry[p.id] ? 'turret' : st.res.iron > 0 ? 'metal' : st.res.stone > 0 ? 'stone' : st.res.wood > 0 ? 'wood' : st.res.dirt > 0 ? 'dirt' : null);
   const resOf = k => (k === 'metal' ? 'iron' : k);
   // can a block go in this cell? null, or a short reason
-  function canPlace(x, y) {
+  function canPlace(x, y, m) {
     if (x < 0 || x >= CO || y < ZF.ceilRow || y >= ZF.bedRow) return 'Too high!';
     if (isLane(x)) return 'The zombies’ side!';
     if (inHeart(x, y) || isPad(x, y) || (x >= H0.c0 && x <= H0.c1 && y === H0.r0 - 1) || G.mst.chests.some(b => b.x === x && Math.floor(b.y) === y)) return 'Not there!';
@@ -152,7 +159,7 @@ const ZFG = (() => {
     }
     if (G.mst.trees.some(t => t.col === x && t.row === y && treeUp(t))) return 'Chop the tree first!';
     const rx = x * T, ry = y * T;
-    for (const q of G.players) if (q.alive && rectHit(q, rx + 0.01, ry + 0.01, T - 0.02, T - 0.02)) return 'In the way!'; // (0.01, as moveX/moveY: a block never goes in overlapping a body)
+    if (m !== 'turret') for (const q of G.players) if (q.alive && rectHit(q, rx + 0.01, ry + 0.01, T - 0.02, T - 0.02)) return 'In the way!'; // (0.01, as moveX/moveY: a block never goes in overlapping a body)
     for (const z of G.mst.zs) {
       if (z.hp <= 0 || z.hid) continue;
       if (!z.boss && z.kind !== 'crow') { if (z.cx === x && z.cy === y) return 'Zombie!'; if (z.act && z.act.type === 'move' && z.act.tx === x && z.act.ty === y) return 'Zombie!'; }
@@ -203,7 +210,7 @@ const ZFG = (() => {
       return 'stop'; // one block back per hold
     }
     if (op === 'place') {
-      const why = canPlace(tg.x, tg.y);
+      const why = canPlace(tg.x, tg.y, material(st, p));
       if (why) { if (why !== 'In the way!' || !tg.under) say(st, p, why); return false; }
       const m = material(st, p);
       if (!m) { say(st, p, 'Nothing to build with! Dig or chop'); return false; }
@@ -276,7 +283,7 @@ const ZFG = (() => {
   function climb(st, p) {
     const k = p.id, d = (p.input.right ? 1 : 0) - (p.input.left ? 1 : 0), was = st.climb[k]; st.climb[k] = 0;
     if (!p.alive || p.grounded || !d || !p.input.jump || p.stun > 0) return;
-    const x = Math.floor((d > 0 ? p.x + p.w + 2 : p.x - 2) / T), on = y => playerBlock(cellAt(x, Math.floor(y / T)));
+    const x = Math.floor((d > 0 ? p.x + p.w + 2 : p.x - 2) / T), on = y => playerBlock(wallAt(x, Math.floor(y / T)));
     if (!on(p.y + p.h - 1) && !on(p.y + 5)) return;
     if (p.vy > -ZF.climbV) p.vy = -ZF.climbV; st.climb[k] = was + DT; if (was > 0.25) st.did[k].climb = true;
   }
@@ -664,10 +671,10 @@ const ZFG = (() => {
     quietClear() { return true; },
     resultTitle() { const n = G.mst.stats ? G.mst.stats.waves : 0; return 'You held ' + n + ' wave' + (n === 1 ? '' : 's') + '!'; },
     // for the computer brain and tests
-    target, shutIn, cellAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
+    target, shutIn, wayOut, cellAt, wallAt, canPlace, isPad, inHeart, isLane, fortSize, material, treeUp, upCost, payCost, canPay, aim, rangeOf, blastNeed, zRect: z => ZFZ.rect(z), HX, HY,
     test: { startWave, waveCleared, gameOver, callPlane },
   };
-  return { news, heartHit, hurtPlayer, blastNeed, target, shutIn, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
+  return { news, heartHit, hurtPlayer, blastNeed, target, shutIn, wayOut, material, canPlace, payCost, costWords, fortSize, treeUp, aim, muzzle, recKey };
 })();
 
 /* ---------- World 25 and its level ----------

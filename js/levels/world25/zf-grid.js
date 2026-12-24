@@ -13,6 +13,8 @@ const ZFK = (() => {
   const HX = (H0.c0 + 1) * T, HY = (H0.r1 + 1) * T; // the heart's bottom centre
 
   function cellAt(x, y) { const st = G.mst; if (x < 0 || x >= CO || y < 0 || y >= RO) return null; return st.cell[idx(x, y)]; }
+  // solid for heroes: every block but a turret
+  const wallAt = (x, y) => { const c = cellAt(x, y); return c && c.k !== 'turret' ? c : null; };
   // solid for zombies (off the sides and below the map count as solid, the sky above is open)
   function zSolid(x, y) { if (y < 0) return false; if (x < 0 || x >= CO || y >= RO) return true; return !!G.mst.cell[idx(x, y)]; }
   // a dug tunnel cell lets a zombie stand and climb, but only while some side of it is still solid
@@ -20,7 +22,7 @@ const ZFK = (() => {
   function setCell(x, y, c) {
     const st = G.mst, i = idx(x, y);
     st.cell[i] = c;
-    G.level.grid[y][x] = c ? '#' : '.';
+    G.level.grid[y][x] = c && c.k !== 'turret' ? '#' : '.'; // (a turret hangs on its bracket: heroes climb and walk past it, zombies have to knock it down)
     if (c) st.tun[i] = 0;
     st.ver++; st.touched.push(i);
   }
@@ -140,5 +142,5 @@ const ZFK = (() => {
   }
   const supported = (x, y) => y + 1 >= RO || zSolid(x, y + 1) || inHeart(x, y + 1) || tunOK(x, y);
 
-  return { CO, RO, idx, inHeart, isPad, isLane, HX, HY, cellAt, zSolid, tunOK, setCell, mk, playerBlock, natural, topRow, lineClear, build, digHp, movesFrom, isGoal, buildField, fieldsFresh, supported };
+  return { CO, RO, idx, inHeart, isPad, isLane, HX, HY, cellAt, wallAt, zSolid, tunOK, setCell, mk, playerBlock, natural, topRow, lineClear, build, digHp, movesFrom, isGoal, buildField, fieldsFresh, supported };
 })();
