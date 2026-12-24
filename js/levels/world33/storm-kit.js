@@ -1,5 +1,6 @@
 /* Pip & Bo - World 33 Storm Chasers: what the four levels share.
    STORMCHASE.defs.<mode>   the level definitions (each at the bottom of its own level file; world.js puts them in order)
+   STORMCHASE.heads()       counts a hero on the other one's head as on the lift (call it before the lifts move)
    STORMCHASE.quiet(id)     true for the computer's half of a one-player game (no prompts over that hero)
    the storm* sounds (Sfx.play('stormThunder') ...) and two outfit parts: w33rope, w33mitts.
    In every level the weather is the villain: it chases, rises or blinds, and never stops. Nobody gets hurt on screen: a
@@ -7,7 +8,11 @@
    blizzard-art.js (BLIZ), twister-art.js, twister-places.js (TAG), funnel.js (FUNNEL). */
 'use strict';
 
-const STORMCHASE = { defs: {}, quiet: id => SHRUNK.quiet(id) };
+const STORMCHASE = {
+  defs: {}, quiet: id => SHRUNK.quiet(id),
+  // whoever stands on the other one's head rides along: a lift that waits for both counts them too
+  heads() { for (const p of G.players) if (p.alive && p.onPartner && !p.onMover && !p.tileGround) for (const m of Movers.list) if (m.on[1 - p.id]) m.on[p.id] = true; },
+};
 
 Sfx.extra.stormPop = function (p) { p = p || 1; this.tone(880 * p, 0.05, 'triangle', 0.035, 1320 * p); this.tone(1320 * p, 0.08, 'sine', 0.025, null, 0.04); };
 Sfx.extra.stormHelp = function () { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.12, 'triangle', 0.05, null, i * 0.07)); };

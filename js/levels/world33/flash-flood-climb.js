@@ -160,7 +160,7 @@ MODES.floodclimb = {
   },
 
   pre(dt) {
-    const st = G.mst, ps = G.players, [pip, bo] = ps; st.heli.t += dt;
+    const st = G.mst, ps = G.players, [pip, bo] = ps; st.heli.t += dt; STORMCHASE.heads();
     // the hanging ropes swing by themselves, steadily
     st.ropeV = [0, 0]; for (let i = 0; i < 2; i++) if (st.on.sw[i]) { st['ph' + i] = (st['ph' + i] || 0) + dt; const u = st['ph' + i], A = 0.74 * Math.min(1, u / 1.4); st.ropeV[i] = A * 2.35 * Math.cos(u * 2.35); st.ropeA[i] = A * Math.sin(u * 2.35); }
     for (const p of ps) { this.climb(st, p, dt); this.hang(st, p, dt); }

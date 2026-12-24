@@ -195,7 +195,7 @@ MODES.whiteout = {
   over(p, wx, ty) { if (['#', '%'].includes(tile(Math.floor(wx / T), Math.floor(ty / T) - 1))) { p.vy = 20; return; } p.y = ty - p.h - 1; p.x = wx - p.w + 6; p.vy = -190; p.vx = 170; p.jumping = false; },
 
   pre(dt) {
-    const st = G.mst, ps = G.players, [pip, bo] = ps, S = BZ.gx; if (st.sled.on) return this.ride(st, dt);
+    const st = G.mst, ps = G.players, [pip, bo] = ps, S = BZ.gx; if (st.sled.on) return this.ride(st, dt); STORMCHASE.heads();
     for (const p of ps) this.climb(st, p, dt);
     // the actions
     if (pip.pendingAct) { pip.pendingAct = false; if (pip.alive && st.shotT <= 0 && pip.stun <= 0) this.throwFlare(st, pip); }
