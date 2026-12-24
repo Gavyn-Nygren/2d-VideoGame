@@ -12,7 +12,7 @@
      hand(c, k)     wrist at 0, 0, reaching right. k: 0 spread, 1 crooked, 2 a fist, 3 flat on the floor
      rope(q, w0, w1, n)   a path round a line that gets thinner                    drop(c)  spit(c)  well(c)  roll(c)
      wave(c, ice)   a breaker that runs to the left, 54 high, foot at 0, 0         surge(c)   the last great one, 150 high
-     sea(c, w)      480 of its surface, drawn to be laid side by side              fall(c, h)   ink that runs down, 52 wide
+     sea(c, w)      480 of its surface, drawn to be laid side by side              fall(c)      ink that runs down, 64 x 240, one below the other
      pot(c)  quill(c)  feather(c, l, col)  page(c, w, h, seed)  jam(c, k)          the ink pot it came out of, and the jar */
 'use strict';
 
@@ -154,7 +154,7 @@ WZK.blot = (K => {
     line(c, [-46, 4, -20, 1, 14, 3, 56, 4], ice ? 3 : 4, ice ? '#ffffff' : C.deep, { smooth: true, a: 0.2, b: 0.2 });
   });
   X.surge = pen(c => {
-    const h = 150, Q = [[700, 60], [700, -h * 1.02]]; for (let x = 660; x > 120; x -= 30) Q.push([x, -h * (1.08 + 0.06 * Math.sin(x * 0.03) + 0.07 * n1(4, x * 0.02))]); Q.push([40, -h * 1.34, -18, -h * 1.12], [-52, -h * 0.94, -44, -h * 0.6], [-30, -h * 0.86, -8, -h * 0.76], [34, -h * 0.34, -40, 5], [30, 40], [40, 60]); const P = path(Q), g = Quill.cut(c, P), R = rng(6); g.fillStyle = lg(g, -40, 0, 460, 0, C.mid, C.skin, C.deep); g.fillRect(-90, -260, 820, 340);
+    const h = 150, Q = [[700, 14], [700, -h * 1.02]]; for (let x = 660; x > 120; x -= 30) Q.push([x, -h * (1.08 + 0.06 * Math.sin(x * 0.03) + 0.07 * n1(4, x * 0.02))]); Q.push([40, -h * 1.34, -18, -h * 1.12], [-52, -h * 0.94, -44, -h * 0.6], [-30, -h * 0.86, -8, -h * 0.76], [34, -h * 0.34, -40, 5], [-34, 14]); const P = path(Q), g = Quill.cut(c, P), R = rng(6); g.fillStyle = lg(g, -40, 0, 460, 0, C.mid, C.skin, C.deep); g.fillRect(-90, -260, 820, 340);
     const flow = (u, i) => { const q = []; for (let j = 0; j <= 15; j++) { const v = j / 15, a = 700 - v * 720; q.push(a + (v > 0.86 ? (v - 0.86) * 120 * u : 0), -h * (1.12 - u * 1.05) - Math.sin(v * 3.1) * h * 0.16 * (1 - u) + n1(i + 3, v * 7) * 9 - (v > 0.8 ? Math.sin((v - 0.8) / 0.2 * 1.57) * h * 0.2 * u : 0)); } return q; }, part = (q, a, b) => { const n = q.length / 2, s = R.int(0, n - a), e = Math.min(n, s + R.int(a, b)); return q.slice(s * 2, e * 2); };
     for (const [n, w, col, a] of [[44, 13, C.mid, 0.5], [36, 11, C.deep, 0.6], [40, 6, C.hi, 0.45], [54, 2.4, '#4d6580', 0.6], [44, 1.4, C.rim, 0.6]]) { const L = []; for (let i = 0; i < n; i++) L.push(part(flow(R(0, 1), i), 4, 11)); g.globalAlpha = a; lines(g, L, () => R(w * 0.5, w * 1.2), col, { smooth: true, a: 0.4, b: 0.6 }); g.globalAlpha = 1; } const S = []; for (const [u, s] of [[0.2, 3], [0.42, 8], [0.64, 12], [0.84, 4]]) S.push(...script(track(flow(u, s), 220), s, 5)); lines(g, S, 1.2, rgbaOf(C.pale, 0.42)); { const L = []; for (let i = 0; i < 12; i++) L.push([R(-20, 520), -h * R(1.02, 1.12), 0, 0].map((v, j, q) => (j === 2 ? q[0] + R(24, 60) : j === 3 ? q[1] + R(-3, 5) : v))); lines(g, L, 2.6, rgbaOf(C.pale, 0.6), { a: 0.4, b: 0.5 }); } Quill.glue(g); ink(c, P, 2.8, C.deep);
     for (let i = 0; i < 9; i++) { const u = i / 8, x = 74 - u * 120, y = -h * (1.17 + Math.sin(u * 2.4) * 0.12 - u * u * 0.52), l = 46 * (1 - u * 0.3) * R(0.75, 1.15); lick(c, [x + l * 0.24, y, x - l * 0.4, y - l * 0.36, x - l * 0.86, y - l * 0.08, x - l * 0.8, y + l * 0.44], l * 0.36, { side: 1 }); } for (let i = 0; i < 7; i++) { const x = 130 + i * 74; lick(c, [x + 20, -h * 1.08, x - 6, -h * 1.2, x - 30, -h * 1.16, x - 36, -h * 1.03], 13, { side: 1 }); }
@@ -165,6 +165,11 @@ WZK.blot = (K => {
     const f = x => 4 * Math.sin(x / w * TAU * 2) + 2.6 * Math.sin(x / w * TAU * 5 + 1), Q = []; for (let x = -4; x <= w + 4; x += 8) Q.push([x, f(x)]); const P = path([...Q, [w + 4, dep], [-4, dep]]); Quill.fill(c, P, lg(c, 0, 0, 0, dep, C.mid, C.skin, C.deep, C.deep));
     inside(c, P, () => { const go = (n, wd, col, seed, y0, y1, l0, l1) => { const R = rng(seed), L = []; for (let i = 0; i < n; i++) { const x = R(0, w), y = y0 + (y1 - y0) * Math.pow(R(0, 1), 1.5), l = R(l0, l1), q = []; for (let j = 0; j <= 6; j++) q.push(x + l * j / 6, y + f(x + l * j / 6) * (1 - y / dep) + Math.sin(j / 6 * Math.PI) * -3); for (const d of [-w, 0, w]) if (x + d < w + 4 && x + l + d > -4) L.push(q.map((v, k) => v + (k & 1 ? 0 : d))); } lines(c, L, wd, col, { smooth: true, a: 0.2, b: 0.3 }); }; go(40, 8, 'rgba(6,8,13,0.55)', 3, 8, dep, 60, 160); go(40, 5, 'rgba(55,74,98,0.5)', 5, 5, dep * 0.7, 50, 130); go(46, 1.6, rgbaOf(C.rim, 0.55), 7, 4, dep * 0.8, 24, 90); go(12, 2.2, rgbaOf(C.pale, 0.7), 9, 4, 26, 16, 44); });
     const T = Q.flat(); line(c, T.map((v, i) => v + (i & 1 ? 3 : 0)), 2.4, C.rim, { a: 1, b: 1 }); line(c, T, 2.4, C.deep, { a: 1, b: 1 });
+  });
+  // ink that falls: strands that end where they began, so that one length can follow another
+  X.fall = pen(c => {
+    const w = 64, h = 240, R = rng(12); c.fillStyle = lg(c, 0, 0, w, 0, C.deep, C.skin, C.mid, C.skin, C.deep); c.fillRect(0, -2, w, h + 4); const go = (n, wd, col, a, l0, l1) => { const L = []; for (let i = 0; i < n; i++) { const x = R(3, w - 3), y = R(0, h), l = R(l0, l1), v = R(0, 6), q = []; for (let j = 0; j <= 7; j++) q.push(x + 2.4 * Math.sin(v + (y + l * j / 7) / h * TAU * 2), y + l * j / 7); for (const d of [-h, 0]) L.push(q.map((e, k) => e + (k & 1 ? d : 0))); } c.globalAlpha = a; lines(c, L, wd, col, { smooth: true, a: 0.2, b: 0.4 }); c.globalAlpha = 1; };
+    go(20, 9, C.deep, 0.6, 60, 170); go(16, 6, C.hi, 0.5, 50, 150); go(22, 2.4, '#4d6580', 0.7, 40, 150); go(18, 1.5, C.rim, 0.8, 30, 110); go(8, 2, C.pale, 0.7, 20, 60);
   });
   X.quill = pen(c => { X.feather(c, 104, '#e2dccb'); c.save(); c.translate(0, -3); X.nib(c, 15, 0); c.restore(); });
   // the great ink pot of the examiners on its writing desk

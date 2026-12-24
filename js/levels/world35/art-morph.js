@@ -407,5 +407,5 @@ const WZMORPH = (() => {
     if (found) { const k = 1 + Math.sin(t * 7) * 0.06; glow(0, -2, 52, '#ffb04a', 0.6); ctx.save(); ctx.scale(0.3 * k, 0.3 * k); dragon(-6, 8, ph.shift, { flap: t * 6 }); ctx.restore(); ctx.restore(); return; }
     WIZMORPH.shapes.forEach((s, i) => { const X = (i - 1) * 41, sel = i === ph.dial; if (need === s && Math.sin(t * 8) > 0) glow(X, -1, 24, '#ffd23f', 0.7); if (sel) bare(() => { ctx.fillStyle = 'rgba(240,206,130,0.2)'; disc(ctx, X, -1, 18); ctx.fill(); ctx.strokeStyle = '#d9a94c'; ctx.lineWidth = 2.2; ctx.stroke(); }); ctx.globalAlpha = sel ? 1 : 0.62; animal(s, X - (s === 'frog' ? 1 : 0), 9 + (s === 'bat' ? 3 : 0) + (sel ? 1 : -1), 1, '#ff8fd0', t, { k: (sel ? 0.66 : 0.5) * (s === 'fish' ? 0.86 : s === 'bat' ? 0.8 : 1), wet: true }); ctx.globalAlpha = 1; }); ctx.restore();
   }
-  return { backdrop, back, things, top, hud, animal, dragon, moon, nightSky, veil };
+  return { backdrop, back, things, top, hud, animal, dragon, moon, nightSky, veil, lilyArt: padArt, koiArt, discArt, tassel };
 })();

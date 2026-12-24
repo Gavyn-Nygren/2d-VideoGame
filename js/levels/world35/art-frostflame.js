@@ -421,5 +421,5 @@ const WZFROSTFLAME = (() => {
     if (R0 > Q.g0 && L < Q.g1) near(520, Q.g0 + 140, Q.g1 - 140, (x, i) => blitSprite(sp('ffnear' + (i & 1), 340, 200, 170, 170, c => { for (let k = 0; k < 6; k++) N.leaf(c, (k - 2.5) * 30, 10, 100 + (k * 31) % 40, -2.5 + k * 0.38, i & 1 ? '#2f4a38' : '#3a4a30', k % 2); }, 1), x, st.cam.y + V.y + V.h + 26));
     const out = r.on || L > Q.i1 - 300 ? 1 : R0 < Q.g0 + 200 ? 0.5 : 0; if (out) bare(() => { for (let i = 0; i < (r.on ? 46 : 26); i++) { const dep = 0.5 + hu(i, 1) * 1.1, sp2 = r.on ? r.v : 0, x = st.cam.x + V.x + (((hu(i, 2) * V.w * 1.2 + Math.sin(t * 0.7 + i) * 18 - (st.cam.x * dep + t * 24)) % (V.w * 1.1)) + V.w * 1.1) % (V.w * 1.1), y = st.cam.y + V.y + ((hu(i, 3) * V.h + t * (34 + 40 * dep) - st.cam.y * 0.2) % V.h + V.h) % V.h; ctx.fillStyle = 'rgba(248,250,246,' + (0.35 + 0.4 * hu(i, 4)) * out + ')'; if (sp2 > 60) { ctx.save(); ctx.translate(x, y); ctx.rotate(0.12); ctx.fillRect(0, 0, 4 + sp2 * 0.05 * dep, 0.7 + dep * 0.7); ctx.restore(); } else { circle(x, y, 1.5 * dep + 0.5); ctx.fill(); } } });
   }
-  return { backdrop, back, things, top, hud() {}, aurora, gulper, badge };
+  return { backdrop, back, things, top, hud() {}, aurora, gulper, badge, slab, crackArt, flakes, jetArt, gust, drops, water: sea };
 })();

@@ -289,5 +289,5 @@ const WZGLOW = (() => {
     for (const p of G.players) { const n = ph.grabs[p.id].filter(t0 => ph.t - t0 < K.grab.win).length; if (n) WZA.pips(Cam.sx(p.x + p.w / 2), Cam.sy(p.y + p.h) + 12, 3, n, '#a8b0ff'); }
     if (ph.gold > 0) text('Gold candle ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body');
   }
-  return { backdrop, back, things, top, hud, bay, slabs, prop, ledge, big, blob, eye };
+  return { backdrop, back, things, top, hud, bay, slabs, prop, ledge, big, blob, eye, keeper, bars, deck, lantern };
 })();

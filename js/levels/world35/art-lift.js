@@ -126,5 +126,5 @@ const WZLIFT = (() => {
   function hud(st) {
     const ph = st.ph, z = wizBig() ? 1.4 : 1, lf = G.players[ph.lift]; if (st.cut) return; const x = Cam.sx(lf.x + lf.w / 2), y = Cam.sy(lf.y + lf.h) + 12 * z, w = 54 * z, h = 7 * z; WZA.pill(x - w / 2 - 5, y - 5, w + 10, h + 10, 8); const col = ph.tired ? '#ff9a3c' : ph.gold > 0 ? '#ffd23f' : '#8fd8ff'; ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x - w / 2, y, w, h, 3); ctx.fill(); ctx.fillStyle = col; rr(x - w / 2, y, Math.max(3, w * ph.focus), h, 3); ctx.fill(); if (ph.tired) { ctx.fillStyle = '#ffffff'; ctx.fillRect(x - w / 2 + w * K.focus.wake - 1, y - 3, 2, h + 6); }
   }
-  return { backdrop, back, things, hud };
+  return { backdrop, back, things, hud, slabArt, lever };
 })();

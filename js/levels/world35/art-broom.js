@@ -209,5 +209,5 @@ const WZBROOM = (() => {
   }
   // the broom waiting for its riders
   const bare = (x, y) => { ctx.save(); ctx.translate(x, y); blitSprite(stick(), 0, 0); put(bristles(), -58, 1); put(lamps(0), 74, -2, 0.95); ctx.restore(); };
-  return { backdrop, things, ride, bare, hud, stick, bristles, lamps, sea, greenhouse, roofs };
+  return { backdrop, things, ride, bare, hud, stick, bristles, lamps, sea, greenhouse, roofs, slates, chimney };
 })();

@@ -367,5 +367,5 @@ const WZSHIELD = (() => {
     const ph = st.ph, t = G.clock; if (!ph.all) return; const { L, R0, V } = view(st), d = ph.dragon; if (d.x > L - 260 && d.x < R0 + 60) blitSprite(cheek(), d.x, F); ball0(st, t); shots(st, t); bubble(st, t); turns(st, t);
     const y = V.y + V.h + 40, cx = V.x + V.w / 2; for (let i = Math.floor(L / 560) - 1; i * 560 < R0 + 400; i++) { const X = i * 560 + hu(i, 5) * 160 + 200, x = cx + (X - cx) * 1.35, z = zoneAt(X); if (x < L - 160 || x > R0 + 160 || X < 0) continue; blitSprite(nearArt(z), x, y); }
   }
-  return { backdrop, back, things, top, hud() {}, suit, bubble, badge, gem };
+  return { backdrop, back, things, top, hud() {}, suit, bubble, badge, gem, patchArt, crestArt, mark };
 })();

@@ -1283,7 +1283,7 @@ function wizExPies(st, dt, L, lifting) {
   for (const q of ph.pies) {
     q.t += dt; if (q.t < K.warn) continue; q.dead = true;
     if (Math.abs(wizExCx(L) - q.x) < K.r + 8 && wizExFeet(L) > F - 60 && !lifting) {
-      if (L.shield) { Sfx.play('wizExBounce'); wizPop(st, q.x, F - 60, 'Bounce!', '#ffe08a', 14); wizStats(st).blocks++; } else wizExHit(st, L, 'Pie!');
+      if (L.shield) { Sfx.play('wizExBounce'); wizPop(st, q.x, F - 60, 'Bounce!', '#ffe08a', 14); wizStats(st).blocks++; } else wizExHit(st, L, 'Ink!');
     } else { Sfx.play('wizExSplat'); puff(q.x, F - 6, 8, 'rgba(30,44,60,0.85)'); }
   }
   ph.pies = ph.pies.filter(q => !q.dead);

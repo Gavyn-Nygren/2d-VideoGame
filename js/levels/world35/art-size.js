@@ -217,5 +217,5 @@ const WZSIZE = (() => {
     else if (ph.size === 'giant') ring(x, y - 34, 52);
     if (ph.armed && !st.cut) { const zx = z.x + z.w / 2 + st.cam.x, zy = z.y - 64, up = ph.armed === 'grow', b = Math.sin(t * 9) * 2; ctx.save(); ctx.fillStyle = 'rgba(38,30,28,0.92)'; ctx.strokeStyle = '#b08a48'; ctx.lineWidth = 1.8; rr(zx - 40, zy - 13, 80, 23, 11); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#e8c46a'; const ax = zx - 25, ay = zy - 1.5 + b * 0.5; if (up) WZA.poly(ctx, [[ax - 7, ay + 3], [ax, ay - 7], [ax + 7, ay + 3], [ax + 2.6, ay + 3], [ax + 2.6, ay + 8], [ax - 2.6, ay + 8], [ax - 2.6, ay + 3]]); else WZA.poly(ctx, [[ax - 7, ay - 2], [ax, ay + 8], [ax + 7, ay - 2], [ax + 2.6, ay - 2], [ax + 2.6, ay - 7], [ax - 2.6, ay - 7], [ax - 2.6, ay - 2]]); ctx.fill(); text(up ? 'GROW' : 'SHRINK', zx + 11, zy + 3, 12, '#f6ecd4', 'center', 'body'); ctx.restore(); }
   }
-  return { backdrop, back, things, top, cat, bunny };
+  return { backdrop, back, things, top, cat, bunny, lever, lensArt };
 })();
