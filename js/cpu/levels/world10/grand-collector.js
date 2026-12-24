@@ -107,8 +107,10 @@
   const PART = [vault, hall, climb, belly, sky, hill];
   let lift = 0;
   cpuBrain('collector', {
-    // what it says stands above the person's button hint, not under it, when the two are side by side
+    // what it says stands above the person's button hint, not under it, when the two are side by side; and in his belly it
+    // says nothing while it flies through the pepper
     bubblePos(p) {
+      if (G.mst.r === 3 && !p.grounded && !p.onMover) return null;
       const x = cpuCx(p), sx = Cam.sx(x), sy = Cam.sy(p.y), z = Cam.sy(p.y + 1) - sy || 1, q = HUD.tags.find(q => q.id !== p.id && q.x0 < sx + 72 * z && q.x1 > sx - 72 * z && q.y0 < sy - 12 && q.y1 > sy - 58 * z);
       lift = approach(lift, q ? Math.max(0, (sy - q.y0) / z - 10) : 0, 9); return { x, y: p.y - lift };
     },
