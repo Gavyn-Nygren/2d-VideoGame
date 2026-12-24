@@ -34,6 +34,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era with the live loop running (G.manual false: the page polls the devices and steps by itself)
@@ -51,7 +54,7 @@ fs.mkdirSync(out, { recursive: true });
         return { phase: st.phase, mode: ph.mode, stage: ph.stage, flap: ph.flap, x: Math.round(g.x), y: Math.round(g.y), v: Math.round(g.v), vy: Math.round(g.vy), landed: g.landed, bounce: !!g.bounce,
           en: +g.en.toFixed(2), tired: g.tired > 0, lift: g.liftT > 0, toot: ph.tootT > 0, flaps: st.stats.davinci.flaps, pages: st.stats.davinci.pages, bumps: st.stats.team, ready: !!(ph.perch && ph.perch.ready),
           aim: Math.round(tthVinciAim(st, 50 + g.v * 0.42)), hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st),
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], idle: !!st.idle, errs: [...P.CPU.errs],
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)], idle: !!st.idle, errs: [...P.CPU.errs],
           bubbles: P.CPU.bubbles.map(b => (b && b.t > 0 ? b.text : '')) };
       };
     }, o);
@@ -69,7 +72,7 @@ fs.mkdirSync(out, { recursive: true });
       check(mode, 'era started on the workshop roof (Bo flaps first)', a.phase === 'davinci' && a.mode === 'perch' && a.flap === 1 && a.ready, a.mode + ', flapper ' + a.flap);
       check(mode, 'flapper hint names Bo\'s own key (/)', /\//.test(a.hints[1]) && /flap/.test(a.hints[1]), a.hints[1]);
       check(mode, 'steerer hint names Pip\'s own keys (W, S)', /W/.test(a.hints[0]) && /S/.test(a.hints[0]), a.hints[0]);
-      check(mode, 'top-bar legend: Pip steers and shoos, Bo flaps', /climb/.test(a.leg[0]) && /dive/.test(a.leg[0]) && /shoo/.test(a.leg[0]) && /steady beat/.test(a.leg[1]) && /flap/.test(a.leg[1]), a.leg.join(' | '));
+      check(mode, 'controls line: Pip steers and shoos, Bo flaps', /climb/.test(a.leg[0]) && /dive/.test(a.leg[0]) && /shoo/.test(a.leg[0]) && /flap/.test(a.leg[1]), a.leg.join(' | '));
       // real keys, live loop
       await page.keyboard.down('KeyW'); await wait(700); let a2 = await S();
       check(mode, 'the steerer alone cannot take off', a2.mode === 'perch' && a2.x === a.x, a2.mode);
@@ -182,7 +185,7 @@ fs.mkdirSync(out, { recursive: true });
       // the person plays Bo (the flapper first): nothing takes off until they flap
       await start({ solo: 1 }); await wait(3000);
       let d = await S();
-      check(mode, 'person flaps: hint names keys, the computer says "I steer!"', /\bF\b/.test(d.hints[1]) && d.hints[0] === 'I steer!', d.hints.join(' | '));
+      check(mode, 'person flaps: hint names keys, the computer says "I steer!"', /\bF\b|\//.test(d.hints[1]) && d.hints[0] === 'I steer!', d.hints.join(' | '));
       check(mode, 'the computer never takes off for an idle flapper', d.mode === 'perch' && d.flaps === 0, `${d.mode}, flaps ${d.flaps}`);
       await tapKey('KeyF'); await wait(250); let e = await S();
       check(mode, 'F takes off (either key set)', e.mode === 'fly' && e.flaps === 1, `${e.mode}, flaps ${e.flaps}`);

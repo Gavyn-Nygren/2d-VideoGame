@@ -35,6 +35,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era; o.live: the page's own loop polls the devices and steps (G.manual false)
@@ -66,7 +69,7 @@ fs.mkdirSync(out, { recursive: true });
           x: ps.map(p => Math.round(p.x + p.w / 2)), feet: ps.map(p => Math.round(p.y + p.h + st.cam.y)), g: ps.map(p => p.grounded), on: [on(0), on(1)],
           top: ph.top ? { state: ph.top.state, hits: ph.top.hits, miss: ph.top.miss } : null, home: st.stats.finale.home, kicks: st.stats.finale.kicks,
           hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), keys: [0, 1].map(id => ({ act: tthKey(id, 'act'), jump: tthKey(id, 'jump'), left: tthKey(id, 'left'), right: tthKey(id, 'right') })),
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], pad: txt('.pad-only'),
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)], pad: __leg(0) + ' ' + __leg(1),
           bubbles: P.CPU.bubbles.map(b => (b && b.t > 0 ? b.text : '')), idle: !!st.idle, bumps: st.stats.bumps.slice(), errs: [...P.CPU.errs] };
       };
     }, o);
@@ -92,7 +95,7 @@ fs.mkdirSync(out, { recursive: true });
       const KEY = [{ left: 'KeyA', right: 'KeyD', jump: 'KeyW', act: 'KeyF' }, { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', act: 'Slash' }];
       await start({ live: true }); await wait(1500);
       let a = await S();
-      check(mode, 'era started: Pip brakes first, Bo climbs (labels, legend)', a.phase === 'finale' && a.holder === 0 && a.labels.join() === 'brake,press' && /lever/.test(a.leg[0]) && /climb/.test(a.leg[1]), a.labels.join('/') + ' | ' + a.leg.join(' | '));
+      check(mode, 'era started: Pip brakes first, Bo climbs (labels, legend)', a.phase === 'finale' && a.holder === 0 && a.labels.join() === 'brake,press' && /brake/.test(a.leg[0]) && /climb/.test(a.leg[1]), a.labels.join('/') + ' | ' + a.leg.join(' | '));
       check(mode, 'the holder\'s hint names Pip\'s own key (F); the climber\'s names no key', /\bF\b/.test(a.hints[0]) && /climb/i.test(a.hints[1]), a.hints.join(' | '));
       // real keys, live loop: Pip to the lever, then the brake
       await page.keyboard.down('KeyA'); await wait(260); await page.keyboard.up('KeyA'); await wait(200); let b = await S();
@@ -167,7 +170,7 @@ fs.mkdirSync(out, { recursive: true });
       await btn(0, 0, true); await btn(1, 0, true); await run(0.2); await btn(0, 0, false); await btn(1, 0, false); await run(1.6);
       let a = await S();
       check(mode, 'two controllers joined: the holder\'s hint names the controller button, not F', has(a.hints[0], a.keys[0].act) && !/\bF\b/.test(a.hints[0]), a.hints.join(' | ') + ' | act = ' + a.keys[0].act);
-      check(mode, 'controller legend line names both jobs', /lever/.test(a.pad) && /button/.test(a.pad), a.pad);
+      check(mode, 'controller controls line names both jobs', /brake/.test(a.pad) && /press/.test(a.pad), a.pad);
       await btn(0, 14, true); await run(0.22); await btn(0, 14, false); await run(0.2); let b = await S();
       check(mode, 'd-pad left walks Pip to the lever', b.x[0] < a.x[0] - 25 && Math.abs(b.x[0] - b.lever) <= 42, `x ${a.x[0]} -> ${b.x[0]}`);
       await btn(0, 2, true); await run(0.6); let c = await S();
@@ -196,7 +199,7 @@ fs.mkdirSync(out, { recursive: true });
       await start({}); await run(1.6);
       let a = await S();
       check(mode, 'touch: the round buttons say brake / press', a.btn.join() === 'brake,press', a.btn.join('/'));
-      check(mode, 'touch: the holder\'s hint names the brake button, not a key', /brake button/.test(a.hints[0]) && !/\bF\b/.test(a.hints[0]), a.hints.join(' | '));
+      check(mode, 'touch: the holder\'s hint names the round button, not a key', /round button/.test(a.hints[0]) && !/\bF\b/.test(a.hints[0]), a.hints.join(' | '));
       const down = (sel, id) => page.dispatchEvent(sel, 'pointerdown', { pointerId: id, bubbles: true });
       const up = (sel, id) => page.dispatchEvent(sel, 'pointerup', { pointerId: id, bubbles: true });
       // (the move bar reads which half the thumb is on: a pointer at 22% / 78% of its width)
@@ -220,7 +223,7 @@ fs.mkdirSync(out, { recursive: true });
       await put(0, 300, 6); await put(1, 660, 6);
       let q = await S(), t = 0;
       while (q.top && q.top.state !== 'armed' && t < 8) { await run(0.1); t += 0.1; q = await S(); }
-      check(mode, 'touch at the top: both buttons say smash, the hints name the smash button', q.btn.join() === 'smash,smash' && /smash button/.test(q.hints[0]) && /smash button/.test(q.hints[1]), q.btn.join('/') + ' | ' + q.hints.join(' | '));
+      check(mode, 'touch at the top: both buttons say smash, the hints name the round button', q.btn.join() === 'smash,smash' && /round button/i.test(q.hints[0]) && /round button/i.test(q.hints[1]), q.btn.join('/') + ' | ' + q.hints.join(' | '));
       await page.evaluate(() => { window.__pipbo.G.manual = false; });
       await down('#padPip .tbtn-act', 21); await down('#padBo .tbtn-act', 22); await wait(350); await up('#padPip .tbtn-act', 21); await up('#padBo .tbtn-act', 22); await wait(200); let r = await S();
       check(mode, 'live loop: both round buttons together smash the machine', r.top && r.top.hits === 1, 'hits ' + (r.top ? r.top.hits : '-'));
@@ -255,7 +258,7 @@ fs.mkdirSync(out, { recursive: true });
       await start({ solo: 1 }); await run(1.6);
       let d = await S();
       check(mode, 'solo climber: the computer\'s hint says what it does (no keys)', !!d.hints[0] && noKeys(d.hints[0]), d.hints.join(' | '));
-      await run(6); let e = await S();
+      await run(4); let e = await S();   // (after 6 s on the deck it shows what the brake does)
       check(mode, 'solo climber: the computer stands at the lever and rests (nobody needs the brake)', Math.abs(e.x[0] - e.lever) <= 42 && !e.braking && e.grip === 1, `x ${e.x[0]}, lever ${e.lever}, braking ${e.braking}`);
       // the person jumps onto the first shelf (in 1-player mode W / A / D are the person's keys): now the computer brakes
       const pr2 = k => page.keyboard.down({ left: 'KeyA', right: 'KeyD' }[k]), rl2 = k => page.keyboard.up({ left: 'KeyA', right: 'KeyD' }[k]);

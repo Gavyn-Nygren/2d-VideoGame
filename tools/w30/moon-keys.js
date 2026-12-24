@@ -32,6 +32,7 @@ const { chromium } = require('playwright');
       navigator.getGamepads = () => window.__pads.map((p, i) => (p.on ? { id: 'Xbox stub ' + i, index: i, connected: true, mapping: 'standard', timestamp: performance.now(), axes: p.axes, buttons: p.buttons } : null)).concat([null, null]);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { try { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); } catch (e) { document.documentElement.classList.add('has-touch'); } window.dispatchEvent(new Event('resize')); });
     await page.evaluate(() => {
@@ -84,7 +85,8 @@ const { chromium } = require('playwright');
       /* ---- two controllers: pad 1 = Pip (engineer), pad 2 = Bo (pilot) ---- */
       const r = await page.evaluate(() => {
         const P = window.__pipbo, G = P.G, pads = window.__pads, on = { pressed: true, value: 1 }, off = { pressed: false, value: 0 }, out = {};
-        pads[0].on = pads[1].on = true; window.__run(4);
+        pads[0].on = pads[1].on = true; pads[0].buttons[0] = pads[1].buttons[0] = on; window.__run(4); pads[0].buttons[0] = pads[1].buttons[0] = off; window.__run(4);   // (hints follow what was used last)
+       
         window.__start(); window.__run(Math.round(1.7 / P.DT));
         out.hints = G.mst.hints.map(h => (h ? h.text : ''));
         out.keys = [tthKey(0, 'act'), tthKey(1, 'jump'), tthKey(1, 'move')];
