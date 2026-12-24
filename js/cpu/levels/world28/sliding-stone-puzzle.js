@@ -51,8 +51,10 @@
   }
   // standing on the partner's head: step down on the side with more room
   function off(st, p, o, dt) {
-    const on = p.grounded && o.alive && Math.abs(cpuFeet(p) - o.y) < 3 && p.x + p.w > o.x && p.x < o.x + o.w && !p.onMover; if (!cpuFor(st, 'head', on, dt)) return null;
+    const on = p.grounded && o.alive && Math.abs(cpuFeet(p) - o.y) < 9 && p.x + p.w > o.x && p.x < o.x + o.w && !p.onMover; st.offT = on ? 0.35 : (st.offT || 0) - dt; if (st.offT <= 0) return null; // (they may be hopping: a little patience)
     if (!st.offD) { const free = d => { let n = 0; while (n < 4 && !solidFor(tile(Math.floor(N(o)) + d * (n + 1), Math.floor((o.y + 10) / T)), p)) n++; return n; }; const l = free(-1), r = free(1); st.offD = l === r ? (cpuCx(p) < cpuCx(o) ? -1 : 1) : l > r ? -1 : 1; }
+    // (carried against a wall on their head: down on the other side)
+    if (solidFor(tile(Math.floor((cpuCx(p) + st.offD * (p.w / 2 + 6)) / T), Math.floor((p.y + p.h / 2) / T)), p)) st.offD = -st.offD;
     return { left: st.offD < 0, right: st.offD > 0 };
   }
 
