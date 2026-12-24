@@ -44,7 +44,7 @@ const FEED_LAND = Land.make(306, 36, m => {
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Monster Feeding'), FEED_LAND, {
-    drawn: true, mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, outfit: 'chefs', tagLift: 18,
+    drawn: true, mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, passPartners: true, outfit: 'chefs', tagLift: 18,
     cam: { zoom: 1.15, min: 0.66, look: 40, pad: [200, 90], y: 0.74 }, act: { label: 'throw / feed' },
     theme: { scene: 'feedgarden', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.3, bloom: 0.4 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> action:' },
@@ -121,8 +121,8 @@ MODES.monster = {
       for (const p of ps) if (p.alive) { if (p.onMover !== m) p.x += w.v * dt; p.x = clamp(p.x, x + 4, x + FEED.w - p.w - 4); if (p.onMover !== m && feedFt(p) > m.y + 4 && p.vy >= 0) { p.y = m.y - p.h - 1; p.vy = 0; } }
       if (x >= to.x - 0.5) { st.stop++; st.phase = 'feed'; st.t = 0; w.v = 0; this.enter(st); }
     } else if (st.phase !== 'fly') w.v = 0;
-    // lily pads sink under a hero and come up again
-    if (st.stop === 1) for (const q of st.pads) { const on = q.m.on[0] || q.m.on[1]; q.d = clamp(q.d + (on ? 10 : -40) * dt, 0, 36); Movers.to(q.m, q.m.x, 752 + q.d + Math.sin(st.clock * 1.6 + q.i) * 1.6 + (q.wave || 0)); q.wave = approach(q.wave || 0, 0, dt * 40); if (on && !q.was) { q.d += 3; Pools.wave(q.x, 60); } q.was = on; }
+    // lily pads sink slowly under a hero (about 6 s until the water closes over them) and come up again
+    if (st.stop === 1) for (const q of st.pads) { const on = q.m.on[0] || q.m.on[1]; q.d = clamp(q.d + (on ? 5 : -40) * dt, 0, 36); Movers.to(q.m, q.m.x, 752 + q.d + Math.sin(st.clock * 1.6 + q.i) * 1.6 + (q.wave || 0)); q.wave = approach(q.wave || 0, 0, dt * 40); if (on && !q.was) { q.d += 2; Pools.wave(q.x, 60); } q.was = on; }
     if (st.fin) this.finPre(st, dt);
     // the heroes stay at their stop
     if (st.phase !== 'ride' && st.phase !== 'fly') { const S = FEED_STOPS[st.stop], x1 = st.phase === 'feed' ? S.x1 : S.x1 + 40; for (const p of ps) { if (p.x < S.x0) { p.x = S.x0; if (p.vx < 0) p.vx = 0; } if (p.x + p.w > x1 && !(st.fin && st.fin.free)) { p.x = x1 - p.w; if (p.vx > 0) p.vx = 0; } } }
@@ -245,11 +245,11 @@ MODES.monster = {
     const w = st.wag.m; for (const b of st.balls) {
       b.t += dt; const f = feedFloor(st, b.x); b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > f.y - 13) { b.y = f.y - 13; b.vy = -170; b.hop = (b.hop || 0) + 1; }
       for (const p of G.players) if (p.alive && !(p.stun > 0) && !b.dead && st.hero[p.id].place === 'field' && Math.abs(feedCx(p) - b.x) < 21 && feedFt(p) > b.y - 11 && p.y < b.y + 11) { b.dead = true; p.stun = 0.6; p.vy = -360; p.vx = -120; p.sx = 0.8; p.sy = 1.25; this.spill(st, st.hero[p.id], 2); feedFx('singe', p); }
-      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; st.fires.push({ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
+      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; for (const f of [{ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }]) if (st.fires.length < 3 && !st.fires.some(q => Math.abs(q.x - f.x) < 44)) st.fires.push(f); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
     }
     st.balls = st.balls.filter(b => !b.dead); for (const f of st.fires) f.t += dt;
     // jump on a fire to put it out; whoever walks into one hops
-    for (const p of G.players) if (p.alive && !(p.stun > 0)) for (const f of st.fires) if (!f.dead && f.t > 0.2 && Math.abs(feedCx(p) - f.x) < 27 && Math.abs(feedFt(p) - w.y) < 10) { const h = st.hero[p.id]; if ((h.fall || 0) > 60 && p.vy >= -5) { f.dead = true; feedFx('out', f); } else if (!(p.hot > st.clock)) { p.hot = st.clock + 0.35; p.vy = -470; p.vx *= 0.2; p.onMover = null; p.grounded = false; p.offT = 0.06; feedFx('hot', p); } }
+    for (const p of G.players) if (p.alive && !(p.stun > 0)) for (const f of st.fires) if (!f.dead && f.t > 0.2 && Math.abs(feedCx(p) - f.x) < 32 && Math.abs(feedFt(p) - w.y) < 10) { const h = st.hero[p.id]; if ((h.fall || 0) > 60 && p.vy >= -5) { f.dead = true; feedFx('out', f); } else if (!(p.hot > st.clock)) { p.hot = st.clock + 0.35; p.vy = -470; p.vx *= 0.2; p.onMover = null; p.grounded = false; p.offT = 0.06; feedFx('hot', p); } }
     for (const p of G.players) st.hero[p.id].fall = p.grounded ? 0 : p.vy; st.fires = st.fires.filter(f => !f.dead);
   },
   drop(st, n) { const p = G.players.find((p, k) => st.hero[k].place === 'field') || G.players[1]; for (let i = 0; i < n; i++) st.rocks.push({ x: clamp(feedCx(p) + (i - (n - 1) / 2) * 120 + (hash(st.n.throws + i, 9) % 50 - 25), 7760, 8400), y: 60 - i * 60, vy: 0, t: -i * 0.16, r: 15 + hash(i, st.n.throws) % 7 }); },
