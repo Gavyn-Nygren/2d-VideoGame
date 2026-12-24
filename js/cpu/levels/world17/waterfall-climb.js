@@ -48,8 +48,9 @@ cpuBrain('waterfall', {
     if (next.swing) { // wait at the edge for the partner; Pip goes first, the other one holds. A person who fell short twice gets to hold
       if (st.at !== P) { st.at = P; st.tries = st.short = 0; } if (st.short && m.p === P) { st.short = 0; st.tries++; }
       const ex = right ? P.x1 - 12 : P.x0 + 12, ey = clamp(next.y1 - 105, P.y0 + 14, P.y1 - 20); const near = m.p === P && Math.hypot(m.x - ex, m.y - ey) < 110, he = m.p === next; if (he) { out[right ? 'right' : 'left'] = true; return out; } if (Math.abs(q.x - ex) > 9 || Math.abs(q.y - ey) > 16) { go(ex, ey); return out; } const mine = p.id === 0 || st.tries > 1, both = cpuFor(st, 'both', near, dt), calm = cpuFor(st, 'calm', near && !m.vx && !m.edge, dt); if (near) cpuSay(p, mine ? 'My turn. Hold the rope!' : 'You first, I’ll hold!', 2);
-      // (never at the same moment as a person who is about to go: then nobody would hold)
-      if (info.partnerCpu ? near && (p.id === 0 || both > 3) : mine && calm > 0.7 || both > (p.id ? 3 : 2.4)) { out[right ? 'right' : 'left'] = true; out.up = out.jump = q.y > ey - 6; } return out;
+      // (never at the same moment as a person who is about to go: then nobody would hold. After four falls it is quicker about its turn)
+      const soon = st.tries > 4 ? 0.3 : st.tries > 3 ? 0.6 : 1;
+      if (info.partnerCpu ? near && (p.id === 0 || both > 3) : mine && calm > 0.7 * soon || both > (p.id ? 3 : 2.4) * soon) { out[right ? 'right' : 'left'] = true; out.up = out.jump = q.y > ey - 6; } return out;
     }
     const led = C0.ledges.find(l => l.camp && l.camp < 5 && l.h > P.h1 - 60 && l.h < P.h1 + 70 && l.x1 > P.x0 - 110 && l.x0 < P.x1 + 110); if (led) { const d = (led.x0 + led.x1) / 2 > (P.x0 + P.x1) / 2 ? 1 : -1; if (q.y > P.y0 + 40) go(d > 0 ? P.x1 - 12 : P.x0 + 12, P.y0); else { out.up = out.jump = true; out[d > 0 ? 'right' : 'left'] = true; } return out; }
     if (next.y1 < P.y0 + 26 && next.x0 < P.x1 + 60 && next.x1 > P.x0 - 60) { const x = clamp(nx, P.x0 + 12, P.x1 - 12); if (q.y > P.y0 + 90) go((P.x0 + P.x1) / 2 + lane, P.y0); else if (q.y > P.y0 + 40) go(x, P.y0); else { out.up = out.jump = true; if (Math.abs(nx - q.x) > 20) out[right ? 'right' : 'left'] = true; } return out; }
