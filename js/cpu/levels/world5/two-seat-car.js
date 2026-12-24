@@ -73,8 +73,8 @@
     else if (m.fuel > 0.72 && c.boost <= 0 && vT > 230 && c.v > 200 && c.s < S('bridge', -1500) && c.s > 500 && Math.abs(nose) < 0.12 && !H.some(h => h.ds > 0 && h.ds < 560) && [150, 300, 450].every(d => Math.abs(tripAt(c.s + d).k) < 0.0016) && !(st && st.s - c.s < 900) && c.s < S('snap', -900)) out.act = 'tap';
     if (c.boost > 0 && vT > 200) vT = 400;
     if (c.v < vT - 8) out.up = true; else if (c.v > vT + 14 || (vT <= 0 && c.v > 1)) out.down = true;
-    // nose against something: back off a little
-    if (cpuFor(Q, 'stuck', vT > 60 && Math.abs(c.v) < 8 && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60), info.dt) > 1.6) Q.back = 0.8;
+    // nose against something: back off a little, then forward again (backing off counted as stuck too: with a wall behind it never ended)
+    if (cpuFor(Q, 'stuck', !(Q.back > 0) && vT > 60 && Math.abs(c.v) < 8 && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60), info.dt) > 1.6) Q.back = 0.8;
     // wedged between cars: on the gas, but no way made for a while. Back out, further every time it happens again
     if (Q.mx === undefined || Math.hypot(c.x - Q.mx, c.y - Q.my) > 26) { Q.mx = c.x; Q.my = c.y; Q.wedge = 0; } if (c.s > (Q.far || 0) + 80) { Q.far = c.s; Q.wedged = 0; }
     if (out.up && m.t > 4 && F.state !== 'sail' && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60) && (Q.wedge = (Q.wedge || 0) + info.dt) > 2.6) { Q.wedge = 0; Q.wedged = (Q.wedged || 0) + 1; Q.back = Math.min(2.2, 0.8 + Q.wedged * 0.35); }

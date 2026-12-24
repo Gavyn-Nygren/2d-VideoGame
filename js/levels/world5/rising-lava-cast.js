@@ -131,7 +131,7 @@ Object.assign(MODES.lava, {
     if (R && R.mode === 'fly') { M.flyBack(R); return true; }
     const top = (st.secs[last].topR * T - 330 - mid) / 420; if (top > 0) { if (top < 1) M.far('lava5', base(last)); M.far('lava6', null, Math.min(1, top)); return true; }
     let i = st.secs.length - 1; while (i > 0 && mid > st.secs[i].floorR * T + (st.secs[i - 1].part.join === 'lift' ? 4 * T : 5 * T)) i--;
-    if (i === last || (i === last - 1 && mid < st.secs[last].floorR * T + 12 * T)) { const k = clamp((st.secs[last].floorR * T + 7 * T - mid) / (13 * T), 0, 1); if (k < 1) M.far('lava4', base(last - 1)); if (k > 0) M.far('lava5', base(last), k); return true; }
+    if (i === last || (i === last - 1 && mid < st.secs[last].floorR * T + 12 * T)) { const k = clamp((st.secs[last].floorR * T + 10 * T - mid) / (12 * T), 0, 1); if (k < 1) M.far('lava4', base(last - 1)); if (k > 0) M.far('lava5', base(last), k); return true; }
     M.far(LAVA_LOOK[i].scene, base(i));
     for (const j of [i - 1, i + 1]) { if (j < 0 || j > last || st.secs[Math.min(i, j)].part.join !== 'lift') continue; const y = Cam.sy((st.secs[Math.max(i, j)].floorR + 3) * T); if (y <= 0 || y >= H) continue; ctx.save(); ctx.beginPath(); if (j > i) ctx.rect(0, 0, W, y); else ctx.rect(0, y, W, H - y); ctx.clip(); M.far(LAVA_LOOK[j].scene, base(j)); ctx.restore(); }
     return true;

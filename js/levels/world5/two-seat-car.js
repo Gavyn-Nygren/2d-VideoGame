@@ -231,7 +231,7 @@ function tripHold(st, dt) {
   // barriers
   for (const g of st.gates) if (!g.open && n.s > g.s - 34 && n.s < g.s + 30) { const back = n.s - (g.s - 34); c.x -= Math.cos(n.a) * back; c.y -= Math.sin(n.a) * back; if (c.v > 60) { Sfx.play('bonk'); c.squash = 0.4; } c.v = Math.min(c.v, 0); n = tripNear(c.x, c.y, n.i); }
   // the first and last metre of the road
-  if (n.s < 40) { c.x += Math.cos(n.a) * (40 - n.s); c.y += Math.sin(n.a) * (40 - n.s); if (c.v < 0) c.v = 0; } const e = TP.end - 60; if (n.s > e) { c.x -= Math.cos(n.a) * (n.s - e); c.y -= Math.sin(n.a) * (n.s - e); if (c.v > 0) c.v = 0; }
+  if (n.s < 40) { if (c.v < 0) { const p = tripPos(40, c.l); c.x = p.x; c.y = p.y; c.v = 0; } else { c.x += Math.cos(n.a) * (40 - n.s); c.y += Math.sin(n.a) * (40 - n.s); } n = tripNear(c.x, c.y, n.i); } const e = TP.end - 60; if (n.s > e) { c.x -= Math.cos(n.a) * (n.s - e); c.y -= Math.sin(n.a) * (n.s - e); if (c.v > 0) c.v = 0; }
   c.i = n.i; c.s = n.s; c.l = n.l; c.ra = n.a;
   if (F.state === 'sail' && Math.abs(c.y - F.y) > TRIP.deck.h + 6 || F.state === 'wait' && c.s < tripS('ferryOut') && c.y - F.y > TRIP.deck.h + 6 && c.s > tripS('pier')) tripSplash(st); // (waiting: only over its far end)
 }
