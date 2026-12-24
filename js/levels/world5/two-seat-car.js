@@ -297,6 +297,8 @@ function tripPlace(st, dt) {
     const L = v.long ? [34, 10, -14, -38] : [14, -14], R = v.kind === 'bus' || v.kind === 'truck' ? 19 : v.kind === 'tractor' ? 18 : 15; let h = null; for (const o of L) { const k = touch(v.x + Math.cos(v.a) * o, v.y + Math.sin(v.a) * o, R); if (k && (!h || k.push > h.push)) h = k; } if (!h) continue;
     // shut in between two parked cars (it happened, for good): the one in front makes room when we lean on it
     if (v.to && v.s > v.to && v.v < 5 && v.s > c.s && st.cars.some(o => o.on && !o.gone && o.v < 5 && o.s < c.s && c.s - o.s < 90 && Math.abs(o.l - v.l) < 40) && (v.shove = (v.shove || 0) + dt) > 1.1) { v.shove = 0; v.to = Math.min(v.s + 120, tripS('bridge', -90)); v.honk = 0.8; Sfx.play('carToot'); }
+    // squeezed in between a parked car and the houses: it pulls out a little until we are gone
+    if (v.to && v.s > v.to && v.v < 5 && !(v.out > 0) && c.l * v.l > 0 && Math.abs(c.l) > Math.abs(v.l) + 8 && (v.squeeze = (v.squeeze || 0) + dt) > 1.1) { v.squeeze = 0; v.out = 1.5; v.outL = v.l - Math.sign(v.l) * 36; v.honk = 0.8; Sfx.play('carToot'); }
     c.x += h.nx * h.push; c.y += h.ny * h.push; const rvx = Math.cos(c.va) * c.v - Math.cos(v.a) * v.v, rvy = Math.sin(c.va) * c.v - Math.sin(v.a) * v.v, into = -(rvx * h.nx + rvy * h.ny);
     if (into > 0) { if (into > 85) { const big = into > 210; tripDent(st, big ? 1 : 0.7, big ? 'CRASH!' : 'Oops!'); FX.hit(c.x - h.nx * 18, c.y - h.ny * 18, { k: big ? 1 : 0.6, dir: Math.atan2(h.ny, h.nx) }); FX.shards(c.x, c.y, 5, ['#ffd27a', '#c9ced8', '#e8513f'], 240); if (big) { c.spin = 0.75; c.spinDir = c.l > v.l ? 1 : -1; c.va = Math.atan2(h.ny, h.nx); c.v = 150; } else c.v *= 0.35; v.honk = 0.8; Sfx.play('carToot'); v.stop = 0.7; } else if (v.dir * Math.cos(c.a - v.a) > 0) c.v = Math.min(c.v, v.v + 10); }
   }
@@ -362,7 +364,7 @@ function tripWorld(st, dt) {
 // a car that can't get past ours picks the nearer way round it
 function tripAside(v, l, road) { const lim = road.hw + 10, L = [l - 46, l + 46].filter(q => Math.abs(q) <= lim).sort((a, b) => Math.abs(a - v.l) - Math.abs(b - v.l)); v.aside = 3; v.go = L.length ? L[0] : v.l0 + Math.sign(v.l0) * 20; }
 function tripTraffic(st, v, dt) {
-  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt); if (v.shove) v.shove = Math.max(0, v.shove - dt * 0.2);
+  const c = st.car; if (v.gone) return; v.honk = Math.max(0, (v.honk || 0) - dt); v.stop = Math.max(0, (v.stop || 0) - dt); if (v.shove) v.shove = Math.max(0, v.shove - dt * 0.2); if (v.squeeze) v.squeeze = Math.max(0, v.squeeze - dt * 0.2); if (v.out > 0 && Math.abs(v.s - c.s) > 90) v.out -= dt;
   if (v.cross) { // over the crossroads, never through the car
     const q = tripAt(v.cross.s), x = q.x - v.dir * 28, dx = Math.abs(c.x - x), dy = (c.y - (q.y + v.dir * v.u)) * v.dir, len = v.long ? 62 : 32;
     // it waits for our car, unless it is past its nose already; the ones behind wait in a row
@@ -380,7 +382,7 @@ function tripTraffic(st, v, dt) {
   for (const L of st.lights) if (L.red || L.amber) { const g = (L.s - v.s) * v.dir; if (g > 110 && g < 180) want = 0; }
   if (v.stop > 0 || (v.to && v.s > v.to)) want = 0; v.v = approach(v.v, want, dt * (want < v.v ? 330 : 120)); v.s += v.v * v.dir * dt;
   // out of our way: over to the side for a honk, and to park at the end of its trip
-  const tl = v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.go : v.l0, side = v.aside > 0 ? 26 + v.v : 60; v.l += clamp(tl - v.l, -side * dt, side * dt);
+  const tl = v.out > 0 ? v.outL : v.to && v.s > v.to - 170 ? road.hw + (road.hw > 90 ? -16 : 16) : v.pull > 0 ? road.hw + 12 : v.aside > 0 ? v.go : v.l0, side = v.out > 0 ? 34 : v.aside > 0 ? 26 + v.v : 60; v.l += clamp(tl - v.l, -side * dt, side * dt);
   const q = tripPos(v.s, v.l); v.a = tripWrap((v.dir > 0 ? q.a : q.a + Math.PI) + clamp((tl - v.l) * 0.02, -0.3, 0.3) * v.dir); v.x = q.x; v.y = q.y;
   st.dustT -= dt; if (v.kind === 'tractor' && v.v > 30 && st.dustT <= 0) { st.dustT = 0.1; FX.smoke(v.x + Math.cos(v.a) * 26, v.y + Math.sin(v.a) * 26 - 30, 1, 'rgba(90,90,100,0.6)', 5); }
 }
