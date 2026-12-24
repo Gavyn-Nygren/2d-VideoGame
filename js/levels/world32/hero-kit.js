@@ -134,7 +134,7 @@ const HEROCITY = (() => {
         // a speech balloon from someone in the scene (the thief), following them
         const fs = big ? 17 : 13, str = String(q.s).toUpperCase();
         ctx.font = CK.body(fs);
-        const w = ctx.measureText(str).width + 22, h = fs + 14, hx = Lens.sx(q.from.x - cx), hy = Lens.sy(q.from.y - cy) - 64 * Lens.zz;
+        const w = ctx.measureText(str).width + 22, h = fs + 14, hx = Lens.sx(q.from.x - cx), hy = Lens.sy(q.from.y - cy) - (q.from.tall || 108) * Lens.zz;
         const x = clamp(hx - w / 2, 16, W - w - 16), y = clamp(hy - h, 90, H - 120);
         ctx.globalAlpha = a; ctx.save(); ctx.translate(hx, hy); ctx.scale(pop, pop); ctx.translate(-hx, -hy);
         K.balloon(x, y, w, h, hx, { sh: 3 });
@@ -811,14 +811,16 @@ const HEROCITY = (() => {
     }
     return 10 + h;
   };
-  K.counter = (st, tm, n) => {
-    const big = hudBig(), fs = big ? 20 : 15, h = big ? 38 : 30;
+  // o.icon(x, y, s): a small picture before the count
+  K.counter = (st, tm, n, o = {}) => {
+    const big = hudBig(), fs = big ? 20 : 15, h = big ? 38 : 30, ic = o.icon ? fs * 1.75 : 0;
     ctx.font = CK.body(fs);
-    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34, x0 = W - Math.max(14, HUD.right) - w, cy = 10 + h / 2 + 1;
+    const w = ctx.measureText(tm).width + ctx.measureText(n).width + fs + 34 + ic, x0 = W - Math.max(14, HUD.right) - w, cy = 10 + h / 2 + 1;
     K.box(x0, 10, w, h, '#f5cc4a', { sh: 4 });
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'left'; ctx.fillStyle = st.waiting ? '#6a6070' : INK; ctx.fillText(tm, x0 + 15, cy);
     ctx.textAlign = 'right'; ctx.fillStyle = INK; ctx.fillText(n, x0 + w - 15, cy);
+    if (ic) o.icon(x0 + w - 15 - ctx.measureText(n).width - ic * 0.6, cy - 1, fs / 24);
     return x0;
   };
   K.card = (x, y, w, h, fill = PAPER) => K.box(x, y, w, h, fill, { sh: 4, r: 3 });
@@ -891,10 +893,10 @@ const HEROCITY = (() => {
       cx = W / 2; y = G.level.def.rooms ? (big ? 104 : 86) : (big ? 56 : 48);
       while (w > W - 40 && fs > 11) { fs--; ctx.font = CK.body(fs); w = ctx.measureText(str).width + 30; }
     }
-    ctx.globalAlpha = clamp((m.life - m.t) / 0.3, 0, 1);
+    const fold = clamp((m.life - m.t) / 0.22, 0, 1); if (fold <= 0) return; ctx.save(); ctx.translate(0, y); ctx.scale(1, fold); ctx.translate(0, -y); // (it folds shut: a see-through box would show the ink behind it)
     K.box(cx - w / 2, y, w, h, m.gold ? '#f5cc4a' : '#fbeab0', { sh: 4 });
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = INK; ctx.fillText(str, cx, y + h / 2 + 1);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   };
   // prompts over the players: say(id, str, x, y, col, pulse) with screen px; white speech balloons with a tail pointing at
   // the hero (a hint balloon has a thin inner line in the player's colour). The placement is SHRUNK's: no overlaps, on screen.

@@ -98,7 +98,7 @@
     const top0 = st.c.b[0].top;
     st.run = [0, 1].map(id => newRunner(id, id === st.web ? 'web' : 'ghost', id === st.web ? 150 : 110, top0));
     st.pipes = []; st.meter = 1; st.lock = false; st.offT = 1; st.swing = null; st.net = null;
-    st.thief = { x: 640, y: top0, vy: 0, t: 0, fly: 0 };
+    { const q = st.c.b.find(b => b.x1 > 640), x = Math.max(640, q.x0 + 60); st.thief = { x, y: q.top, vy: 0, t: 0, fly: 0 }; }
     st.state = 'go'; st.endT = 0; st.party = false; st.cleared = false; st.lastRoom = false; st.gold = false;
     st.rc = { bad: 0 }; st.segStart = G.time; st.clock = st.clock || 0;
     st.cam = { x: 0, y: 0 };
@@ -354,7 +354,7 @@
       if (d.alarm > 0) d.alarm -= dt;
       const a = beamA(st, d), half = S.cone * (st.gold ? 0.6 : 1);
       for (const r of st.run) {
-        const lit = r.st === 'run' && !r.inv && seen(d, a, half, r);
+        const lit = r.st === 'run' && !r.inv && seen(d, a, half, r) && clearLine(st.c, d.x, d.y + 12, r.x, r.y - 13);
         d.see[r.id] = lit ? d.see[r.id] + dt : Math.max(0, d.see[r.id] - dt * 2);
         if (d.see[r.id] >= S.seeT && !st.net) spotted(st, d, r);
       }
@@ -364,6 +364,11 @@
     const dx = r.x - d.x, dy = r.y - 13 - (d.y + 12);
     if (dy <= 0 || Math.hypot(dx, dy) > S.seeR) return false;
     return Math.abs(Math.atan2(dx, dy) + a) < half;
+  }
+  // a wall in between hides them: the light stops at the first building
+  function clearLine(c, x0, y0, x1, y1) {
+    for (const b of c.b) for (const e of [b.x0, b.x1]) { const u = (e - x0) / (x1 - x0 || 1e-6); if (u > 0 && u < 1 && y0 + (y1 - y0) * u > b.top + 2) return false; }
+    return true;
   }
   function spotted(st, d, r) {
     st.stats.spots++; st.rc.bad++;
@@ -441,7 +446,7 @@
   const shipAt = st => { const b = st.c.b[st.c.b.length - 1]; return { x: b.x1 + 150, y: b.top - 118 + Math.sin(st.clock * 1.4) * 7 }; };
   function startAir(st) {
     const s = shipAt(st), b = st.c.b[st.c.b.length - 1], Wb = st.run[st.web], Gh = st.run[st.gho];
-    st.state = 'air'; st.air = { ph: 'show', t: 0, x: s.x, y: s.y, ex: b.x1 - 26, wx0: Wb.x, gx0: Gh.x, pull: 0, lw: 0, lt: 2.6, n: 0, alarm: 0, th: -0.3, got: 0, clean: true };
+    st.state = 'air'; st.air = { ph: 'show', t: 0, tall: 58, x: s.x, y: s.y, ex: b.x1 - 26, wx0: Wb.x, gx0: Gh.x, pull: 0, lw: 0, lt: 2.6, n: 0, alarm: 0, th: -0.3, got: 0, clean: true };
     Sfx.play('cityAlarm'); K.pop(st, s.x, s.y - 40, 'Too slow, heroes! Ha ha!', '#efd8d0', 22, { from: st.air });
   }
   function airStep(st, dt) {
@@ -466,7 +471,7 @@
       const n = Math.min(S.airJewels, Math.floor(a.pull * (S.airJewels + 0.5))); while (a.got < n) { a.got++; st.jewel++; Sfx.play('cityPop', 1.1 + (a.got % 5) * 0.06); K.spark(st, Wb.x, Wb.y - 40, 8, ['#9fe8ff', '#ffffff', '#dc9aa8']); }
       a.th = K.lerp(a.th, -0.52 + Math.sin(st.clock * 1.7) * 0.13 + a.pull * 0.34, dt * 3); const L = K.lerp(a.len0, 52, a.pull);
       Wb.x = a.x + Math.sin(a.th) * L; Wb.y = a.y + 26 + Math.cos(a.th) * L + 34; Gh.x = Wb.x - 6; Gh.y = Wb.y + S.hangH + 6; Wb.face = Gh.face = 1; Wb.vx = Gh.vx = S.airV; Wb.vy = Gh.vy = 0;
-      if (a.pull >= 1) { a.ph = 'end'; a.t = 0; a.lw = 0; st.stats.roomT[st.k] = G.time - st.segStart; Gh.inv = Wb.inv = false; for (const r of st.run) { r.st = 'run'; r.jx = r.x; r.jy = r.y; } Sfx.play('roofchaseThwip'); Sfx.play('cityCheer'); K.focusAt(st, a.x, a.y - 20); K.sound(st, a.x, a.y - 150, 'GOTCHA!', { size: 60, life: 1.8 }); Lens.punch(0.1); }
+      if (a.pull >= 1) { a.ph = 'end'; a.t = 0; st.pops = (st.pops || []).filter(q => !q.from); a.lw = 0; st.stats.roomT[st.k] = G.time - st.segStart; Gh.inv = Wb.inv = false; for (const r of st.run) { r.st = 'run'; r.jx = r.x; r.jy = r.y; } Sfx.play('roofchaseThwip'); Sfx.play('cityCheer'); K.focusAt(st, a.x, a.y - 20); K.sound(st, a.x, a.y - 150, 'GOTCHA!', { size: 60, life: 1.8 }); Lens.punch(0.1); }
       return;
     }
     // aboard: one on each side of the parcel
@@ -481,8 +486,10 @@
     const T = st.thief, c = st.c, lead = Math.max(st.run[0].x, st.run[1].x);
     T.t += dt;
     const lastB = c.b[c.b.length - 1];
-    const goal = st.state === 'end' ? lastB.x1 + 400 : Math.min(lead + 480, lastB.x1 - 60);
-    const v = st.state === 'end' ? 420 : clamp((goal - T.x) * 2, -40, 300);
+    // (it stops on a roof, never over a gap: a goal in a gap is the end of the roof before it, unless it is already past)
+    let goal = st.state === 'end' ? lastB.x1 + 400 : Math.min(lead + 480, lastB.x1 - 60);
+    if (st.state !== 'end' && !(T.vy !== 0 && !roofAt(c, T.x))) { const G0 = roofAt(c, goal), P0 = G0 || c.b.slice().reverse().find(q => q.x1 < goal); goal = clamp(goal, P0.x0 + 44, Math.max(P0.x0 + 44, P0.x1 - 44)); if (goal < T.x) goal = T.x; } else if (st.state !== 'end') goal = T.x + 200;
+    const v = st.state === 'end' ? 420 : clamp((goal - T.x) * 3, 0, 320);
     T.x += v * dt; T.vx = v;
     const R = roofAt(c, T.x), top = R ? R.top : 700;
     if (R && T.y > top + 1 && T.vy >= 0) { T.y = Math.max(top, T.y - 900 * dt); T.vy = T.y > top + 1 ? 0.01 : 0; return; } // flaps up onto a tall house
@@ -611,29 +618,30 @@
     for (const q of st.c.jewels) if (!q.got && q.x > L && q.x < Q) Art.jewel(q.x, q.y, q.col, t);
     for (const q of st.pipes) Art.pipe(q.x, q.y - 17, q.a, q.col);
     if (a) { // the thief's searchlight, the ship, the web line
-      if (a.ph === 'ride' && a.lw > 0) { const lit = a.lw >= 1, half = 0.13, ang = Math.atan2(Wb.x - (a.x + 40), Wb.y - (a.y + 22)) + Math.sin(t * 2.2) * 0.05 * (lit ? 0.4 : 2.4), len = 520, col = lit ? (a.alarm > 0 ? '#ff3b4a' : '#f3c64c') : '#d6f4ff'; ctx.save(); ctx.translate(a.x + 40, a.y + 22); const cone = () => { ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.sin(ang - half) * len, Math.cos(ang - half) * len); ctx.lineTo(Math.sin(ang + half) * len, Math.cos(ang + half) * len); ctx.closePath(); }; if (lit || Math.sin(t * 26) > 0) { cone(); ctx.globalAlpha = lit ? 0.42 : 0.22; ctx.fillStyle = col; ctx.fill(); ctx.globalAlpha = 1; ctx.save(); cone(); ctx.clip(); K.dotScreen(-len, 0, len, len, col, 10, lit ? 2.4 : 1.4); ctx.restore(); } ctx.restore(); }
-      if (a.ph !== 'end') Art.bird(a.x + (a.ph === 'show' ? K.lerp(T.x - a.x, -6, K.smooth(clamp(a.t / 0.9, 0, 1))) : -6), a.ph === 'show' ? K.lerp(T.y, a.y + 14, K.smooth(clamp(a.t / 0.9, 0, 1))) - Math.sin(clamp(a.t / 0.9, 0, 1) * Math.PI) * 50 : a.y + 14, 1.35, 0, a.ph === 'ride' ? -1 : 1, t, { flap: a.ph === 'show' && a.t < 0.9, laugh: Math.sin(t * 9) > 0 });
-      if (a.ph === 'end') { Art.bird(a.x - 2, a.y - 2, 1.35, 0, 1, t, { webbed: true }); }
+      if (a.ph === 'ride' && a.lw > 0) { const lit = a.lw >= 1, ang = Math.atan2(Wb.x - (a.x + 40), Wb.y - (a.y + 22)) + Math.sin(t * 2.2) * 0.05 * (lit ? 0.4 : 2.4); if (lit || Math.sin(t * 26) > 0) Art.cone(a.x + 40, a.y + 26, ang, 0.13, 560, lit ? (a.alarm > 0 ? '#d8453a' : '#f3c64c') : '#e4ecdf', t, lit ? 1 : 0.6); }
+      const u = K.smooth(clamp(a.t / 0.9, 0, 1)), show = a.ph === 'show', off = show && a.t < 0.9, bird = () => Art.bird(-6, 12, 1.3, 0, a.ph === 'ride' ? -1 : 1, t, { webbed: a.ph === 'end', laugh: Math.sin(t * 9) > 0 });
+      Art.airship(a.x, a.y, t, { lit: a.lw > 0, bird: off ? null : bird });
+      if (off) Art.bird(K.lerp(T.x, a.x - 6, u), K.lerp(T.y, a.y + 12, u) - Math.sin(clamp(a.t / 0.9, 0, 1) * Math.PI) * 50, 1.33, 0, 1, t, { flap: true });
       if (a.ph === 'ride' || a.ph === 'grab') { const hx = a.ph === 'ride' ? Wb.x : Wb.x + 8, hy = Wb.y - 34; Art.web(a.x, a.y + 26, hx, hy, t, a.ph === 'grab' ? 14 : 0); Art.splat(a.x, a.y + 26); }
-      Art.airship(a.x, a.y, t, { lit: a.lw > 0 });
       if (a.ph === 'ride') K.speedLines(Wb.x - 26, Wb.y - 12, 1, t, { n: 6, len: 110 });
     } else if (st.last) { const s = shipAt(st); if (s.x < Q + 260) Art.airship(s.x, s.y, t); }
     if (!a && T.x > L && T.x < Q) Art.bird(T.x, T.y, 1.35, Math.abs(T.vx || 0) > 20 || T.vy !== 0 ? 1 : 0, Math.abs(T.vx || 0) > 20 ? 1 : -1, t, { flap: T.vy !== 0, laugh: T.vx < 20 && Math.sin(t * 9) > 0 });
     if (sw) { Art.web(sw.g.ax, sw.g.ay, Wb.x + (sw.state === 'ready' ? 8 : 0), Wb.y - 34, t, sw.state === 'ready' ? 16 : 0); Art.splat(sw.g.ax, sw.g.ay); }
     for (const r of st.run) if (r.st === 'rescue') Art.web(r.rx1, r.ry1 - 190, r.x, r.y - 30, t);
     // holding hands while invisible: a ring of ghost light round the two of them
-    if (Gh.inv && Wb.inv && !a) { const mx = (Gh.x + Wb.x) / 2, my = (Gh.y + Wb.y) / 2 - 20; ctx.beginPath(); ctx.ellipse(mx, my, 48 + Math.sin(t * 6) * 3, 38, 0, 0, TAU); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d6f4ff'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
+    if (Gh.inv && Wb.inv && !a) { const mx = (Gh.x + Wb.x) / 2, my = (Gh.y + Wb.y) / 2 - 20; ctx.beginPath(); ctx.ellipse(mx, my, 48 + Math.sin(t * 6) * 3, 38, 0, 0, TAU); ctx.setLineDash([9, 7]); ctx.lineDashOffset = -t * 40; ctx.strokeStyle = INK; ctx.lineWidth = 5; ctx.stroke(); ctx.strokeStyle = '#d9ebe6'; ctx.lineWidth = 2.6; ctx.stroke(); ctx.setLineDash([]); ctx.lineDashOffset = 0; }
     // a let-go marker while swinging: a flat green landing spot
     if (sw && sw.state === 'swing' && sw.good) { const pr = predict(st); if (pr) { const y = (pr.b ? pr.b.top : 400) - 2, u = 1 + Math.sin(t * 16) * 0.15; ctx.beginPath(); ctx.ellipse(pr.x, y, 30 * u, 8 * u, 0, 0, TAU); K.inkFill('#7fbf83', 2.4); ctx.beginPath(); ctx.moveTo(pr.x - 13, y - 46); ctx.lineTo(pr.x + 13, y - 46); ctx.lineTo(pr.x, y - 22); ctx.closePath(); K.inkFill('#7fbf83', 2.4); } }
+    for (const d of st.c.drones) if (d.x > L - 340 && d.x < Q + 340) Art.beam(st, d, beamA(st, d), S.cone * (st.gold ? 0.6 : 1), t, d.see[0] > 0 || d.see[1] > 0);
     for (const r of [Gh, Wb]) drawRunner(st, r, t);
-    for (const d of st.c.drones) if (d.x > L - 300 && d.x < Q + 300) Art.drone(d, beamA(st, d), S.cone * (st.gold ? 0.6 : 1), t, d.see[0] > 0 || d.see[1] > 0);
+    for (const d of st.c.drones) if (d.x > L - 300 && d.x < Q + 300) Art.drone(d, beamA(st, d), t, d.see[0] > 0 || d.see[1] > 0);
     if (st.net) { // the net comes down over them
       const n = st.net, u = clamp(n.t / 0.3, 0, 1);
       for (const r of st.run) { const x = r.x, y = r.y - 20, s = 34 * u; ctx.lineCap = 'round'; for (const [c, w] of [[INK, 5.5], ['#ffffff', 2.4]]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); for (let k = -2; k <= 2; k++) { ctx.moveTo(x - s, y + k * s / 2.4 + s * 0.3); ctx.quadraticCurveTo(x, y + k * s / 2.4 - s * 0.2, x + s, y + k * s / 2.4 + s * 0.3); ctx.moveTo(x + k * s / 2.6, y - s); ctx.lineTo(x + k * s / 2.1, y + s); } ctx.stroke(); } ctx.lineCap = 'butt'; }
     }
     K.drawParts(st, cx);
     ctx.restore();
-    if (a && a.ph === 'end') for (let i = 0; i < 5; i++) { const u = (a.t * 0.7 + i * 0.27) % 1.3; if (u < 1) K.bridgeArt.firework(W * (0.14 + K.hash(i + Math.floor(a.t * 0.7 + i * 0.27) * 7) * 0.72), 110 + K.hash(i * 3 + 1) * 130, u, ['#ff5ac8', '#f3c64c', '#5ff08a', '#5a92b8', '#ff8a3a'][i], i); }
+    if (a && a.ph === 'end') for (let i = 0; i < 5; i++) { const u = (a.t * 0.7 + i * 0.27) % 1.3; if (u < 1) K.bridgeArt.firework(W * (0.14 + K.hash(i + Math.floor(a.t * 0.7 + i * 0.27) * 7) * 0.72), 110 + K.hash(i * 3 + 1) * 130, u, ['#c86a8a', '#e8b93c', '#5fa878', '#5a92b8', '#e08a3c'][i], i); }
     ctx.restore();
     K.drawPops(st, cx, 0);
     K.drawWords(st, cx, 0, st.run);
@@ -644,11 +652,9 @@
     if (r.st === 'swing' && sw) rot = -sw.th * 0.8; else if (hang) rot = -a.th * 0.8 + (web ? 0 : Math.sin(t * 3) * 0.08);
     else if (r.st === 'rescue') rot = Math.sin(r.rt * 18) * 0.3;
     else if (!r.grounded || r.st === 'fly') rot = r.face * clamp(r.vy / 2000, -0.2, 0.2);
-    else if (Math.abs(r.vx) > 20) rot = r.face * 0.1;
-    if (r.grounded && r.st === 'run' && !r.inv && !a) { ctx.fillStyle = 'rgba(20,18,28,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 1, 18, 5, 0, 0, TAU); ctx.fill(); }
+        if (r.grounded && r.st === 'run' && !r.inv && !a) { ctx.fillStyle = 'rgba(16,10,30,0.45)'; ctx.beginPath(); ctx.ellipse(r.x, r.y + 1, 18, 4.6, 0, 0, TAU); ctx.fill(); }
     const inv = r.inv, alpha = inv ? 0.24 + 0.08 * Math.sin(t * 9 + r.id) : 1, y = r.y + (hang && !web ? 15 : 0);
-    if (hang && !web) { const Wb = st.run[st.web]; ctx.globalAlpha = alpha; ctx.lineCap = 'round'; K.edge(() => { ctx.beginPath(); ctx.moveTo(r.x, y - 30); ctx.lineTo(Wb.x, Wb.y - 4); }, PCOL[r.id], 7); ctx.lineCap = 'butt'; ctx.globalAlpha = 1; }
-    K.big(r.id, r.x, y, HS, { face: r.face, rot, sy, sx: 2 - sy, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0 || r.st === 'net', alpha, vanish: inv, kit: web ? 'web' : 'ghost', capeV: hang ? 1 : clamp(Math.abs(r.vx) / 280 + 0.2, 0, 1), arms: hang && web || a && a.ph === 'end' ? 'up' : null, hands: hang });
+    K.big(r.id, r.x, y, HS, { face: r.face, rot, sy, sx: 2 - sy, vx: r.grounded && r.st === 'run' ? r.vx / HS : 0, air: !r.grounded || hang, vy: r.grounded ? 0 : r.vy, stun: r.stun > 0 || r.st === 'net', alpha, vanish: inv, kit: web ? 'web' : 'ghost', capeV: hang ? 1 : clamp(Math.abs(r.vx) / 280 + 0.2, 0, 1), arms: hang || a && a.ph === 'end' ? 'up' : null, mood: a && a.ph === 'end' ? 'happy' : null });
     if (r.stun > 0) for (let k = 0; k < 3; k++) { const q = t * 6 + k * 2.1; K.star(r.x + Math.cos(q) * 20, r.y - 48 + Math.sin(q) * 6, 6, 2.6, q); K.inkFill('#f3c64c', 1); }
   }
 
@@ -657,7 +663,7 @@
     const z = hudBig() ? 1.35 : 1, play = G.mode === 'play' || G.mode === 'paused', a = st.air;
     if (!play) { K.book.draw(st); return; }
     K.pills(st);
-    const timeX0 = K.counter(st, fmtTime(G.time), '💎 ' + st.jewel + ' / ' + st.totalJewel);
+    const timeX0 = K.counter(st, fmtTime(G.time), st.jewel + ' / ' + st.totalJewel, { icon: Art.gem });
     K.drawMsg(st, st.waiting ? { text: K.BREAK, col: '#ffffff', t: 1, life: 2 } : st.msg, timeX0);
     const pl = plan(st), Wn = st.web, Gn = st.gho;
     K.badge(Wn, 'web-slinger'); K.badge(Gn, 'ghost', a ? {} : { meter: st.meter, col: st.lock ? '#c8322e' : st.meter < 0.35 ? '#e0a03a' : '#2f8a80' });
