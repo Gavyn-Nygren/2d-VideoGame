@@ -6,10 +6,12 @@
 (() => {
   const N = q => cpuCx(q) / T, R = q => cpuFeet(q) / T, S = id => G.mst.S.find(s => s.id === id), home = id => MODES.stonepuzzle.is(G.mst, id), H = id => MODES.stonepuzzle.test.SSP.homes.find(h => h.id === id);
   const to = id => (id === 'sphinx' ? 25 : id === 'ram' ? 145 : H(id).x);
-  // the way there, and over a partner who stands or walks right against this one (two who want past each other push for ever)
+  // the way there, and over a partner who stands or walks right against this one (two who want past each other push for ever).
+  // Two computers face to face would hop in step and never get past: there Bo stands still for a moment and lets Pip over
   function go(st, p, x, row, opts) {
     const out = cpuGo(st, p, x, row, opts), o = other(p), d = out.left ? -1 : out.right ? 1 : 0;
     if (!p.grounded) { if (st.over) { out.jump = p.vy < 0; if ((cpuCx(o) - cpuCx(p)) * st.over > -22) { out.left = st.over < 0; out.right = st.over > 0; } } return out; }
+    st.letBy = (st.letBy === undefined ? -9 : st.letBy) - DT; if (p.id && d && st.letBy < -1.2 && G.cpuOn[0] && navPartnerAhead(p, d) && (d > 0 ? CPU.last[0].left : CPU.last[0].right)) st.letBy = 0.9; if (st.letBy > 0) return {};
     st.over = cpuFor(st, 'past', !!d && navPartnerAhead(p, d), DT) > 0.35 ? d : 0; if (st.over) out.jump = !CPU.last[p.id].jump;
     return out;
   }
@@ -65,6 +67,8 @@
       if (head) return head; st.offD = 0; if (M.geyser && !M.capped) return out;
       // 1 the dig
       if (r < 50 && x < 60) {
+        // (the floor broke while this one was somewhere else at the camp: up to the edge, and after the other)
+        if (M.crash > 0.72 && x < 19.6) return go(st, p, 20.3, 40, { tol: 6 });
         if (M.crash > 0) { if (M.crash > 0.72 && x < 27) out.right = true; else if (M.crash > 0.72 && x > 28) out.left = true; return out; }
         if (!S('step').home) { const j = pick(st, p, o, ['step'], info); return j ? push(st, p, o, j, dt, info) : go(st, p, 5.4, 45, { tol: 8 }); }
         return push(st, p, o, 'sphinx', dt, info);
@@ -94,7 +98,7 @@
         }
         if (r > 59.4 && !S('foot').home) { const j = pick(st, p, o, ['foot'], info); return j ? push(st, p, o, j, dt, info) : go(st, p, 146.4, F - 1, { tol: 10 }); }
         if (r > 59.4) return go(st, p, 134.5, F - 6);
-        if (M.tip < 1) {
+        if (M.tip < 1 && r > 48.5) { // (whoever is above it already just goes on)
           if (r > 54.2 && !(x > 143 && r < 54.6)) { if (x < 141 && r > 58) return go(st, p, 146, F - 6, { tol: 8 }); if (r > 58) return go(st, p, 156, F - 8, { tol: 8 }); return go(st, p, 152.6, F - 11, { tol: 6 }); }
           if (M.tipOn) return x < 146 ? go(st, p, 150, F - 11) : out; return push(st, p, o, 'ram', dt, info);
         }
