@@ -25,7 +25,7 @@ const DV = {
   const LV = LEVELS.find(l => l.name === 'Synchro Diving');
   for (const k of ['dives', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, {
-    drawn: true, big: true, cam: { zoom: 1.3, min: 0.6, leash: false }, map: GAMES.field(340, 320), recordName: 'Synchro Diving 2', noTime: true,
+    drawn: true, big: true, cam: { zoom: 1.3, min: 0.6, leash: false }, map: GAMES.field(340, 320), noTiles: true, recordName: 'Synchro Diving 2', noTime: true,
     theme: { look: { rays: 0.14, vignette: 0.3 } },
     tip: 'Fall side by side! Fly through your own colour, and flip together through the paper tapes.',
     howTo: ['Rings: orange for Pip, blue for Bo. Gold hearts need both.', 'Flip as you reach a paper tape. Dive down just above the water.'],
