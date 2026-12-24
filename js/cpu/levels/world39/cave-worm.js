@@ -14,8 +14,9 @@
       const P = MODES.caveworm.plan(st, id), h = st.h[id]; out.left = P.left; out.right = P.right; out.down = P.down;
       if (P.jump) out.jump = h.g || h.st === 'cart' ? 'tap' : true;
       // the friend has turned back a long way: it goes and meets them, as far as the ground goes and unless the worm is there
-      const f = st.h[1 - id], M = MODES.caveworm, gap = h.x - f.x; s.back = !info.partnerCpu && st.phase === 'run' && h.st === 'run' && f.st === 'run' && h.g && !P.why && !P.jump && st.w.st !== 'chase' && gap > (s.back ? 330 : 480) && M.ground(h.x - 44) !== null;
-      if (s.back) { out.left = true; out.right = false; }
+      // (where there is something to do or to get past on the way, it stops and waits there: going back and on in turns looks like trembling)
+      const f = st.h[1 - id], M = MODES.caveworm, gap = h.x - f.x, far = !info.partnerCpu && st.phase === 'run' && h.st === 'run' && f.st === 'run' && st.w.st !== 'chase' && gap > (s.back ? 330 : 480); s.back = far && (s.back || h.g);
+      if (s.back) { out.right = false; if (h.g) { out.jump = false; out.left = !P.why && !P.jump && M.ground(h.x - 44) !== null; } else out.left = h.vx < 0; }
       s.act = Math.max(0, (s.act || 0) - dt); if (P.act && s.act <= 0) { out.act = 'tap'; s.act = 0.16; }
       if (!info.partnerCpu) {
         const Q = MODES.caveworm.plan(st, 1 - id);

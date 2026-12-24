@@ -522,7 +522,7 @@
   // Shut in a corner without even room for a nook: over to where there is earth to dig, and the gems with it
   function over(st, P) {
     const can = (r, c) => { const k = cellAt(st, r, c); return c > 0 && c < NC - 1 && (k === E || diggable(k) && k !== TNT && k !== WAT && k !== GAS); }, h = cellOf(P); let best = null;
-    for (let r = Math.max(rowOf(st.cam) + 3, h.r - 8); r <= h.r; r++) for (let c = 2; c < NC - 2; c++) { if (r === h.r && Math.abs(c - h.c) < 3 || !can(r, c) || !solid(cellAt(st, r + 1, c)) || cellAt(st, r - 1, c) === BOUL) continue; let n = 0; for (const d of [-1, 1]) for (let i = 1; i < 7 && can(r, c + d * i); i++) n++; const v = n - Math.abs(c - h.c) * 0.2; if (n > 5 && (!best || v > best.v)) best = { v, r, c }; }
+    for (let r = Math.max(rowOf(st.cam) + 3, h.r - 8); r <= Math.max(h.r, rowOf(st.cam) + 8) && r < NR - 1; r++) for (let c = 2; c < NC - 2; c++) { if (r === h.r && Math.abs(c - h.c) < 3 || !can(r, c) || !solid(cellAt(st, r + 1, c)) || cellAt(st, r - 1, c) === BOUL) continue; let n = 0; for (const d of [-1, 1]) for (let i = 1; i < 7 && can(r, c + d * i); i++) n++; const v = n - Math.abs(c - h.c) * 0.2; if (n > 5 && (!best || v > best.v)) best = { v, r, c }; }
     if (!best) return; if (cellAt(st, best.r, best.c) !== E) { st.g[best.r][best.c] = E; crumbs(st, cx_(best.c), cy_(best.r), 6); } haul(st, P, best, 'Over you go!', '#bff8ef'); st.more = st.clock - 3;
   }
   function vault(st) {
@@ -537,7 +537,7 @@
   }
   // Nothing left to dig for from down here (you can't dig up)? Then the golem hauls that digger back up to gems that still show, or, if there are none, sprinkles a few for both.
   function rescue(st, P, dt) {
-    if (st.res || st.sd >= 0 || !P.ground || st.t > GR.roundT - 4) { P.none = 0; return; }
+    if (st.res || st.sd >= 0 || st.t > GR.roundT - 4) { P.none = 0; return; } if (!P.ground) return; // (a vent that keeps blowing somebody up a shut shaft doesn't start the count again)
     P.noneT = (P.noneT || P.id * 0.25) - dt; if (P.noneT > 0) return; P.noneT = 0.5; P.none = plan(st, P.id, {}) ? 0 : (P.none || 0) + 0.5; if (P.none < 1.5) return; P.none = 0;
     const lo = Math.max(st.cam + (st.cam < NR * C_ - viewH() ? 80 : 8), st.lava > 0 ? st.lava + 150 : 0); let best = null; // (the picture still creeps down: nothing near its top edge)
     for (const q of st.gems) {
@@ -550,14 +550,20 @@
     else if (st.clock - st.more > 5) { st.more = st.clock; for (const q of st.pl) if (q.lift <= 0 && q.buried <= 0 && !handful(st, q) && q === P) over(st, P); st.sprinkle.push({ t: 0 }); Sfx.play('gemrushSprinkle'); K.msg(st, 'The golem sprinkles more gems!', '#bff8ef', 2); } // (nothing left up there either: a few for both)
   }
   function haul(st, P, best, word, col) { P.lift = GR.liftT; P.dig = null; P.vx = P.vy = 0; P.liftFrom = { x: P.x, y: P.y }; P.liftTo = { x: cx_(best.c), y: (best.r + 1) * C_ - 0.01 }; Sfx.play('gemrushGolemLift'); say(st, P.x, P.y - 40 < Lens.view().y + 92 ? P.y + 40 : P.y - 40, word, col, 22); } // (the word below the digger where the points would cover it)
+  // Is there a way on from this spot: sideways, down or up a step, through whatever can be dug? (Some hollows have rock and pillars all round and a vent for a floor)
+  function wayOn(st, r, c) {
+    const go = (y, x) => { const k = cellAt(st, y, x); return y < NR - 1 && x > 0 && x < NC - 1 && (k === E || diggable(k) && k !== TNT); }, seen = new Set([r * NC + c]), L = [[r, c]];
+    while (L.length && seen.size < 16) { const [y, x] = L.shift(); for (const [a, b] of [[y, x - 1], [y, x + 1], [y + 1, x]]) if (go(a, b) && !seen.has(a * NC + b)) { seen.add(a * NC + b); L.push([a, b]); } }
+    return seen.size >= 16;
+  }
   function lift(st, P) {
-    // let down in a miner's bucket to an open spot on the screen
+    // let down in a miner's bucket to an open spot on the screen, one with a way on
     const hot = st.lava > 0 && P.y - GR.h * 0.6 < st.lava + 4;
     let best = null; const floor = Math.max(st.cam + 60, st.lava > 0 ? st.lava + 130 : 0), want = Math.max(st.cam + 200, floor + 60);
     for (let r = rowOf(floor) + 1; r < NR - 1; r++) for (let c = 1; c < NC - 1; c++) {
       if (cellAt(st, r, c) !== E || !solid(cellAt(st, r + 1, c)) || (st.vault && !st.vault.open && r >= st.vault.r)) continue;
       const d = Math.abs(r * C_ - want) + Math.abs(cx_(c) - P.x) * 0.5;
-      if (!best || d < best.d) best = { d, r, c };
+      if (!best || d < best.d && wayOn(st, r, c)) best = { d: wayOn(st, r, c) ? d : 1e6 + d, r, c };
     }
     if (!best) { const r = Math.min(NR - 3, rowOf(want)), c = clamp(colOf(P.x), 1, NC - 2); st.g[r][c] = E; best = { r, c }; }
     haul(st, P, best, hot ? 'Hot! Hot!' : 'Down you go!', hot ? '#ffb070' : '#bff8ef');
