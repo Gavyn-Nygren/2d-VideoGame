@@ -11,8 +11,8 @@ const GT = {
     const P = IW.path(g => { g.moveTo(x0, y0); g.bezierCurveTo(x0 + 4, y0 - h * 0.7, x1 - 26, y1 - 8, x1, y1); g.lineTo(x1 + 24, y1 + 16); g.bezierCurveTo(x1 + 6, y1 + 26, x0 + 62, y0 - h * 0.5, x0 + 62, y0); g.closePath(); });
     IR.plate(c, P, col, { riv: 15, r: 2, in: 7, seed: sd, d: 10, k: 0.4, rust: 0.5 }); return P;
   },
-  foot(k) {
-    return IW.sp('foot' + k, 700, 330, 56, 300, c => {
+  foot(k) { return IW.sp('foot' + k, 700, 330, 56, 300, c => this.paintFoot(c, k), 1.35); },
+  paintFoot(c, k) {
       const I = IR.col, warm = '#8d8579', R = Brush.rng(5 + k);
       // the far side of the sole and the dark under the plates
       IR.pipe(c, [34, -30, 40, -150, 120, -196], 20, I.copper, { seed: 3, at: [0.4] });
@@ -42,12 +42,11 @@ const GT = {
       // sand caught on the ledges, stones in the tread, and a bush it trod on a while ago
       for (const [x, y, w] of [[214, -31, 50], [330, -31, 40], [430, -30, 34], [120, -31, 44], [560, -31, 28]]) { const P = IW.path(g => { g.moveTo(x - w / 2, y + 2); g.quadraticCurveTo(x - w * 0.2, y - 7, x, y - 6); g.quadraticCurveTo(x + w * 0.3, y - 5, x + w / 2, y + 2); g.closePath(); }); IW.body(c, P); IW.wash(c, P, IW.C.sand, { bloom: 0 }); IW.pen(c, P, 0.9, { seed: x }); } IW.spatter(c, 300, -34, 260, 60, IW.a('#c79055', 0.6), 4, 1.1);
       if (k) { c.save(); c.translate(262, -2); c.rotate(-0.5); IR.sign(c, -20, -7, 46, 15, ['OASIS 2 m'], { riv: 0, seed: 2, col: '#c9a26a', ink: '#4a2f20' }); c.restore(); }
-    }, 1.35);
   },
   shin() {
-    return IW.sp('shin', 330, 520, 160, 470, c => {
+    return IW.sp('shin', 330, 560, 160, 470, c => {
       const I = IR.col; // two ram rods behind, the post, the greave in front, the ball of the ankle
-      for (const [x, w, a] of [[-86, 26, 0.02], [84, 26, -0.03]]) { c.save(); c.translate(x, 0); c.rotate(a); IR.cyl(c, -w * 0.28, -200, w * 0.56, 190, '#c9c6b8', { seed: 4, rust: 0.2 }); IR.cyl(c, -w / 2, -480, w, 320, I.brass, { seed: 5, bands: [30, 160, 300], rust: 0.3 }); IR.boltHead(c, 0, -8, 11, I.dark); c.restore(); }
+      for (const [x, w, a] of [[-86, 26, 0.02], [84, 26, -0.03]]) { c.save(); c.translate(x, 0); c.rotate(a); IR.cyl(c, -w * 0.28, -200, w * 0.56, 262, '#c9c6b8', { seed: 4, rust: 0.2 }); IR.cyl(c, -w / 2, -480, w, 320, I.brass, { seed: 5, bands: [30, 160, 300], rust: 0.3 }); c.restore(); }
       IR.cyl(c, -44, -480, 88, 470, '#747b80', { seed: 7, bands: [90, 250, 420], bw: 16, rust: 1 }); IR.pipe(c, [36, -480, 40, -330, 62, -250, 58, -120, 34, -40], 13, I.copper, { seed: 9, at: [0.3, 0.6] });
       const gr = IW.path(g => { g.moveTo(-60, -480); g.bezierCurveTo(-78, -330, -70, -190, -48, -96); g.quadraticCurveTo(0, -70, 34, -100); g.bezierCurveTo(46, -200, 50, -340, 44, -480); g.closePath(); }); { const z = IW.over(c, gr.box(), 10); z.translate(8, 6); Quill.fill(z, gr, 'rgba(26,20,36,0.45)'); z._lay(1); }
       IR.plate(c, gr, '#8a9091', { riv: 18, r: 2.4, in: 10, seed: 21, d: 24, rust: 1.1, len: 26 }); IR.ladder(c, -8, -470, -120, 18, '#565c66', 5); IR.sign(c, -6, -214, 62, 26, ['NO CLIMBING'], { seed: 6, rot: 0.04 }); IR.porthole(c, -24, -300, 10, '#f0b448', { seed: 3 });

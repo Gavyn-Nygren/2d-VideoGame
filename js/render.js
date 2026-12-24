@@ -15,7 +15,7 @@ function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
    Gavyn asked for more detail and a more professional look across Worlds 1-39. The shared sky, hills, clouds, stone,
    grass, planks, spikes, water and sand below have shading, outlines and small hashed details. World 32 (comic book)
    and World 40 (hand-drawn) have their own looks, so they keep the plain versions (artPlain()). */
-const ART_PLAIN_WORLDS = [31, 39];
+const ART_PLAIN_WORLDS = [31];
 function artPlain() { const d = G.level && G.level.def; return !!(d && ART_PLAIN_WORLDS.includes(d.world)); }
 // colour helpers: mix two '#rrggbb' colours (anything else comes back as the first colour)
 const _rgbCache = {};

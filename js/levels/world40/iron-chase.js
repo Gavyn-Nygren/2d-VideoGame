@@ -26,7 +26,8 @@
    Rivets: 10 (3 over obelisks, 4 in the ruins, 3 at the tops of the chain's whips).
    Stats (st.stats.chase): hops, tossed, stomped.   Names: ironChase* / IRONCHASE*, sounds ironchase*. */
 const IRONCHASE = {
-  v: 100, lead: 170, rightPad: 34, leftPad: 6,
+  gy: 450, rubble: [46, 72], ramp: [14, 262, 8, 74],   // (an obelisk's face: from x to x, from this high to that high)
+  v: 116, lead: 170, rightPad: 34, leftPad: 6,
   stride: 3, tell: 1.7, goldTell: 2.2, plant: 1.0, lift: 0.55, rain: 1.0, flagPause: 2,
   foot: { s: 0.8, w: 594, h: 248 },
   wave: { v: 420, reach: 560, toss: 270, goldToss: 140, hopWin: 0.42, hopVx: 330, hopVy: 380 },
@@ -35,7 +36,7 @@ const IRONCHASE = {
   far: [-500, 700],                     // the only landings allowed near a wall being climbed, or at the chain
   flags: [3300, 6500],
   obelisks: [[760, 0], [1480, 1], [2280, 0]],
-  walls: [3900, 4800, 5700], wallW: IRON_ART.WALL_W, wallH: 150,
+  walls: [3900, 4800, 5700], wallW: 110, wallH: 150,
   cracks: [3560, 4180, 4600, 5080, 5500, 6020], crackW: 46,
   pillars: [4460, 5360, 6260], pillarLen: 200,
   ruins: [3300, 6500],
@@ -46,7 +47,7 @@ const IRONCHASE = {
   towStuff: [['rock', 1.6], ['cactus', 4.9], ['arch', 7.4], ['cactus', 10.4], ['cactus', 11.3], ['arch', 13.5], ['rock', 16.6], ['arch', 19.4]],
   rivets: [[860, 360], [1620, 330], [2420, 350], [3930, 270], [4820, 270], [5720, 270], [5250, 370]],
 };
-const ironChaseGY = () => IRON_ART.GROUND_Y;
+const ironChaseGY = () => IRONCHASE.gy;
 const ironChaseStretch = (x) => (x < IRONCHASE.flags[0] ? 0 : x < IRONCHASE.flags[1] ? 1 : 2);
 
 function ironChaseSetup(st, L) {
@@ -71,14 +72,6 @@ function ironChaseSetup(st, L) {
   ironRivetsSetup(st, R);
   const s = ironStats(st); Object.assign(s, { hops: s.hops || 0, tossed: s.tossed || 0, stomped: s.stomped || 0 });
   Object.assign(st.tick, { hidden: true });
-  // the backdrop sheets, made during the part card a few at a time
-  ph.prep = [];
-  for (let l = 0; l < 4; l++) for (let c = 0; c < (l === 0 ? 2 : l === 1 ? 4 : 3); c++) ph.prep.push(() => IRON_ART.desert(l, c));
-  ph.prep.push(() => IRON_ART.foot(), () => IRON_ART.shin(), () => IRON_ART.paving(0), () => IRON_ART.paving(1), () => IRON_ART.ring(), () => IRON_ART.pillar(), () => IRON_ART.boneArch());
-  ph.prep.push(() => IRON_ART.oasis(), () => IRON_ART.camp(0), () => IRON_ART.camp(1), () => IRON_ART.sphinx());
-  for (let k = 0; k < 2; k++) ph.prep.push(() => IRON_ART.obelisk(k), () => IRON_ART.rock(k), () => IRON_ART.cactus(k));
-  for (let k = 0; k < 3; k++) ph.prep.push(() => IRON_ART.ruinWall(k));
-  ph.prep.push(() => IRON_ART.rubble(0), () => IRON_ART.rubble(1), () => IRON_ART.piston(), () => IRON_ART.legLever());
 }
 // the static world: the ground (with the open cracks as gaps), walls, obelisk ramps, fallen pillars, planted feet
 function ironChaseBuild(ph) {
@@ -89,10 +82,10 @@ function ironChaseBuild(ph) {
   S.push({ x0: x, y0: gy, x1: 40000, y1: gy + 90, kind: 'ground' });
   for (const w of ph.walls) {
     S.push({ x0: w.x, y0: gy - K.wallH, x1: w.x + K.wallW, y1: gy, kind: 'wall', wall: w });
-    S.push({ x0: w.x + K.wallW, y0: gy - IRON_ART.RUBBLE.h, x1: w.x + K.wallW + IRON_ART.RUBBLE.w, y1: gy, kind: 'rubble' });
+    S.push({ x0: w.x + K.wallW, y0: gy - K.rubble[1], x1: w.x + K.wallW + K.rubble[0], y1: gy, kind: 'rubble' });
     S.push(w.lift.solid);
   }
-  for (const o of ph.obelisks) { const [a, b] = IRON_ART.OBELISK.ramp; S.push({ slope: true, x0: o.x + a[0], x1: o.x + b[0], ya: gy - 100 + a[1], yb: gy - 100 + b[1], kind: 'obelisk', one: true }); }
+  for (const o of ph.obelisks) { const [a, b, u, v] = K.ramp; S.push({ slope: true, x0: o.x + a, x1: o.x + b, ya: gy - u, yb: gy - v, kind: 'obelisk', one: true }); }
   for (const pl of ph.pillars) if (pl.state === 'down') S.push({ x0: pl.x - K.pillarLen, y0: gy - 30, x1: pl.x - 6, y1: gy, kind: 'pillar' });
   for (const f of ph.feet) if (f.state === 'planted') S.push({ x0: f.x, y0: gy - K.foot.h, x1: f.x + K.foot.w, y1: gy, kind: 'foot' });
   ph.solids = S;
@@ -119,7 +112,9 @@ function ironChaseFair(st, x, tell) {
   });
 }
 function ironChaseStomp(st) {
-  const ph = st.ph, K = IRONCHASE, f = ph.feet[ph.next];
+  const ph = st.ph, K = IRONCHASE;
+  if (ph.stretch === 2) ph.next = 0;   // (the right boot hangs in its stride there: it drags the chain)
+  const f = ph.feet[ph.next];
   if (f.state !== 'air') return;
   const tell = ironChaseTell(st);
   let L = K.pattern[ph.pat % K.pattern.length]; ph.pat++;
@@ -136,7 +131,7 @@ function ironChaseStomp(st) {
   ph.next = 1 - ph.next;
   Object.assign(f, { state: 'tell', t: 0, x, tell });
   Sfx.play('ironStompTell');
-  ironWord(st, 'thoo...', x + K.foot.w / 2, ironChaseGY() + 46, 16, { life: f.tell, grow: 1.1, fill: SKETCH.PAL.ochre, key: 'thoo' + f.id, rot: -0.04 });
+  ironWord(st, 'thoo...', x + K.foot.w / 2, ironChaseGY() + 46, 16, { life: f.tell, grow: 1.1, key: 'thoo' + f.id, rot: -0.04 });
 }
 function ironChaseLand(st, f) {
   const ph = st.ph, K = IRONCHASE, gy = ironChaseGY();
@@ -234,7 +229,6 @@ function ironChaseStep(st, dt) {
   // the chain
   ironChaseChain(st, dt);
   ironRivetsStep(st, dt);
-  ironChaseHints(st);
 }
 // a hero holding the chain's ring: dragged along, skiing; ▲ hops
 function ironChaseHeld(p, dt) {
@@ -260,7 +254,7 @@ function ironChaseWaves(st, dt) {
         if (ph.t - ph.jumpAt[p.id] < K.wave.hopWin + 0.25) {
           // a WAVE HOP: a free forward leap
           p.vy = Math.min(p.vy, -K.wave.hopVy); p.vx = w.dir * K.wave.hopVx; p.carryVx = w.dir * K.wave.hopVx;
-          ironStats(st).hops++; Sfx.play('ironchaseWaveHop', p.id); ironPop(st, cx, p.y - 8, 'WAVE HOP!', { size: 13, fill: SKETCH.PAL.core });
+          ironStats(st).hops++; Sfx.play('ironchaseWaveHop', p.id); ironPop(st, cx, p.y - 8, 'WAVE HOP!', { size: 13 });
         }
       } else if (p.grounded && p.y + p.h >= gy - 2 && !(p.ground && (p.ground.kind === 'wall' || p.ground.kind === 'lift'))) {
         const toss = ironHasGold(st, 'stretch' + ph.stretch) ? K.wave.goldToss : K.wave.toss;
@@ -323,9 +317,8 @@ function ironChaseChain(st, dt) {
     for (const p of ps) {
       if (!p.alive || !(p.input.act || p.pendingAct)) continue;
       if (Math.abs(p.x + p.w / 2 - c.x) < K.chain.grab && p.y + p.h > gy - 40) {
-        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++; st.hints[p.id] = null;
+        c.state = 'one'; c.who = p.id; c.t = 0; c.tries++;
         Sfx.play('ironchaseChainGrab'); ironPop(st, c.x, gy - 50, 'GOT IT!', { size: 14 });
-        ironHint(st, 1 - p.id, 'Take ' + NAMES[p.id] + '\'s hand! (' + ironKey(1 - p.id, 'act') + ')', { life: 4, cpu: '' });
         break;
       }
     }
@@ -348,7 +341,7 @@ function ironChaseChain(st, dt) {
 function ironChaseTowStart(st) {
   const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), c = ph.chain;
   ph.towLead = c.who >= 0 ? c.who : 0;
-  c.state = 'tow'; c.who = -1; st.hints = [null, null];
+  c.state = 'tow'; c.who = -1;
   ph.tow = { t: 0, x0: c.x, whipT: K.stride, whips: 0, stuff: K.towStuff.map(([kind, t], i) => ({ kind, x: c.x - 30 + K.tow.v * t, i, hit: [false, false] })) };
   // the three whip rivets: at the top of each of the first three whips (a hero is at ring - 30 / - 64)
   const R = ph.rivets.filter(r => r.x < -9000);
@@ -356,8 +349,7 @@ function ironChaseTowStart(st) {
     const tw = K.stride * (i + 1) + 0.42, x = c.x + K.tow.v * tw - 46;
     R[i].x = x; R[i].y = gy - 168;
   }
-  Sfx.play('ironchaseChainReel'); ironNews(st, 'Towed! ▲ hop the rocks, ▼ duck the bones. Jump at the top of each whip!');
-  ironShowBadges(st);
+  Sfx.play('ironchaseChainReel');
 }
 function ironChaseTowStep(st, dt) {
   const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), tw = ph.tow, c = ph.chain, ps = G.players;
@@ -448,92 +440,7 @@ function ironChasePlan(st) {
   }
   return [{ why: 'run' }, { why: 'run' }];
 }
-function ironChaseHints(st) {
-  const ph = st.ph, P = ironChasePlan(st);
-  for (const id of [0, 1]) {
-    const s = P[id] && P[id].say;
-    if (s && ph['said' + id] !== s) { ph['said' + id] = s; ironHint(st, id, s, { life: 3.4, cpu: '' }); }
-    if (!s) ph['said' + id] = null;
-  }
-}
-
-/* --- drawing --- */
-function ironChaseDrawBack(st) {
-  const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), cx = st.cam.x, tow = !!(ph.tow || ph.reel);
-  // the page and the four layers (screen coords for the parallax ones)
-  ironScreen(st, () => {
-    SKETCH.paper(ctx, 'sand');
-    IRON_ART.desertSky(ctx, clamp(cx / 8200, 0, 1));
-    const par = [0.08, 0.25, 0.55];
-    for (let l = 0; l < 3; l++) {
-      const off = cx * par[l], n = l === 0 ? 2 : l === 1 ? 4 : 3, c0 = Math.floor(off / 960);
-      for (let c = c0; c <= c0 + 1; c++) SKETCH.blit(ctx, IRON_ART.desert(l, ((c % n) + n) % n), c * 960 - off, 0);
-      // aerial perspective: a warm haze over the far layers (soft top and bottom, never a band with an edge)
-      if (l === 1) { const hz = ctx.createLinearGradient(0, 120, 0, 340); hz.addColorStop(0, 'rgba(244,227,194,0)'); hz.addColorStop(0.45, 'rgba(244,227,194,0.24)'); hz.addColorStop(0.8, 'rgba(244,227,194,0.2)'); hz.addColorStop(1, 'rgba(244,227,194,0)'); ctx.save(); ctx.fillStyle = hz; ctx.fillRect(0, 120, W, 220); ctx.restore(); }
-    }
-    IRON_ART.desertLife(ctx, cx * 0.55, G.clock);
-    SKETCH.glow(ctx, 168 - cx * 0.08, 172, 560, '255,206,128', 0.32);
-    SKETCH.glow(ctx, 168 - cx * 0.08, 172, 150, '255,236,190', 0.5);
-  });
-  // the near ground (world coords), the temple paving through the ruins
-  const c0 = Math.floor(cx / 960);
-  for (let c = c0; c <= c0 + 1; c++) {
-    SKETCH.blit(ctx, IRON_ART.desert(3, ((c % 3) + 3) % 3), c * 960, 0);
-    const x0 = c * 960;
-    if (x0 + 960 > K.ruins[0] && x0 < K.ruins[1]) { ctx.save(); ctx.beginPath(); ctx.rect(Math.max(x0, K.ruins[0]), gy - 4, Math.min(x0 + 960, K.ruins[1]) - Math.max(x0, K.ruins[0]), 90); ctx.clip(); SKETCH.blit(ctx, IRON_ART.paving(c % 2), x0, gy); ctx.restore(); }
-  }
-  const d = SKETCH.live(ctx, 4040, SKETCH.boil());
-  // open cracks: a gash torn in the floor, seen from a little above: the back lip on the walking line, the front lip
-  // nearer us, the far wall inside catching the light, cracks running out across the sand
-  for (const c of ph.cracks) if (c.open) {
-    const k = Math.min(1, c.t / 0.25), w = K.crackW / 2 * k, x = c.x, R = SKETCH.rng(c.x | 0);
-    const hole = [];
-    for (let i = 0; i < 14; i++) { const a = Math.PI + i / 14 * Math.PI * 2, j = 0.78 + R() * 0.3; hole.push([x + Math.cos(a) * w * j, gy + 13 + Math.sin(a) * 13 * k * j]); }
-    d.wash(hole, '#2e2219', { alpha: 0.97, off: 0, force: true });
-    d.spot(hole, { spread: 0.15, force: true });
-    // the far wall: a lit band just under the back lip, hatched down its face
-    const back = hole.slice(0, 8), wall = back.concat(back.slice().reverse().map(([px, py]) => [px, py + 7 * k]));
-    d.wash(wall, IRON_P.ochreDeep, { alpha: 0.9, off: 0.3, force: true });
-    for (let i = 1; i < back.length - 1; i++) d.stroke([[back[i][0], back[i][1] + 1], [back[i][0] + 0.5, back[i][1] + 6 * k]], { w: 0.6, sh: 0, alpha: 0.75 });
-    d.stroke(hole.slice(0, 8), { w: 1.4, sh: 0.2 }); d.stroke(hole.slice(7).concat([hole[0]]), { w: 2.4, sh: 0.5 });
-    // cracks running out over the sand, and broken crust heaped on the lips
-    for (const [dx, dy] of [[-1, -0.1], [1, 0.05], [-0.7, 0.9], [0.8, 0.8]]) { const x0 = x + dx * w * 0.9, y0 = gy + 13 + dy * 12 * k; d.stroke([[x0, y0], [x0 + dx * 10 * k, y0 + dy * 5], [x0 + dx * 18 * k, y0 + dy * 6 + 2]], { w: 0.8, sh: 0, alpha: 0.8 }); }
-    for (const sx of [-1, 1]) d.shape([[x + sx * (w - 2), gy + 2], [x + sx * (w + 5), gy - 4], [x + sx * (w + 14), gy - 1], [x + sx * (w + 18), gy + 3]], { fill: IRON_P.sand, w: 1.2, corner: 30 });
-  }
-  // pillars standing or leaning (behind the path), obelisks, walls
-  for (const pl of ph.pillars) if (pl.state === 'up' || pl.state === 'lean' || pl.state === 'fall') {
-    const rot = pl.state === 'up' ? 0 : pl.state === 'lean' ? -0.05 - Math.sin(pl.t * 18) * 0.03 * pl.t : -0.08 - (Math.PI / 2 - 0.08) * Math.pow(pl.t / 0.35, 2);
-    SKETCH.blit(ctx, IRON_ART.pillar(), pl.x, gy, { rot });
-  }
-  for (const o of ph.obelisks) SKETCH.blit(ctx, IRON_ART.obelisk(o.k), o.x, gy);
-  for (const w of ph.walls) { SKETCH.blit(ctx, IRON_ART.rubble(w.i % 2), w.x + K.wallW, gy); SKETCH.blit(ctx, IRON_ART.ruinWall(w.i % 3), w.x + K.wallW / 2, gy); w.lift.done = w.done; ironLiftDraw(st, w.lift); }
-  for (const pl of ph.pillars) if (pl.state === 'down') SKETCH.blit(ctx, IRON_ART.pillar(), pl.x - 4, gy - 2, { rot: -Math.PI / 2 });
-  // flags
-  K.flags.forEach((fx, i) => ironDrawFlag(fx, gy, ph.flagAt >= i));
-  if (tow) ironChaseDrawTowStuff(st, d);
-  // the feet: shadows first, then the feet and shins
-  for (const f of ph.feet) ironChaseDrawShadow(st, f, d);
-  // the chain (behind the heroes) from the right foot's heel
-  ironChaseDrawChain(st, d);
-  for (const f of ph.feet) ironChaseDrawFoot(st, f, d);
-}
-function ironChaseDrawShadow(st, f, d) {
-  const K = IRONCHASE, gy = ironChaseGY();
-  let k = 0;
-  if (f.state === 'tell') k = Math.min(1, f.t / f.tell);
-  else if (f.state === 'planted') k = 1;
-  else if (f.state === 'lift') k = 1 - Math.min(1, f.t / K.lift);
-  if (k <= 0) return;
-  const L = f.x, R = f.x + K.foot.w, mid = (L + R) / 2, hw = (R - L) / 2 * (0.55 + 0.45 * k);
-  const sh = SKETCH.ell(mid, gy + 4, hw, 6 + k * 7, 40);
-  ctx.save(); ctx.globalAlpha = 0.35 + 0.55 * k;
-  d.wash(sh, IRON_P.ochreDeep, { alpha: 0.55, off: 1, force: true });
-  d.hatch(sh, { a: 4, gap: 2.6 - k, w: 0.9, alpha: 0.9, force: true, cross: k > 0.5, crossA: 64, crossGap: 2.6, crossTone: x => 1.25 - Math.abs(x - mid) / hw * 1.1 });
-  ctx.restore();
-  // gold help: a gold outline of where it lands
-  ctx.save(); ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = 'rgba(150,160,200,' + (0.28 * k).toFixed(3) + ')'; ctx.beginPath(); SKETCH.ell(mid + 20, gy + 6, hw * 0.95, 16, 40).forEach((p, i) => (i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1]))); ctx.fill(); ctx.restore();
-  if (ironHasGold(st, 'stretch' + st.ph.stretch) && f.state === 'tell') d.stroke([[L, gy + 2], [L + 10, gy - 6], [R - 10, gy - 6], [R, gy + 2]], { w: 2.2, col: SKETCH.PAL.core, curve: true });
-}
+/* --- drawing (the pictures: ICH, ink-chase.js) --- */
 // where the sole is: in the tell it drops into view, looms (slowly sinking, so you can read it), then slams down
 function ironChaseSoleY(f) {
   const K = IRONCHASE, gy = ironChaseGY();
@@ -547,118 +454,53 @@ function ironChaseSoleY(f) {
   if (f.state === 'lift') { const k = Math.min(1, f.t / K.lift); return gy - 620 * k * k; }
   return null;
 }
-function ironChaseDrawFoot(st, f, d) {
-  const K = IRONCHASE, s = K.foot.s, sy = ironChaseSoleY(f);
-  if (sy == null || sy < -80) return;
-  const ax = f.x + (380 - 6) * s;   // the sheet's anchor (the middle of the sole) is 374 px from the heel
-  const tilt = f.state === 'tell' ? -0.025 * (1 - f.t / f.tell) : f.state === 'lift' ? 0.03 * f.t / K.lift : 0;
-  SKETCH.blit(ctx, 'iron:shin', ax + (196 - 380) * s, sy + (14 - 320) * s, { sx: s, sy: s, rot: tilt });
-  SKETCH.blit(ctx, 'iron:foot', ax, sy, { sx: s, sy: s, rot: tilt });
-  // speed lines while it comes down fast, and the dust where it landed
-  if (f.state === 'tell' && f.t / f.tell > 0.6) { d.speed(ax + 120, sy - 160, 0, -70, 5, { spread: 120, w: 1.2 }); d.speed(ax - 150, sy - 220, 0, -70, 3, { spread: 60, w: 1.1 }); }
-  if (f.state === 'lift') { for (const sx of [ax - 120, ax + 20, ax + 150]) d.stroke([[sx, sy + 2], [sx + 1, sy + 30], [sx - 1, sy + 60]], { w: 2, p: [1, 0.6, 0.05], curve: true, col: '#9c7a46', alpha: 0.7, sh: 0, brk: 1 }); }
+// what each hero is asked to press
+function ironChaseAsks(st) {
+  const ph = st.ph, K = IRONCHASE, P = ironChasePlan(st), s = ironStats(st), gy = ironChaseGY(), n = s.told || (s.told = [{}, {}]);
+  return G.players.map((p, id) => {
+    const q = P[id] || {}, cx = p.x + p.w / 2, w = q.why, once = (k, max) => { const t = n[id]; if (t[k + 'on'] !== ph.t && (t[k + 'at'] === undefined || ph.t - t[k + 'at'] > 0.5)) t[k] = (t[k] || 0) + 1; t[k + 'at'] = ph.t; return t[k] <= max; };
+    if (!p.alive || ph.reel) return null;
+    if (ph.tow) {
+      for (const o of ph.tow.stuff) { const d = o.x - cx; if (o.kind === 'arch' ? d < 330 && d > -76 : d < 250 && d > 26) return o.kind === 'arch' ? ['down', 'Hold: duck'] : ['jump', 'Hop']; }
+      return !p.grounded && !p.whipTop && p.vy < 170 && p.vy > -330 && p.y + p.h < gy - 90 && once('whip', 4) ? ['jump', 'Higher!'] : null;
+    }
+    const f = ph.feet.find(z => z.state === 'tell' && cx > z.x - 8 && cx < z.x + K.foot.w + 8 && p.y + p.h > gy - K.foot.h);
+    if (f && (once('foot', 3) || ironHasGold(st, 'stretch' + ph.stretch))) { const L = f.x - 20, R = f.x + K.foot.w + 20, okL = L > st.cam.x + 20, okR = R < st.cam.x + W - 40; return [okL && (!okR || cx - L < R - cx) ? 'left' : 'right', 'Get out!']; }
+    if (p.grounded && ph.waves.some(z => !z.dead && !z.hit[id] && (cx - z.x) * z.dir > 0 && (cx - z.x) * z.dir < K.wave.v * 0.34) && once('wave', 4)) return ['jump', 'Over it!'];
+    if (w === 'ride' || w === 'off' || w === 'valve') return IS.liftAsk(st, id, q);
+    if (w === 'back') { HUD.point(q.x, gy - K.wallH - 30, { id, text: 'Back up' }); return null; }
+    if (w === 'grab') { if (Math.abs(cx - q.x) < K.chain.grab) return ['act', 'Grab the ring']; HUD.point(q.x, gy - 46, { id, text: 'The chain!' }); return null; }
+    if (w === 'handchain') { if (Math.abs(cx - q.x) < K.chain.hand) return ['act', 'Take my hand!'.replace('my', NAMES[1 - id] + "'s")]; HUD.point(q.x, gy - 60, { id, text: 'Hurry!' }); return null; }
+    return w === 'run' && ph.t < 9 && cx < 420 ? ['right', 'Run!'] : null;
+  });
 }
-function ironChaseDrawChain(st, d) {
-  const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), c = ph.chain, s = K.foot.s;
-  if (ph.tow || ph.reel) {
-    const top = [c.x + 640, -120];
-    const ry = ph.reel ? gy - 14 - ph.reel.t * (60 + ph.reel.t * 130) : gy - 14;
-    IRON_ART.helpers.ironChain(d, [[c.x, ry], [c.x + 160, ry - 40], [c.x + 380, ry - 180], top], { link: 13, w: 1.6 });
-    SKETCH.blit(ctx, IRON_ART.ring(), c.x, ry, { rot: -0.6 });
-    return;
-  }
-  // the right foot (feet[1]) trails the chain from its heel's eye bolt; in stretch 3 its ring drags ahead of the heroes
-  const f = ph.feet[1], sy = ironChaseSoleY(f);
-  if (ph.stretch === 2) {
-    const ry = gy - 14;
-    const held = c.state === 'one';
-    IRON_ART.helpers.ironChain(d, [[c.x, ry], [c.x + 80, gy - 4], [c.x + 260, gy - 6], [c.x + 420, gy - 80], [c.x + 700, -100]], { link: 13, w: 1.6 });
-    SKETCH.blit(ctx, IRON_ART.ring(), c.x, ry, { rot: held ? -0.4 : Math.sin(G.clock * 6) * 0.08 });
-    d.cloud(c.x + 30, gy - 6, 9, { fill: SKETCH.PAL.dust, puffs: 5, flat: true, w: 1.1 });
-    if (!held && ph.chain.state === 'drag') { const b = Math.abs(Math.sin(G.clock * 4)) * 4; d.word('GRAB!', c.x, gy - 60 - b, 14, { align: 'center', fill: SKETCH.PAL.core }); }
-    return;
-  }
-  if (sy == null || sy < -60) return;
-  const ax = f.x + (380 - 6) * s, ex = ax + (28 - 380) * s, ey = sy + (286 - 320) * s;
-  IRON_ART.helpers.ironChain(d, [[ex, ey], [ex - 20, ey + 30], [ex - 60, gy - 2], [ex - 140, gy + 1], [ex - 220, gy - 1]], { link: 12, w: 1.5 });
-}
-function ironChaseDrawTowStuff(st, d) {
-  const tw = st.ph.tow, gy = ironChaseGY();
-  if (!tw) return;
-  const gold = ironHasGold(st, 'stretch2');
-  for (const s of tw.stuff) {
-    if (s.x < st.cam.x - 200 || s.x > st.cam.x + W + 200) continue;
-    if (s.kind === 'rock') SKETCH.blit(ctx, IRON_ART.rock(s.i % 2), s.x, gy + 2);
-    else if (s.kind === 'cactus') SKETCH.blit(ctx, IRON_ART.cactus(s.i % 2), s.x, gy + 2);
-    else SKETCH.blit(ctx, IRON_ART.boneArch(), s.x, gy + 2);
-    if (gold) d.word(s.kind === 'arch' ? 'DUCK' : 'HOP', s.x, gy - (s.kind === 'arch' ? 120 : 76), 12, { align: 'center', fill: SKETCH.PAL.core });
-  }
-  // speed lines along the ground: they are going fast
-  for (let i = 0; i < 6; i++) { const x = st.cam.x + ((i * 173 - G.clock * 600) % 1000 + 1000) % 1000, y = gy - 20 - (i % 3) * 40; d.stroke([[x, y], [x + 60 + (i % 2) * 40, y]], { w: 1, alpha: 0.5, sh: 0, p: [0.1, 1, 0.1] }); }
-}
-function ironChaseDraw(st) {
-  const ph = st.ph, K = IRONCHASE, gy = ironChaseGY(), d = SKETCH.live(ctx, 4090, SKETCH.boil()), t = G.clock;
-  // birds scattered off the sand by a footfall, small against the giant (that is how big it is)
-  if (ph.birds) for (const b of ph.birds) if (b.t < 9) { ctx.save(); ctx.globalAlpha = Math.min(1, (9 - b.t) / 2); SKETCH.birds(d, b.x - b.t * 30, b.y - b.t * 14, b.n, b.t, { spread: 110, spreadY: 46, s: 6, dir: -1, seed: b.seed }); ctx.restore(); }
-  // falling sand and stones from a lifted sole
-  for (const r of ph.rain) {
-    if (r.t < r.delay) continue;
-    ctx.fillStyle = r.big ? 'rgba(70,46,26,0.9)' : 'rgba(120,88,48,0.75)';
-    ctx.beginPath(); ctx.ellipse(r.x, r.y, r.big ? 2.6 : 1, r.big ? 2.2 : 1.8, 0.4, 0, 6.3); ctx.fill();
-  }
-  // the ground waves: a hump of sand rolling along
-  for (const w of ph.waves) {
-    const x = w.x, a = Math.max(0, Math.min(1, (IRONCHASE.wave.reach - w.t * IRONCHASE.wave.v) / 140));
-    if (x < st.cam.x - 80 || x > st.cam.x + W + 80) continue;
-    ctx.save(); ctx.globalAlpha = a;
-    const hump = [[x - 40, gy + 1], [x - 14 * w.dir, gy - 9], [x + 8 * w.dir, gy - 13], [x + 30 * w.dir, gy - 4], [x + 48 * w.dir, gy + 1]];
-    d.wash(hump, IRON_P.sand, { alpha: 0.9, off: 0.5 });
-    d.stroke(hump, { w: 2, curve: true });
-    for (let i = 0; i < 6; i++) { const an = -2.2 + i * 0.26; d.stroke([[x + Math.cos(an) * 18 * w.dir, gy - 13 + Math.sin(an) * 8], [x + Math.cos(an) * 26 * w.dir, gy - 13 + Math.sin(an) * 14]], { w: 1, sh: 0, alpha: 0.7 }); }
-    ctx.restore();
-  }
-  // dust clouds where a foot or a pillar landed
-  for (const q of ph.dust) {
-    const k = q.t / 1.2, r = (q.r || 14) + k * 26;
-    ctx.save(); ctx.globalAlpha = 1 - k;
-    d.cloud(q.x + q.dir * k * 50, q.y - k * 10, r, { fill: IRON_P.dust, puffs: 6, w: 1.4, curls: 1, flat: true });
-    d.cloud(q.x + q.dir * k * 90, q.y - 4, r * 0.6, { fill: IRON_P.dust, puffs: 5, w: 1.1, flat: true });
-    ctx.restore();
-  }
-  // the held chain: a little sand spray behind the skier
-  if (ph.chain.state === 'one' || ph.tow) for (const p of G.players) if (p.alive && (ph.tow || ph.chain.who === p.id)) d.cloud(p.x - 6 + st.cam.x, gy - 4 + st.cam.y, 6 + Math.sin(t * 20) * 1.5, { fill: IRON_P.dust, puffs: 4, w: 1, flat: true });
-  void K;
-}
-function ironChaseHeroO(st, p) {
-  const ph = st.ph;
-  if (ph.tow || ph.chain.who === p.id) return { sx: p.crouch ? 1.12 : 1, sy: p.crouch ? 0.6 : 1 };
-  return null;
+function ironChaseHero(st, p) {
+  const ph = st.ph, c = ph.chain; if (ph.reel) return { pose: 'hang', noShade: true, rot: Math.sin(G.clock * 4 + p.id) * 0.12, mood: 'wow' };
+  if (ph.tow) { const lead = p.id === ph.towLead; return { hands: lead ? [[17, -15], [20, -12]] : [[14, -14], [17, -11]], pose: p.crouch ? 'crouch' : null, tilt: p.grounded ? -0.24 : -0.05, face: 1, vx: 0, mood: p.grounded ? 'fierce' : 'wow' }; }
+  return c.who === p.id ? { hands: [[15, -14], [18, -11]], tilt: -0.2, face: 1, mood: 'fierce' } : null;
 }
 
 IRON_PHASES.chase = {
   setup(st, L) { ironChaseSetup(st, L); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironCoast(st, dt, ph.solids); },
-  step(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironChaseStep(st, dt); IRON_OUTFIT.snap = !!(ph.chain && ph.chain.state === 'tow'); },
+  step(st, dt) { ironChaseStep(st, dt); },
   plan(st) { return ironChasePlan(st); },
   present(st, p) { return !!st.ph.tow; },
   busy(st, p) { return !!st.ph.reel; },
   labels(st) { const P = ironChasePlan(st); return [0, 1].map(id => (P[id] && P[id].why === 'valve' ? 'lever' : 'grab')); },
-  roles(st) {
-    const P = ironChasePlan(st);
-    return [0, 1].map(id => { const w = P[id] && P[id].why; return w === 'ride' ? 'Ride!' : w === 'off' ? 'Step off!' : w === 'valve' ? 'Lever!' : w === 'grab' ? 'Grab!' : w === 'handchain' ? 'Hand!' : w === 'tow' ? 'Hold on!' : 'Run!'; });
+  asks(st) { return ironChaseAsks(st); },
+  hero(st, p) { return ironChaseHero(st, p); },
+  // the ground lies low in the picture. Out in the open it stays far enough back to show a whole boot; at a wall it comes closer
+  eye(st) {
+    const ph = st.ph, K = IRONCHASE, wall = ph.walls.some(w => !w.done && w.x - st.cam.x < 700 && w.x - st.cam.x > 0), top = Math.min(...G.players.map(p => p.y));
+    if (ph.reel || ph.tow) return { x: ph.chain.x + 96, y: 594 - H / 1.04 / 2 - (ph.reel ? Math.pow(ph.reel.t, 2) * 90 : 0), z: 1.04, rate: 9 };
+    return { z: wall ? 1.3 : ph.pauseT > 0 ? 1.22 : 1.08, min: 0.8, pad: [wall ? 170 : 190, 90], dx: wall ? 0 : 74, keep: top < 200 ? [[st.cam.x + 400, top - 60, st.cam.x + 500, 500]] : undefined, foot: 594 };
   },
-  hudText(st) {
-    const ph = st.ph;
-    if (ph.tow) return 'Towed: ' + Math.max(0, Math.ceil(IRONCHASE.tow.T - ph.tow.t)) + ' s';
-    if (ph.chain.state === 'one') return 'Take their hand: ' + Math.max(0, Math.ceil(IRONCHASE.chain.wait - ph.chain.t)) + ' s';
-    return ['Open dunes', 'The trampled ruins', 'The heel chain'][ph.stretch];
-  },
-  heroO(st, p) { return ironChaseHeroO(st, p); },
-  drawBack(st) { ironChaseDrawBack(st); },
-  draw(st) { ironChaseDraw(st); },
+  sky() { ICH.skyAll(); },
+  back(st) { ICH.back(st); },
+  draw(st) { ICH.draw(st); },
+  top(st) { ICH.top(st); },
   music() { return { song: 'ironmarch', amb: 'ironDesert' }; },
   stat(st) { const s = st.stats.chase; return s && s.hops ? { label: 'Wave hops', value: s.hops } : null; },
-  leave() { SKETCH.forget('iron:desert'); SKETCH.forget('iron:obelisk'); SKETCH.forget('iron:ruinwall'); SKETCH.forget('iron:paving'); },
 };
 
 /* --- sounds --- */

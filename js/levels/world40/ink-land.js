@@ -1,10 +1,10 @@
 /* Pip & Bo - World 40 Colossus March: IL, the country the giant walks through (ink-kit.js): skies, clouds, dunes, palms, rocks, trees.
    Skies are painted once for the whole screen (IL.sky), land lies in strips that repeat and slide by at their own speed (IL.strip).
 
-     IL.strip(key, w, h, par, y, paint, o)   draw a strip: w wide before it repeats, its top at y on the screen. paint(c, w, h, p): p(x, half,
-                                     fn) paints a thing at x and again at the other end if it reaches over. o.k sharpness, o.sink: how
-                                     much it goes down as the camera climbs (1 = with the world)
-     IL.halves: a long strip is kept in pieces 480 px wide, so that no single picture is too big for a painter */
+     IL.strip(key, w, h, y, paint, o)   draw a strip that repeats after w px, its top at y in the coordinates of the layer it is in
+                                     (IS.layer, iron-stage.js) or of the level. paint(c, w, h, p): p(x, half, fn) paints a thing
+                                     at x and again at the other end if it reaches over. o.k sharpness, o.up: px it reaches above y.
+                                     It is kept in pieces 480 px wide, so that no picture is too big for a painter */
 'use strict';
 
 const IL = {
@@ -28,13 +28,13 @@ const IL = {
     if (o.pen !== 0) { const L = []; for (const k of B) { const [a, b, r] = k; let z = []; const end = () => { if (z.length > 7 && R() < 0.86) L.push(z); z = []; }; for (let i = 0; i <= 44; i++) { const t = 2.9 + i / 44 * 3.7, X = a + Math.cos(t) * r * 1.12, Y = b + Math.sin(t) * r; if (B.some(e => e !== k && Math.hypot((X - e[0]) / 1.12, Y - e[1]) < e[2] * 0.99) || i % 17 === (sd * 5 + (a | 0)) % 17 && R() < 0.5) end(); else z.push(X, Y); } end(); } IW.lines(c, L, o.w || 1, IW.a(o.ink || '#5a5560', 0.75), { a: 0.3, b: 0.35 }); }
   },
   cloudSp(kind, k) { const o = { day: [{}, 230], dusk: [{ lite: '#f7cdb0', dark: '#7c6690', ink: '#4c3c58' }, 250], dawn: [{ lite: '#ffeede', dark: '#d9a6a4', ink: '#8c6266' }, 240], night: [{ lite: '#5a5f88', dark: '#262b48', ink: '#141629', a: 0.9 }, 270] }[kind], w = o[1] * [1, 0.66, 1.4][k % 3]; return IW.sp('cloud:' + kind + k, w * 1.3, w * 0.8, w * 0.65, w * 0.66, c => IL.cloud(c, 0, 0, w, k + 3, Object.assign({ h: [0.36, 0.3, 0.27][k % 3] }, o[0])), 1); },
-  // clouds that drift over the screen: n of them between y0 and y1
-  drift(kind, n, y0, y1, par = 0.03, sp = 4, sink = 0) { const span = W + 700, t = reduceMotion ? 0 : G.clock; for (let i = 0; i < n; i++) { const h = hash(i * 7 + 3, n), x = ((i * span / n + h % 160 - t * sp * (0.7 + (h >> 4) % 10 / 16) - Cam.x * par) % span + span) % span - 340, y = y0 + (y1 - y0) * ((h >> 9) % 100) / 100 + sink; IW.put(this.cloudSp(kind, i % 3), x, y); } },
+  // clouds that drift by: n of them between y0 and y1, in the coordinates of the layer they are in
+  drift(kind, n, y0, y1, sp = 4, sd = 3) { const V = IS.V || Cam.view(), span = Math.max(W + 700, V.w + 700), t = reduceMotion ? 0 : G.clock; if (Quill.scouting) { for (let i = 0; i < 3; i++) this.cloudSp(kind, i); return; } for (let i = 0; i < n; i++) { const h = hash(i * 7 + sd, n), x = (((i * span / n + h % 160 - t * sp * (0.7 + (h >> 4) % 10 / 16) - V.x) % span) + span) % span - 340 + V.x, y = y0 + (y1 - y0) * ((h >> 9) % 100) / 100; IW.put(this.cloudSp(kind, i % 3), x, y); } },
 
   // ----- strips of land
   _pick: 480,
-  strip(key, w, h, par, y, paint, o = {}) {
-    const n = Math.round(w / 480), pw = w / n, z = o.z || 1, off = (o.x === undefined ? Cam.x : o.x) * par, V0 = -60, V1 = W + 60, tall = o.up || 0; for (let i = Math.floor((off + V0) / pw); i * pw - off < V1; i++) { const j = ((i % n) + n) % n, sp = IW.sp('strip:' + key + j, pw + 2, h + tall, 1, tall, c => { c.save(); c.translate(-j * pw, 0); const p = (x, half, fn) => { for (const q of [-w, 0, w]) if (x + q + half > j * pw - 6 && x + q - half < (j + 1) * pw + 6) { c.save(); c.translate(q, 0); fn(x); c.restore(); } }; paint(c, w, h, p); c.restore(); }, o.k || 1); if (sp !== Quill.none) blitSprite(sp, i * pw - off, y); }
+  strip(key, w, h, y, paint, o = {}) {
+    const n = Math.round(w / 480), pw = w / n, V = IS.V || Cam.view(), tall = o.up || 0, x0 = o.x || 0, all = Quill.scouting, i0 = all ? 0 : Math.floor((V.x - x0) / pw), i1 = all ? n - 1 : Math.floor((V.x + V.w - x0) / pw); for (let i = i0; i <= i1; i++) { const j = ((i % n) + n) % n, sp = IW.sp('strip:' + key + j, pw + 2, h + tall, 1, tall, c => { c.save(); c.translate(-j * pw, 0); const p = (x, half, fn) => { for (const q of [-w, 0, w]) if (x + q + half > j * pw - 6 && x + q - half < (j + 1) * pw + 6) { c.save(); c.translate(q, 0); fn(x); c.restore(); } }; paint(c, w, h, p); c.restore(); }, o.k || 1.1); if (sp !== Quill.none) blitSprite(sp, x0 + i * pw, y); }
   },
   // a land line that joins up with itself after w px: waves of the given sizes
   line(sd, w, y, amp, n = 3) { const R = Brush.rng(sd), A = []; for (let i = 1; i <= n + 1; i++) A.push([Math.round(R(1, 1 + n) * i * 0.6) || 1, R(0, 6.28), amp * R(0.5, 1) / i]); return x => { let v = y; for (const [f, p, a] of A) v += Math.sin(x / w * 6.2832 * f + p) * a; return v; }; },
