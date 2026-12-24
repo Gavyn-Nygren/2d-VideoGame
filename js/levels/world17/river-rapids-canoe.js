@@ -267,5 +267,5 @@ MODES.canoe = {
   step(dt) { const st = G.mst; canoeTick(st, dt); const c = st.c; if (c.twirl > 0) c.twirl = Math.max(0, c.twirl - dt * 1.1); st.wt = (st.wt || 0) + c.v * dt; if (st.wt > 0.7) { st.wt = 0; st.wake.push({ x: c.x, z: c.z, a: c.air > 0 ? 0 : 1 }); if (st.wake.length > 14) st.wake.shift(); } },
   test: { CANOE, A: canoeA, zone: canoeZone, zones: CANOE_ZONES, seat: canoeSeat, eye: st => canoeEye(st) },
   backdrop() { if (artPlain()) return false; canoeWorld(G.mst); return true; },
-  draw() { const st = G.mst; if (artPlain()) canoeWorld(st); canoeCrew(st); }, drawTop() { canoeTop(G.mst); }, hud() { canoeHud(G.mst); },
+  draw() { const st = G.mst; if (Quill.scouting && !st.scout) { canoeScout(st); st.scout = false; } if (artPlain()) canoeWorld(st); canoeCrew(st); }, drawTop() { canoeTop(G.mst); }, hud() { canoeHud(G.mst); },
 };
