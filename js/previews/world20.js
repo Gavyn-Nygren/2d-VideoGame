@@ -14,7 +14,7 @@ definePreview('Volcano Dragon', {
     if (t < 4) {
       // the slope at dusk
       sky(['#2b2f7c', '#7c4c94', '#e87a70', '#ffc27a']); v.glow(70, 112, 60, '#ffd890', 0.7);
-      v.pic('vdPvPk', [-330, -330, 330, 10], q => { VDK.peak(q, 0, 0, 280, { col: '#8a5a8c', dark: '#553c78', lite: '#d8909a' }); VDK.peak(q, 0, 0, 280, { lava: true }); }, 226, 138, 0.62);
+      v.pic('vdPvPk', [-330, -330, 330, 10], q => { VDV.at(0.1, function (g) { this.volcano(g, 0, 4, 620, 250, VDV.PREVIEW); })(Quill.raw(q)); }, 226, 138, 0.62);
       for (let i = 0; i < 4; i++) v.pic('vdPvHl' + (i % 2), [-110, -60, 110, 30], q => { q.fillStyle = i % 2 ? '#7a4a80' : '#8a5488'; q.beginPath(); q.moveTo(-110, 30); q.quadraticCurveTo(-40, -70, 10, -40); q.quadraticCurveTo(70, -20, 110, 30); q.fill(); }, 20 + i * 86, 142, 0.9);
       const f = x => 156 - 34 * Math.max(0, (x - 40) / 280) - 4 * Math.sin(x * 0.03); c.beginPath(); c.moveTo(-10, 190); for (let x = -10; x <= 330; x += 6) c.lineTo(x, f(x)); c.lineTo(330, 190); c.closePath(); const g = c.createLinearGradient(0, 118, 0, 184); g.addColorStop(0, '#9a5c50'); g.addColorStop(1, '#4e2c48'); c.fillStyle = g; c.fill(); c.strokeStyle = '#d8b860'; c.lineWidth = 3; c.beginPath(); for (let x = -10; x <= 330; x += 6) c.lineTo(x, f(x) + 0.6); c.stroke();
       for (const [x, y, w] of [[30, 170, 9], [74, 176, 6], [128, 166, 8], [182, 172, 10], [236, 158, 7], [284, 166, 11], [262, 140, 6]]) { c.fillStyle = 'rgba(230,170,140,0.35)'; c.beginPath(); c.ellipse(x, y, w, w * 0.6, 0.1, 0, 6.3); c.fill(); }
@@ -31,7 +31,7 @@ definePreview('Volcano Dragon', {
     } else {
       // home on the lava
       const w = t - 4, cam = 250 * w; sky(['#101850', '#32388c', '#8a5a9c', '#e88a78']); v.pic('vdPvMn', [-40, -40, 40, 40], q => { const g = q.createRadialGradient(-8, -8, 3, 0, 0, 34); g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#cfd6ff'); q.fillStyle = g; circleOn(q, 0, 0, 30); q.fill(); q.fillStyle = 'rgba(150,160,220,0.5)'; for (const [x, y, r] of [[-8, 6, 6], [10, -8, 5], [8, 12, 4]]) { circleOn(q, x, y, r); q.fill(); } }, 284, 30, 0.5); v.glow(284, 30, 40, '#dfe4ff', 0.4);
-      v.pic('vdPvPn', [-330, -330, 330, 10], q => { VDK.peak(q, 0, 0, 280, { col: '#54427c', dark: '#332c64', lite: '#8a6494' }); VDK.peak(q, 0, 0, 280, { lava: true }); }, 66 - w * 5, 136, 0.56);
+      v.pic('vdPvPn', [-330, -330, 330, 10], q => { VDV.at(0.1, function (g) { this.volcano(g, 0, 4, 620, 250, VDV.PREVIEW); })(Quill.raw(q)); }, 66 - w * 5, 136, 0.56);
       const f = x => 128 + 9 * Math.sin(x * 0.0125) + 5 * Math.sin(x * 0.031 + 1), pin = (par, y, k, n, step) => { for (let i = 0; i < n; i++) { const x = ((i * step - cam * par) % (n * step) + n * step) % (n * step) - 30; v.pic('vdPvTr' + (i % 3), [-75, -186, 75, 14], q => Brush.tree(q, 0, 6, 120 + i % 3 * 16, { leaf: ['#3f7a68', '#4a8a72', '#356a62'][i % 3], trunk: '#4a3a54' }, i % 3 + 3, 'pine'), x, y + (i % 2) * 4, k); } }; c.fillStyle = '#3c4478'; c.beginPath(); c.moveTo(-10, 190); for (let x = -10; x <= 330; x += 8) c.lineTo(x, 122 + 7 * Math.sin((x + cam * 0.3) * 0.022)); c.lineTo(330, 190); c.fill(); pin(0.3, 128, 0.26, 9, 44); pin(0.7, 134, 0.42, 6, 74);
       // the river of lava
       const wav = x => f(x + cam) + 1.4 * Math.sin(x * 0.08 - t * 9), band = (d, col, lw) => { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let x = -10; x <= 330; x += 5) c.lineTo(x, wav(x) + d); c.stroke(); };

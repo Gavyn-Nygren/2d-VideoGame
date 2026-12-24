@@ -2,8 +2,6 @@
    in vd-kit.js, the painters in vd-props.js. Everything here only looks at G.mst; nothing changes the game. */
 'use strict';
 
-// where one view ends and the next begins: a bank of cloud drifts across (its two colours), or a rock wall hides it (none)
-const VD_EDGE = [[3260, ['#c08aa8', '#6a4a86']], [5130, ['#a87a9c', '#54407c']], [7490, ['#8a7a9c', '#3c4a78']], [10492], [11930], [19720], [27310]];
 const VD_NOOK = [[9180, 2110, 0], [9330, 2360, 1], [9640, 2030, 2], [5330, 2700, 2]]; // hollows in the rock: [x, floor, what is in it]
 const VDS = 1.68; // how big the two are drawn
 
@@ -24,18 +22,16 @@ function vdDeco() {
 
 Object.assign(MODES.dragon, {
   /* ----- what lies behind ----- */
-  at(x) { let i = 0; while (i < VD_SKY.length - 2 && x > VD_SKY[i + 1][0]) i++; const [a, s0, k0, l0] = VD_SKY[i], [b, s1, k1, l1] = VD_SKY[i + 1], u = Math.round(clamp((x - a) / (b - a), 0, 1) * 40) / 40; return { i, u, l0, l1, set: u < 0.5 ? s0 : s1, K: s0 === s1 ? SkyVista.mix(k0, k1, u) : u < 0.5 ? k0 : k1 }; },
+  at(x) { let i = 0; while (i < VD_SKY.length - 2 && x >= VD_SKY[i + 1][0]) i++; const [a, set, k0, l0] = VD_SKY[i], [b, , k1, l1] = VD_SKY[i + 1], u = Math.round(clamp((x - a) / (b - a), 0, 1) * 80) / 80, w0 = k0.wash, w1 = k1.wash; return { i, u, l0, l1, set, K: { dusk: (k0.dusk || 0) + ((k1.dusk || 0) - (k0.dusk || 0)) * u, wash: w0 && w1 && [tMix(w0[0], w1[0], u), w0[1] + (w1[1] - w0[1]) * u] } }; },
   backdrop() {
     const st = G.mst, V = Cam.view(), cx = V.x + V.w / 2, cy = V.y + V.h / 2, q = this.at(cx), key = q.i + '|' + q.u;
     if (st.look !== key) { st.look = key; const o = {}; for (const n in q.l1) { const a = q.l0[n], b = q.l1[n]; o[n] = typeof b === 'number' ? a + (b - a) * q.u : Array.isArray(b) ? b.map((v, j) => a[j] + (v - a[j]) * q.u) : tMix(a, b, q.u); } Lumen.look(o); C.life = cx < 3200 ? 'birds' : ''; }
-    const ref = cx < 3260 ? 4470 : cx < 5130 ? 3790 : cx < 7490 ? 2480 : cx < 10500 ? 2440 : null, up = ref === null ? 0 : clamp((ref - cy) * 0.5, -40, 640), e = VD_EDGE.find(b => b[0] > V.x - 420 && b[0] < V.x + V.w + 420), draw = (x, a, b) => { const p = this.at(x); ctx.save(); if (a > -30 || b < W + 30) { ctx.beginPath(); ctx.rect(a, -30, b - a, H + 60); ctx.clip(); } SkyVista.draw(p.set, p.K, cx - W / 2, up); ctx.restore(); };
-    if (e && e[0] > V.x && e[0] < V.x + V.w) { const X = Cam.sx(e[0]); draw(Math.min(cx, e[0] - 6), -40, X); draw(Math.max(cx, e[0] + 6), X, W + 40); } else draw(cx, -40, W + 40);
-    if (e && e[1]) this.bank(Cam.sx(e[0]), e[1]); this.back1(st, V); return true;
+    const ref = cx < 3260 ? 4470 : cx < 5160 ? 3790 : cx < 7566 ? 2480 : cx < 10500 ? 2440 : null, up = ref === null ? 0 : clamp((ref - cy) * 0.5, -40, 640), e = VD_EDGE.findIndex(b => b[0] > V.x - 260 && b[0] < V.x + V.w + 260), E = VD_EDGE[e], draw = (x, a, b) => { const p = this.at(x); ctx.save(); if (a > -30 || b < W + 30) { ctx.beginPath(); ctx.rect(a, -30, b - a, H + 60); ctx.clip(); } VDV.draw(p.set, cx - W / 2, up, p.K); ctx.restore(); };
+    if (E && E[0] > V.x && E[0] < V.x + V.w) { const X = Cam.sx(E[0]); draw(Math.min(cx, E[0] - 6), -40, X); draw(Math.max(cx, E[0] + 6), X, W + 40); } else draw(cx, -40, W + 40);
+    if (E) { ctx.save(); ctx.translate(Cam.sx(E[0]), Cam.sy(VDW().f(E[0]) + E[2])); ctx.scale(Cam.z, Cam.z); blitSprite(VDV.pier(e), 0, 0); ctx.restore(); } const nx = VD_EDGE.find(b => b[0] > cx && b[0] < cx + 2600); if (nx) VDV.ahead(this.at(nx[0] + 2).set); this.back1(st, V); return true;
   },
-  // a tall bank of cloud
-  bank(x, [a, b]) { const t = reduceMotion ? 0 : G.clock; for (let k = 0; k < 3; k++) { ctx.globalAlpha = 0.97; blitSprite(artSprite('vdBank' + a + k, 620, 700, 310, 350, c => { const R = Brush.rng(k + 5); for (let i = 0; i < 26; i++) { const u = i / 25, w = R(150, 270) * (0.8 + 0.3 * u); Brush.cloud(c, R(-70, 70), -330 + u * 690, w, { lite: tMix(a, '#ffffff', 0.35), mid: a, dark: b }, i + k * 30 + 1); } }, 1), x + (k - 1) * 46 + Math.sin(t * 0.3 + k * 2) * 16, H / 2 + Math.sin(t * 0.23 + k) * 14); } ctx.globalAlpha = 1; },
-  // light in the back: shafts in the den, the glass that glints
-  back1(st, V) { const cx = V.x + V.w / 2, t = reduceMotion ? 0 : G.clock; if (cx > 10620 && cx < 11900) for (let k = 0; k < 3; k++) { const x = Cam.sx(10800 + k * 330), g = ctx.createLinearGradient(0, 0, 0, 440), al = 0.16 + 0.04 * Math.sin(t * 0.8 + k * 2); g.addColorStop(0, `rgba(255,236,180,${al})`); g.addColorStop(1, 'rgba(255,226,150,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x - 30, -10); ctx.lineTo(x + 40, -10); ctx.lineTo(x + 130, 440); ctx.lineTo(x - 140, 440); ctx.fill(); }
+  // light in the back: the glass that glints, sparks that rise
+  back1(st, V) { const cx = V.x + V.w / 2, t = reduceMotion ? 0 : G.clock;
     if (cx > 19700 && cx < 27300) for (let k = 0; k < 14; k++) { const h = hash(k, 88), x = ((h % 1300 - cx * 0.16) % 1200 + 1200) % 1200 - 100, y = 60 + (h >>> 11) % 380, a = Math.max(0, Math.sin(t * 1.6 + k * 1.7)); ctx.fillStyle = `rgba(255,255,255,${0.75 * a})`; ctx.beginPath(); const r = 9 * a; ctx.moveTo(x, y - r); ctx.quadraticCurveTo(x, y, x + r, y); ctx.quadraticCurveTo(x, y, x, y + r); ctx.quadraticCurveTo(x, y, x - r, y); ctx.quadraticCurveTo(x, y, x, y - r); ctx.fill(); }
     if (cx > 11900 && cx < 19700 || cx > 5130 && cx < 7490) for (let k = 0; k < 26; k++) { const h = hash(k, 19), x = ((h % 1100 - cx * 0.3 + t * (20 + h % 30)) % 1060 + 1060) % 1060 - 50, y = H - ((t * (26 + (h >>> 7) % 40) + (h >>> 13) % 560) % 580); ctx.fillStyle = `rgba(255,${150 + h % 80},80,${0.5 + 0.4 * Math.sin(t * 5 + k)})`; circle(x + Math.sin(t + k) * 14, y, 1.2 + (h % 3) * 0.7); ctx.fill(); }
   },
@@ -171,11 +167,10 @@ Object.assign(MODES.dragon, {
   draw() {
     const st = G.mst, V = Cam.view(), t = reduceMotion ? 0 : G.clock, Q = VDW(); if (!Q.land) { Q.land = VDK.land(Q); Q.deco = vdDeco(); } const cx = V.x + V.w / 2, on = (a, b) => b > V.x - 60 && a < V.x + V.w + 60;
     if (on(11650, VDX.lip)) this.race0(st, t, V); if (on(4700, 5000)) this.lift0(st, t); if (on(10000, 10700)) this.gong0(st, t);
-    for (const [x, s] of [[19716, 1], [27314, -1]]) if (on(x - 200, x + 200)) blitSprite(artSprite('vdMouth' + s, 200, 480, 100, 390, c => VDP.mouth(c, s, VDK.pal(x + s * 60), false), 1), x, Q.f(x) + 4);
     // the wall of the den and the tubes behind the play space is the view itself; what stands there comes first
     for (const d of Q.deco) if (d.x > V.x - 210 && d.x < V.x + V.w + 210 && d.y > V.y - 60 && d.y < V.y + V.h + 420) this.deco(d, t, st); this.sky1(st, t); if (on(10480, 11900)) this.den0(st, t);
     if (on(5900, 7500)) this.pillars(st, t); this.dragonBack = st.c.lava !== null || st.part === 'surf' || st.part === 'golf' && st.tee.k < 3; if (this.dragonBack) this.dragon0(st, t); if (on(10470, 10560)) this.door0(st);
-    Pools.draw(); if (on(...VDX.pond)) this.water(st, t, V); if (on(11650, VDX.lip)) VDF.pits(V, t); Q.land.draw(); for (const [x, s] of [[19716, 1], [27314, -1]]) if (on(x - 200, x + 200)) blitSprite(artSprite('vdMouthU' + s, 340, 640, 170, 890, c => VDP.mouth(c, s, VDK.pal(x + s * 60), true), 1), x, Q.f(x) - 26);
+    Pools.draw(); if (on(...VDX.pond)) this.water(st, t, V); if (on(11650, VDX.lip)) VDF.pits(V, t); Q.land.draw();
     for (const [x, y, k] of VD_NOOK) if (on(x - 150, x + 150) && y > V.y - 20 && y < V.y + V.h + 180) { blitSprite(artSprite('vdNook' + k, 310, 200, 155, 178, c => VDP.nook(c, k), 1.4), x, y); Lumen.lamp(x, y - 70, 200, '#ffb060', 0.8); }
     if (on(10480, 10760)) this.face0(); if (on(4960, 5340)) VD_WIN.forEach(w => { if (w > V.y - 260 && w < V.y + V.h + 260) this.cave(st, w); });
     if (on(3540, 4440)) this.bridge0(st, t); if (on(7580, 9600)) this.golf0(st, t); if (st.part === 'home' && st.cake.at === 'cart' || on(400, 800)) { blitSprite(artSprite('vdCart', 270, 90, 110, 74, c => VDP.cart(c), 1.4), VDX.cart, Q.f(VDX.cart) + 4); if (st.cake.at === 'cart') VDP.whole(21, 0.7, t, VDX.cart, Q.f(VDX.cart) - 54, 1.02); }
