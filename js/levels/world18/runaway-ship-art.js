@@ -23,13 +23,15 @@ function rshipTex(k, far) {
 }
 // lay a strip along y = f(x) in slices, each one slanted to meet the next; off: how far the water has slid, sc: how large
 function rshipLay([tex, w, h], f, off, sc, a = 1, x0 = 0, x1 = 960, bottom = 548) {
-  if (tex === Quill.none) return; const n = 16, k = tex.width / w, N = w / n, dx = n * sc, o = off / sc; let i = Math.floor((o + x0 / sc) / n); ctx.save(); ctx.globalAlpha = a; let x = (i * n - o) * sc, y = f(x); const m = ctx.getTransform();
+  if (tex === Quill.none || a <= 0.004) return; if (a < 0.996) { let top = 1e9; for (let x = x0; x <= x1; x += 24) top = Math.min(top, f(x)); return rshipGlass(a, () => rshipLay([tex, w, h], f, off, sc, 1, x0, x1, bottom), top - 5 * sc - 12); } // (the slices overlap a little: half seen through, each joint would show)
+  const n = 16, k = tex.width / w, N = w / n, dx = n * sc, o = off / sc; let i = Math.floor((o + x0 / sc) / n); ctx.save(); let x = (i * n - o) * sc, y = f(x); const m = ctx.getTransform();
   while (x < x1) { const y1 = f(x + dx), u = ((i % N) + N) % N * n; if (Math.min(y, y1) < bottom) { ctx.setTransform(m); ctx.transform(1, (y1 - y) / dx, 0, 1, x, y - 5 * sc); ctx.drawImage(tex, u * k, 0, n * k, tex.height, 0, 0, dx + 0.8, h * sc); } x += dx; y = y1; i++; } ctx.restore();
 }
-// something half seen through (the water in front of the hull) is painted whole on a sheet of its own first
-let _rshipCv = null;
-function rshipGlass(a, fn) {
-  const cv = _rshipCv || (_rshipCv = document.createElement('canvas')); if (cv.width !== ctx.canvas.width || cv.height !== ctx.canvas.height) { cv.width = ctx.canvas.width; cv.height = ctx.canvas.height; } const c = Pictures.tend(cv.getContext('2d')), g = ctx; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.setTransform(g.getTransform()); ctx = c; try { fn(); } finally { ctx = g; } ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = a; ctx.drawImage(cv, 0, 0); ctx.restore();
+// something half seen through (the water in front of the hull) is painted whole on a sheet of its own first. top: nothing lies above it
+const _rshipCv = []; let _rshipDeep = 0;
+function rshipGlass(a, fn, top = -1e9) {
+  const g = ctx, W1 = g.canvas.width, H1 = g.canvas.height, m = g.getTransform(), y0 = Math.max(0, Math.floor(m.d * top + m.f)); if (y0 >= H1) return; const cv = _rshipCv[_rshipDeep] || (_rshipCv[_rshipDeep] = document.createElement('canvas')); if (cv.width !== W1 || cv.height !== H1) { cv.width = W1; cv.height = H1; }
+  const c = Pictures.tend(cv.getContext('2d')); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, y0, W1, H1 - y0); c.setTransform(m); ctx = c; _rshipDeep++; try { fn(); } finally { ctx = g; _rshipDeep--; } ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha *= a; ctx.drawImage(cv, 0, y0, W1, H1 - y0, 0, y0, W1, H1 - y0); ctx.restore();
 }
 const RSHIP_FADE = [[3300, 3950], [10450, 11100], [16150, 16900]];
 function rshipPal(st) { // which look, and how far into the next one
@@ -297,7 +299,8 @@ const rshipDolphin = () => rshipSp('dolphin', 160, 100, 80, 56, c => SeaPen.dolp
 Object.assign(RSART, {
   sandY: (x, front) => rshipSand(x) + (front ? 16 : -14) + Math.sin(x * 0.02) * 3 + Math.sin(x * 0.053) * 1.4,
   sand(c, i, front) { // (0, 0 = its left end at RSHIP.SEA)
-    const X0 = i * 320, f = x => this.sandY(X0 + x, front) - RSHIP.SEA, R = Brush.rng(i * 7 + (front ? 3 : 1)), up = X0 > RSHIP.shore + 420, P = Quill.path(g => { g.moveTo(-6, 340); for (let x = -6; x <= 326; x += 4) g.lineTo(x, f(x)); g.lineTo(326, 340); g.closePath(); }); c.save(); P.on(c); c.clip(); const col = front ? '#cfae7a' : '#dcc08f', g = c.createLinearGradient(0, f(160), 0, f(160) + 230); g.addColorStop(0, front ? '#dfc28f' : '#ead3a4'); g.addColorStop(0.3, col); g.addColorStop(1, '#8f6d4a'); c.fillStyle = g; c.fillRect(-8, -240, 336, 600); const wrap = (x, h, fn) => { for (const d of [-320, 0, 320]) if (x + d > -h && x + d < 320 + h) fn(x + d); };
+    const X0 = i * 320, f = x => this.sandY(X0 + x, front) - RSHIP.SEA, R = Brush.rng(i * 7 + (front ? 3 : 1)), up = X0 > RSHIP.shore + 420, P = Quill.path(g => { g.moveTo(-6, 340); for (let x = -6; x <= 326; x += 4) g.lineTo(x, f(x)); g.lineTo(326, 340); g.closePath(); }); c.save(); P.on(c); c.clip(); for (let x = -8; x < 328; x += 4) { const y = f(x + 2), g = c.createLinearGradient(0, y, 0, y + 230); g.addColorStop(0, front ? '#dfc28f' : '#ead3a4'); g.addColorStop(0.3, front ? '#cfae7a' : '#dcc08f'); g.addColorStop(1, '#8f6d4a'); c.fillStyle = g; c.fillRect(x, -240, 5, 600); } // (it follows the slope, so the pieces meet)
+    const wrap = (x, h, fn) => { for (const d of [-320, 0, 320]) if (x + d > -h && x + d < 320 + h) fn(x + d); };
     { const Q = Brush.rng(front ? 21 : 22), D = Quill.brush(c), A = Math.atan2(f(300) - f(20), 280); for (let j = 0; j < 240; j++) { const x = Q(0, 320), d = Math.pow(Q(), 1.3) * 220, l = Q(30, 90), cl = Q.pick(['#f3dfb4', '#c29a66', '#e6cb98', '#a88257']), a = 0.3 - d * 0.0006; wrap(x, l / 2, X => D.dab(X, f(clamp(X, 0, 320)) + 5 + d, A, l, 0.12, cl, 1 + j % 4, a)); } D.done(); }
     const L = [], Q = Brush.rng(front ? 31 : 32); for (let j = 0; j < 30; j++) { const x = Q(0, 320), d = 9 + Q() * 120, l = Q(16, 46); wrap(x, l, X => { const q = []; for (let m = 0; m <= 5; m++) q.push(X - l + l * 2 * m / 5, f(clamp(X - l + l * 2 * m / 5, 0, 320)) + d + Math.sin(m * 1.3) * 1.6); L.push(q); }); } Quill.lines(c, L, 1, 'rgba(90,60,40,0.45)', { smooth: true, seed: 3 }); c.fillStyle = 'rgba(96,66,44,0.5)'; for (let j = 0; j < 260; j++) { const x = R(0, 320), d = 3 + Math.pow(R(), 1.6) * 150, r = R(0.4, 1.1); c.beginPath(); c.arc(x, f(x) + d, r, 0, 6.3); c.fill(); } c.restore();
     const E1 = []; for (let x = 0; x < 320; x += R(30, 70)) { const l = R(26, 60), q = []; for (let m = 0; m <= 6; m++) { const X = Math.min(320, x + l * m / 6); q.push(X, f(X)); } E1.push(q); } Quill.lines(c, E1, 1.5, 'rgba(60,40,28,0.8)', { smooth: true, seed: i });

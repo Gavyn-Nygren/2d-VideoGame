@@ -475,10 +475,11 @@ function gzipDraw2(st) {
   // smoke that rolls after them
   if (st.fires && !reduceMotion) for (let i = 0; i < 12; i++) { const v = (t * 0.5 + i / 12) % 1, X = st.fires.x - 40 - v * 260 - (i % 3) * 30, Y = gzipWay(st.fires.x) - 40 + ((i * 53) % 150) - v * 90; SeaPen.foam(X, Y, 34 + v * 56, i, SeaPen.SOOT, 0.5 * Math.min(1, v * 6) * (1 - v), v * 0.6); }
   // the Queen, the chest, the heroes
+  for (const q of st.q) if (q.s === 'bird') gzipLines(st, q, t); // (tied to her ankles: behind the wing and the chest)
   const n = st.qn, c = st.chest, back = n.s === 'sulk'; if (n.s !== 'come' || n.t > 1.05) if (!back && see(n.x, 420)) gzipSquawk(n, t, 1.06, { fast: n.s === 'ride' && st.ride && st.ride.heave }); if (back && st.done > 0.5) { const s = st.C.S.find(s => s.art === 'home'); gzipSquawk({ x: 42400, y: s.y0 - 76 + Math.sin(t * 5) * 2, a: 0, open: 0, sad: 1 }, t, 0.95, { sit: 1, flip: 1 }); }
   if (st.done && c.open) { ctx.save(); ctx.globalAlpha = 0.5; ctx.drawImage(softPuff('#f3cf7c'), 41925, 1170, 360, 360); ctx.restore(); }
   if (c.s !== 'deck' && c.s !== 'gone') { ctx.save(); ctx.translate(c.x, c.y); ctx.rotate(c.a || 0); blitSprite(gzipSp(c.open ? 'chesto' : 'chestc', 120, 110, 60, 94, k => SeaPen.chest(k, 0, 0, 84, c.open ? 1 : 0), 1.6), 0, 0); ctx.restore(); }
-  for (const q of st.q) gzipLines(st, q, t); for (const q of [...st.q].reverse()) gzipGuy(st, q, t); gzipBridges(st, V, t, 1);
+  for (const q of st.q) if (q.s !== 'bird') gzipLines(st, q, t); for (const q of [...st.q].reverse()) gzipGuy(st, q, t); gzipBridges(st, V, t, 1);
 }
 function gzipTop(st) {
   const V = Cam.view(), t = G.clock, [A, B, u] = gzipPal(st), a1 = A === 'fleet' ? (B ? 1 - u : 1) : B === 'fleet' ? u : 0, a2 = A === 'wreck' ? 1 : B === 'wreck' ? u : 0, sea = a2 > 0 && a1 <= 0 ? GZIP.SEA2 : GZIP.SEA;
