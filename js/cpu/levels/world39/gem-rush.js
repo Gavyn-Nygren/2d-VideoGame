@@ -18,7 +18,7 @@
      Fairness: it reads the other digger's position as it was 0.2 s ago (cpuSeen), never its inputs. */
   const M = () => MODES.gemrush;
   cpuBrain('gemrush', {
-    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; S.goal = null; S.noPlate = 0; },
+    reset(S) { S.plan = null; S.planT = 0; S.pause = 0; S.lastDig = null; S.sab = {}; S.wait = 0; S.stuck = 0; S.lastCell = ''; S.bad = new Map(); S.at = 0; S.free = 0; S.goal = null; S.noPlate = 0; S.shoves = 0; S.shoveC = -9; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.pl || info.frozen || st.res) return out;
@@ -27,7 +27,7 @@
       if (P.buried > 0 || P.lift > 0) { S.plan = null; return out; }
       S.seenO = cpuLag(st, 'gemrushO' + id, { x: st.pl[1 - id].x, y: st.pl[1 - id].y }, 0.2);
       const here = M().cellOf(P), key = here.r + ':' + here.c, dugN = st.stat.dug[id];
-      if (key === S.lastCell && dugN === S.dugN) S.stuck += dt; else { S.stuck = 0; S.lastCell = key; S.dugN = dugN; }
+      if (key === S.lastCell && dugN === S.dugN) S.stuck += dt; else { S.stuck = 0; if (Math.abs(here.c - S.shoveC) > 1 || dugN !== S.dugN) { S.shoves = 0; S.shoveC = here.c; } S.lastCell = key; S.dugN = dugN; }
       S.planT -= dt; S.pause -= dt;
       // a lit crate close by: away from it, digging if need be, and wait for the bang
       const lit = st.tnt.find(q => Math.hypot(q.r - here.r, q.c - here.c) < (S.flee === q ? 5.4 : 3.6) && q.t > (easy ? 0.45 : 0.12));
@@ -63,7 +63,10 @@
       if (!pl) return out;
       // the other digger stands in its way and won't budge: a shove of its own
       const O = S.seenO, od = O.x - P.x;
-      if (S.stuck > (easy ? 1.1 : hard ? 0.4 : 0.7) && P.shoveCD <= 0 && P.ground && Math.abs(od) < C_ && Math.abs(O.y - P.y) < 12 && pl.path.length && Math.sign(pl.path[0].c - here.c || od) === Math.sign(od)) { out[od > 0 ? 'right' : 'left'] = true; if (P.face === Math.sign(od)) { out.act = 'tap'; S.stuck = 0; } return out; }
+      if (S.stuck > (easy ? 1.1 : hard ? 0.4 : 0.7) && P.shoveCD <= 0 && P.ground && !P.dig && Math.abs(od) < C_ && Math.abs(O.y - P.y) < 12 && pl.path.length && Math.sign(pl.path[0].c - here.c) === Math.sign(od)) {
+        out[od > 0 ? 'right' : 'left'] = true; if (P.face !== Math.sign(od)) return out;
+        out.act = 'tap'; S.stuck = 0; if (++S.shoves > 2) { S.shoves = 0; S.plan = null; if (M().diggable(M().cellAt(st, here.r + 1, here.c))) { S.free = 0.9; S.freeK = 9; } } return out; // (three in a row in one spot and still shut in: down and out)
+      }
       // drop steps already done
       while (pl.path.length && pl.path[0].r === here.r && pl.path[0].c === here.c) pl.path.shift();
       const step = pl.path[0];
@@ -85,7 +88,7 @@
       const h = step.how || { k: 'side', dc: Math.sign(step.c - here.c) || 1 };
       const dirKey = d => (d > 0 ? 'right' : 'left');
       const kAt = (r, c) => M().cellAt(st, r, c), solid = M().solid;
-      const up = !P.ground && h.k === 'jump'; // (never half way up a step)
+      const up = !P.ground && h.k === 'jump' && step.r <= here.r; // (never half way up a step)
       const wet = st.stream >= 0 && here.r === st.stream && P.ground; // (the stream of Wet Dig carries off whoever dawdles in it)
       if (easy && S.pause > 0 && !up && !wet) return out;
       // a person's tiny hesitation after each dig (also keeps two computers from moving as exact mirror images)
@@ -95,7 +98,7 @@
       // commit to a dig in progress until the cell is open (no flutter)
       if (P.dig && !P.dig.blocked && S.digOut && S.digKey === P.dig.r + ':' + P.dig.c) return Object.assign(out, S.digOut);
       // in the air: drift to the middle of the cell (or keep going for a jump up a step)
-      if (!P.ground && !(h.k === 'jump' && (P.vy < 120 || P.y < (step.r + 1) * C_ + 2))) { const q = st.pl[1 - id]; if (Math.abs(q.x - P.x) > 26 || Math.abs(q.y - P.y) > 50) center(); return out; } // (not while both tumble down one shaft)
+      if (!P.ground && !(h.k === 'jump' && step.r <= here.r && (P.vy < 120 || P.y < (step.r + 1) * C_ + 2))) { const q = st.pl[1 - id]; if (Math.abs(q.x - P.x) > 26 || Math.abs(q.y - P.y) > 50) center(); return out; } // (not while both tumble down one shaft)
       const dig = () => { out.act = true; S.lastDig = st.t; };
       if (h.k === 'down') {
         if (Math.abs(off) > 3) center();
