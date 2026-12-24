@@ -404,7 +404,7 @@
     // comic bursts, big, above the punch and behind the fighters (so the heroes always show)
     const V = Lens.view();                                                      // (a burst at the top of the picture goes off under the punch)
     for (const b of st.bursts) {
-      const u = b.t / 0.6; if (u >= 1) continue;
+      const u = b.t / 0.6; if (u >= 1 || !b.s) continue;                          // (no star without a word)
       ctx.globalAlpha = clamp((1 - u) / 0.3, 0, 1); K.comic(clamp(b.x, V.x + 90, V.x + V.w - 90), b.y - 62 < V.y + 110 ? b.y + 74 + u * 16 : b.y - 62 - u * 16, b.s, (b.big ? 0.86 : 0.62) * (1 + 0.3 * Math.max(0, 1 - b.t / 0.08)), b.rot); ctx.globalAlpha = 1;
     }
     for (const F of st.f) drawFighter(st, F, t);
