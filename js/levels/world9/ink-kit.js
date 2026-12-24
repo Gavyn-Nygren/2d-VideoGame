@@ -62,7 +62,7 @@ const W9 = {
     }
   },
   /* the inside of the crater: laid behind the mountain's lip, so call it before volcano() */
-  mouth(c, x, y, w, h, hot) { const P = this.P([x - w, y + h, x - w * 0.98, y - h * 0.25, x - w * 0.7, y - h * 0.62, x - w * 0.35, y - h * 0.4, x, y - h * 0.66, x + w * 0.42, y - h * 0.42, x + w * 0.76, y - h * 0.7, x + w * 0.99, y - h * 0.2, x + w, y + h]); P.on(c); c.fillStyle = hot ? this.g(c, 0, y - h, 0, y + h, '#3a1a1c', '#8a2f1c', '#e07028') : this.g(c, 0, y - h, 0, y + h, '#5c4a48', '#2c2026'); c.fill(); Quill.hatch(c, [x - w, y - h * 0.7, w * 2, h * 1.6], { ang: 1.4, gap: 3, len: 9, w: 0.9, col: '#1c1014', a: 0.5, dens: 0.6, seed: 3 }); Quill.ink(c, P, 1.3, '#1c1014', { seed: 4, wob: 0.6 }); },
+  mouth(c, x, y, w, h, hot) { const P = this.P([x - w, y + h, x - w * 0.98, y - h * 0.25, x - w * 0.7, y - h * 0.62, x - w * 0.35, y - h * 0.4, x, y - h * 0.66, x + w * 0.42, y - h * 0.42, x + w * 0.76, y - h * 0.7, x + w * 0.99, y - h * 0.2, x + w, y + h]); P.on(c); c.fillStyle = hot ? this.g(c, 0, y - h, 0, y + h, '#3a1a1c', '#8a2f1c', '#e07028') : this.g(c, 0, y - h, 0, y + h, '#5c4a48', '#2c2026'); c.fill(); this.in(c, P, () => Quill.hatch(c, [x - w, y - h * 0.7, w * 2, h * 1.6], { ang: 1.4, gap: 3, len: 9, w: 0.9, col: '#1c1014', a: 0.5, dens: 0.6, seed: 3 })); Quill.ink(c, P, 1.3, '#1c1014', { seed: 4, wob: 0.6 }); },
 
   /* ---------- smoke. pal: { lite, mid, dark, ink, fire } fire = the light of the crater on its underside, or nothing.
      One great head of it, about 200 px across, its middle at 0, 0. kind 0 .. 4 */
