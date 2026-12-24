@@ -7,6 +7,8 @@
 //   wander  walks off the wrong way, jumps and presses the action for nothing
 //   rush    never waits: runs on and jumps whenever it should stand still
 //   crowd   likes to stand where the computer stands, or on its head
+//   lost    goes off the wrong way for 4 to 14 s and hops about there
+//   chaos   a small child at the keys: a third of the time any keys at all (not in 'all')
 // What it prints: how the level ended, seconds, falls, and everything that would be a bug to a person:
 //   STUCK   nothing got further for a long time although the person was playing (--stuck=45 seconds)
 //   push    the computer ran against something for more than 3 s
@@ -31,9 +33,11 @@ function start({ code, kind, seed, me, skill, stuck, draw }) {
   let s0 = (seed * 7919 + me * 31) >>> 0 || 1; Math.random = () => { s0 ^= s0 << 13; s0 >>>= 0; s0 ^= s0 >> 17; s0 ^= s0 << 5; s0 >>>= 0; return s0 / 4294967296; };
   let r1 = (seed * 104729 + me * 977 + kind.length * 13) >>> 0 || 1; const R = () => { r1 ^= r1 << 13; r1 >>>= 0; r1 ^= r1 >> 17; r1 ^= r1 << 5; r1 >>>= 0; return r1 / 4294967296; };
   const P = window.__pipbo, G = P.G, K = Object.assign({ lag: 0.18, rest: 0.05, long: 0, odd: 0, silly: 0, rush: 0, crowd: 0 }, {
-    good: { rest: 0.08 }, slow: { lag: 0.4, rest: 0.22, len: 3 }, wait: { rest: 0.1, long: 0.035 }, wander: { rest: 0.08, odd: 0.13, silly: 0.35 }, rush: { rest: 0, rush: 0.7, silly: 0.15 }, crowd: { rest: 0.06, crowd: 0.07 },
+    good: { rest: 0.08 }, slow: { lag: 0.4, rest: 0.22, len: 3 }, wait: { rest: 0.1, long: 0.035 }, wander: { rest: 0.08, odd: 0.13, silly: 0.35 }, rush: { rest: 0, rush: 0.7, silly: 0.15 }, crowd: { rest: 0.06, crowd: 0.07 }, lost: { rest: 0.06, odd: 0.05, far: 9 }, chaos: { rest: 0.05, chaos: 0.3 },
   }[kind]);
   const M = { rest: 0, odd: 0, dir: 0, hop: false, still: 0, rush: 0, crowd: 0, calm: 0, own: {} }, log = window.__log = { notes: [], best: '', bestT: 0, gap: 0, gapAt: 0, gapWhat: '', idle: 0, push: 0, turns: [], gone: [0, 0], falls: [0, 0], says: {}, rests: 0 };
+  // nobody makes the same mistake for ever: the longer they are at one spot, the more they pay attention
+  const again = () => 0.6 ** (M.tries && M.tries.f === log.best ? M.tries.n : 0), fool = (n = 1) => { M.tries = { f: log.best, n: n + (M.tries && M.tries.f === log.best ? M.tries.n : 0) }; };
   const cx = q => q.x + q.w / 2, note = (k, extra) => { const [a, b] = G.players; log.notes.push(`${k} at ${G.time.toFixed(0)} s (Pip ${cx(a).toFixed(0)},${(a.y + a.h).toFixed(0)} Bo ${cx(b).toFixed(0)},${(b.y + b.h).toFixed(0)})${extra ? ' ' + extra : ''}`); };
   // the person: what the level's brain would press, spoilt the human way
   const person = (p, o, dt) => {
@@ -43,11 +47,12 @@ function start({ code, kind, seed, me, skill, stuck, draw }) {
     const ground = p.grounded || !p.alive || G.level.def.mode === 'bumper';
     if (M.rest > 0) { M.rest -= dt; log.rests += dt; return {}; }
     if (ground && R() < K.rest * dt) { M.rest = 0.6 + R() * (K.len || 1.6); return {}; } if (ground && R() < K.long * dt) { M.rest = 8 + R() ** 2 * 32; return {}; } // (more than 30 s: the computer waits too)
-    if (M.odd > 0) { M.odd -= dt; return { left: M.dir < 0, right: M.dir > 0, jump: M.hop }; } if (ground && R() < K.odd * dt) { M.odd = 0.5 + R() * 1.8; M.dir = R() < 0.5 ? -1 : 1; M.hop = R() < 0.4; }
+    if (K.chaos) { if (!(M.mad > 0)) { M.mad = 0.2 + R() * 1.4; M.keys = R() < K.chaos * again() && (fool(0.12), 1) ? { left: R() < 0.4, right: R() < 0.45, jump: R() < 0.4, act: R() < 0.25, down: R() < 0.15, up: R() < 0.15 } : null; } M.mad -= dt; if (M.keys) return Object.assign({}, M.keys); }
+    if (M.odd > 0) { M.odd -= dt; return { left: M.dir < 0, right: M.dir > 0, jump: M.hop }; } if (ground && R() < K.odd * again() * dt) { fool(); M.odd = 0.5 + R() * 1.8 + (K.far ? 3 + R() * K.far : 0); M.dir = R() < 0.5 ? -1 : 1; M.hop = R() < 0.4; }
     if (R() < K.silly * dt) out.jump = true; if (R() < K.silly * 0.6 * dt) out.act = true;
     // stands about: the impatient one goes on anyway
     const doing = out.left || out.right || out.jump || out.act || out.down || out.up; M.still = doing ? 0 : M.still + dt; if (M.rush > 0) { M.rush -= dt; return { right: M.dir > 0, left: M.dir < 0, jump: M.hop && G.time % 0.5 < 0.25, act: M.press }; }
-    if (M.still > 0.5 && R() < K.rush * 0.6 ** (M.tries && M.tries.f === log.best ? M.tries.n : 0) * dt) { M.tries = M.tries && M.tries.f === log.best ? { f: log.best, n: M.tries.n + 1 } : { f: log.best, n: 1 }; // (nobody makes the same mistake for ever)
+    if (M.still > 0.5 && R() < K.rush * again() * dt) { fool();
       M.rush = 0.6 + R() * 1.6; M.dir = R() < 0.75 ? 1 : -1; M.hop = R() < 0.6; M.press = R() < 0.3; }
     if (M.crowd > 0) { M.crowd -= dt; const d = cx(o) - cx(p); return { left: d < -5, right: d > 5, jump: Math.abs(d) < 60 && G.time % 0.7 < 0.3 }; } if (ground && o.alive && Math.abs(cx(o) - cx(p)) < 400 && R() < K.crowd * dt) M.crowd = 2 + R() * 5;
     return out;
@@ -66,7 +71,7 @@ function start({ code, kind, seed, me, skill, stuck, draw }) {
       if (was && !p.alive) log.falls[me]++; if (wasO && !o.alive) log.falls[1 - me]++; G.players.forEach((q, k) => { log.gone[k] = q.alive || G.level.def.mode === 'bumper' ? 0 : log.gone[k] + dt; if (log.gone[k] > 6 && log.gone[k] - dt <= 6) note('gone', k ? 'Bo' : 'Pip'); });
       const f = far(G.mst); if (f !== log.best) { const g = t - log.bestT - log.idle; if (g > log.gap) { log.gap = g; log.gapAt = log.bestT; log.gapWhat = log.best; } log.best = f; log.bestT = t; log.idle = 0; log.told = 0; } else if (M.rest > 0) log.idle += dt; else if (t - log.bestT - log.idle > stuck && !log.told) { log.told = 1; note('STUCK', f + (say[1 - me] && say[1 - me].t > 0 ? ' says "' + say[1 - me].text + '"' : '')); }
       const b0 = say[1 - me]; if (b0 && b0.t > 0 && b0 !== log.b0) { log.b0 = b0; log.says[b0.text] = (log.says[b0.text] || 0) + 1; }
-      const d = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (G.level.def.mode !== 'bumper' && o.alive && !away) { if (d && o.grounded && Math.abs(o.x - (log.px || 0) - (o.onMover ? o.onMover.dx || 0 : 0)) < 0.05 && !(o.stun > 0)) { log.push += dt; if (log.push > 3 && log.push - dt <= 3) note('push', (d > 0 ? 'right ' : 'left ') + f); } else log.push = 0; log.px = o.x; if (d && log.ld && d !== log.ld) { log.turns.push([t, o.x]); } if (d) log.ld = d; while (log.turns.length && log.turns[0][0] < t - 3) log.turns.shift(); if (log.turns.length > 14 && Math.abs(log.turns[0][1] - o.x) < 40) { if (!(log.dith > t - 15)) { log.dith = t; note('dither', f); } } }
+      const d = (i.right ? 1 : 0) - (i.left ? 1 : 0); if (G.level.def.mode !== 'bumper' && o.alive && !away) { if (d && o.grounded && Math.abs(o.x - (log.px || 0) - (o.onMover ? o.onMover.dx || 0 : 0)) < 0.05 && !(o.stun > 0)) { log.push += dt; if (log.push > 3 && log.push - dt <= 3) note('push', (d > 0 ? 'right ' : 'left ') + f); } else log.push = 0; log.px = o.x; if (d && log.ld && d !== log.ld) { log.turns.push([t, o.x, o.y]); } if (d) log.ld = d; while (log.turns.length && log.turns[0][0] < t - 3) log.turns.shift(); if (log.turns.length > 14 && Math.abs(log.turns[0][1] - o.x) < 40 && Math.abs(log.turns[0][2] - o.y) < 50) { if (!(log.dith > t - 15)) { log.dith = t; note('dither', f); } } }
       if (trace && t >= a && t <= b && Math.floor(t / trace) !== Math.floor((t - dt) / trace)) { const w = q => `${Math.round(cx(q))},${Math.round(q.y + q.h)}${q.grounded ? 'g' : 'a'}${q.alive ? '' : 'X'} ${['left', 'right', 'up', 'down', 'jump', 'act'].filter(k => q.input[k]).map(k => k[0]).join('')}`; lines.push(`${t.toFixed(1)}s  Pip ${w(G.players[0])}  Bo ${w(G.players[1])}  ${f}${b0 && b0.t > 0 ? ' "' + b0.text + '"' : ''}`); }
     }
     return { mode: G.mode, t: window.__t, lines };

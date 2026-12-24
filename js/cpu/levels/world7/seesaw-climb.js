@@ -39,6 +39,8 @@
     if (!p.grounded) { if (hop) out.jump = p.vy < 0; } else if (hop && (edge - cpuCx(p)) * d < 24) out.jump = tap(p);
     return out;
   }
+  // up on a ledge, waiting for somebody to sit down below
+  const call = (st, p, wait, dt, low) => { if (cpuFor(st, 'call', wait, dt) > 2) cpuSay(p, low ? 'Ride up to me!' : 'Stand on the low end!', 2.4); };
   const level = q => { const x = N(q), f = feet(q) / T; return x > 63.8 || f < 13 && x > 38 ? 6 : x < 21.1 && f > 80.3 ? 0 : f > 71.4 ? 1 : f > 60.4 ? (x < 49 ? 2 : 2.5) : f > 53.4 ? 3 : f > 47.4 && x > 42 ? 3 : f > 40.3 ? (x > 42 ? 3 : 4) : 5; };
 
   function court(st, p, o, dt, info, lo) {
@@ -49,7 +51,7 @@
     if (info.partnerCpu ? p.id === 0 : !low) return sit(st, p, b, 1, 89, dt, 'Climb up and jump on the high end!');
     if (!p.grounded && st.go && feet(p) < b.fl - 6) return drop(st, p, b, -1, 11 * T);
     st.go = false;
-    if (Math.abs(feet(p) - 85 * T) < 3 && N(p) > 9) { if (onB(b, o, 1) && b.t > 0.9) { st.go = true; return drop(st, p, b, -1, 11 * T); } return go(st, p, 10.3, 84, 5); }
+    if (Math.abs(feet(p) - 85 * T) < 3 && N(p) > 9) { if (onB(b, o, 1) && b.t > 0.9) { st.go = true; return drop(st, p, b, -1, 11 * T); } call(st, p, !onB(b, o, 1), dt); return go(st, p, 10.3, 84, 5); }
     return go(st, p, 10.3, 84, 5);
   }
   function clock(st, p, o, dt, info, me, them) {
@@ -65,9 +67,9 @@
   // up with the pans: off at the floor of the clock (or at the ledge above it)
   function pans(st, p, high) {
     const out = {}, x = cpuCx(p), m = p.onMover && p.onMover.kind === 'pan' ? p.onMover : null, y = high ? 53 * T : 60 * T;
-    if (m) { if (m.y < y + 12) { out.left = true; if (x < m.x + 22 && m.y > y - 40) out.jump = tap(p); } else cpuSteer(out, p, m.x + 40, 5); return out; }
-    if (!p.grounded) { out.jump = p.vy < 0; if (x < 1748 && feet(p) < y + 6) { if (high) cpuSteer(out, p, 54.6 * T, 6); else out.left = true; } else if (x > 1600) cpuSteer(out, p, 1782, 5); return out; }
-    if (feet(p) > 70 * T) { cpuSteer(out, p, 1782, 5); return out; }
+    if (m) { if (m.y < y + 12) { out.left = true; if (x < m.x + 22 && m.y > y - 40) out.jump = tap(p); } else cpuSteer(out, p, m.x + 50, 5); return out; }
+    if (!p.grounded) { out.jump = p.vy < 0; if (x < 1748 && feet(p) < y + 6) { if (high) cpuSteer(out, p, 54.6 * T, 6); else out.left = true; } else if (x > 1600) cpuSteer(out, p, 1790, 5); return out; }
+    if (feet(p) > 70 * T) { cpuSteer(out, p, 1790, 5); return out; }
     out.right = true; return out; // (from the clock's floor back into the shaft)
   }
   function face(st, p, o, dt, info, them) {
@@ -76,9 +78,11 @@
     if (them > 3) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Pull the lever!'); }
     const oSit = onB(b, o, -1), oUp = ledge(o) || (o.onMover && o.onMover.kind === 'pan') || (N(o) > 52.6 && feet(o) < 59.9 * T);
     // (they stay down here near the seesaw: it's for the computer to ride up)
-    const stays = cpuFor(st, 'stays', them === 3 && !oUp && N(o) < 52 && Math.abs(cpuCx(o) - b.x) < b.half + 130, dt), jumper = info.partnerCpu ? p.id === 1 : settle(st, 'jmp', st.jmp ? !oUp || ledge(p) : oSit || stays > 4, dt, 0.5); st.jmp = jumper;
+    // (they have come up to the computer's ledge: they want to do the jumping)
+    if (ledge(p) && ledge(o)) st.both = (st.both || 0) + dt; const both = st.both > 0.7;
+    const stays = cpuFor(st, 'stays', them === 3 && !oUp && N(o) < 52 && Math.abs(cpuCx(o) - b.x) < b.half + 130, dt), jumper = info.partnerCpu ? p.id === 1 : settle(st, 'jmp', st.jmp ? !oUp || ledge(p) && !both : oSit || stays > 4, dt, 0.5); st.jmp = jumper; if (!jumper) st.both = 0;
     if (!jumper) { if (x > 1700 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, false); return sit(st, p, b, -1, 59, dt, 'Ride up and jump on the high end!'); }
-    if (ledge(p) && (st.jmp || p.x > 0)) { if (oSit && b.t < -0.9) { st.go = true; return drop(st, p, b, 1, 53 * T); } cpuSteer(out, p, 53.9 * T, 5); return out; }
+    if (ledge(p) && (st.jmp || p.x > 0)) { if (oSit && b.t < -0.9) { st.go = true; return drop(st, p, b, 1, 53 * T); } call(st, p, !oSit, dt, them < 3); cpuSteer(out, p, 53.9 * T, 5); return out; }
     if (!p.grounded && st.go && x > 1430) return drop(st, p, b, 1, 53 * T);
     st.go = false;
     if (x > 57 * T - 20 || p.onMover && p.onMover.kind === 'pan') return pans(st, p, true); if (!p.grounded) { out.right = true; out.jump = p.vy < 0; return out; }
@@ -115,7 +119,7 @@
       if (!p.grounded) out.jump = p.vy < 0; else if (b.on[p.id] ? cpuFor(st, 'hop', ready, dt) > 0.3 : Math.abs(x - c) < 30) out.jump = tap(p); return out;
     }
     if (!p.grounded && x > 39.6 * T) return drop(st, p, b, -1, 40 * T, true);
-    if (Math.abs(feet(p) - 36 * T) < 3) { if (onB(b, o, 1) && b.t > 0.9) return drop(st, p, b, -1, 40 * T, true); return go(st, p, 38.4, 35, 6); }
+    if (Math.abs(feet(p) - 36 * T) < 3) { if (onB(b, o, 1) && b.t > 0.9) return drop(st, p, b, -1, 40 * T, true); call(st, p, o.alive && !onB(b, o, 1), dt); return go(st, p, 38.4, 35, 6); }
     return go(st, p, 38.4, 35, 6);
   }
   function roofs(st, p, o, dt) {
@@ -149,6 +153,8 @@
   const x0 = q => cpuCx(q);
 
   cpuBrain('seesaw', {
+    // (whoever lies in the hay has nothing left to press: the computer comes too, however long they have been still)
+    get noIdleStop() { const M = G.mst; return !!(M && M.leap && (M.leap[0] || M.leap[1])); },
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const M = G.mst, me = level(p), them = o.alive ? level(o) : st.them === undefined ? me : st.them; st.them = them;
@@ -159,10 +165,11 @@
   function way(st, p, o, dt, info, M, me, them) {
     if (me >= 6 || M.gb.state === 'done' && p.y < 14 * T) return roofs(st, p, o, dt);
     if (me === 0) return court(st, p, o, dt, info, them);
-    if (them === 0) { if (!M.wts[0].lever.on) return go(st, p, 23.2, 79, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 24.2, 79, 6); }
+    // (with the lever pulled the weight throws them up by itself: only somebody close by stays for it)
+    if (them === 0 && (me < 2 || !M.wts[0].lever.on)) { if (!M.wts[0].lever.on) return go(st, p, 23.2, 79, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 24.2, 79, 6); }
     if (me < 3) return clock(st, p, o, dt, info, me, them);
     if (me === 3) return face(st, p, o, dt, info, them);
-    if (me === 4 && them < 4) { if (!p.grounded) return air(p, 38.6 * T, 8); if (!M.wts[1].lever.on) return go(st, p, 37, 46, 5); cpuSay(p, 'Stand on the low end!', 2.4); return go(st, p, 35.6, 46, 6); }
+    if (me === 4 && them < 4) { if (!p.grounded) return air(p, 38.6 * T, 8); if (!M.wts[1].lever.on) return go(st, p, 37, 46, 5); cpuSay(p, them && them < 3 ? 'Ride up, then stand on the low end!' : 'Stand on the low end!', 2.4); return go(st, p, 35.6, 46, 6); }
     if (me === 5 && them < 5) return go(st, p, 33.8, 39, 6);
     if (me === 4) return go(st, p, feet(p) > 46 * T ? 32.6 : feet(p) > 43 * T ? 29.6 : 34, feet(p) > 46 * T ? 43 : feet(p) > 43 * T ? 41 : 39, 6);
     return hall(st, p, o, dt, info, them);

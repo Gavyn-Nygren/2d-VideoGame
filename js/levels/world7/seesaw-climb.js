@@ -116,7 +116,7 @@ MODES.seesaw = {
     const wt = (kind, b, s, y0, lx, ly, bot) => ({ kind, b, s, x: b.x + s * (b.half - 16), y0, y: y0, v: 0, state: 'up', t: 0, bot, lever: { x: lx, y: ly, on: false, a: 0 }, wait: 0 });
     st.wts = [wt('sack', st.b1, -1, 80 * T - 70, 23.2 * T, 80 * T, 64), wt('weight', st.b3, 1, 43.4 * T, 37 * T, 47 * T, 84)];
     st.ham = { b: st.b2, s: -1, t: 0, P: 2.6, a: 0 };
-    st.pend = Movers.add({ kind: 'bob', x: 47 * T, y: 72 * T, w: 96, h: 12 }); st.pans = [0, 1, 2, 3].map(i => Movers.add({ kind: 'pan', i, x: 59.4 * T - 43, y: 60 * T, w: 86, h: 12 }));
+    st.pend = Movers.add({ kind: 'bob', x: 47 * T, y: 72 * T, w: 96, h: 12 }); st.pans = [0, 1, 2, 3].map(i => Movers.add({ kind: 'pan', i, x: 1739, y: 60 * T, w: 108, h: 12 }));
     this.works(st, 0);
     st.bells = [[1560, 985], [1318, 900], [1560, 818], [1318, 735], [1560, 650], [1318, 570]].map(([x, y], i) => ({ x, y, i, rung: false, a: 0, v: 0 }));
     st.gb = { x: 48 * T, y: 14.6 * T, a: 0, v: 0, state: 'hang', t: 0, rot: 0 };
