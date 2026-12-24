@@ -407,7 +407,7 @@
   };
 
   /* ---------- the level ---------- */
-  NINJA.defs.rickshaw = {
+  NINJA.defs.rickshaw = { drawn: true,
     name: 'Runaway Rickshaw', recordName: 'Runaway Rickshaw 2', world: 28, kind: 'team', mode: 'rickshaw', ownStep: true, ownHUD: true, noFalls: true, act: { labels: ['bell', 'whirl'] },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> steer <kbd>W</kbd> hop <kbd>S</kbd> brake <kbd>F</kbd> ring the bell',

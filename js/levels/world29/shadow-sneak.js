@@ -535,7 +535,7 @@
   };
 
   /* ---------- the level ---------- */
-  NINJA.defs.shadowsneak = {
+  NINJA.defs.shadowsneak = { drawn: true,
     name: 'Shadow Sneak', recordName: 'Shadow Sneak 2', world: 28, kind: 'team', mode: 'shadowsneak', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['pebble', 'basket'] },
     cam: { zoom: 1.3, min: 0.84, look: 70, pad: [210, 150], y: 0.66, leash: false },
     legend: {

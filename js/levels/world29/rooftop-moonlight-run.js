@@ -362,7 +362,7 @@
   };
 
   /* ---------- the level ---------- */
-  NINJA.defs.roofrun = {
+  NINJA.defs.roofrun = { drawn: true,
     name: 'Rooftop Moonlight Run', recordName: 'Rooftop Moonlight Run 2', world: 28, kind: 'team', mode: 'roofrun', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['hook', 'hook'] },
     cam: { zoom: 1.06, min: 0.7, look: 120, pad: [200, 150], y: 0.6, leash: false },
     legend: {

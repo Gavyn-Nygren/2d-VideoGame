@@ -437,7 +437,7 @@
   });
 
   /* ---------- the level ---------- */
-  NINJA.defs.starduel = {
+  NINJA.defs.starduel = { drawn: true,
     name: 'Throwing Star Duel', world: 28, kind: 'versus', mode: 'starduel', ownStep: true, big: true,
     cam: { zoom: 1.24, min: 0.727, look: 0, pad: [205, 190], y: 0.66, leash: false },
     match: { bestOf: 5, roundTime: SD.roundTime }, act: { label: 'throw' }, tagLift: 30,
