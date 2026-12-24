@@ -53,7 +53,7 @@ function people() {
     any(some) { const d = R(); return { left: d < 0.35, right: d > 0.55, up: R() < 0.2, down: R() < 0.2, jump: R() < 0.35, act: R() < some }; }
     // what somebody who knows the level wants to do now, some time after having seen it
     knows(dt) {
-      const o = cpuCall(this.brain, 'think', [this.mind, this.me, this.pal, dt, Object.assign(cpuInfo(this.me), { skill: 0.6, partnerCpu: this.mate })]) || {}, want = {}, last = CPU.last[this.me.id];
+      const o = cpuCall(this.brain, 'think', [this.mind, this.me, this.pal, dt, Object.assign(cpuInfo(this.me), { skill: this.mode === 'camelrace' ? 1 : 0.6, partnerCpu: this.mate })]) || {}, want = {}, last = CPU.last[this.me.id];
       for (const k of ['left', 'right', 'jump', 'act', 'down', 'up']) want[k] = o[k] === 'tap' ? !last[k] : !!o[k];
       if (this.mode === 'tombtorch') { // (28-2 keeps in the hero where a jump should end; the late jump still goes there)
         const h = G.mst.h[this.me.id]; if (h.goal !== undefined) this.goal = { to: h.goal, over: h.over, t: 0.6 }; else if (!h.on && this.goal && (this.goal.t -= dt) > 0) { h.goal = this.goal.to; h.over = this.goal.over; }
