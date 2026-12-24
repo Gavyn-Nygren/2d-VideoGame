@@ -235,26 +235,51 @@ const Quill = {
     c.fill(); c.globalAlpha = ga;
   },
   // ----- the brush
+  // the pixels of c's canvas that a box of the painter's own space covers: [left, top, wide, high]
+  frame(c, [x, y, w, h]) {
+    const m = c.getTransform(), X = [m.a * x + m.c * y, m.a * (x + w) + m.c * y, m.a * x + m.c * (y + h), m.a * (x + w) + m.c * (y + h)], Y = [m.b * x + m.d * y, m.b * (x + w) + m.d * y, m.b * x + m.d * (y + h), m.b * (x + w) + m.d * (y + h)], l = Math.max(0, Math.floor(Math.min(...X) + m.e)), t = Math.max(0, Math.floor(Math.min(...Y) + m.f));
+    return [l, t, Math.min(c.canvas.width, Math.ceil(Math.max(...X) + m.e)) - l, Math.min(c.canvas.height, Math.ceil(Math.max(...Y) + m.f)) - t];
+  },
+  // Paint inside a shape: fn(g) paints on a loose sheet g that lies exactly over c; then the shape is cut out of it and laid
+  // down on c. Clipping gives the same picture, but it makes every single stroke several times as slow, so this is for big
+  // faces with hundreds of strokes (a cliff, a trunk). For the plain context (Quill.raw)
+  inside(c, P, fn) {
+    const [x, y, w, h] = this.frame(c, P.box()); if (w < 1 || h < 1) return;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), m = c.getTransform(); g.setTransform(m.a, m.b, m.c, m.d, m.e - x, m.f - y); g.lineCap = c.lineCap; g.lineJoin = c.lineJoin;
+    g.save(); fn(g); g.restore(); g.globalCompositeOperation = 'destination-in'; this.fill(g, P, '#000');
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(cv, x, y); c.restore();
+  },
   // the mark of a dry brush, in one colour
   // (shades that nobody can tell apart share one: painting a new mark takes far longer than using it)
   _near: new Map(),
   stamp(col, v) {
     let n = this._near.get(col); if (!n) { const q = (qRgba(col) || [128, 128, 128, 1]).slice(0, 3).map(k => Math.min(255, Math.round(k / 7) * 7)); n = `rgb(${q[0]},${q[1]},${q[2]})`; if (this._near.size > 4000) this._near.clear(); this._near.set(col, n); } col = n;
     const key = col + v; let s = this._stamps.get(key); if (s) return s; if (this._stamps.size > 600) this._stamps.clear();
-    s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5), q = qRgba(col) || [128, 128, 128, 1], rgb = q[0] + ',' + q[1] + ',' + q[2];
-    for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(${rgb},${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(${rgb},${a})`); g.addColorStop(R(0.5, 0.8), `rgba(${rgb},${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(${rgb},0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
+    // (each of the four marks is painted once, in black, and dipped in the colour)
+    s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'); c.drawImage(this.mark(v), 0, 0); c.globalCompositeOperation = 'source-in'; c.fillStyle = col; c.fillRect(0, 0, 96, 36);
     this._stamps.set(key, s); return s;
+  },
+  mark(v) {
+    let s = this._stamps.get(v); if (s) return s; s = document.createElement('canvas'); s.width = 96; s.height = 36; const c = s.getContext('2d'), R = Brush.rng(v * 31 + 5);
+    for (let i = 0; i < 30; i++) { const y = 3 + 30 * (i + R(0, 1)) / 30, e = Math.sin((y - 1) / 34 * 3.1416), x0 = 48 - 46 * e * R(0.72, 1), x1 = 48 + 46 * e * R(0.62, 1), g = c.createLinearGradient(x0, 0, x1, 0), a = R(0.25, 0.8); g.addColorStop(0, `rgba(0,0,0,${a * 0.2})`); g.addColorStop(R(0.12, 0.3), `rgba(0,0,0,${a})`); g.addColorStop(R(0.5, 0.8), `rgba(0,0,0,${a * R(0.5, 1)})`); g.addColorStop(1, `rgba(0,0,0,0)`); c.strokeStyle = g; c.lineWidth = R(0.8, 2.4); c.beginPath(); c.moveTo(x0, y); c.quadraticCurveTo(48, y + R(-2, 2), x1, y + R(-1, 1)); c.stroke(); }
+    this._stamps.set(v, s); return s;
   },
   // a brush for many marks one after the other: dab(x, y, which way, how long, how high to its length, colour, which of the four
   // marks, how strong). It sets the place itself, which is far quicker than save, translate, rotate and restore for each; done()
-  // puts the context back
-  brush(c) {
-    const m = c.getTransform(), V = this.sight(c), ga = c.globalAlpha, s = this;
-    return { dab(x, y, a, l, k, col, v, al) { const r = l * 0.55; if (x + r < V[0] || x - r > V[2] || y + r < V[1] || y - r > V[3]) return; const co = Math.cos(a), si = Math.sin(a); c.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f); c.globalAlpha = al; c.drawImage(s.stamp(col, v), -l / 2, -l * k / 2, l, l * k); }, done() { c.setTransform(m); c.globalAlpha = ga; } };
+  // puts the context back. With `box` (all the marks lie in it, [x, y, w, h]) they are painted side by side on a loose sheet
+  // that is laid down once at the end: the same picture, but inside a clipped shape five times as fast
+  _sheet: null,
+  brush(c, box) {
+    const m0 = c.getTransform(), V = this.sight(c), ga = c.globalAlpha, s = this; let m = m0, to = null, bx = 0, by = 0, bw = 0, bh = 0;
+    if (box) {
+      [bx, by, bw, bh] = this.frame(c, box); if (bw < 1 || bh < 1) return { dab() {}, done() {} };
+      const cv = this._sheet || (this._sheet = document.createElement('canvas')); cv.width = bw; cv.height = bh; to = c; c = cv.getContext('2d'); m = { a: m0.a, b: m0.b, c: m0.c, d: m0.d, e: m0.e - bx, f: m0.f - by };
+    }
+    return { dab(x, y, a, l, k, col, v, al) { const r = l * 0.55; if (x + r < V[0] || x - r > V[2] || y + r < V[1] || y - r > V[3]) return; const co = Math.cos(a), si = Math.sin(a); c.setTransform(m.a * co + m.c * si, m.b * co + m.d * si, m.c * co - m.a * si, m.d * co - m.b * si, m.a * x + m.c * y + m.e, m.b * x + m.d * y + m.f); c.globalAlpha = al; c.drawImage(s.stamp(col, v), -l / 2, -l * k / 2, l, l * k); }, done() { if (to) { c = to; c.setTransform(1, 0, 0, 1, 0, 0); c.globalAlpha = 1; c.drawImage(s._sheet, bx, by); } c.setTransform(m0); c.globalAlpha = ga; } };
   },
   dabs(c, box, cols, n, o = {}) {
     const [x, y, w, h] = box, R = Brush.rng(o.seed || 3), sz = o.size || [18, 46], ga = c.globalAlpha, turn = o.turn === undefined ? 0.35 : o.turn;
-    if (n < 1) return; const B = this.brush(c); for (let i = 0; i < n; i++) { const s = R(sz[0], sz[1]), X = x + R() * w, Y = y + R() * h, col = R.pick(cols), a = (typeof o.ang === 'function' ? o.ang(X, Y) : o.ang || 0) + R(-turn, turn); if (o.keep && !o.keep(X, Y)) continue; const al = R(0.6, 1.2); B.dab(X, Y, a, s, 0.38, col, R.int(1, 4), ga * (o.a === undefined ? 0.4 : o.a) * al); } B.done();
+    if (n < 1) return; const e = sz[1] * 0.56, B = this.brush(c, n > 7 ? [x - e, y - e, w + e * 2, h + e * 2] : null); for (let i = 0; i < n; i++) { const s = R(sz[0], sz[1]), X = x + R() * w, Y = y + R() * h, col = R.pick(cols), a = (typeof o.ang === 'function' ? o.ang(X, Y) : o.ang || 0) + R(-turn, turn); if (o.keep && !o.keep(X, Y)) continue; const al = R(0.6, 1.2); B.dab(X, Y, a, s, 0.38, col, R.int(1, 4), ga * (o.a === undefined ? 0.4 : o.a) * al); } B.done();
   },
   // hatching that fills a shape's shadow side (lower left) and thins out towards the light
   shade(c, P, col, o = {}) {
