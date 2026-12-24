@@ -8,6 +8,7 @@
 
 const TRIP_CH = 480;            // px of the level in one piece
 const TG = { map: new Map(), wash: new Map(), n: 0, scale: 0 };
+Pictures.stores.push(() => { let n = 0; for (const p of TG.map.values()) n += p.width * p.height; return n; });
 LOST.push(() => { TG.map.clear(); TG.wash.clear(); });
 const tripHash = (x, y) => { let h = Math.imul(x | 0, 374761393) + Math.imul(y | 0, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function tripNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return (tripHash(i, j) * (1 - a) + tripHash(i + 1, j) * a) * (1 - b) + (tripHash(i, j + 1) * (1 - a) + tripHash(i + 1, j + 1) * a) * b; }
@@ -16,7 +17,7 @@ function tripNoise(x, y) { const i = Math.floor(x), j = Math.floor(y), u = x - i
 // kind, x0, y0, x1, y1, how soft its edge is, two colours it wanders between
 const TRIP_LAND = [
   ['lawn', -300, -300, 9400, 4500, 1, '#99a85a', '#7e9449'], ['meadow', 2230, -300, 4120, 2600, 150, '#b3ae62', '#96994e'], ['lawn', 4150, 200, 5230, 1300, 120, '#9ba95c', '#83964c'], ['hill', 5200, -300, 6120, 1300, 220, '#ada35f', '#8c8a4a'],
-  ['rock', 6120, -300, 9400, 1900, 90, '#cda277', '#b1835f'], ['hill', 6700, 1760, 7700, 2120, 110, '#b2a566', '#96904f'], ['quay', 7600, 1744, 9400, 2175, 26, '#b3a48c', '#9c8d79'],
+  ['rock', 6120, -300, 9400, 1900, 90, '#cda277', '#b1835f'], ['hill', 6700, 1760, 7700, 2120, 110, '#b2a566', '#96904f'], ['quay', 7560, 1690, 9400, 2175, 30, '#b3a48c', '#9c8d79'],
   ['night', 4950, 3180, 9400, 4500, 90, '#8d8a8c', '#7b777c'], ['sand', -300, 3120, 5010, 4500, 130, '#e2cc9c', '#cfb482'], ['dune', -300, 2900, 5000, 3420, 90, '#bcb274', '#a19c5c'],
 ];
 // the brush's colours on each, and the three greens of its grass
@@ -143,16 +144,21 @@ function tripBlades(c, list, col, turn = 0, k = 1) { c.fillStyle = col; c.beginP
 /* ---------- the pass: rock faces under every road, on the side that looks at us ---------- */
 // They stand in facets between breaks that belong to the road's samples: some catch the light, some turn away and are hatched
 function tripCliffs(c, i0, i1, a, b) {
-  const ink = '#3d2419', at = (i, s) => { const j = clamp(i, 0, TP.N - 1), l = s * (TP.HW[j] + TP.VG[j] - 6), ny = Math.cos(TP.A[j]) * s; return [TP.X[j] - Math.sin(TP.A[j]) * l, TP.Y[j] + Math.cos(TP.A[j]) * l, TP.X[j] < 7060 ? 40 * Math.max(0, ny) * clamp((TP.X[j] - 6990) / 60, 0, 1) : 92 * Math.pow(Math.max(0, ny), 0.6)]; };
+  const ink = '#3d2419', at = (i, s) => { const j = clamp(i, 0, TP.N - 1), l = s * (TP.HW[j] + TP.VG[j] - 6), ny = Math.cos(TP.A[j]) * s; return [TP.X[j] - Math.sin(TP.A[j]) * l, TP.Y[j] + Math.cos(TP.A[j]) * l, TP.X[j] < 7060 ? 40 * Math.max(0, ny) * clamp((TP.X[j] - 6990) / 60, 0, 1) : 92 * Math.pow(Math.max(0, ny), 0.6) * clamp((b - i - 9) / 14, 0, 1)]; };
   for (const s of [-1, 1]) {
     const brk = i => i === a || i === b || tripHash(i, s + 61) < 0.3 && tripHash(i - 1, s + 61) >= 0.3; let p = i0; while (p > a && !brk(p)) p--; const F = []; while (p < i1 && p < b) { let q = p + 1; while (q < b && !brk(q)) q++; F.push([p, q]); p = q; }
     const foot = i => 7 * tripNoise(i * 0.9 + s * 9, 3) - 2, big = F.filter(([u, v]) => { let m = 0; for (let i = u; i <= v; i++) m = Math.max(m, at(i, s)[2]); return m > 5; }); if (!big.length) continue;
     // shade on the ground at its foot
     c.fillStyle = 'rgba(66,36,26,0.3)'; c.beginPath(); for (const [u, v] of big) for (let i = u; i < v; i++) { const [ax, ay, h] = at(i, s), [bx, by, h1] = at(i + 1, s); if (h < 3 && h1 < 3) continue; c.moveTo(ax + 2, ay + h - 4); c.lineTo(bx + 2, by + h1 - 4); c.lineTo(bx - 20, by + h1 + 13 * h1 / 92 + 5 * tripNoise(i + 1, 8)); c.lineTo(ax - 20, ay + h + 13 * h / 92 + 5 * tripNoise(i, 8)); c.lineTo(ax + 2, ay + h - 4); } c.fill();
     const lite = [], dark = [], strata = [], str2 = [], edges = [], cracks = [], br = Quill.brush(c), tuft = [], stones = [];
+    const toneOf = u => { const n = tripHash(u, s + 70); return n < 0.36 ? 0 : n < 0.7 ? 1 : 2; }, FACE = ['#dcb286', '#b98a66', '#90634d'];
+    // (all faces first: the brush moves the pen's paper while it is at work)
     for (const [u, v] of big) {
-      const n = tripHash(u, s + 70), tone = n < 0.36 ? 0 : n < 0.7 ? 1 : 2, col = ['#dcb286', '#b98a66', '#90634d'][tone], top = [], bot = []; for (let i = u; i <= v; i++) { const [x, y, h] = at(i, s); top.push(x, y); bot.unshift(x, y + h + (h > 6 ? foot(i) : 0)); } const Q = []; for (let i = 0; i < bot.length; i += 2) Q.push(bot[i + 1], bot[i]);
-      c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.8; c.beginPath(); c.moveTo(top[0], top[1]); for (let i = 2; i < top.length; i += 2) c.lineTo(top[i], top[i + 1]); for (let i = 0; i < Q.length; i += 2) c.lineTo(Q[i], Q[i + 1]); c.lineTo(top[0], top[1]); c.fill(); c.stroke();
+      const top = [], bot = []; for (let i = u; i <= v; i++) { const [x, y, h] = at(i, s); top.push(x, y); bot.unshift(x, y + h + (h > 6 ? foot(i) : 0)); }
+      c.fillStyle = c.strokeStyle = FACE[toneOf(u)]; c.lineWidth = 0.8; c.beginPath(); c.moveTo(top[0], top[1]); for (const L of [top, bot]) for (let i = 0; i < L.length; i += 2) c.lineTo(L[i], L[i + 1]); c.closePath(); c.fill(); c.stroke();
+    }
+    for (const [u, v] of big) {
+      const tone = toneOf(u), col = FACE[tone];
       const [x0, y0, h0] = at(u, s), [x1, y1, h1] = at(v, s), hm = Math.max(h0, h1), kink = (tripHash(u, 5) - 0.5) * 0.09;
       for (let q = 0; q < 3 * (v - u); q++) { const f = tripHash(u * 9 + q, 6), g = 0.12 + 0.76 * tripHash(q, u * 5), j = u + f * (v - u), [x, y, h] = at(Math.floor(j), s); if (h < 24) continue; br.dab(x + (f * 91 % 10), y + h * g, 1.57 + (f - 0.5) * 0.4, Math.min(h * 0.6, 24 + 30 * f), 0.3, [qMix(col, '#ffe9bd', 0.4), qMix(col, '#3a2030', 0.36), qMix(col, '#c98a5a', 0.4)][q % 3], 1 + q % 4, 0.34); }
       if (hm > 12) { edges.push([x0, y0 + 1, x0 + 1.6 * kink * 20, y0 + h0 * 0.5, x0 - kink * 12, y0 + h0 + foot(u) - 1]); for (const [f, w] of [[0.2, 0], [0.4, 1], [0.58, 0], [0.8, 1]]) { const L = []; for (let i = u; i <= v; i++) { const [x, y, h] = at(i, s); L.push(x + (i === u ? 1 : i === v ? -1 : 0), y + h * (f + kink + 0.05 * (tripNoise(i * 0.6, f * 9) - 0.5))); } if (tripHash(u, f * 50) > 0.2) (w ? strata : str2).push(L); } }
@@ -177,7 +183,7 @@ function tripWash(cx, cy) {
   tc.putImageData(im, 0, 0); cv.sea = sea ? 1 : 0; cv.land = land ? 1 : 0; TG.wash.set(id, cv); if (TG.wash.size > 60) TG.wash.delete(TG.wash.keys().next().value); return cv;
 }
 const tripLay = (c, w, x, y, S) => { const n = S / 8 + 3; c.imageSmoothingEnabled = true; c.drawImage(w, 1.5, 1.5, n - 3, n - 3, x, y, S, S); };
-const tripSharp = () => Math.min(3.4, Math.max(1.2, canvas.width / W * 1.15));
+const tripSharp = () => Math.min(Pictures.finest, Math.max(1.2, canvas.width / W * 1.3)); // (1.3: the camera's zoom)
 function tripPiece(cx, cy, k) {
   const S = TRIP_CH, w = tripWash(cx, cy), cv = document.createElement('canvas'), pure = Quill.pure; cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = cx * S, y0 = cy * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); c.lineCap = 'round'; c.lineJoin = 'round'; Quill.pure = true;
   try {
@@ -247,8 +253,9 @@ function tripPen2(c, x0, x1, f, w, col, sd) { const L = []; for (let k = Math.fl
 
 /* ---------- each frame ---------- */
 function tripGetPiece(i, j, later) {
-  const id = i * 1000 + j; let p = TG.map.get(id); if (p) { p.used = ++TG.n; return p; } if (i < 0 || j < 0 || i * TRIP_CH > 9120 || j * TRIP_CH > 4140) return null; const k = TG.k, far = !Quill._whole && Painters.ask('L|trip|' + i + '|' + j + '|' + k, () => tripPiece(i, j, k), null, later); if (far === true) return null; if (Quill.scouting) return null;
-  p = far || tripPiece(i, j, k); TG.map.set(id, p); p.used = ++TG.n; if (TG.map.size > 26) { let old = null; for (const [q, v] of TG.map) if (!old || v.used < old[1].used) old = [q, v]; TG.map.delete(old[0]); } return p;
+  const id = i * 1000 + j; let p = TG.map.get(id); if (p) { p.used = ++TG.n; p.frame = Pictures.frame; return p; } if (i < 0 || j < 0 || i * TRIP_CH > 9120 || j * TRIP_CH > 4140) return null; const k = TG.k, far = !Quill._whole && Painters.ask('L|trip|' + i + '|' + j + '|' + k, () => tripPiece(i, j, k), null, later); if (far === true) return null; if (Quill.scouting) return null;
+  p = far || tripPiece(i, j, k); if (!Pictures.more(TG.map.size, 26)) { let old = null; for (const [q, v] of TG.map) if (v.frame < Pictures.frame - 1 && (!old || v.used < old[1].used)) old = [q, v]; if (old) { TG.map.delete(old[0]); Pictures.free(old[1]); } }
+  TG.map.set(id, Pictures.still(p)); p.used = ++TG.n; p.frame = Pictures.frame; return p;
 }
 function tripGround(st) {
   const lv = G.level.def.name; if (TG.scale !== canvas.width || TG.lv !== lv) { TG.map.clear(); TG.scale = canvas.width; TG.lv = lv; TG.k = tripSharp(); }
