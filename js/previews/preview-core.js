@@ -69,6 +69,7 @@ function pvBack(v, name) {
   return q;
 }
 function pvKit(ctx, w = PV_W, h = PV_H) {
+  Quill.letters(ctx);
   const TAU = Math.PI * 2;
   const v = { ctx, W: w, H: h, t: 0, c: { ...BASE_C }, world: 0, level: null };
   v.setWorld = wi => { v.world = wi; v.c = Object.assign({}, BASE_C, (WORLDS[wi] || WORLDS[0]).theme); };

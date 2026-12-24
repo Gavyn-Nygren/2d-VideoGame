@@ -59,6 +59,17 @@ const QB = {
     if (w > 70) Quill.hatch(c, [x0, y0, x1 - x0, g0 + w * 0.03 - y0], { ang: 0.16, gap: clamp(w * 0.013, 2.2, 4.4), len: clamp(w * 0.055, 6, 20), w: 0.75, col: line, a: 0.42, dens: (X, Y) => { const v = H.at(X, Y); return v < 0 ? 0 : clamp((0.5 - v) * 2.2, 0, 0.8); }, seed: seed + 5 });
     c.restore();
   },
+  // a heap of anything that billows (snow in the air, cloud to land in, smoke): L = its heads [x, y, r]. Smaller ones grow out of
+  // them, and the whole is lit as one mass, like a cloud. pal: { lite, mid, dark, ink } as they are. o: { fine: size of the
+  // smallest heads, flat: a level where it ends below }
+  billow(c, L, pal, seed = 1, o = {}) {
+    const R = Brush.rng(seed * 11 + 5), B = []; L.forEach(([x, y, r], k) => { const z = y * 0.6 + k * 0.4; B.push([x, y, r, z]); for (let i = 0; i < 7; i++) { const a = -3.7 + 4.3 * (i + R(0.1, 0.9)) / 7, r2 = r * R(0.32, 0.58), q = r * R(0.62, 0.9), b = [x + Math.cos(a) * q, y + Math.sin(a) * q, r2, z + r * R(0.1, 0.45)]; B.push(b); for (let j = 0; j < 2; j++) { const a2 = a + R(-1.3, 1.3), q2 = r2 * R(0.7, 0.95); B.push([b[0] + Math.cos(a2) * q2, b[1] + Math.sin(a2) * q2, r2 * R(0.34, 0.6), b[3] + r2 * R(0.1, 0.4)]); } } });
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [x, y, r] of B) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r); y1 = Math.max(y1, y + r); } const w = x1 - x0, m = Math.max(...L.map(q => q[2])), H = QForm.heap(B, [x0 - 4, y0 - 4, w + 8, y1 - y0 + 8], w > 330 ? 0.9 : w < 90 ? 2 : 1.4, { mean: m * 0.42, big: 0.45, deep: 0.38, dim: 0.42, fine: 0.13, wide: 0.9, warp: [m * 0.1, m * 0.5] });
+    if (o.flat !== undefined) for (let j = 0, k = 0; j < H.h; j++) for (let i = 0; i < H.w; i++, k++) { if (H.V[k] < 0) continue; const X = H.x0 + i / H.n, d = (H.y0 + j / H.n - o.flat) / (m * 0.3) + (QForm.n2(X * 0.05 + seed, j * 0.1) - 0.5) * 0.9; if (d > 0.3) H.V[k] = -1; else if (d > -2) H.V[k] *= 0.72 + 0.28 * clamp(-d / 2, 0, 1); }
+    const { lite, mid, dark } = pal, low = qMix(dark, pal.ink, 0.25), line = hexOf(pal.ink); c.save(); c.lineCap = 'round'; QForm.wash(c, H, [low, dark, qMix(dark, mid, 0.5), mid, qMix(mid, lite, 0.6), lite, qMix(lite, '#fffdf4', 0.6)], { seed, grain: 0.05, rag: 0.55, soft: 0.3 });
+    QForm.creases(B, H, { min: 0.1 }).forEach(([q, d, i]) => { const b = B[i]; if (b[2] < m * 0.14 || i % 7 === 4) return; const k = q.length >> 2 << 1, on = Math.cos(Math.atan2(q[k + 1] - b[1], q[k] - b[0]) + 1.01); Quill.line(c, q, clamp(m * 0.045, 0.8, 1.7) * (0.5 + 0.55 * d), rgbaOf(line, clamp(0.5 + 0.3 * d - 0.16 * on, 0.2, 0.8)), { a: 0.4, b: 0.45, seed: i + seed, wob: 0.3 }); });
+    Quill.hatch(c, [x0, y0, w, y1 - y0], { ang: 0.3, gap: clamp(m * 0.12, 2.4, 4.4), len: clamp(m * 0.4, 6, 16), w: 0.8, col: line, a: 0.4, dens: (X, Y) => { const v = H.at(X, Y); return v < 0 ? 0 : clamp((0.48 - v) * 2.2, 0, 0.8); }, seed: seed + 5 }); c.restore();
+  },
   range(c, w, h, o) {
     const R = Brush.rng(o.seed || 5), n = o.n || 7, pk = [], col = this.T(o.col), haze = this.T(o.haze || o.col), lite = this.T(o.lite || qMix(o.col, '#ffffff', 0.22)), dark = this.T(o.dark || qMix(o.col, '#1a1636', 0.2)), snow = o.snow && qMix(this.T(o.snow), '#fff6e4', 0.4), line = qMix(dark, '#2c3440', 0.5);
     for (let i = 0; i < n; i++) pk.push([(i + R(0.15, 0.85)) * w / n, o.base - o.amp * R(0.45, 1), w / n * R(0.75, 1.2)]); pk.sort((a, b) => a[1] - b[1]);
