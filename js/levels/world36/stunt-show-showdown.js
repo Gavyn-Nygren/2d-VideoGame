@@ -30,10 +30,11 @@
   // words that pop up look for a free place: not on a performer, not on another word (a new one rises faster than an old one), not
   // behind the scoreboard. Where the picture moves fast they ride along with it
   const BODY = { bike: [76, 178, 76, 10], dive: [118, 178, 118, 16], plane: [76, 142, 76, 44], bounce: [66, 178, 66, 10], wet: [58, 104, 58, 10] }; // (left, up, right, down of a performer's feet, with the button tag over the head)
-  const SPOTS = [[0, 0], [0, -34], [0, -68], [1, 0], [-1, 0], [1, -36], [-1, -36], [1, 38], [-1, 38], [0, -102], [1, 76], [-1, 76], [1.6, 0], [-1.6, 0], [1.6, 44], [-1.6, 44], [0, 70], [0, 104]];
+  const SPOTS = [[0, 0], [0, -34], [0, -68], [1, 0], [-1, 0], [1, -36], [-1, -36], [1, 38], [-1, 38], [0, -102], [1, 76], [-1, 76], [1.6, 0], [-1.6, 0], [1.6, 44], [-1.6, 44], [0, -136], [0, -170], [0, -204], [0, 70], [0, 104], [0, -238]];
+  const bodies = st => st.P.map(P => { const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], y = P.y - (P.back && st.act.key === 'bike' ? 84 : 0); return [P.x - B[0], y - B[1], P.x + B[2], y + B[3]]; });
   const word = (text, x, y, col, size) => {
-    const st = G.mst, V = Cam.view(), z = Cam.z, half = text.length * 0.27 * size, top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86;
-    const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !st.P.some(P => { const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], py = P.y - (P.back && st.act.key === 'bike' ? 84 : 0); return X + half > P.x - B[0] && X - half < P.x + B[2] && Y + size * 0.6 > py - B[1] && Y - size * 0.6 < py + B[3]; }) && !old.some(q => Math.abs(q.x - X) < q.str.length * 0.27 * q.size + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
+    const st = G.mst, V = Cam.view(), z = Cam.z, half = text.length * 0.27 * size, top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86, body = bodies(st);
+    const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !body.some(b => X + half > b[0] && X - half < b[2] && Y + size * 0.6 > b[1] && Y - size * 0.6 < b[3]) && !old.some(q => Math.abs(q.x - X) < q.str.length * 0.27 * q.size + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
     x = clamp(x, V.x + half + 10, V.x + V.w - half - 10); y = Math.max(y, top + 1); const at = SPOTS.find(([a, b]) => free(x + a * side, y + b)) || [0, 0]; FX.word(text, x + at[0] * side, y + at[1], col, size);
     const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word' && st.act.key !== 'bounce') Object.assign(w, { half, cam: [Cam.cx, Cam.cy, z] });
   };
@@ -207,7 +208,7 @@
   function camera(st, dt, now) {
     const q = st.act.aim(st), y = z => (q.low ? q.low - H / z / 2 : q.y); if (!st.cam || now) st.cam = { x: q.x, y: y(q.z), z: q.z }; const c = st.cam, k = q.k || 5, f = Cam.cfg; // (low: the lower edge of the picture stands there)
     c.z += (q.z - c.z) * Math.min(1, dt * (q.z < c.z ? 6 : q.in || 2.4)); c.x += (q.x - c.x) * Math.min(1, dt * k * 1.3); c.y += (y(c.z) - c.y) * Math.min(1, dt * (q.low ? 14 : k));
-    f.leash = false; f.look = 0; f.y = 0.5; f.zoom = f.min = c.z; Cam.cx = c.x; Cam.cy = c.y; Cam._z = c.z; Cam.lx = 0; Cam.place(); F.ride(); // (the game's own camera would only lag behind this one)
+    f.leash = false; f.look = 0; f.y = 0.5; f.zoom = f.min = c.z; Cam.cx = c.x; Cam.cy = c.y; Cam._z = c.z; Cam.lx = 0; Cam.place(); F.ride(bodies(st)); // (the game's own camera would only lag behind this one)
     for (const p of G.players) Object.assign(p, { x: c.x - PW / 2, y: c.y - PH, vx: 0, vy: 0, grounded: true, alive: true, hide: true, stun: 0, jumping: false }); st.hideMarks = true;
   }
   function tick(st, dt, on) {

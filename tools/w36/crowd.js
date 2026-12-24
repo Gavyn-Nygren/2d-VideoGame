@@ -27,7 +27,7 @@ const styles = opt('styles', 'good,slow,rush,wait,mash,new,wander,prompts,chaos,
   const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 640, height: 360 } }), errs = [];
   p.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 3).join(' ').replace(/file:\S*\/js\//g, ''))); p.on('console', m => { if (m.type() === 'error' || /Lighting is off|^Light of|is not defined/.test(m.text())) errs.push(m.text().slice(0, 300)); });
   if (!blind) await p.addInitScript(listen); await p.addInitScript(() => { const gen = s => () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; let a = gen(1); const o = gen(12345); window.__in = false; window.__seed = n => { a = gen((n >>> 0) || 1); }; Math.random = () => (window.__in ? a() : o()); });
-  await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html?lumen=' + (blind ? 0 : 1)); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); if (film) fs.mkdirSync(film, { recursive: true });
+  await p.goto('file://' + path.resolve(__dirname, '../..') + '/index.html?lumen=' + (blind || opt('light', '1') === '0' ? 0 : 1)); await p.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); if (film) fs.mkdirSync(film, { recursive: true });
   for (const code of codes) {
     let row = 0, best = 0, clean = 0; const sum = {};
     for (let r = first; r < first + runs; r++) {

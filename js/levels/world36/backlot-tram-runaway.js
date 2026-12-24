@@ -118,7 +118,8 @@ MODES.tramrun = {
   seat(st) { const [x, y] = this.at(st, st.S), b = this.roof(st, st.b.d, st.b.h); G.players.forEach((p, i) => Object.assign(p, { x: (i ? b[0] : x) - PW / 2, y: (i ? b[1] : y) - PH, vx: st.v, vy: 0, grounded: true, alive: true, hide: true, stun: 0, face: 1 })); st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
   // words that pop up: clear of the edges, the title and the counters
-  cry(text, x, y, col, size) { const st = G.mst, on = st.flow === 'drive', [nx, ny] = this.at(st, st.S), b = st.b; FILM.pop(text, x, y, col, size, on ? [[nx + 20, ny - 130], this.roof(st, b.d, b.h + 92).slice(0, 2), this.roof(st, TR.LEN - 40, 60).slice(0, 2)] : []); },
+  cry(text, x, y, col, size) { FILM.pop(text, x, y, col, size, this.tips(G.mst)); },
+  tips(st) { if (st.flow !== 'drive' && st.flow !== 'surf') return []; const [nx, ny] = this.at(st, st.S), b = st.b, on = [[nx + 20, ny - 130]]; if (st.flow === 'drive') { on.push(this.roof(st, b.d, b.h + (b.carry ? 96 + b.carry * 12 : 92)), this.roof(st, TR.LEN - 40, 60)); for (const r of st.riders) if (!r.off) on.push(this.roof(st, r.d, r.k === 'toy' ? 130 : 86)); } return on; },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, ...a) { MODES.takeone.bits(st, ...a); },
   tick(st, X, Y) { st.streak = st.t - st.stT < 2.2 ? st.streak + 1 : 1; st.stT = st.t; Sfx.play('sfClear', (st.streak - 1) % 8); if (st.streak % 6 === 0) this.cry(['What a mess!', 'Beautiful!', 'On your left!', 'Keep rolling!'][(st.streak / 6 | 0) % 4], X, Y - 150, '#ffe27a', 28); },
@@ -272,7 +273,7 @@ MODES.tramrun = {
   places(st) { const L = TR.SETS[TR.set(this.at(st, st.S)[0] + 60)].k; if (st.look !== L) { st.look = L; Lumen.look(Object.assign({ soft: 0, deep: 0, bevel: 0.3, shadow: 0.36, haze: 0 }, FILM.LIGHT[L] || {})); } },
   film(st, dt) {
     const f = Cam.cfg, [nx, ny] = this.at(st, st.S); const [, ty] = this.at(st, st.S - TR.LEN), my = st.flow === 'drive' ? clamp(ny * 0.62 + ty * 0.38, ny - 150, ny + 150) : ny; let z = 0.7, x = nx - 40, y = my - 96; if (st.flow === 'whirl') { z = 0.58; x = st.whirl.x + 130; y = st.whirl.y + 10; } else if (st.mix > 0) z = 0.6; else if (st.flow === 'surf') { z = st.over ? 0.86 : 0.7; x = st.over ? TR.STOP - 90 : nx; y = st.over ? TR.G0 - 190 : ny - 90; } else if (st.flow === 'start') { x = nx + 60; z = 0.78; }
-    const C = st.cam || (st.cam = { x, y, z, p: nx }), q = st.flow === 'whirl' || st.over ? 2.4 : 3.2, lead = st.flow === 'drive' || st.flow === 'surf' ? 210 : 40; C.x += (x + lead - C.x) * Math.min(1, dt * q); if (st.flow === 'drive' && C.x < nx + 40) C.x += (nx + 40 - C.x) * Math.min(1, dt * 7); C.y += (y - C.y) * Math.min(1, dt * 3.4); C.z += (z - C.z) * Math.min(1, dt * 1.8); const low = TR.gy(C.x) + 230 - H / C.z / 2; C.yy = Math.min(C.y, low); f.zoom = f.min = C.z; f.leash = false; Cam.cx = C.x; Cam.cy = C.yy; Cam._z = C.z; Cam.lx = 0; Cam.place(); FILM.ride();
+    const C = st.cam || (st.cam = { x, y, z, p: nx }), q = st.flow === 'whirl' || st.over ? 2.4 : 3.2, lead = st.flow === 'drive' || st.flow === 'surf' ? 210 : 40; C.x += (x + lead - C.x) * Math.min(1, dt * q); if (st.flow === 'drive' && C.x < nx + 40) C.x += (nx + 40 - C.x) * Math.min(1, dt * 7); C.y += (y - C.y) * Math.min(1, dt * 3.4); C.z += (z - C.z) * Math.min(1, dt * 1.8); const low = TR.gy(C.x) + 230 - H / C.z / 2; C.yy = Math.min(C.y, low); f.zoom = f.min = C.z; f.leash = false; Cam.cx = C.x; Cam.cy = C.yy; Cam._z = C.z; Cam.lx = 0; Cam.place(); FILM.ride(FILM.tags(this.tips(st)));
   },
 
   // what each of them should do now: the prompts and the computer read it

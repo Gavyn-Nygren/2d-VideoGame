@@ -122,7 +122,8 @@ MODES.takeone = {
   seat(st) { for (const h of st.P) { const p = G.players[h.id], [X, Y] = CH.at(h.x, h.z, h.y); Object.assign(p, { x: X - PW / 2, y: Y - PH - 40, vx: st.v, vy: h.vy, grounded: true, alive: true, hide: true, stun: 0, face: 1 }); } st.hideMarks = true; },
   say(st, k, secs = 9e9) { if (st.told[k] > G.time) return false; st.told[k] = G.time + secs; return true; },
   // a word that pops up: wholly in the picture, and it stays in it instead of flying off behind them
-  cry(text, x, y, col, size) { const st = G.mst; FILM.pop(text, x, y, col, size, st.flow === 'drive' ? st.P.map(h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }) : []); },
+  cry(text, x, y, col, size) { FILM.pop(text, x, y, col, size, this.tips(G.mst)); },
+  tips(st) { return st.flow === 'drive' ? st.P.map(h => { const [X, Y] = CH.at(h.x, h.z, h.y); return [X, Y - 150]; }) : []; },
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, list, x, y, vx = 0, vy = -300, w = 50) { for (const [k, n] of list) for (let i = 0; i < n; i++) st.bits.push({ k, x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * w, vx: vx + (Math.random() - 0.3) * 460, vy: vy * (0.5 + Math.random() * 0.9), r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, s: 0.75 + Math.random() * 0.5, t: 0, i: (Math.random() * 99) | 0, end: 1.5 + Math.random() * 0.5, fl: y + 90 }); if (st.bits.length > 110) st.bits.splice(0, st.bits.length - 110); },
   ground(x, z) { return CH.gap(x) ? 1e5 : CH.road(x) - CH.up(x, z); },
@@ -192,7 +193,7 @@ MODES.takeone = {
 
   /* ---------- the van ---------- */
   drive(st, dt) {
-    const v = st.van, q = CH.SQ.findIndex(([a, b]) => st.X > a && st.X < b), sq = q >= 0 && !st.sqDone[q] ? q : -1; if (sq >= 0 && (!st.sq || st.sq.i !== sq)) { st.sq = { i: sq, t: 0, k: 0 }; Sfx.play('chCaw'); this.cry('Squeeze the van!', ...CH.at(v.x, 0.2, CH.road(v.x) - 220), '#ffe27a', 34); } if (sq < 0) st.sq = null;
+    const v = st.van, q = CH.SQ.findIndex(([a, b]) => st.X > a && st.X < b), sq = q >= 0 && !st.sqDone[q] ? q : -1; if (sq >= 0 && (!st.sq || st.sq.i !== sq)) { st.sq = { i: sq, t: 0, k: 0 }; Sfx.play('chCaw'); this.cry('Squeeze the van!', ...CH.at(v.x + 330, 0.2, CH.road(v.x) - 200), '#ffe27a', 34); } if (sq < 0) st.sq = null;
     const dash = sq < 0 && st.ob.find(o => o.down < 1 && this.late(o) && o.x0 > st.X - 100 && o.x0 < v.x + 1300), want = st.mag > 1.2 ? 520 : sq >= 0 ? 40 : Math.max(430 + clamp(st.far, 0, 1.05) * 560, dash ? (dash.t === 'gate' ? 1010 : 780) : 0); v.lead += clamp(want - v.lead, -260 * (sq >= 0 ? 1.6 : 1), 330) * Math.min(1, dt * 1.5); v.x = st.X + v.lead; v.thr = Math.max(0, v.thr - dt * 2.4);
     // it puts on speed where the crew is about to let something down behind it, steers round what stands in the road, and the things thrown out of the back come down behind it
     if (sq >= 0) v.tz = 0.5 + Math.sin(st.t * 1.7) * 0.05; else { const near = st.ob.filter(o => !o.hit && !o.th && o.w < 0.5 && o.x0 > v.x - 260 && o.x0 < v.x + 620), bad = z => near.reduce((m, o) => m + (Math.abs(o.z - z) < o.w + (o.r ? 0.22 : 0.17) ? (o.r ? 9 : 2) : 0), 0) + Math.abs(z - v.z) * 1.5; if (bad(v.tz) >= 2 || Math.random() < dt * 0.5) v.tz = [0.16, 0.28, 0.4, 0.5, 0.6, 0.72, 0.84].reduce((a, z) => (bad(z) < bad(a) - 0.01 ? z : a), v.tz); }
@@ -258,7 +259,7 @@ MODES.takeone = {
   },
   film(st, dt) {
     const f = Cam.cfg; let z, cx, cy; if (st.flow === 'show') { const e = clamp((st.end - 1.3) / 1.4, 0, 1), s = e * e * (3 - 2 * e); z = 0.68 - s * 0.02; cx = CH.SHOW; cy = 2400 - 270; } else if (st.flow === 'leap') { z = 0.8; cx = st.X + 130; cy = CH.road(CH.LEAP) - 430 - Math.min(1, st.end) * 130; } else { const hi = Math.min(st.P[0].out ? 9e9 : st.P[0].y - CH.road(st.P[0].x), st.P[1].out ? 9e9 : st.P[1].y - CH.road(st.P[1].x), 0); z = st.sq ? 0.86 : 0.78; cx = st.X + (st.sq ? 110 : 205); cy = (CH.road(st.X + 60) + CH.road(st.X + 420)) / 2 - 62 + clamp(hi + 60, -260, 0) * 0.42 - (st.mag > 1 ? 70 : 0); }
-    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z, X: st.X }; else { const dX = st.flow === 'show' ? 0 : st.X - C.X; C.x += dX + (cx - C.x - dX) * Math.min(1, dt * 3); C.y += (cy - C.y) * Math.min(1, dt * 4.4); C.z += (z - C.z) * Math.min(1, dt * 1.7); C.X = st.X; } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place(); FILM.ride();
+    const C = st.cam; if (!C) st.cam = { x: cx, y: cy, z, X: st.X }; else { const dX = st.flow === 'show' ? 0 : st.X - C.X; C.x += dX + (cx - C.x - dX) * Math.min(1, dt * 3); C.y += (cy - C.y) * Math.min(1, dt * 4.4); C.z += (z - C.z) * Math.min(1, dt * 1.7); C.X = st.X; } f.zoom = f.min = st.cam.z; f.leash = false; Cam.cx = st.cam.x; Cam.cy = st.cam.y; Cam._z = st.cam.z; Cam.lx = 0; Cam.place(); FILM.ride(FILM.tags(this.tips(st)));
   },
 
   // what one of them should do now: the prompts and the computer read it

@@ -27,19 +27,36 @@ const FILM = (() => {
   A.small = 0; A.sprite = key => picture(key, 1);
   A.put = (key, x, y, o = {}) => { const m = A.small || 1, sp = picture(key, m); if (m === 1 && !o.rot && !o.s && !o.flip && !o.sy && o.a === undefined) return blitSprite(sp, x, y); ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y); if (o.rot) ctx.rotate(o.rot); ctx.scale((o.flip ? -1 : 1) * (o.s || 1) / m, (o.s || 1) * (o.sy || 1) / m); blitSprite(sp, 0, 0); ctx.restore(); };
 
-  // A word that pops up in a level whose picture moves fast (36-1 to 36-3). It is wholly in the picture and stands still in it (ride,
-  // called after every move of the camera), or it would fly off behind the cars. tips: the points where the button tags of the two
-  // heroes stand; a word that would lie on such a place, or on a tag that is up, goes to the nearest place beside, above or below
-  A.pop = (text, x, y, col, size, tips = []) => {
-    const V = Cam.view(), z = V.w / W, m = Math.min(V.w * 0.4, text.length * size * 0.27 + 20), up = size * 0.65 + 38, dn = size * 0.65, Z = tips.map(([a, b]) => [a - 105 * z, b - 52 * z, a + 105 * z, b + 6]);
-    if (tips.length > 1 && Math.abs(tips[0][0] - tips[1][0]) < 200 * z && Math.abs(tips[0][1] - tips[1][1]) < 48 * z) { const t = Math.min(tips[0][1], tips[1][1]) - 98 * z; for (const b of Z) b[1] = t; } // (two tags at one place stand one above the other)
-    for (const b of HUD.tags) Z.push([V.x + (b.x0 - 4) * z, V.y + (b.y0 - 4) * z, V.x + (b.x1 + 4) * z, V.y + (b.y1 + 4) * z]);
-    if (G.mst.cut) { const cx = V.x + V.w / 2, cy = V.y + V.h / 2; Z.push([cx - 190 * z, cy - 84 * z, cx + 190 * z, cy + 138 * z]); for (let i = G.particles.length; i--;) if (G.particles[i].kind === 'word') G.particles.splice(i, 1); } // (the clapperboard: older words go, the new one stands beside it)
-    const inY = q => clamp(q, V.y + 84 + size, V.y + V.h - 60), inX = (q, Y) => clamp(q, V.x + m + 30, V.x + V.w - m - (Y < V.y + 210 ? 150 : 20)), hit = (X, Y) => Z.some(b => X + m > b[0] && X - m < b[2] && Y + dn > b[1] && Y - up < b[3]);
-    let Y = inY(y), X = inX(x, Y); if (hit(X, Y)) { let far = 1e9; const x0 = X, y0 = Y; for (const b of Z) for (const [p, q] of [[x0, b[1] - dn - 4], [b[2] + m + 6, y0], [b[0] - m - 6, y0], [x0, b[3] + up + 4], [b[2] + m + 6, b[1]], [b[0] - m - 6, b[1]]]) { const Q = inY(q), P = inX(p, Q), d = Math.hypot(P - x0, (Q - y0) * 1.4); if (d < far && !hit(P, Q)) { far = d; X = P; Y = Q; } } }
-    FX.word(text, X, Y, col, size); const w = G.particles[G.particles.length - 1]; if (w && w.kind === 'word') Object.assign(w, { half: m, cam: [Cam.cx, Cam.cy, Cam.z] });
+  // A word that pops up in a level whose picture moves fast (pop). It is wholly in the picture and stands still in it (ride, called
+  // after every move of the camera), or it would fly off behind the cars. It keeps off the button tags of the two heroes (tips: the
+  // points where they stand, turned into boxes by tags), the counters, the clapperboard and the other words, and steps aside when
+  // one of them comes near. Boxes are [left, top, right, bottom] in the level
+  A.tags = tips => {
+    const z = 1 / Cam.z, Z = tips.map(([a, b]) => [a - 116 * z, b - 78 * z, a + 116 * z, b + 6]), [p, q] = tips;
+    if (q && Math.abs(p[0] - q[0]) < 200 * z && Math.abs(p[1] - q[1]) < 48 * z) Z[0][1] = Z[1][1] = Math.min(p[1], q[1]) - 98 * z; return Z; // (two tags at one place stand one above the other)
   };
-  A.ride = () => { const V = Cam.view(), z = Cam.z; for (const q of G.particles) if (q.cam) { const [x, y, z0] = q.cam, k = z0 / z; q.x = clamp(Cam.cx + (q.x - x) * k, V.x + q.half + 10, V.x + V.w - q.half - 10); q.y = clamp(Cam.cy + (q.y - y) * k, V.y + q.size + 6, V.y + V.h - 14); q.cam = [Cam.cx, Cam.cy, z]; } };
+  const clapper = () => { const V = Cam.view(), z = 1 / Cam.z, x = V.x + V.w / 2, y = V.y + V.h / 2; return [x - 190 * z, y - 84 * z, x + 190 * z, y + 138 * z]; };
+  // the place nearest to x, y for a word (m wide and s high to each side) that is clear of all boxes
+  const room = (x, y, m, s, boxes) => {
+    const V = Cam.view(), z = 1 / Cam.z, inX = q => clamp(q, V.x + m + 12, V.x + V.w - m - 12), inY = q => clamp(q, V.y + 50 * z + s, V.y + V.h - s - 14); x = inX(x); y = inY(y);
+    const Z = [...boxes, [V.x + V.w - 150 * z, V.y, V.x + V.w, V.y + 128 * z]], hit = (X, Y) => Z.some(b => X + m > b[0] && X - m < b[2] && Y + s > b[1] && Y - s < b[3]); if (!hit(x, y)) return null;
+    const X = [x], Y = [y]; for (const b of Z) { X.push(inX(b[0] - m - 4), inX(b[2] + m + 4)); Y.push(inY(b[1] - s - 4), inY(b[3] + s + 4)); }
+    let far = 1e9, at = null; for (const a of X) for (const b of Y) { const d = Math.hypot(a - x, (b - y) * 1.4); if (d < far && !hit(a, b)) { far = d; at = [a, b]; } } return at;
+  };
+  const box = q => [q.x - q.half, q.y - q.size * 0.62, q.x + q.half, q.y + q.size * 0.62];
+  A.pop = (text, x, y, col, size, tips = []) => {
+    const V = Cam.view(), z = 1 / Cam.z, half = Math.min(V.w * 0.4, text.length * size * 0.27 + 14), Z = A.tags(tips);
+    if (G.mst.cut) { Z.push(clapper()); for (let i = G.particles.length; i--;) if (G.particles[i].kind === 'word') G.particles.splice(i, 1); } // (the clapperboard: older words go, the new one stands beside it)
+    for (const b of HUD.tags) Z.push([V.x + (b.x0 - 4) * z, V.y + (b.y0 - 4) * z, V.x + (b.x1 + 4) * z, V.y + (b.y1 + 4) * z]); for (const q of G.particles) if (q.cam) Z.push(box(q));
+    x = clamp(x, V.x + half + 12, V.x + V.w - half - 12); y = clamp(y, V.y + 84 + size, V.y + V.h - 60); const at = room(x, y - 14, half, size * 0.62 + 14, Z); if (at) { x = at[0]; y = at[1] + 14; }
+    fxAdd({ kind: 'word', str: String(text), x, y, vx: 0, vy: -58, life: 0.95, col, size, grav: 40, drag: 1.4, half, cam: [Cam.cx, Cam.cy, Cam.z] });
+  };
+  A.ride = (boxes = []) => {
+    const z = Cam.z, all = G.mst.cut ? [clapper()] : [...boxes]; for (const q of G.particles) if (q.cam) {
+      const [x, y, z0] = q.cam, k = z0 / z; q.x = Cam.cx + (q.x - x) * k; q.y = Cam.cy + (q.y - y) * k; const at = room(q.x, q.y, q.half, q.size * 0.62, all); if (at) { q.x += clamp(at[0] - q.x, -7, 7); q.y += clamp(at[1] - q.y, -7, 7); }
+      const V = Cam.view(); q.x = clamp(q.x, V.x + q.half + 10, V.x + V.w - q.half - 10); q.y = clamp(q.y, V.y + q.size + 6, V.y + V.h - 14); q.cam = [Cam.cx, Cam.cy, z]; all.push(box(q)); // (the next word keeps off this one)
+    }
+  };
 
   /* ---------- people: a cast of animals ---------- */
   const paint = (c, x, y, s, fn) => { c.save(); c.translate(x, y); if (s !== 1) c.scale(s, s); fn(); c.restore(); };
