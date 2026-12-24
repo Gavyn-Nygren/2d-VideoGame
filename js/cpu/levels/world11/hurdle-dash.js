@@ -8,6 +8,7 @@
 (() => {
   const PLANS = [[9, 0, 9, 9], [0, 0.06, 9, 9], [0, 0.4, 9, 9], [0.07, 0.4, 9, 9], [0.14, 0.4, 9, 9], [0.21, 0.4, 9, 9], [0.3, 0.4, 9, 9], [9, 0, 0, 0.3], [9, 0, 0.1, 0.45], [9, 0, 0.22, 0.6], [0, 0.06, 0.15, 0.7]];
   cpuBrain('hurdles', {
+    noIdleStop: true, // (it is a race: against nobody it runs on and wins)
     reset(b) { b.next = 0; b.plan = PLANS[0]; b.pt = 0; b.lag = 0; b.hold = 0; b.wait = 0; },
     think(b, p, o, dt, info) {
       const st = G.mst, out = { right: true }; if (!st.r) return out; const r = st.r[p.id], q = st.r[1 - p.id], sk = info.skill < 0.55 ? 0 : info.skill < 0.9 ? 1 : 2; if (r.done || r.fall > 0) return out;

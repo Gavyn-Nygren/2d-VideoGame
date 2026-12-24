@@ -7,6 +7,7 @@
 'use strict';
 
 cpuBrain('javelin', {
+  noIdleStop: true, // (whoever does nothing just loses the round)
   reset(b) { b.next = 0; b.act = 0; b.off = null; b.hold = 0; },
   think(b, p, o, dt, info) {
     const st = G.mst, f = st.f[p.id], r = st.f[o.id], out = {}, sk = info.skill < 0.55 ? 0 : info.skill < 0.9 ? 1 : 2;
