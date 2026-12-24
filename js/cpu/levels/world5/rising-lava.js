@@ -129,7 +129,7 @@
   function lvHopRun(st, p, h, dt) {
     const out = {}, R = st.hopRun, ax = h.a.c * T + T / 2, tx = ax + h.off, cx = cpuCx(p);
     if (R.phase === 'goto') {
-      const r = cpuNav(st, p, ax, (h.a.r + 1) * T, Object.assign({ tol: 3 }, st.win));
+      const r = cpuNav(st, p, ax, (h.a.r + 1) * T, Object.assign({ tol: 3, flow: true }, st.win));
       if (st.nav.status === 'arrived' && Math.abs(p.vx) < 20) R.phase = h.run ? 'back' : 'line';
       if (st.nav.status === 'noPath') return null;
       return r;
@@ -410,7 +410,7 @@
       if (st.stuckT > 0.8 && st.yieldCD <= 0 && (!info.partnerCpu || p.id === 0)) { st.stuckT = 0; st.yieldT = 1.4; st.yieldCD = 3.5; return out; }
       // (waiting by my button: the far half of the next cell, so I never stand on the button by mistake)
       const jx = j.c * T + T / 2 + (j.kind === 'polite' ? j.side * 5 : 0);
-      const res = cpuNav(st, p, jx, (j.r + 1) * T, Object.assign({ tol: j.kind === 'wait' ? 6 : j.kind === 'polite' ? 4 : 5 }, st.win));
+      const res = cpuNav(st, p, jx, (j.r + 1) * T, Object.assign({ tol: j.kind === 'wait' ? 6 : j.kind === 'polite' ? 4 : 5, flow: true }, st.win));
       // (the jump just started: remember where it goes, see above)
       const e = st.nav.cur;
       if (e && e.kind !== 'walk' && g.cells[e.to] && (!st.air || p.grounded)) st.air = { key: g.key, tx: g.cells[e.to].tx, kind: e.kind, jump: e.kind === 'jump' || e.kind === 'high' || e.kind === 'run' };

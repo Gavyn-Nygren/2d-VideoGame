@@ -6,15 +6,15 @@
 //   away     leaves the controls for 8 to 45 s, over and over            sleeper  does nothing at all for 45 s whenever a new part begins
 //   left right jump down act   holds that one key for the first 40 s, and for 10 s now and then
 //   tail     plays well and puts the keys down for good near the end (they come back after 60 s)
-//   friend   just plays well
+//   back     turns round and walks back for 1 to 4 s every now and then      friend   just plays well
 // Usage: node tools/w5/strangers.js <car|pizza|ice|lava> [late,chaos,...] [--as=0,1] [--seeds=1,2] [--max=1200] [--fast] [--trace=2]
 // With --fast nothing is drawn. Prints CLEAN or BUG a game (see watch.js), how long it took, the longest time without progress and
 // how often the computer changed its keys in its busiest second.
 'use strict';
 const path = require('path'), { chromium } = require('playwright'), watch = require('./watch'), args = process.argv.slice(2), opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
-const [mode, list] = args.filter(a => !a.startsWith('--')), ALL = ['late', 'holder', 'chaos', 'tired', 'away', 'sleeper', 'left', 'right', 'jump', 'down', 'act', 'tail', 'friend'], styles = (list && list !== 'all' ? list : ALL.join()).split(',');
+const [mode, list] = args.filter(a => !a.startsWith('--')), ALL = ['late', 'holder', 'chaos', 'tired', 'away', 'sleeper', 'left', 'right', 'jump', 'down', 'act', 'back', 'tail', 'friend'], styles = (list && list !== 'all' ? list : ALL.join()).split(',');
 const seeds = opt('seeds', '1').split(',').map(Number), as = opt('as', '0,1').split(',').map(Number), max = +opt('max', 1200), trace = +opt('trace', 0), hands = +opt('hands', 4);
-const MORE = { away: 50, sleeper: 50, tail: 65, left: 45, right: 45, jump: 45, down: 45, act: 45, chaos: 20, tired: 15, late: 10, holder: 15 };
+const MORE = { away: 50, sleeper: 50, tail: 65, left: 45, right: 45, jump: 45, down: 45, act: 45, back: 25, chaos: 20, tired: 15, late: 10, holder: 15 };
 
 (async () => {
   const browser = await chromium.launch(), jobs = styles.flatMap(s => seeds.flatMap(k => as.map(a => [s, k, a])));
@@ -44,6 +44,7 @@ const MORE = { away: 50, sleeper: 50, tail: 65, left: 45, right: 45, jump: 45, d
           case 'away': return flip(8, 45, 8, 30) ? {} : out;
           case 'sleeper': if (part() !== S.part) { S.part = part(); S.until = t + 45; } return t < S.until ? {} : out;
           case 'tail': if (!S.end && nearEnd()) S.end = t + 60; return t < S.end ? {} : out;
+          case 'back': return flip(1, 4, 5, 12) ? (S.what < 0.2 ? only('right') : only('left')) : out;
           case 'friend': return out;
           default: if (t < 40) return only(style); return flip(6, 12, 20, 50) ? only(style) : out;
         }

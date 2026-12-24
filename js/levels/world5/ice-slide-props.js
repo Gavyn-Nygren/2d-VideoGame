@@ -49,7 +49,7 @@ const ICE_PROP = {
     }, 2);
   },
   camp() { // the tent with its lamp on, two logs to sit on
-    return artSprite('iceCamp', 420, 190, 210, 160, c0 => {
+    return artSprite('iceCamp', 450, 194, 230, 160, c0 => {
       const c = Quill.raw(c0), K = TRIP_THING, S = ICE_ROCK[1].snow, F = Quill.path(g => { g.moveTo(-134, -86); g.quadraticCurveTo(-168, -40, -194, 2); g.lineTo(-142, 7); g.quadraticCurveTo(-141, -40, -134, -86); g.closePath(); }), A = Quill.path(g => { g.moveTo(-134, -86); g.quadraticCurveTo(-141, -40, -142, 7); g.lineTo(-62, 1); g.quadraticCurveTo(-98, -36, -134, -86); g.closePath(); }), D = Quill.path(g => { g.moveTo(-128, -58); g.quadraticCurveTo(-128, -24, -124, 5); g.lineTo(-88, 2); g.quadraticCurveTo(-110, -24, -128, -58); g.closePath(); });
       ICE_PROP.bars(c, [[-134, -84, -138, -96], [-134, -84, -129, -97]], 2, '#7a5a42'); Quill.lines(c, [[-160, -46, -210, 4], [-100, -40, -48, 4]], 1.1, ICE_WOOD, { wob: 0, a: 0, b: 0 }); ICE_PROP.bars(c, [[-212, 6, -207, -3], [-46, 6, -51, -3]], 1.8, '#7a5a42'); K.form(c, F, '#8f3a34', 1.6, 4, 60); K.form(c, A, '#b8503f', 1.7, 5, 60); const g = c.createLinearGradient(-124, -50, -106, 4); g.addColorStop(0, '#5b2a26'); g.addColorStop(0.5, '#d98f4a'); g.addColorStop(1, '#ffdf98'); Quill.fill(c, D, g);
       // the bed inside, the flap tied back, seams

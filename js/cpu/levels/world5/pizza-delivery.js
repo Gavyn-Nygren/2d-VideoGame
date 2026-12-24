@@ -13,7 +13,8 @@
      - walks while the stack is safe and stops while it slides near an edge. On a tipping plank it stops just past the
        middle until the plank is down; on the tower lift it walks to where it balances, away from the water.
      - With a person it walks when they walk, takes the first step after a moment ("Walk with me!") and lets go again if
-       they don't come along: walking alone never moves the tray. */
+       they don't come along: walking alone never moves the tray.
+     - A person who turns round and keeps walking (a tip they missed) is followed, hands ready for that way. */
   const M = () => MODES.pizza;
 
   function say(S, p, text, secs, gap, urgent) {
@@ -32,7 +33,8 @@
   function think(S, p, o, dt, info) {
     const m = info.mst, out = {}; if (!m || !m.pc || !m.R || m.phase !== 'play') return out;
     const Z = M().PZ, R = m.R, me = m.pc[p.id], pal = m.pc[o.id], q = R.stops[m.stop], F = m.lift, Q = m.tram, riding = Q && Q.on, up = F && F.on;
-    const goal = F && !F.done && F.xc > m.X - 60 && (!q || F.xc < q.cx) ? F.xc : q ? q.cx : R.len, dir = goal > m.X - 14 ? 1 : -1, person = !info.partnerCpu, theyWalk = walking(o.input, dir), v = Math.abs(m.V), side = p.id ? 1 : -1;
+    const goal = F && !F.done && F.xc > m.X - 60 && (!q || F.xc < q.cx) ? F.xc : q ? q.cx : R.len, person = !info.partnerCpu, on = goal > m.X - 14 ? 1 : -1;
+    const back = cpuFor(S, 'back', person && !riding && !up && !info.intro && walking(o.input, -on), dt) > 0.4, dir = back ? -on : on , v = Math.abs(m.V), side = p.id ? 1 : -1;
 
     // ----- where my hands should be
     const t = riding ? 0.2 : 0.3, soon = pc => Math.min(pc.feet + 30, floorSoon(m, pc.xc + dir * Math.max(10, v) * t, 0.18));
@@ -81,12 +83,12 @@
       const e = to - (m.X - F.xc) - m.V * 0.14; way = Math.sign(e); go = Math.abs(e) > (CPU.last[p.id] && (CPU.last[p.id].left || CPU.last[p.id].right) ? 4 : 11);
       if (person && go && wet && !walking(o.input, way)) say(S, p, way > 0 ? 'To the right!' : 'To the left!', 1.2, 3, true);
     } else {
-      if (Math.abs(goal - m.X) < 12 + v * 0.13) go = false;
+      if (!back && Math.abs(goal - m.X) < 12 + v * 0.13) go = false;
       if (Math.abs(m.s) > 0.55 && m.sv * m.s > -0.05) go = false;                                            // sliding near an edge: tilt first
       if (S.fixing && Math.abs(m.s) > 0.3) go = false; else S.fixing = false; if (!go && Math.abs(m.s) > 0.55) S.fixing = true;
       const c = m.n > 0 ? M().ceil(R, m.X - 30 + (dir < 0 ? -(v * 0.35 + 22) : 0), m.X + 30 + (dir > 0 ? v * 0.35 + 22 : 0)) : -1e9; if (M().stackTop(hl, hr, m.n) - 1 < c) go = false;   // it doesn't fit yet
       if (need === 'high' && Math.max(hl, hr) > top + 2 && (m.dogs.some(d => Math.abs(d.x - (m.X + dir * 70)) < 32) || R.crowd.some(d => Math.abs(d.x - (m.X + dir * 64)) < 20))) { S.waitUp = (S.waitUp || 0) + dt; if (S.waitUp < 3) go = false; } else if (need !== 'high') S.waitUp = 0;   // (not for ever)
-      for (const w of m.planks) if (m.X > w.xc + 8 && m.X < w.xc + 60 && w.th < w.max) go = false;              // let the plank come down
+      if (!back) for (const w of m.planks) if (m.X > w.xc + 8 && m.X < w.xc + 60 && w.th < w.max) go = false;              // let the plank come down
       if (Math.abs(lift - me.lift) > 14 && Math.abs(m.s) > 0.25) go = false;
     }
     // ----- with a person: walk when they walk, take the first step after a short wait

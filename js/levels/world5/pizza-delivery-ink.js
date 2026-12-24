@@ -110,7 +110,7 @@ const PIZ_INK = {
     }, 2);
   },
   // a gargoyle: a stone lion on a bracket that spits out of an iron pipe
-  gargoyle() { return pizSprite('gargoyle', 84, 78, 42, 44, 4, c0 => {
+  gargoyle() { return pizSprite('gargoyle', 84, 90, 42, 56, 4, c0 => {
     const c = Quill.raw(c0), T = PIZ_INK.T, ink = '#2a2226', col = '#a99f90', dk = '#776d66', body = (fn, q, o) => { const P = Quill.path(fn); Quill.form(c, P, T(q), Object.assign({ seed: 5, size: [6, 15] }, o)); return P; };
     // the bracket, then the mane in curls round the face
     body(g => { g.moveTo(-26, 8); g.lineTo(26, 8); g.lineTo(20, 15); g.quadraticCurveTo(14, 26, 0, 29); g.quadraticCurveTo(-14, 26, -20, 15); g.closePath(); }, dk, { seed: 3 }); body(g => g.rect(-29, 3, 58, 7), col, { seed: 4 });
