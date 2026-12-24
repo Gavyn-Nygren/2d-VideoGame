@@ -171,7 +171,7 @@
 
   /* ---------- the walking map (cpu-nav) ---------- */
   // only the half we look after and the yard (the whole farm would make a big, slow map)
-  const navArea = p => (p.id === 0 ? { c0: 2, c1: 34, r0: 2, r1: 21 } : { c0: 13, c1: 45, r0: 2, r1: 21 });
+  const navArea = p => (p.id === 0 ? { c0: 2, c1: 34, r0: 2, r1: 22, flow: true, brake: 1 } : { c0: 13, c1: 45, r0: 2, r1: 22, flow: true, brake: 1 });
   function mapInfo(S, p) {
     const g = navGraph(p, navArea(p));
     if (!g.climbs) {
@@ -190,7 +190,7 @@
     if (S.g !== g) {
       S.g = g;
       // the cells from which the player can walk back home (inside the fort)
-      const home = g.at.get(PLAN.guard[1] * ZF.cols + RX(S, PLAN.guard[0]));
+      const home = g.at.get(PLAN.guard[1] * ZF.cols + RX(S, PLAN.heal)); // (before the heart: nobody can build there)
       const back = new Uint8Array(g.cells.length);
       if (home) {
         const rev = g.cells.map(() => []);
@@ -303,7 +303,7 @@
     // a crate from the supply plane has landed where we can get to it
     if (st.buildT > 7) for (const c of st.crates) {
       const cx = Math.floor(c.x / TT), s = !c.air && !blocked(S, 'crate' + cx) && list.find(q => Math.abs(q.c.tx - cx) <= 1 && Math.abs((q.c.ty + 1) * TT - c.y) < 30);
-      if (s && (info.partnerCpu ? mine(S, cx) : true) && s.d < st.buildT - 6 && !(!info.partnerCpu && o.alive && Math.abs(cpuCx(o) - c.x) < 150)) { say(S, p, "I'll get the crate!", 1.8); return { kind: 'fetch', tx: s.c.tx, ty: s.c.ty, f: 0, key: 'crate' + cx }; }
+      if (s && (info.partnerCpu ? mine(S, cx) : true) && s.d < st.buildT - 6 && !(!info.partnerCpu && o.alive && Math.abs(cpuCx(o) - c.x) < 150)) { say(S, p, "I'll get the crate!", 1.8); return { kind: 'fetch', tx: s.c.tx, ty: s.c.ty, f: 0, key: 'crate' + cx, x: clamp(c.x, s.c.tx * TT + 9, s.c.tx * TT + 21) }; }
     }
     // the tree at the fix spot grew back: chop it (a hold there chops instead of fixing)
     {
@@ -363,7 +363,7 @@
       const cx = RX(S, PLAN.chest), chest = st.chests.find(b => b.x === cx && !b.open);
       if (chest && !blocked(S, 'chest')) {
         const s = list.find(q => Math.abs(q.c.tx - cx) <= 1 && Math.abs(q.c.ty - chest.y) <= 0);
-        if (s) { say(S, p, 'I see a chest down here!', 2); return { kind: 'fetch', tx: s.c.tx, ty: s.c.ty, f: 0, key: 'chest' }; }
+        if (s) { say(S, p, 'I see a chest down here!', 2); return { kind: 'fetch', tx: s.c.tx, ty: s.c.ty, f: 0, key: 'chest', x: clamp(cx * TT + 15, s.c.tx * TT + 9, s.c.tx * TT + 21) }; }
         const j = any(PLAN.deep.filter(c => isNat(cellAt(...RC(S, c)))), pr => pr.op === 'dig', false, 'deep');
         if (j) { say(S, p, "I'll dig for something good", 2, 900); return j; }
       }
@@ -585,23 +585,31 @@
     if (g.firstK !== i + ':' + goal.i) { const w = navPath(g, i, goal.i); g.firstK = i + ':' + goal.i; g.firstE = w && w.path[0] ? g.cells[i].edges.find(e => e.to === w.path[0].to && e.kind === w.path[0].kind) || null : null; }
     return g.firstE;
   }
-  // up a wall: into it, with the jump held, until it stands on top
+  // up a wall: into it, with the jump held, until it stands on top. Where the foot of the wall is open (a hole, or a turret
+  // out on its bracket) it jumps on the spot first, and goes in once its feet are over the gap
   function climbStep(S, p, out) {
-    const c = S.climb, first = c.t === 0; c.t += DT;
-    if (first && CPU.last[p.id].jump) { c.t = 0; return; } // (let go first: a jump is a fresh press)
-    out.left = c.d < 0; out.right = c.d > 0; out.jump = true; out.down = false; out.act = false;
-    if ((p.grounded && c.t > 0.15) || c.t > 4) S.climb = null;
+    const c = S.climb, gap = !cellAt(c.tx, c.fy), x = c.fx * TT + TT / 2; c.t += DT; out.down = out.act = false;
+    if (c.t > 5) { S.climb = null; return; }
+    if (!c.t1) {
+      if (!p.grounded || Math.floor(cpuCx(p) / TT) !== c.fx || feetRow(p) !== c.fy) { S.climb = null; return; }
+      if (CPU.last[p.id].jump || (gap && !navStopOn(out, p, x, 4, { brake: 1 })) || (gap && Math.abs(p.vx) > 25)) return; // (a jump is a fresh press)
+      c.t1 = c.t;
+    }
+    let r = c.fy; while (r > c.fy - 4 && !cellAt(c.tx, r)) r--;
+    const over = !gap || cpuFeet(p) <= (r + 1) * TT - 1; out.left = over && c.d < 0; out.right = over && c.d > 0; out.jump = true;
+    if (p.grounded && c.t - c.t1 > 0.15) S.climb = null;
   }
   // go to a cell and face a way; returns true once there, standing still, facing it
   function goTo(S, p, j, out, tol = 4) {
-    const x = j.tx * TT + TT / 2, feet = (j.ty + 1) * TT;
+    const x = j.x || j.tx * TT + TT / 2, feet = (j.ty + 1) * TT;
     const here = p.grounded && Math.floor(cpuCx(p) / TT) === j.tx && feetRow(p) === j.ty;
-    if (here && Math.abs(cpuCx(p) - x) <= tol) {
-      if (Math.abs(p.vx) > 30) { out.left = p.vx > 0; out.right = p.vx < 0; return false; }
+    const off = (cpuCx(p) - x) * (j.f || 1);
+    if (here && (j.kind === 'work' ? off <= 4 && off > -12 : Math.abs(off) <= tol)) { // (at work: anywhere in the cell from which the hold reaches the one in front)
+      if (Math.abs(p.vx) > 30) { if (Math.abs(p.vx) > 120) { out.left = p.vx > 0; out.right = p.vx < 0; } return false; } // (slowly: just let go, a press the other way would turn it round)
       if (j.f && p.face !== j.f) { out.left = j.f < 0; out.right = j.f > 0; return false; }
       return true;
     }
-    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, j.ty * ZF.cols + j.tx); if (e && e.kind === 'climb') { const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, t: 0 }; } }
+    if (p.grounded && !S.climb) { const g = navGraph(p, navArea(p)), a = navFrom(g, p), e = a && firstStep(g, a.i, j.ty * ZF.cols + j.tx); if (e && e.kind === 'climb') { const b = g.cells[e.to]; S.climb = { d: Math.sign(b.tx - a.tx), tx: b.tx, ty: b.ty, fx: a.tx, fy: a.ty, t: 0, t1: 0 }; } }
     if (S.climb) { climbStep(S, p, out); return false; }
     const nv = cpuNav(S, p, x, feet, Object.assign({ tol }, navArea(p)));
     Object.assign(out, nv);
@@ -616,7 +624,7 @@
   }
   function doJob(S, st, p, o, info, g, j, out) {
     const k = p.id;
-    if (j.kind === 'fetch') { goTo(S, p, j, out, 12); return out; }
+    if (j.kind === 'fetch') { goTo(S, p, j, out, 3); return out; }
     if (j.kind === 'ready' || j.kind === 'guard') {
       const at = goTo(S, p, j, out, 13);
       if (at) {

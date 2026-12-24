@@ -14,7 +14,7 @@
 //   shadow   goes and stands where the computer is            rush   calls the next wave whenever it can
 //   chaos    any keys at all
 // Usage: node tools/w25/people.js [--styles=good,slow] [--who=pip,bo] [--seeds=1,2] [--max=2700] [--jobs=1]
-//        [--trace=5] [--shots=folder --every=20] [--from=6 (start with this wave due and coins for it)] [--window=700,720 (log ten times a second)]
+//        [--trace=5] [--shots=folder --every=20] [--from=6 (start with this wave due and coins for it)] [--window=700,720,6 (log every 6th step)]
 // Without --shots nothing is drawn. A run is clean when the game ends by itself, nothing threw, nothing hung in the air, nobody
 // stood inside a block, no wave went on for ever, and the computer was never lost, stuck or trembling.
 'use strict';
@@ -37,8 +37,11 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
   const i = LEVELS.findIndex((l, k) => levelCode(k) === '25-1'); delete G.results[i]; loadLevel(i); G.introT = 0;
   const H = G.players[human], A = G.players[1 - human], brain = cpuBrainFor(G.level.def), mem = {}, KEYS = { left: 'KeyA', right: 'KeyD', jump: 'KeyW', down: 'KeyS', act: 'KeyF' };
   if (brain.reset) brain.reset(mem, H, cpuInfo(H));
+  if (win && win[3]) { const th = brain.think; brain.think = function (S, p, ...r) { const o = th.call(this, S, p, ...r) || {}; if (p === A) (S.dbg = S.dbg || []).push(`[${Object.keys(o).filter(k => o[k]).map(k => k + (o[k] === 'tap' ? '!' : ''))} g${+p.grounded} x${(p.x + 11).toFixed(1)} v${Math.round(p.vx)} f${p.face} ${+!!p.onPartner} ${S.job ? S.job.key : '-'}]`); return o; }; } // (what the computer wants, step by step)
   const key = {}; for (const k in KEYS) key[k] = { on: false, t: 9, want: false, wt: 0, delay: 0 };
-  const M = MODES.zombiefort, bugs = [], said = [], log = [], pics = [], waves = []; const bug = s => { if (bugs.length < 6 && !bugs.includes(s)) bugs.push(s); };
+  const M = MODES.zombiefort, bugs = [], said = [], log = [], pics = [], waves = [], ring = []; const bug = (s, more) => { if (bugs.length < 6 && !bugs.includes(s)) bugs.push(s + (more ? '\n         ' + ring.join('\n         ') + '\n' + around() : '')); };
+  // what stands round the computer, and the way it wants to go
+  const around = () => { const cx = Math.floor((A.x + 11) / 30), cy = Math.floor((A.y + 25) / 30), out = []; for (let y = cy - 6; y <= cy + 4; y++) { let r = ''; for (let x = cx - 9; x <= cx + 9; x++) { const c = M.cellAt(x, y), hh = Math.floor((H.x + 11) / 30) === x && Math.floor((H.y + 25) / 30) === y; r += x === cx && y === cy ? 'A' : hh ? 'H' : c ? (c.k === 'bed' ? '=' : c.by < 0 ? ':' : c.k[0]) : ' '; } out.push('         ' + String(y).padStart(2) + ' ' + r); } return out.join('\n') + `\n         (first column ${cx - 9})`; };
   let now = performance.now() + 1e6, t = 0, last = 0, flips = [], dir0 = 0, twitch = 0, trembles = 0, lostT = 0, stillT = 0, ax = 0, ay = 0, wv = 0, wt0 = 0, wall0 = performance.now(), slowest = 0, inside = [0, 0], sig = '', sigT = 0;
   if (from) { const st = G.mst; st.wave = from; st.buildT = 60; st.coins = from * 22; st.res = { dirt: 30, wood: 40, stone: 30, iron: 8 }; }
   const own = { n: 0, w: {}, x: 720, goal: null };
@@ -72,7 +75,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
     if (F.mash && R() < F.mash / 60) want.act = true; if (F.hop && R() < F.hop / 60) want.jump = true;
     if ((st.pn -= 1 / 60) <= 0) { st.pn = pick(F.pevery); st.pause = pick(F.pause); } st.pause -= 1 / 60;
     if (st.pause > 0 || t < (F.start || 0)) { for (const k in want) want[k] = false; if (st.pause > 14.5 || (F.start && t % 12 < 0.1)) want.jump = false; }
-    st.quiet = Object.values(key).some(q => q.on) ? 0 : (st.quiet || 0) + 1 / 60; if (st.quiet > 7 && !(st.pause > 0) && t > (F.start || 0)) { st.fidget = 0.9; st.fd = R() < 0.5 ? 'left' : 'right'; } if ((st.fidget -= 1 / 60) > 0) want[st.fd] = true; // (nobody sits quite still)
+    st.quiet = Object.values(key).some(q => q.on) ? 0 : (st.quiet || 0) + 1 / 60; if (st.quiet > 7 && !(st.fidget > 0) && !(st.pause > 0) && t > (F.start || 0)) { st.fidget = 0.9; st.fd = R() < 0.5 ? 'left' : 'right'; } if ((st.fidget -= 1 / 60) > 0) want[st.fd] = true; // (nobody sits quite still)
     // fingers: a key follows the wish late, stays down for a moment, and rests before the next press
     const busy = key.left.on || key.right.on;
     for (const k in KEYS) {
@@ -96,14 +99,15 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
     }
     if (m.phase === 'wave' && m.wave !== wv) { wv = m.wave; wt0 = t; } if (m.phase === 'wave' && !m.idle && t - wt0 > 240) { bug(`wave ${wv} goes on for ever: ${m.zs.map(z => `${z.kind}@${z.cx},${z.cy} ${z.act ? z.act.type : z.st}`).slice(0, 4).join(' ')}`); break; } if (m.idle) wt0 += 1 / 60;
     if (m.phase === 'build' && waves.length < m.wave - 1) waves.push(Math.round(m.heart));
+    { const S = CPU.st[A.id], e = S.nav && S.nav.cur; if (n % 5 === 0) { ring.push(`${t.toFixed(2)} ${(A.x + 11).toFixed(0)},${(A.y + 26).toFixed(0)} v ${Math.round(A.vx)},${Math.round(A.vy)}${A.grounded ? '' : ' air'} ${['left', 'right', 'jump', 'down', 'act'].map(k => (A.input[k] ? k[0] : '.')).join('')} ${S.job ? S.job.key + '@' + S.job.tx + ',' + S.job.ty : '-'}${S.climb ? ' climb' + S.climb.tx + ',' + S.climb.ty : ''}${S.air ? ' air' : ''} ${S.nav ? S.nav.status : ''} ${e && S.g && S.g.cells[e.to] ? e.kind + '>' + S.g.cells[e.to].tx + ',' + S.g.cells[e.to].ty : ''}`); if (ring.length > 26) ring.shift(); } }
     // the computer: trembling (many turns in one spot), cut off from its fort, or standing about with something to do
     const S = CPU.st[A.id], d = (A.input.right ? 1 : 0) - (A.input.left ? 1 : 0); if (d && d !== dir0) { if (dir0) flips.push([t, A.x]); dir0 = d; } flips = flips.filter(f => t - f[0] < 2); const spread = flips.length ? Math.max(...flips.map(f => f[1])) - Math.min(...flips.map(f => f[1])) : 0;
-    if (flips.length > 7 && spread < 26 && A.alive && !m.zs.some(z => Math.abs(z.px - A.x) < 80)) { trembles++; twitch = Math.max(twitch, flips.length); if (trembles === 60) bug(`the computer trembles at ${t.toFixed(0)} s (${A.x.toFixed(0)},${A.y.toFixed(0)}) job ${S.job && S.job.key}`); } else if (!flips.length) trembles = 0;
-    if (A.alive && !m.idle && m.phase !== 'over' && A.grounded && S.g && S.back) { const c = navFrom(S.g, A), ok = c && S.back[c.i]; lostT = ok ? 0 : lostT + 1 / 60; if (lostT > 25 && lostT < 25.02) bug(`the computer is cut off at ${t.toFixed(0)} s (${Math.floor((A.x + 11) / 30)},${Math.floor((A.y + 25) / 30)}) job ${S.job && S.job.key}`); } else if (!A.alive) lostT = 0;
+    if (flips.length > 7 && spread < 26 && A.alive && !m.zs.some(z => Math.abs(z.px - A.x) < 80)) { trembles++; twitch = Math.max(twitch, flips.length); if (trembles === 60) bug(`the computer trembles at ${t.toFixed(0)} s (${A.x.toFixed(0)},${A.y.toFixed(0)}) job ${S.job && S.job.key}`, 1); } else if (!flips.length) trembles = 0;
+    if (A.alive && !m.idle && m.phase !== 'over' && A.grounded && S.g && S.back) { const c = navFrom(S.g, A), ok = c && S.back[c.i]; lostT = ok ? 0 : lostT + 1 / 60; if (lostT > 25 && lostT < 25.02) bug(`the computer is cut off at ${t.toFixed(0)} s (${Math.floor((A.x + 11) / 30)},${Math.floor((A.y + 25) / 30)}) job ${S.job && S.job.key}`, 1); } else if (!A.alive) lostT = 0;
     const doing = S.job && !['ready', 'guard'].includes(S.job.kind) ? S.job.key : ''; if (A.alive && doing && !m.idle && Math.abs(A.x - ax) < 3 && Math.abs(A.y - ay) < 3) stillT += 1 / 60; else { stillT = 0; ax = A.x; ay = A.y; }
-    const sg = doing + m.ver + m.coins + m.stats.shots[A.id] + m.trees.map(q => q.wood).join(''); if (sg !== sig) { sig = sg; stillT = 0; } if (stillT > 8 && stillT < 8.02) bug(`the computer stands about at ${t.toFixed(0)} s (${Math.floor((A.x + 11) / 30)},${Math.floor((A.y + 25) / 30)}) with ${doing} to do`);
+    const sg = doing + m.ver + m.coins + m.stats.shots[A.id] + m.trees.map(q => q.wood).join(''); if (sg !== sig) { sig = sg; stillT = 0; } if (stillT > 8 && stillT < 8.02) bug(`the computer stands about at ${t.toFixed(0)} s (${Math.floor((A.x + 11) / 30)},${Math.floor((A.y + 25) / 30)}) with ${doing} to do`, 1);
     if (every && t - last >= every) { last = t; window.__draw = true; render(1 / 60); pics.push(canvas.toDataURL('image/jpeg', 0.85)); }
-    if (win ? t > win[0] && t < win[1] && n % 6 === 0 : n % Math.round((trace || 1) * 60) === 0) { const ks = p => ['left', 'right', 'jump', 'down', 'act'].map(k => (p.input[k] ? k[0] : '.')).join(''), at = p => (p.alive ? `${((p.x + 11) / 30).toFixed(1)},${((p.y + 25) / 30).toFixed(1)}` : 'down'); log.push(`${t.toFixed(1)} ${m.phase} w${m.wave} heart ${Math.round(m.heart)} coins ${m.coins} ${Object.values(m.res).join('/')} zs ${m.zs.length}  person ${at(H)} ${ks(H)}  computer ${at(A)} ${ks(A)} ${S.job ? S.job.key + '@' + S.job.tx + ',' + S.job.ty : '-'}${S.climb ? ' climb' : ''}${S.air ? ' air' : ''} vx ${Math.round(A.vx)} ${word}`); if (!trace && !win && log.length > 45) log.shift(); }
+    if (win ? t > win[0] && t < win[1] && n % (win[2] || 6) === 0 : n % Math.round((trace || 1) * 60) === 0) { const ks = p => ['left', 'right', 'jump', 'down', 'act'].map(k => (p.input[k] ? k[0] : '.')).join(''), at = p => (p.alive ? `${((p.x + 11) / 30).toFixed(1)},${((p.y + 25) / 30).toFixed(1)}` : 'down'); log.push(`${t.toFixed(1)} ${m.phase} w${m.wave} heart ${Math.round(m.heart)} coins ${m.coins} ${Object.values(m.res).join('/')} zs ${m.zs.length}  person ${at(H)} ${ks(H)}  computer ${at(A)} ${ks(A)} ${S.job ? S.job.key + '@' + S.job.tx + ',' + S.job.ty : '-'}${S.climb ? ' climb' : ''}${S.air ? ' air' : ''} vx ${Math.round(A.vx)} face ${A.face} tg ${JSON.stringify(M.target(A)).slice(0, 60)}${win && win[3] ? ' ' + (S.dbg || []).splice(0).join(' ') : ''} ${word}`); if (!trace && !win && log.length > 45) log.shift(); }
     if (bugs.length > 3) break;
   }
   for (const k in KEYS) keys.delete(KEYS[k]);
@@ -119,7 +123,7 @@ async function run({ human, style, seed, max, trace, every, from, win }) {
   const b = await chromium.launch(); let bad = 0, done = 0; const W = {};
   const worker = async () => {
     const page = await b.newPage({ viewport: { width: 960, height: 540 }, deviceScaleFactor: shots ? 1.5 : 1 }); let errs = [];
-    page.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 4).join(' ').replace(/file:\S*\/js\//g, ''))); page.on('console', m => { if (m.type() === 'error' || /Lighting is off|painter:/.test(m.text())) errs.push(m.text().replace(/file:\S*\/js\//g, '').slice(0, 500)); });
+    page.on('pageerror', e => errs.push(String(e.stack || e).split('\n').slice(0, 9).join(' ').replace(/file:\S*\/js\//g, ''))); page.on('console', m => { if (m.type() === 'error' || /Lighting is off|painter:/.test(m.text())) errs.push(m.text().replace(/file:\S*\/js\//g, '').slice(0, 500)); });
     await page.addInitScript(() => {
       let s = 1, q = []; window.__seed = n => { s = n >>> 0 || 1; }; Math.random = () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
       window.requestAnimationFrame = cb => q.push(cb); window.__tick = t => { const l = q; q = []; for (const cb of l) cb(t); }; window.__draw = true;
