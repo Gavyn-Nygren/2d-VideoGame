@@ -49,7 +49,7 @@ const Backdrop = {
     if (!Pictures.more(this.cache.size, this.keepN)) this.cache.delete(this.cache.keys().next().value);
     this.cache.set(n.k, n.b); return n.b;
   },
-  *build(b, S, sc) { for (const p of this.parts(b, S, sc)) { p.set(p.make()); if (p.rest) yield; } },
+  *build(b, S, sc) { b.clouds = []; b.layers = []; b.front = []; for (const p of this.parts(b, S, sc)) { p.set(p.make()); if (p.rest) yield; } },
   // the pictures a scene is made of, from far to near: make() paints one, set(cv) puts it in its place. b gets all its places at once
   parts(b, S, sc) {
     const parts = [{ id: 'sky', make: () => this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), set: cv => { b.sky = cv; }, rest: true }], none = b.sky = Quill.none;
@@ -64,10 +64,10 @@ const Backdrop = {
     return parts;
   },
   // A hand-drawn level: the painters in the background (js/painters.js) paint its scenes. True while they are at it (what is
-  // there already shows), false if the page has to do it
+  // there already shows), false if the page has to do it. On the loading screen the scenery comes first (size -1)
   sent(n) {
     if (!n.parts) { n.parts = this.parts(n.b = Object.assign(n.b, { clouds: [], layers: [], front: [] }), n.b.S, n.b.sc); }
-    for (const p of n.parts) if (!p.there) { const cv = Painters.ask('B|' + n.k + '|' + p.id, p.make); if (cv === false) { this.job = null; return false; } if (cv !== true) { p.set(cv); p.there = true; } }
+    for (const p of n.parts) if (!p.there) { const cv = Painters.ask('B|' + n.k + '|' + p.id, p.make, undefined, false, Loading.on ? -1 : undefined); if (cv === false) { this.job = null; return false; } if (cv !== true) { p.set(cv); p.there = true; } }
     if (n.parts.every(p => p.there)) this.finish(n); else this.job = n; return true;
   },
   // A level that goes from scene to scene lists them in the order they come (def.scenes: ['reef', 'kelp', 'trench']): while
@@ -103,8 +103,9 @@ const Backdrop = {
     const at = k => (x, y) => { const q = b.layers[k], { s, ox, oy } = this.spot(q.L.par, q.w); let X = W / 2 + (((x + ox) % q.w + q.w) % q.w - W / 2) * s; if (X > W + 160) X -= q.w * s; return { x: X, y: H + (y - H) * s + oy, s, on: X > -160 && X < W + 160 }; };
     b.layers.forEach((q, k) => { if (q.cv === Quill.none) return; this.strip(q); if (S.live) { ctx.save(); S.live(t, k, at(k)); ctx.restore(); } });
   },
-  // what a drawn scene paints only later in the level, such as the sky of another hour (Quill.ahead asks for it early)
-  soon() { const n = this.pick(), S = n && this.def(n); if (!S || G.lmode && G.lmode.backdrop) return; if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); },
+  // what a drawn scene paints only later in the level, such as the sky of another hour (Quill.ahead asks for it early). For a level
+  // with a sky of its own the painters do the scene of its loading screen
+  soon() { const n = this.pick(), S = n && this.def(n); if (G.lmode && G.lmode.backdrop) { if (Painters.on) this.get(Loading.scenery(G.level.def)); return; } if (!S) return; if (S.liveSky) S.liveSky(0); if (S.live) (S.layers || []).forEach((L, k) => S.live(0, k, (x, y) => ({ x, y, s: 1, on: true }))); },
   // (render() calls this once a frame, over the level)
   drawFront() {
     this.warm();
@@ -112,7 +113,7 @@ const Backdrop = {
     const b = this.get(n); for (const q of b.front) this.strip(q);
   },
 };
-KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = null; });
+KEPT.push(() => { Backdrop.cache.clear(); Backdrop.job = Backdrop.last = null; });
 LOST.push(() => { Backdrop._warmed = {}; });
 Pictures.stores.push(() => { let n = 0; for (const b of Backdrop.cache.values()) for (const p of [{ cv: b.sky }, ...b.layers, ...b.front, ...b.clouds]) if (p.cv) n += p.cv.width * p.cv.height; return n; });
 

@@ -81,7 +81,7 @@ kbd {
 .ld-far, .ld-lay, .ld-near { position: absolute; }
 .ld-far { inset: 0; overflow: hidden; }
 .ld-lay { opacity: 0; transition: opacity 0.7s; animation: ldGo linear forwards; will-change: transform; }
-.ld-far.up .ld-lay { opacity: 1; }
+.ld-lay.up { opacity: 1; }
 .ld-lay canvas, .ld-near canvas, .ld-who canvas { display: block; }
 @keyframes ldGo { to { transform: translateX(var(--go)); } }
 .ld-near { left: 0; top: 374px; animation: ldLap 2.6s linear infinite; will-change: transform; }

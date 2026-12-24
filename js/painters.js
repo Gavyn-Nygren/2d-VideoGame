@@ -30,7 +30,7 @@ const Painters = {
   // between levels: it only knows while the level is drawn behind that screen.
   busy(wide) { return this.on && (!this.listed || this.wait > 0 || !!wide && this.nearby > 0); },
   // later: true for what is not in the picture yet. size: in pixels of the canvas. What is small (a hero's cap, a goat's leg) is
-  // painted here at once, up to SPARE ms a frame, so nobody walks about half painted; for the rest the smaller comes first.
+  // painted here at once, up to SPARE ms a frame, so nobody walks about half painted; for the rest the smaller comes first (-1: before all).
   ask(key, make, args, later, size = 1e9) {
     if (!this.on) return false;
     const cv = this.ready.get(key); if (cv) { this.ready.delete(key); return cv; }
@@ -38,7 +38,7 @@ const Painters = {
     if (!t) { if (!args && this.listed) return false; this.tasks.set(key, t = { key, args, state: args ? 'new' : 'unknown', near: 0 }); }
     if (t.state === 'no') return false;
     if (t.state === 'done') t.state = 'new';   // (the store has let go of it)
-    if (size < this.SMALL && !later && this.spare > 0 && (t.state === 'new' || t.state === 'unknown')) { t.state = 'done'; return false; }
+    if (size >= 0 && size < this.SMALL && !later && this.spare > 0 && (t.state === 'new' || t.state === 'unknown')) { t.state = 'done'; return false; }
     if (later) this._near++; else this._here++;   // (also what a painter is at right now)
     t.size = size; if (t.state === 'new') (later ? this.soon : this.now).push(t);
     return true;
