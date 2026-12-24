@@ -47,6 +47,11 @@ const HDS = {
   // words that pop up: whole in the picture, also when what they belong to is at its edge or just outside
   word(s, x, y, col = '#ffffff', size = 24) { const V = Cam.view(), h = String(s).length * size * 0.31 + 12; FX.word(s, x > V.x - 700 && x < V.x + V.w + 700 ? clamp(x, V.x + h, V.x + V.w - h) : x, y, col, size); },
   say(st, x, y, s, col, size) { this.word(s, x, y, col, size); },
+  // a dab of sauce, grease or crumbs flies up (no glowing rings on this wagon)
+  pop(x, y, col, n) {
+    for (let i = 0; i < n * 1.6; i++) { const a = -1.57 + _fxR(-1.3, 1.3), v = _fxR(90, 270); fxAdd({ kind: 'drop', x: x + _fxR(-6, 6), y: y + _fxR(-4, 4), vx: Math.cos(a) * v, vy: Math.sin(a) * v, life: _fxR(0.35, 0.7), col, size: _fxR(1.8, 4.4), grav: 900 }); }
+    FX.smoke(x, y, 2 + (n >> 2), 'rgba(196,172,144,0.4)', 5 + n * 0.3);
+  },
 
   // ---------- customers
   // (the same guest every time: their pictures are painted ahead)
@@ -85,10 +90,10 @@ const HDS = {
   aim(st, d, e) { if (d.to) return this.body(d.to); if (d.pass) { const p = this.pos(st, d.pass); return { x: p.x, y: p.y - 30 }; } return d.end || (d.end = { x: d.x0 + (e ? e.face : 1) * 420, y: d.y0 + 30 }); },
   dogStep(st, d, dt) {
     d.t += dt; const u = Math.min(1, d.t / d.T), b = this.aim(st, d); d.x = d.x0 + (b.x - d.x0) * u; d.Y = d.y0 + (b.y - d.y0) * u - Math.sin(u * 3.1416) * d.h; d.a += dt * 13 * d.dir; if (u < 1) return; d.dead = 1;
-    if (d.to) this.serve(st, d.to, d); else if (d.pass) { const n = d.pass, mine = n.id ? 'y' : 'r'; if (n.dog) { n.dog.r = n.dog.y = 1; burst(d.x, d.Y, '#ffd23f', 8); } else n.dog = { r: d.r, y: d.y, t: 0 }; n.dog[mine] = 1; n.dog.t = 0; n.got = 0.3; Sfx.play('hdCatch'); FX.glint(d.x, d.Y - 14, '#ffe27a', 14); st.passes = (st.passes || 0) + 1; if (st.passes < 4) this.say(st, d.x, d.Y - 44, 'Both!', '#ffd23f', 24); } else { Sfx.play('hdYum', 0.8); FX.glint(d.x, d.Y, '#ffe27a', 10); }
+    if (d.to) this.serve(st, d.to, d); else if (d.pass) { const n = d.pass, mine = n.id ? 'y' : 'r'; if (n.dog) { n.dog.r = n.dog.y = 1; HDS.pop(d.x, d.Y, '#ffd23f', 8); } else n.dog = { r: d.r, y: d.y, t: 0 }; n.dog[mine] = 1; n.dog.t = 0; n.got = 0.3; Sfx.play('hdCatch'); FX.glint(d.x, d.Y - 14, '#ffe27a', 14); st.passes = (st.passes || 0) + 1; if (st.passes < 4) this.say(st, d.x, d.Y - 44, 'Both!', '#ffd23f', 24); } else { Sfx.play('hdYum', 0.8); FX.glint(d.x, d.Y, '#ffe27a', 10); }
   },
   serve(st, q, d) {
-    q.st = 'eat'; q.t = 0; q.due = 0; const w = q.st0 ? st.t - q.st0 : 0, n = q.type === 'pass' ? 2 : w < 8 ? 3 : w < 15 ? 2 : 1, b = this.body(q); q.n = n; st.hearts += n; st.served++; st.fed[d.by]++; Sfx.play('hdYum', 0.92 + (st.served % 6) * 0.05); FX.glint(b.x, b.y - 20, '#ff8fb0', 10 + n * 3); burst(b.x, b.y - 6, d.r ? '#ff6a4a' : '#ffd23f', 8);
+    q.st = 'eat'; q.t = 0; q.due = 0; const w = q.st0 ? st.t - q.st0 : 0, n = q.type === 'pass' ? 2 : w < 8 ? 3 : w < 15 ? 2 : 1, b = this.body(q); q.n = n; st.hearts += n; st.served++; st.fed[d.by]++; Sfx.play('hdYum', 0.92 + (st.served % 6) * 0.05); FX.glint(b.x, b.y - 20, '#ff8fb0', 10 + n * 3); HDS.pop(b.x, b.y - 6, d.r ? '#ff6a4a' : '#ffd23f', 8);
     if (st.served % 5 === 0 || n === 3 && st.served < 3) this.say(st, b.x, b.y - 92, ['YUM!', 'MMM!', 'WOW!', 'TASTY!', 'MORE!'][st.served % 5], '#ffffff', 26); if (q.type === 'ghost') this.say(st, b.x, b.y - 90, 'BOO...tiful!', '#d8f0ff', 26); if (q.type === 'skel') { this.say(st, b.x, b.y - 90, 'Right through me!', '#fff4e0', 22); q.drop = 0.001; }
   },
 
@@ -103,12 +108,12 @@ const HDS = {
     else if (e.p && (e.x < e.p.x0 - 8 || e.x > e.p.x1 + 8)) { e.on = 0; e.p = null; }
     if (!FARM.pressed(p) || e.stun > 0) return; e.idle = 0;
     if (e.dog) { const k = this.plan(st, e); if (k) this.throwDog(st, e, k); else { e.no = 0.4; Sfx.play('hdNo'); } return; }
-    const s = this.spot(st, e); if (s) { s.c = 0; e.dog = { r: e.id === 0 ? 1 : 0, y: e.id ? 1 : 0, t: 0 }; e.got = 0.3; e.last = st.t; Sfx.play('hdGrab', e.id ? 0.94 : 1.06); const q = this.at(st, s.x, -52); burst(q.x, q.y, e.id ? '#ffd23f' : '#ff5a3a', 7); }
+    const s = this.spot(st, e); if (s) { s.c = 0; e.dog = { r: e.id === 0 ? 1 : 0, y: e.id ? 1 : 0, t: 0 }; e.got = 0.3; e.last = st.t; Sfx.play('hdGrab', e.id ? 0.94 : 1.06); const q = this.at(st, s.x, -52); HDS.pop(q.x, q.y, e.id ? '#ffd23f' : '#ff5a3a', 7); }
   },
   spot(st, e) { if (e.y < -70) return null; let b = null; for (const s of st.spots) if (s.c >= 1 && Math.abs(s.x - e.x) < 40 && (!b || Math.abs(s.x - e.x) < Math.abs(b.x - e.x))) b = s; return b; },
   stomp(st, e, q) {
     if (st.phase !== 'pump' || (q.k !== 'L' && q.k !== 'R')) return; const P = st.pump, s = q.k === 'R' ? 1 : 0; if (P.k >= 1) return; const w = this.at(st, e.x, e.y); if (s !== P.side) { Sfx.play('hdNo'); P.wait = 0.3; return; }
-    P.side = 1 - s; P.hit = 0.3; P.n = (P.n || 0) + 1; P.k = Math.min(1, P.n / 8); st.flick = 0.25; Sfx.play('hdPump', 0.8 + P.k * 0.7); burst(w.x, w.y, '#9ae8ff', 12); fxShake(0.05); if (P.k >= 1) { st.lit = 0.001; Sfx.play('hdPower'); this.say(st, st.W.x, st.W.y - 116, 'LIGHTS ON!', '#ffe27a', 42); Cam.punch(0.05); }
+    P.side = 1 - s; P.hit = 0.3; P.n = (P.n || 0) + 1; P.k = Math.min(1, P.n / 8); st.flick = 0.25; Sfx.play('hdPump', 0.8 + P.k * 0.7); HDS.pop(w.x, w.y, '#9ae8ff', 12); fxShake(0.05); if (P.k >= 1) { st.lit = 0.001; Sfx.play('hdPower'); this.say(st, st.W.x, st.W.y - 116, 'LIGHTS ON!', '#ffe27a', 42); Cam.punch(0.05); }
   },
   coon(st, r, dt) {
     r.t += dt; const S = HDS, w = S.HW; if (r.st === 'fly') { r.vy += 1500 * dt; r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.vx * 0.03 * dt; if (r.t > 1.4) r.dead = 1; return; }
@@ -116,7 +121,7 @@ const HDS = {
     else if (r.st === 'hop') { const u = Math.min(1, r.t / 0.42); r.x = r.x0 - r.s * u * 44; r.y = S.DECK * (1 - u) - Math.sin(u * 3.14) * 104 - (u > 0.5 ? 0 : 0); if (u >= 1) { r.st = 'sneak'; r.y = 0; r.t = 0; } }
     else if (r.st === 'sneak') { const L = st.spots.filter(s => s.c >= 1), s = L.sort((a, b) => Math.abs(a.x - r.x) - Math.abs(b.x - r.x))[0], tx = s ? s.x : 0, d = tx - r.x; r.face = Math.sign(d) || r.face; if (Math.abs(d) > 8) r.x += r.face * 96 * dt; else if (s) { r.eat = (r.eat || 0) + dt; if (r.eat > 0.5) { s.c = 0; r.has = 1; r.st = 'flee'; r.face = r.s; Sfx.play('hdCoon', 1.3); const q = this.at(st, r.x, -50); this.say(st, q.x, q.y - 30, 'Hee hee!', '#ffffff', 20); } } }
     else if (r.st === 'flee') { r.x += r.s * 210 * dt; if (r.x * r.s > w - 8) { r.y += 330 * dt; if (r.y > S.DECK) r.y = S.DECK; } if (r.x * r.s > w + 420) r.dead = 1; }
-    if (r.st !== 'come' && Math.abs(r.x) < w + 20) for (const e of st.e) if (!e.fly && !e.bot && Math.abs(e.x - r.x) < 27 && Math.abs(e.y - r.y) < 40) { r.st = 'fly'; r.t = 0; r.vx = (Math.sign(e.vx) || (e.x < r.x ? 1 : -1)) * 330; r.vy = -560; r.a = 0; st.shooed++; if (r.has) r.has = 0; Sfx.play('hdSqueak'); const q = this.at(st, r.x, r.y - 30); burst(q.x, q.y, '#ffffff', 9); if (st.shooed < 3 || st.shooed % 4 === 0) this.say(st, q.x, q.y - 34, 'SHOO!', '#ffd23f', 26); if (e.vy > 100) { e.vy = -380; e.on = 0; e.p = null; } break; }
+    if (r.st !== 'come' && Math.abs(r.x) < w + 20) for (const e of st.e) if (!e.fly && !e.bot && Math.abs(e.x - r.x) < 27 && Math.abs(e.y - r.y) < 40) { r.st = 'fly'; r.t = 0; r.vx = (Math.sign(e.vx) || (e.x < r.x ? 1 : -1)) * 330; r.vy = -560; r.a = 0; st.shooed++; if (r.has) r.has = 0; Sfx.play('hdSqueak'); const q = this.at(st, r.x, r.y - 30); HDS.pop(q.x, q.y, '#ffffff', 9); if (st.shooed < 3 || st.shooed % 4 === 0) this.say(st, q.x, q.y - 34, 'SHOO!', '#ffd23f', 26); if (e.vy > 100) { e.vy = -380; e.on = 0; e.p = null; } break; }
   },
 
   // ---------- the wagon: rolls, stops, runs away
@@ -141,7 +146,7 @@ const HDS = {
     const n = st.e[1 - e.id].bot; if (n && Math.abs(n.x - B.x) < 62 && Math.abs(n.y - B.y) < 90) { const s = Math.sign(B.x - n.x) || (e.id ? 1 : -1); B.vx += s * 900 * dt; }
   },
   blob(st, b, dt) {
-    const S = HDS, T = S.top(), k = b.id ? 'y' : 'r'; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const K = st.king; if (K && K.on > 0.6 && !K.done && Math.abs(b.x - K.x) < 96 && b.y > K.y - 236 && b.y < K.y - 100) { b.dead = 1; if (!b.c) st.e[b.id].hitT = st.t; K.f[k] = Math.min(1, K.f[k] + 0.018); K.hurt = 0.15; if (Math.random() < 0.3) burst(b.x, b.y, b.id ? '#ffd23f' : '#ff4a34', 4); return; }
+    const S = HDS, T = S.top(), k = b.id ? 'y' : 'r'; b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; const K = st.king; if (K && K.on > 0.6 && !K.done && Math.abs(b.x - K.x) < 96 && b.y > K.y - 236 && b.y < K.y - 100) { b.dead = 1; if (!b.c) st.e[b.id].hitT = st.t; K.f[k] = Math.min(1, K.f[k] + 0.018); K.hurt = 0.15; if (Math.random() < 0.3) HDS.pop(b.x, b.y, b.id ? '#ffd23f' : '#ff4a34', 4); return; }
     for (const r of st.nib) if (!r.gone && Math.abs(b.x - r.x) < 34 && b.y > T - 46 && b.y < T + 20) { b.dead = 1; r.hp -= 1; r.col = k; r.hurt = 0.2; if (r.hp <= 0) { r.gone = 0.001; r.vx = (b.x < r.x ? 1 : -1) * 200; r.vy = -420; st.shooed++; Sfx.play('hdSqueak'); HDS.word('SPLAT!', r.x, T - 70, b.id ? '#ffd23f' : '#ff7a5a', 28); } return; }
     if (b.y > T + 6) { b.dead = 1; const c = Math.floor((b.x - S.DOG0) / S.CELL); for (const q of [c, c + (b.x - S.DOG0 - c * S.CELL > S.CELL / 2 ? 1 : -1)]) if (q >= 0 && q < S.DOGN && st.paint[k][q] < 1) { if (!b.c && st.paint[k][q] < 0.7) st.e[b.id].hitT = st.t; st.paint[k][q] = Math.min(1, st.paint[k][q] + 0.36); } }
   },
