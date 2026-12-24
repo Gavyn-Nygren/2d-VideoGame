@@ -79,7 +79,7 @@ const Painters = {
   letters() {
     return this._letters || (this._letters = Promise.all([...document.querySelectorAll('link[rel="stylesheet"]')].filter(l => /font/i.test(l.href)).map(l => fetch(l.href).then(r => r.text()).then(css => [...css.matchAll(/@font-face\s*{([^}]*)}/g)].map(m => {
       const get = k => (new RegExp('(?:^|[;\\s])' + k + '\\s*:\\s*([^;]+)').exec(m[1]) || [])[1], url = /url\(["']?([^"')]+)/.exec(get('src') || ''); return url && { family: get('font-family').replace(/["']/g, '').trim(), url: new URL(url[1], l.href).href, weight: get('font-weight') || '400', style: get('font-style') || 'normal', range: get('unicode-range') };
-    }).filter(f => f && (!f.range || /U\+0000/i.test(f.range)))).catch(() => []))).then(a => a.flat()));
+    }).filter(f => f && (!f.range || /U\+00(00|31)/i.test(f.range)))).catch(() => []))).then(a => a.flat()));
   },
   // the game's own scripts, without what only other worlds or the menus need. A world that paints with files of another world
   // names them: WORLDS[6].kits = ['world6/backyard-kit.js'] (in a file of its own; the console says what a painter is missing). (A page whose scripts are

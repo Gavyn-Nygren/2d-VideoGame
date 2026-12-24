@@ -394,7 +394,7 @@ KEPT.push(Quill._stamps);
   Quill.face = v => { let f = known.get(v); if (f) return f; f = String(v).replace(/^(?:(?:bold|\d00) )?([\d.]+)px "Lilita One"/, (m, n) => '700 ' + (+n * 1.08).toFixed(2) + 'px "Almendra", "Lilita One"').replace(/^(?:bold|\d00) ([\d.]+)px "Atkinson Hyperlegible"/, (m, n) => '900 ' + (+n * 1.06).toFixed(2) + 'px "Overlock", "Atkinson Hyperlegible"'); if (known.size > 400) known.clear(); known.set(v, f); return f; };
   Quill.letters = c => { if (!Object.getOwnPropertyDescriptor(c, 'font')) Object.defineProperty(c, 'font', { configurable: true, get() { return own.get.call(this); }, set(v) { own.set.call(this, Quill.on() ? Quill.face(v) : v); } }); return c; };
   Quill.letters(ctx);   // (the previews' kit does the same with its canvas)
-  if (document.fonts && document.fonts.load) for (const f of ['700 20px "Almendra"', '900 20px "Overlock"']) document.fonts.load(f).catch(() => 0);
+  if (document.fonts && document.fonts.load) for (const f of ['700 20px "Almendra"', '900 20px "Overlock"']) document.fonts.load(f, 'A1').catch(() => 0);   // (A and 1: Almendra's 1 is a file of its own, css/fonts.css)
 }
 // what a counter or a line of help stands on: a strip of dark stained wood-pulp card, cut by hand, a pen line round it and a
 // pale one inside
