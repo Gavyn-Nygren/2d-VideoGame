@@ -54,7 +54,7 @@ async function level(page, code) {
       if (G.mode !== 'play') return { over: true };
       const draw = n => { for (let i = 0; i < n; i++) { __still(true); P.render(0); } __still(false); };
       draw(12); const a0 = __look(cv); draw(8); const a = __look(cv), ja = __jpg(cv), noise = __differ(a0, a); // (what changes by itself)
-      __wipe(); P.repaintPictures(); draw(8); const blank = __blank(), boxes = __differ(a, __look(cv)) - noise;
+      __wipe(); repaintPictures(); draw(8); const blank = __blank(), boxes = __differ(a, __look(cv)) - noise;
       return { boxes, blank, ja: boxes > 2 ? ja : '', jb: boxes > 2 ? __jpg(cv) : '' };
     }, Math.round((next - t) * 120));
     t = next; if (r.over) break; shots++; r.blank.forEach(b => sites.add(b));
@@ -78,10 +78,10 @@ async function level(page, code) {
   if (args.includes('--menus')) {
     const r = await first.evaluate(async () => {
       const P = window.__pipbo, bad = []; window.requestAnimationFrame = () => 0; const ws = P.liveWorlds();
-      const pages = [['title', () => P.showTitle()], ...ws.map(w => ['world ' + (w + 1), () => P.showWorld(w)])];
-      const draw = () => { for (let i = 0; i < 14; i++) { __still(true); P.render(0); P.PV.list.forEach(p => { p.t0 = performance.now() / 1000 - 2; }); P.pvFrame(performance.now(), true); } __still(false); };
-      const see = () => [document.getElementById('game'), ...P.PV.list.map(p => p.cv)].filter(c => c.width > 0 && c.clientWidth > 0);
-      for (const [name, go] of pages) { go(); draw(); const a = see().map(__look); draw(); const n = see().map(__look); __wipe(); P.repaintPictures(); draw(); for (const q of __blank()) bad.push(`${name}, blank: ${q}`); see().map(__look).forEach((b, i) => { const d = __differ(a[i], b) - __differ(a[i], n[i]); if (d > 6) bad.push(`${name}, picture ${i}: ${d} of 576 boxes`); }); }
+      const pages = [['title', () => P.showTitle()], ...ws.map(w => ['world ' + (w + 1), () => showWorld(w)])];
+      const draw = () => { for (let i = 0; i < 14; i++) { __still(true); P.render(0); PV.list.forEach(p => { p.t0 = performance.now() / 1000 - 2; }); pvFrame(performance.now(), true); } __still(false); };
+      const see = () => [document.getElementById('game'), ...PV.list.map(p => p.cv)].filter(c => c.width > 0 && c.clientWidth > 0);
+      for (const [name, go] of pages) { go(); draw(); const a = see().map(__look); draw(); const n = see().map(__look); __wipe(); repaintPictures(); draw(); for (const q of __blank()) bad.push(`${name}, blank: ${q}`); see().map(__look).forEach((b, i) => { const d = __differ(a[i], b) - __differ(a[i], n[i]); if (d > 6) bad.push(`${name}, picture ${i}: ${d} of 576 boxes`); }); }
       return { n: pages.length, bad };
     });
     console.log(`${r.n} menu pages, ${r.bad.length} pictures not painted again`); r.bad.forEach(b => console.log('  ' + b)); if (first.errs.length) console.log('ERR', first.errs.slice(0, 5).join('\n')); await browser.close(); process.exitCode = r.bad.length ? 1 : 0; return;
