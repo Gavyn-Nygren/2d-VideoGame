@@ -17,7 +17,8 @@
 //     --stuck=90       secs without getting on after which a run is given up; its last moments are printed
 //     --slow=30        stops of at least this many secs are listed           --trace=1 --show="js"  a line every so many secs
 //     --shots=<dir> --every=8   a picture every so many secs of play         --quiet   only the runs with something to say
-//     --live=6         the game's own loop over http with the painters, as on the web page (6 steps for every one it asks for / 3)
+//     --live=6         the game's own loop over http with the painters, as on the web page (6 steps for every one it asks for / 3);
+//                      it stands still while they paint what is on the screen or just outside it
 // One line per run: how it ended, slips and the like, how often the computer's keys trembled (flicks a minute, the worst second), stops.
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http');
@@ -119,7 +120,9 @@ async function play([code, human, style, seed, c, chunk]) {
   if (c.live) { // the game's own loop draws and steps; its clock goes 50 ms a picture however long that took
     if (!W.open) {
       W.open = true; const real = window.requestAnimationFrame.bind(window), V = window.__live = window.__live || { now: performance.now(), step: window.step, on: null, patched: false };
-      if (!V.patched) { V.patched = true; window.requestAnimationFrame = cb => real(() => { V.now += 50; cb(V.now); const n = performance.now(); if (V.on && V.last && n - V.last > 250) window.__run.halts.push(window.__run.t.toFixed(1) + ':' + Math.round(n - V.last)); V.last = V.on ? n : 0; }); window.step = () => { for (let k = 0; V.on && k < Math.max(1, Math.round(c.live / 3)); k++) V.on(); }; }
+      if (!V.patched) { V.patched = true; window.requestAnimationFrame = cb => real(() => { V.now += 50; cb(V.now); const n = performance.now(); if (V.on && V.last && n - V.last > 250) window.__run.halts.push(window.__run.t.toFixed(1) + ':' + Math.round(n - V.last)); V.last = V.on ? n : 0; }); window.step = () => { // (faster than life the painters can't keep up: it waits for what they are at. tools/speed/online.js plays in real time and says what comes late)
+          if (V.on && Painters.on && Painters.busy(true) && (V.held = (V.held || performance.now())) > performance.now() - 20000) { V.last = 0; return; } V.held = 0;
+          for (let k = 0; V.on && k < Math.max(1, Math.round(c.live / 3)); k++) V.on(); }; }
     }
     const V = window.__live; V.on = () => { if (on()) one(V.step); else V.on = null; }; while (V.on) { await wait(20); if (!on()) V.on = null; }
   } else { let busy = performance.now(); while (on()) { one(P.step); if (performance.now() - busy > 40) { await wait(0); busy = performance.now(); } } }
