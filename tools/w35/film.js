@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Pictures along the way of one class of 35-1, played by the computer pair, with the light on.
-//   node tools/w35/film.js <class[,class]|all> <seconds,seconds,... | every:3> <out folder> [--x2] [--game=<another copy>] [--at=g3] [--max=130] [--no-light]
+//   node tools/w35/film.js <class[,class]|all> <seconds,seconds,... | every:3> <out folder> [--x2] [--game=<another copy>] [--at=g3 (exam) | r2, r3, end (duel)] [--max=130] [--no-light]
 // Files are <class>-t0012.png; with --sheet=N also <class>-sheet-1.jpg ... : N pictures a row, 6 rows a sheet.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -26,6 +26,7 @@ const game = path.resolve(opt('game', path.join(__dirname, '..', '..')));
       document.getElementById('overlay').style.display = 'none'; document.getElementById('toast').style.display = 'none';
       G.manual = true; G.cpuOn = [true, true];
       T.jump(ORDER.indexOf(ph), {}); if (at && ph === 'exam') T.examAt(at);
+      if (at && ph === 'duel') { const st = G.mst; if (at === 'end') { wizStats(st).champ = 0; wizEnding(st, {}); } else { st.ph.round = +at[1] - 1; wizDuRound(st); st.say = null; } }
       G.cpuOn = [true, true]; G.introT = 0;
     }, { ph, ORDER, at: opt('at', ''), seed: +opt('seed', 1) });
     const every = /^every:/.test(list) ? +list.slice(6) : 0, max = +opt('max', 200), times = every ? Array.from({ length: Math.ceil(max / every) }, (_, i) => +(1 + i * every).toFixed(2)) : list.split(',').map(Number);

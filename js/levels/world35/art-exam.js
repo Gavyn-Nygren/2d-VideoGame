@@ -5,6 +5,7 @@
      WZEXAM.backdrop / back / things / top / hud   the hooks of WIZ_PHASES.exam       pictures()   what shows up only later on
      WZEXAM.look(ph)                               the Blot in the Great Hall, for the world page (js/previews/world35.js)
      WZEXAM.rope10(x0, y0, x1, y1, t, k)           all ten spells twisted into one rope of light
+     WZEXAM.bubble / pot                           the shield bubble and the Blot's jar, for the duel (art-duel.js)
    The painters are in ink-blot.js (WZK.blot: the Blot), ink-rooms.js (WZK.rooms: walls and floors) and ink-gates.js (WZK.gates:
    what stands in the way). The spells look as they do in their own classes. The Blot is one kept picture that sways: bodyAt() lays it
    down in slanting rows. Its arms, its falls and the ink on the walls move all the time and are painted live. */
@@ -481,10 +482,14 @@ const WZEXAM = (() => {
   }
   // the jam jar it ends in
   const jamArt = pics(2, 'jam', 100, 110, 50, 98, BL.jam, 2), clothArt = pic('cloth', 100, 60, 50, 98, BL.cloth, 2);
-  function jar(st) {
-    const ph = st.ph, t = G.clock, x = ph.hx + 712, T = ph.jarT || 0; if (!['shrink', 'done'].includes(ph.mode)) return; const inn = T > 1.2, sq = inn ? Math.sin(Math.min(1, (T - 1.2) * 3) * Math.PI) * 0.12 : 0; ctx.save(); ctx.translate(x, F + 2); ctx.scale(1 + sq, 1 - sq); glow(0, -40, 80, '#f4d8a0', 0.25); Lumen.lamp(x, F - 40, 220, '#ffe0a0', 0.7); blitSprite(jamArt(0), 0, 0);
+  // the jar itself, its foot at 0, 0. inn: the Blot is in it; lid: 0..1 how far the cloth is on
+  function pot(inn, lid, t) {
+    blitSprite(jamArt(0), 0, 0);
     if (inn) { ctx.save(); rr(-34, -78, 68, 76, 12); ctx.clip(); bare(() => { const y = i => -44 + Math.sin(t * 4 + i * 1.4) * 2.4; ctx.beginPath(); ctx.moveTo(-38, 6); ctx.lineTo(-38, y(0)); for (let i = 1; i <= 6; i++) ctx.quadraticCurveTo(-38 + i * 12.6 - 6, y(i) - 6, -38 + i * 12.6, y(i)); ctx.lineTo(38, 6); ctx.fillStyle = lin(ctx, 0, -50, 0, 0, O.mid, O.skin, O.deep); ctx.fill(); ctx.strokeStyle = O.rim; ctx.lineWidth = 1.8; ctx.stroke(); }); for (const [X, s, i] of [[-13, 0.24, 0], [14, 0.3, 1]]) { put(ballArt(), X, -52, s); put(irisArt(), X + Math.sin(t) * 3, -51, s * 1.1); ctx.save(); ctx.translate(X, -52); ctx.scale(s, s); ctx.beginPath(); ctx.rect(-60, -70, 120, 72); ctx.clip(); blitSprite(socketArt(), 0, 0); ctx.restore(); } ctx.restore(); }
-    blitSprite(jamArt(1), 0, 0); if (inn) { ctx.save(); ctx.translate(0, -34 * (1 - clamp((T - 1.2) * 4, 0, 1))); blitSprite(clothArt(), 0, 0); ctx.restore(); } ctx.restore(); if (inn && T < 5) bare(() => { for (let i = 0; i < 10; i++) { const h = hash(i, 63), u = (t * 0.7 + (h % 97) / 97) % 1, a = -Math.PI * (0.08 + i * 0.093); star(ctx, x + Math.cos(a) * (40 + u * 60), F - 50 + Math.sin(a) * (30 + u * 60), 7 * (1 - u) + 1, 0.4, 4, t * 2 + i); ctx.strokeStyle = A(INK, 1 - u); ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = A(i % 2 ? GOLD : '#fbeec8', 1 - u); ctx.fill(); } });
+    blitSprite(jamArt(1), 0, 0); if (inn) { ctx.save(); ctx.translate(0, -34 * (1 - lid)); blitSprite(clothArt(), 0, 0); ctx.restore(); }
+  }
+  function jar(st) {
+    const ph = st.ph, t = G.clock, x = ph.hx + 712, T = ph.jarT || 0; if (!['shrink', 'done'].includes(ph.mode)) return; const inn = T > 1.2, sq = inn ? Math.sin(Math.min(1, (T - 1.2) * 3) * Math.PI) * 0.12 : 0; ctx.save(); ctx.translate(x, F + 2); ctx.scale(1 + sq, 1 - sq); glow(0, -40, 80, '#f4d8a0', 0.25); Lumen.lamp(x, F - 40, 220, '#ffe0a0', 0.7); pot(inn, clamp((T - 1.2) * 4, 0, 1), t); ctx.restore(); if (inn && T < 5) bare(() => { for (let i = 0; i < 10; i++) { const h = hash(i, 63), u = (t * 0.7 + (h % 97) / 97) % 1, a = -Math.PI * (0.08 + i * 0.093); star(ctx, x + Math.cos(a) * (40 + u * 60), F - 50 + Math.sin(a) * (30 + u * 60), 7 * (1 - u) + 1, 0.4, 4, t * 2 + i); ctx.strokeStyle = A(INK, 1 - u); ctx.lineWidth = 2; ctx.stroke(); ctx.fillStyle = A(i % 2 ? GOLD : '#fbeec8', 1 - u); ctx.fill(); } });
   }
   // through the window on the broom
   function flyIn(st) { const ph = st.ph, u = clamp(ph.modeT / 1.2, 0, 1), R = wizExRoles(ph), b = { x: X4 - 140 + u * 400, y: F - 190 + Math.sin(u * 3) * 30 + u * u * 110, vy: 60 * u, v: 230, live: 1, t: ph.t, kicks: [], kickAnim: 0, spin: 0, grace: 0, hot: 0, gold: 0, swing: 0, steer: R.a, kick: R.b, mode: 'fly', grounded: false, sinceKick: 0 }; wizExWith(st, b, () => WZBROOM.ride(st)); const CO = ['#b8604c', '#4f8a94', '#c79a4e', '#6a8a54'], v = ph.modeT; bare(() => { for (let i = 0; i < 26; i++) { const h = hash(i, 71), X = X4 + (h % 460) * v * 0.8, Y = 180 + (h >>> 5) % 120 - 160 * v + 460 * v * v; ctx.save(); ctx.translate(X, Y); ctx.rotate(v * 9 + i); poly(ctx, [[-6, -5], [7, -3], [1, 8]]); ctx.strokeStyle = INK; ctx.lineWidth = 2.4; ctx.stroke(); ctx.fillStyle = CO[i % 4]; ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; poly(ctx, [[-4, -4], [2, -3], [-2, 2]]); ctx.fill(); ctx.restore(); } }); }
@@ -522,5 +527,5 @@ const WZEXAM = (() => {
     const t = G.clock; for (let i = 0; i < 3; i++) blitSprite(hallPart(i), -230, 0); [150, 438, 726, 1014].forEach((q, i) => candles(q - 230, 148 + (i % 2) * 14, 62, 1, t, Math.sin(t * 0.8 + i * 2) * 0.02)); for (let i = 0; i < 3; i++) blitSprite(lidPart(i), -230, 0); for (const x of [-240, 240, 720, 1200]) blitSprite(floorArt('hall'), x, F);
     boss({ hm: null, ph: Object.assign({ hx: 0, mode: 'hall', round: 0, strikeT: 0, roar: 0, flinch: 0, eye: { x: K.eye.x, y: F - K.eye.y } }, ph) });
   }
-  return { backdrop, back, things, top, hud, look, rope10 };
+  return { backdrop, back, things, top, hud, look, rope10, bubble, pot };
 })();
