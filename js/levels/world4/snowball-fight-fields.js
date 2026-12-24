@@ -132,7 +132,7 @@ function snowField(st, name) {
    holes in it, packing digs it out, and it slowly fills up again. Only for the eye: nobody walks slower in it. */
 const SNOW_DEEP = { step: 5, h: 13, tread: 3.4, grow: 0.3 };
 function snowDeep(st) {
-  const g = G.level.grid, out = [], open = (x, y) => y < 0 || (g[y][x] !== '%' && g[y][x] !== 'P'), F = st.F;
+  const g = G.level.grid, out = [], open = (x, y) => y < 0 || (y < 19 && (x === 7 || x === 38)) || (g[y][x] !== '%' && g[y][x] !== 'P'), F = st.F; // (no snow is missing under the invisible walls)
   for (let y = 1; y < 24; y++) for (let x = 0; x < 46; x++) {
     if (g[y][x] !== '%' || !open(x, y - 1)) continue; if (x === 7 || x === 38) { if (y < 19) continue; } let e = x; while (e < 46 && g[y][e] === '%' && open(e, y - 1)) e++; const n = Math.round((e - x) * T / SNOW_DEEP.step) + 1, S = { x0: x * T, x1: e * T, y: y * T, d: new Float32Array(n), w: new Float32Array(n) };
     for (let i = 0; i < n; i++) { const X = S.x0 + i * SNOW_DEEP.step, edge = Math.min(1, Math.min(i, n - 1 - i) / 3 + 0.35), tx = X / T - SNOW_X, thin = F.ice && y === 19 && tx > F.ice[0] - 0.3 && tx < F.ice[1] + 0.3 ? 0.12 : F.plough && y === 22 ? 0.5 : 1; S.w[i] = thin * edge * SNOW_DEEP.h * (0.86 + 0.2 * Math.sin(X * 0.031 + y) + 0.12 * Math.sin(X * 0.083 + 2)); S.d[i] = S.w[i]; } out.push(S); x = e - 1;

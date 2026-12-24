@@ -198,7 +198,7 @@ const KOTH_PAGES = [
   { sky: [[0, '#7f97ad'], [0.3, '#bcc6bb'], [0.5, '#f0d9ab'], [0.64, '#efbc8a'], [1, '#ecd0a6']], sun: [690, 292, 30, '#f5c06c'], cl: ['#fff2d8', '#ecd0b0', '#b99a94'], sea: ['#e6d2ac', '#8faeae', '#4d7480'], far: '#a59a9c', haze: '#ecd3aa', cone: ['#8e7a78', '#5f5260', '#c9ae94'], crag: ['#b9a288', '#80706a', '#ddc8a2'], leaf: ['#75904c', '#4c6a40', '#a4ac5e'], wall: '#b0957a', lava: ['#c8502c', '#f0a04e'], glow: 0.8, glint: 0.39, shine: '#fff0c8' },
   { sky: [[0, '#5b91b2'], [0.36, '#93bdc6'], [0.62, '#d2dfc8'], [1, '#efe6c4']], sun: [250, 96, 32, '#fbe3a0'], cl: ['#fffaec', '#dfe6e2', '#9fb3bd'], sea: ['#cfe0c8', '#5f9fa6', '#2f6a7c'], far: '#8fa6aa', haze: '#d9e2c8', cone: ['#8a807a', '#5c5a62', '#c4b496'], crag: ['#b8ab8c', '#7d7a6c', '#e0d2a6'], leaf: ['#6f9444', '#47703c', '#aab85a'], wall: '#bba381', lava: ['#c04c2a', '#eb9446'], glow: 0.6, glint: 0.13, shine: '#fffbe6' },
   { sky: [[0, '#5d5f88'], [0.26, '#a6748a'], [0.46, '#e0936c'], [0.62, '#f0bb74'], [1, '#f4d9a2']], sun: [560, 304, 38, '#f8c25c'], cl: ['#fbd8a4', '#dd9a80', '#8a6078'], sea: ['#f0c484', '#b8807c', '#5f4e70'], far: '#8f6a80', haze: '#f0c08a', cone: ['#87606a', '#543f58', '#d59a72'], crag: ['#b08468', '#745560', '#e8b482'], leaf: ['#82853f', '#575f38', '#c2a04c'], wall: '#b98a6c', lava: ['#d0522a', '#f6ac50'], glow: 1, glint: 0.33, shine: '#ffe7a6' },
-  { sky: [[0, '#141c36'], [0.36, '#25365c'], [0.62, '#486484'], [0.8, '#6f8c9c'], [1, '#94a6a4']], stars: 200, moon: [250, 118, 34, '#ece6d2'], cl: ['#a7b4c6', '#66778f', '#33415e'], sea: ['#9fb4b8', '#3c5a78', '#1b2f4c'], far: '#4c6078', haze: '#7f98a4', cone: ['#4c5468', '#2a3048', '#7c8a9c'], crag: ['#5f6c80', '#38435c', '#8f9ea8'], leaf: ['#4a6a54', '#2c4844', '#7a9068'], wall: '#837c86', lava: ['#d45a2c', '#fab45a'], glow: 1.5, glint: 0.13, shine: '#dfe4da' },
+  { sky: [[0, '#141c36'], [0.36, '#25365c'], [0.62, '#486484'], [0.8, '#6f8c9c'], [1, '#94a6a4']], stars: 200, moon: [152, 96, 34, '#ece6d2'], cl: ['#aebace', '#7587a0', '#4b5c7a'], sea: ['#9fb4b8', '#3c5a78', '#1b2f4c'], far: '#4c6078', haze: '#7f98a4', cone: ['#4c5468', '#2a3048', '#7c8a9c'], crag: ['#5f6c80', '#38435c', '#8f9ea8'], leaf: ['#4a6a54', '#2c4844', '#7a9068'], wall: '#837c86', lava: ['#d45a2c', '#fab45a'], glow: 1.5, glint: 0.13, shine: '#dfe4da' },
   { sky: [[0, '#2a1b28'], [0.3, '#583034'], [0.54, '#a64c38'], [0.7, '#dc8248'], [1, '#f2bc70']], cl: ['#a8604c', '#643a40', '#2e1c28'], sea: ['#e8985a', '#8a4640', '#3c202c'], far: '#5e3644', haze: '#d98450', cone: ['#5b3c42', '#33222e', '#c8704a'], crag: ['#7c4e48', '#4a303a', '#c07c54'], leaf: ['#5f5a36', '#3c3a2e', '#a8743c'], wall: '#8c665c', lava: ['#e0602c', '#ffc060'], glow: 2, glint: 0.36, shine: '#ffd48a' },
 ];
 KOTH_PAGES.forEach((Q, n) => Backdrop.scene('koth' + (n + 1) + '*', {
@@ -252,7 +252,11 @@ Object.assign(KothArt, {
   planks(st) {
     const rows = KOTH_HILLS[st.arena], t = reduceMotion ? 0 : G.clock, [col, moss] = this.STONE[st.arena]; for (let y = 0; y < 12; y++) for (let x = 0; x < 32; x++) {
       if (rows[y][x] !== '=') continue; let e = x; while (rows[y][e] === '=') e++; const X = (KOTH_X + x) * T, Y = (KOTH_Y + y) * T, w = (e - x) * T;
-      if (st.arena === 'mitts') this.bridge(X, Y, w, t); else { const m = (x + e - 1) >> 1, m2 = (x + e) >> 1; let g = y + 1; while (g < 11 && rows[g][m] !== '#' && rows[g][m2] !== '#') g++; const h = (g - y) * T + 24, sd = (x + y) % 4; blitSprite(this.pic('totem' + h + sd + col, 96, h + 8, 48, 2, c => this.totem(c, h, sd, qMix(col, '#3c2c30', 0.16)), 1.35), X + w / 2, Y + 10); blitSprite(this.pic('ledge' + w + col + (x > 15 ? 1 : 0), w + 28, 72, 14, 14, c => this.ledge(c, w, col, moss, x > 15 ? 7 : 3), 1.35), X, Y); } x = e;
+      if (st.arena === 'mitts') this.bridge(X, Y, w, t); else { const m = (x + e - 1) >> 1, m2 = (x + e) >> 1; let g = y + 1; while (g < 11 && rows[g][m] !== '#' && rows[g][m2] !== '#') g++;
+        // (Twin Peaks: the middle top reaches under only half of the ledge, so a short totem stands on its corner; one down to the ground would be half hidden by it)
+        const on = rows[g][m] === rows[g][m2] ? 0 : rows[g][m] === '#' ? -8 : 8, h = (g - y) * T + (on ? -10 : 24), sd = (x + y) % 4, x1 = X + w / 2 + on, tone = qMix(col, '#3c2c30', 0.16);
+        blitSprite(this.pic('totem' + h + sd + col, 96, h + 8, 48, 2, c => this.totem(c, h, sd, tone), 1.35), x1, Y + 10); if (on) blitSprite(this.pic('foot' + col, 60, 16, 30, 10, c => W4.slab(c, -25, -8, 50, 9, qMix(tone, '#f4e0b8', 0.16), 6, { w: 1.6 }), 1.35), x1, Y + (g - y) * T);
+        blitSprite(this.pic('ledge' + w + col + (x > 15 ? 1 : 0), w + 28, 72, 14, 14, c => this.ledge(c, w, col, moss, x > 15 ? 7 : 3), 1.35), X, Y); } x = e;
     }
   },
   bridge(X, Y, w, t) {
@@ -274,6 +278,18 @@ Object.assign(KothArt, {
     const t = reduceMotion ? 0.3 : G.clock, n = 8, h = (34 + 190 * k + 34 * warn) * s; blitSprite(this.pic('vent', 80, 34, 40, 20, c => this.vent(c), 1.6), x, y);
     for (let i = n - 1; i >= 0; i--) { const u = dpModK(t * (0.45 + 1.5 * k + warn) + i / n + seed * 0.13, 1); W4.puff(x + Math.sin(u * 6 + i * 2 + t * 0.6) * (3 + 9 * u), y - 12 - u * h, (6 + u * (17 + 17 * k)) * s, i, 'steam', (0.5 + 0.45 * k) * Math.min(1, u * 8) * Math.min(1, (1 - u) * 1.8), i * 1.3 + u); }
     if (warn > 0) Quill.bare(() => { ctx.save(); ctx.globalAlpha = 0.55 + 0.45 * Math.sin(t * 24); const q = []; for (let i = 0; i <= 20; i++) q.push(x + Math.cos(i * 0.314) * 31, y + 1 + Math.sin(i * 0.314) * 6); Quill.line(ctx, q, 3.4, '#d9542e', { a: 0, b: 0, wob: 0.3 }); ctx.restore(); });
+  },
+  // the wall of the crater's basin: it stands behind the lava, so the crowd looks over a wall and never sits in the melt.
+  // (In the Eruption it is higher than the lava will ever climb.) One stretch, 230 wide: k = which, up = how far it rises above the lava
+  basin(c, k, up, col, moss) {
+    const h = up + 60, b = qMix(col, '#3a2a34', 0.34), R = Brush.rng(k * 11 + 7); c.fillStyle = qMix(b, '#1a1018', 0.55); c.fillRect(0, 6, 230, h - 6);
+    for (let r = 0, y = 12; y < h; r++, y += 27) { let x = 0; while (x < 229) { const e = x === 0 && r & 1 ? R(24, 44) : x + R(52, 84), x1 = 230 - e < 30 ? 230 : e; this.block(c, x, y, x1, 27, b, k * 41 + r * 7 + Math.round(x)); x = x1; } }
+    for (let i = 0; i < 3; i++) this.sign(c, 40 + i * 74 + R(-9, 9), 26, 8, k + i * 2, hexOf(Quill.inkOf(b)), 1.5);
+    const g = c.createLinearGradient(0, up - 46, 0, up + 4); g.addColorStop(0, 'rgba(226,96,36,0)'); g.addColorStop(1, 'rgba(236,112,40,0.5)'); c.fillStyle = g; c.fillRect(0, up - 46, 230, 110);
+    for (let i = 0; i < 4; i++) W4.slab(c, i * 57.5, 0, 57, 13, qMix(b, '#f4e0b8', 0.3), k * 5 + i); this.moss(c, 2, 228, 1, qMix(moss, '#3a2a34', 0.2), k + 5, 0.8); for (let i = 0; i < 2; i++) QThings.vine(c, 40 + i * 120 + R(0, 40), 12, Math.min(up - 16, R(16, 34)), R);
+  },
+  rim(st) {
+    const big = st.arena === 'shrink', up = big ? 118 : 36, [col, moss] = this.STONE[st.arena]; for (const x of big ? [0, 230, 460, 690, 920, 1150] : st.arena === 'mitts' ? [0, 575, 1150] : [0, 1150]) blitSprite(this.pic('basin' + st.arena + x / 115, 238, up + 70, 4, 8, c => this.basin(c, x / 115, up, col, moss), 1.35), x, KOTH_LAVA - up);
   },
   // crusts drift on the lava, bubbles rise and burst
   lava() {

@@ -330,7 +330,7 @@ function kothDrawPickup(g) {
 /* ---------- the hooks ---------- */
 Object.assign(MODES.koth, {
   backdrop() { const st = G.mst, n = clamp(st.round || 1, 1, 5) - 1; Backdrop.draw('koth' + (n + 1)); Lumen.look(KOTH_SKIES[n].look); if (G.slow < 1 && G.clock > (st.slowEnd || 0)) G.slow = 1; return true; },
-  back() { if (G.mst.pl) kothWheel(G.mst); },
+  back() { if (!G.mst.pl) return; if (Quill.on()) KothArt.rim(G.mst); kothWheel(G.mst); },
   draw() {
     const st = G.mst; if (!st.pl) return; if (G.mode === 'paused') st.sawPause = true; Cam.lead = { x: st.hx, y: st.sumTop + 6 }; kothDrawHill(st); kothDrawZone(st); if (st.gold) kothDrawPickup(st.gold);
     for (const p of G.players) { const s = st.pl[p.id]; if (G.match && G.match.end && G.match.end.winner === p.id) { p.pose = 'cheer'; p.mood = 'happy'; } else { p.pose = null; p.mood = s.hot > 0 || s.hurt < 0.6 ? 'scared' : s.hold >= KOTH.tapT ? 'fierce' : null; } }

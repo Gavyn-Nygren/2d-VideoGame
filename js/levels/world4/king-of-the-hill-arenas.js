@@ -118,7 +118,7 @@ function kothArena(st, name) {
   // the middle of Twin Peaks comes first, the two tops after it
   if (st.sites.length > 1) st.sites.sort((a, b) => Math.abs(a.x0 + a.x1 - 1380) - Math.abs(b.x0 + b.x1 - 1380)); kothSite(st, 0);
   Pools.reset(); const lava = (x, w) => Pools.add({ kind: 'lava', x, w, y: KOTH_LAVA, h: 240 });
-  if (name === 'shrink') lava(20, 1340); else { lava(20, 194); lava(1166, 194); if (name === 'mitts') lava((KOTH_X + 13) * T - 4, 188); }
+  if (name === 'shrink') lava(0, 1380); else { lava(0, 214); lava(1166, 214); if (name === 'mitts') lava((KOTH_X + 13) * T - 4, 188); }
   st.sunT = 0; st.sunFly = 0; st.sunAt = null; st.vent = { t: KOTH_EV.vent.first, on: 0, hit: [false, false] }; st.bombs = []; st.bombT = KOTH_EV.bomb.first; st.falls = []; st.fallN = 0; st.lavaY = KOTH_LAVA;
 }
 function kothSite(st, i) { const q = st.sites[i]; st.site = i; st.zoneX0 = q.x0; st.zoneX1 = q.x1; st.sumTop = q.top; st.hx = (q.x0 + q.x1) / 2; }

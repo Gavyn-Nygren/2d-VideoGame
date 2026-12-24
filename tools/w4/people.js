@@ -10,6 +10,12 @@
 //   newbie   tries every key for the first 15 s, then plays slowly, with odd presses in between
 //   masher   presses keys at random from start to end
 //   away     steady, but leaves the keyboard for 15 to 40 s once, and pauses once
+//   holder   holds one or two keys down for 6 to 20 s at a time, then others
+//   chaos    long presses of everything at once, up to 4 s each
+//   leech    walks at the computer all the time and leans on it, never hits
+//   stander  goes to stand right in the computer's way and stays there, again and again
+//   late     sees everything 0.6 s late
+//   idle     touches nothing from start to end
 // It fails a run on: any error or warning in the console, a player outside the map, inside a wall or gone for too long, a
 // computer that pushes against something, trembles or stands about for seconds, a phase that never ends, a match without a
 // result, a rematch that does not start afresh, and the level's own rules in RULES below.
@@ -24,7 +30,7 @@
 'use strict';
 const path = require('path'), fs = require('fs'), http = require('http'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; }, flag = k => args.includes('--' + k);
-const words = args.filter(a => !a.startsWith('--')), KINDS = ['steady', 'slow', 'wander', 'rush', 'camper', 'newbie', 'masher', 'away'];
+const words = args.filter(a => !a.startsWith('--')), KINDS = ['steady', 'slow', 'wander', 'rush', 'camper', 'newbie', 'masher', 'away', 'holder', 'chaos', 'leech', 'stander', 'late', 'idle'];
 const codes = (words[0] || '4-1,4-2,4-3,4-4').split(','), kinds = !words[1] || words[1] === 'all' ? KINDS : words[1].split(',');
 const seeds = opt('seeds', '1').split(',').map(Number), skill = opt('skill', 'mix'), who = opt('who', 'mix'), draw = +opt('draw', 30), shots = opt('shots', ''), every = +opt('every', 6), again = +opt('again', 0.5), quick = flag('quick'), reps = quick ? +opt('reps', 6) : 1; let played = 0;
 const root = path.resolve(__dirname, '..', '..'), TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.woff2': 'font/woff2', '.svg': 'image/svg+xml' };
@@ -49,18 +55,23 @@ function inPage({ code, kind, seed, skill, who, draw, every, quick }) {
 
   // ----- the person
   const K = { steady: { sk: 0.7, lag: 0.1, rest: 0.05, r: [0.3, 1.2] }, slow: { sk: 0.35, lag: 0.3, rest: 0.16, r: [1, 3] }, wander: { sk: 0.6, lag: 0.2, rest: 0.05, r: [0.5, 2], roam: 0.3 }, rush: { sk: 1, lag: 0.12, rest: 0, r: [0, 0] },
-    camper: { sk: 0.6, lag: 0.15, rest: 0, r: [0, 0] }, newbie: { sk: 0.35, lag: 0.3, rest: 0.1, r: [0.5, 2], odd: 0.2 }, masher: { sk: 0, lag: 0, rest: 0, r: [0, 0] }, away: { sk: 0.7, lag: 0.15, rest: 0.04, r: [0.3, 1] } }[kind];
+    camper: { sk: 0.6, lag: 0.15, rest: 0, r: [0, 0] }, newbie: { sk: 0.35, lag: 0.3, rest: 0.1, r: [0.5, 2], odd: 0.2 }, masher: { sk: 0, lag: 0, rest: 0, r: [0, 0] }, away: { sk: 0.7, lag: 0.15, rest: 0.04, r: [0.3, 1] }, late: { sk: 0.6, lag: 0.6, rest: 0.05, r: [0.3, 1.2] } }[kind] || { sk: 0, lag: 0, rest: 0, r: [0, 0] }, NOBRAIN = ['masher', 'holder', 'chaos', 'leech', 'stander', 'idle'].includes(kind);
   const own = {}, Q = [], M = { rest: 0, roam: 0, rd: 0, hold: {}, gone: 0, goneAt: between(12, 45), pauseAt: between(8, 30), spot: null, hit: 0, last: {} };
   const brain = CPU.brains[P.cpuBrainKey(def)];
   // keys held for a while each, in any mixture
   const mash = (dt, some) => { const o = {}; for (const k of ['left', 'right', 'jump', 'down', 'act']) { M.hold[k] = (M.hold[k] || -between(0, 1.5)) - Math.sign(M.hold[k] || -1) * dt; if (Math.abs(M.hold[k]) < dt * 1.01) M.hold[k] = M.hold[k] > 0 ? -between(0.05, some) : between(0.05, rnd() < 0.2 ? 2.5 : 0.7); o[k] = M.hold[k] > 0; } return o; };
   const think = dt => {
-    const p = me(), o = cpu(), info = Object.assign(cpuInfo(p), { skill: K.sk }); let w = {}; if (kind !== 'masher') { w = brain.think(own, p, o, dt, info) || {}; CPU.bubbles[who] = null; }
+    const p = me(), o = cpu(), info = Object.assign(cpuInfo(p), { skill: K.sk }); let w = {}; if (!NOBRAIN) { w = brain.think(own, p, o, dt, info) || {}; CPU.bubbles[who] = null; }
     const v = {}; for (const k in CODE) v[k] = w[k] === 'tap' ? !(M.tapped && M.tapped[k]) : !!w[k]; M.tapped = v; Q.push([G.time, v]); while (Q.length > 1 && Q[1][0] <= G.time - K.lag) Q.shift(); return Object.assign({}, Q[0][1]);
   };
   const person = dt => {
     const p = me(), o = cpu(), live = G.match && G.match.phase === 'live', st = G.mst;
     if (kind === 'masher') return mash(dt, 1.2);
+    if (kind === 'chaos') return mash(dt, 4);
+    if (kind === 'idle') { M.gone = 1; return {}; }
+    if (kind === 'holder') { if ((M.keysT = (M.keysT || 0) - dt) <= 0) { M.keysT = between(6, 20); M.keys = one([['left'], ['right'], ['jump'], ['down'], ['act'], ['left', 'act'], ['right', 'act'], ['left', 'jump'], ['right', 'jump'], ['jump', 'act'], ['down', 'act']]); } const v = {}; for (const k of M.keys) v[k] = true; return v; }
+    if (kind === 'leech') { const d = o.x - p.x; return { left: d < -1, right: d > 1, jump: o.y < p.y - 24 && G.time % 0.7 < 0.4 || Math.abs(p.vx) < 5 && Math.abs(d) > 40 && G.time % 0.9 < 0.4 }; }
+    if (kind === 'stander') { if ((M.standT = (M.standT || 0) - dt) <= 0) { M.standT = between(3, 9); M.standX = o.x + (cpu().input.left ? -1 : 1) * between(26, 70); } const d = M.standX - p.x, go = Math.abs(d) > 8 && M.standT > 1.5; return { left: go && d < 0, right: go && d > 0, jump: go && Math.abs(p.vx) < 5 && G.time % 0.7 < 0.35 }; }
     let v = think(dt); if (!live) { M.spot = null; M.roam = 0; return rnd() < 0.5 ? {} : v; }
     if (kind === 'away') { if (M.gone > 0) { M.gone -= dt; return {}; } if (G.time > M.goneAt && !M.left) { M.left = true; M.gone = between(15, 40); log.push('left at ' + G.time.toFixed(0)); } if (G.time > M.pauseAt && !M.paused) { M.paused = true; letGo(); tap('Escape'); if (G.mode !== 'paused') bug('Escape did not pause'); const t0 = G.time; for (let k = 0; k < 150; k++) tick(); if (G.time !== t0) bug('time went on in the pause'); tap('Escape'); if (G.mode !== 'play') bug('Escape did not go on after the pause', G.mode); } }
     if (kind === 'newbie' && G.time < 15) return mash(dt, 1.8);
