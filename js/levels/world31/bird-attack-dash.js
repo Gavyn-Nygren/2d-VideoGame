@@ -443,7 +443,7 @@
     },
     pictures() {
       const Q = BIRDQ, p = Q.pic, P = Q.part; for (const k of ['body', 'bodyI', 'head', 'headI', 'neck', 'neckI', 'fold', 'wing', 'tail', 'thigh', 'shank', 'footS', 'footG', 'tongue', 'eye', 'brow', 'shade']) P[k](); for (const u of [false, true]) { P.bill(u); p.stone(u); } for (const i of [0, 1, 2]) { Q.chickOf(i); p.down(i); p.leaf(i); } for (const i of [1, 2, 3, 4, 5]) Q.gape(i); for (const i of [0, 1]) { Q.nest(i); p.cabbage(i); p.cabFront(i); p.lettuce(i); p.carrot(i); p.beans(i); p.root(i); p.hole(i); for (const h of [0, 1]) p.bough(h, i); }
-      for (const [w] of ROWS2) p.tag(w); for (const k of ['seed', 'hid', 'perch', 'canopy', 'wall', 'berry', 'berries', 'edging', 'cherry', 'potRoof', 'bar', 'dock']) p[k](); p.leaf(9); for (const [, k] of SMASH) smashPic(k); for (const q of COVERS.map(([x, k], i) => ({ k, i }))) coverPic(q); ANTQ.pic.heart(); GQ.puffs('steam', 'dust', 'leaf'); for (const i of [0, 2]) for (let k = 0; k < 10; k++) deco(i, k);
+      for (const [w] of ROWS2) p.tag(w); for (const k of ['seed', 'hid', 'perch', 'canopy', 'wall', 'berry', 'berries', 'edging', 'cherry', 'potRoof', 'bar', 'dock']) p[k](); p.leaf(9); for (const [, k] of SMASH) smashPic(k); for (const q of COVERS.map(([x, k], i) => ({ k, i }))) coverPic(q); ANTQ.pic.heart(); GQ.puffs('steam', 'dust', 'leaf'); GARD.wings(); Q.smile(0); Q.smile(1); ANTQ.halo(-999, -999, 1, '#ffe08a', 0.01); for (const i of [0, 2]) for (let k = 0; k < 10; k++) deco(i, k);
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },

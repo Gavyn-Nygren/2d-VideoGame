@@ -317,6 +317,7 @@
     const V = Cam.view(), t = reduceMotion ? 0 : G.clock, fy = clamp((L(V.x + V.w / 2) - V.y) * (H / V.h) - 410, -60, 110);
     const show = (name, a) => { if (a <= 0) return; const b = Backdrop.get(name), camX = V.x; ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * 4) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9, q.w, q.h);
       b.layers.forEach((q, k) => { const w = q.w, s = 1.06 + q.L.par * 0.2, dy = fy * q.L.par * 1.5, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 14, w * s + 0.6, H * s); if (b.S.live && a === 1) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 14 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); ctx.globalAlpha = 1; };
+    if (Quill.scouting) for (const q of PARTS) Backdrop.get(q.scene); // (the painters do the later views in time)
     const name = PARTS[Math.max(0, st.part)].scene; if (st.was && st.mix < 1) show(st.was, 1); show(name, st.was ? st.mix : 1);
   }
   // blades of a wall of grass: they lean over when Bo pulls, and fall one by one
@@ -376,8 +377,8 @@
       for (let i = 0; i < 9; i++) { const u = (t * 0.55 + i / 9) % 1, y = WL - u * 480, a = t * 3 + i * 2.1; ctx.globalAlpha = Math.min(1, Math.sin(u * Math.PI) * 1.8); put(Q.petal(i), x + Math.sin(a) * (44 + u * 34), y - 14, 0.7 + 0.2 * Math.cos(a), a); } ctx.globalAlpha = 1; }
   }
   function wall(st, V) {
-    for (const q of st.c.bricks) { if (q.off || q.x > V.x + V.w + 40 || q.x + 256 < V.x - 40) continue; const n = NOTCH.filter(w => w[1] > q.x && w[0] < q.x + 256); ctx.save(); if (n.length) { ctx.beginPath(); ctx.rect(q.x - 30, WT - 80, 320, 460); for (const w of n) ctx.rect(w[0], WT - 80, w[1] - w[0], 140); ctx.clip('evenodd'); } blitSprite(MOWA.bricks(q.i), q.x, WT + 20); ctx.restore(); }
-    for (const w of NOTCH) if (w[1] > V.x - 40 && w[0] < V.x + V.w + 40 && !st.c.bricks.some(q => q.off && q.x + 256 > w[0] && q.x < w[1])) { put(Q.gap(), w[0], WT + 20, 1); ctx.save(); ctx.translate(w[1], WT + 20); ctx.scale(-1, 1); blitSprite(Q.gap(), 0, 0); ctx.restore(); put(Q.rubble(), (w[0] + w[1]) / 2, WT + 64, (w[1] - w[0]) / 96); }
+    for (const q of st.c.bricks) { if (q.off || q.x > V.x + V.w + 40 || q.x + 256 < V.x - 40) continue; const n = NOTCH.filter(w => w[1] > q.x && w[0] < q.x + 256); ctx.save(); if (n.length) { ctx.beginPath(); ctx.rect(q.x - 30, WT - 80, 320, 460); for (const w of n) MOWQ.jag(w[1] - w[0]).forEach(([x, y], i) => (i ? ctx.lineTo(w[0] + x, WT + y) : ctx.moveTo(w[0] + x, WT + y))); ctx.clip('evenodd'); } blitSprite(MOWA.bricks(q.i), q.x, WT + 20); ctx.restore(); }
+    for (const w of NOTCH) if (w[1] > V.x - 40 && w[0] < V.x + V.w + 40 && !st.c.bricks.some(q => q.off && q.x + 256 > w[0] && q.x < w[1])) put(Q.notch(w[1] - w[0]), w[0], WT);
   }
   const POOLK = { deep: '#2f6c84', mid: '#63a5b2', lite: '#c0ded8', foam: '#f8f5ea', line: '#24485a' };
   function pool(st, V, t, front) {
@@ -480,7 +481,7 @@
     },
     pictures() {
       const Q = MOWQ, p = Q.pic; Q.bars(); Q.bag(); Q.cutter(); Q.body(); Q.fan(); Q.cage(); for (const r of [94, 68]) { Q.wheel(r, r > 80 ? 1 : 0); Q.sheen(r); } for (const [, , r] of MOWA.EYES) { for (const s of [0, 1, 2]) Q.eye(r, s); Q.brow(r); }
-      for (const i of [0, 1, 2, 3, 4, 5]) { Q.clip(i); p.mown(i); } p.thorn(1); GQ.puffs('steam', 'smoke', 'leaf', 'fire', 'dust');
+      for (const i of [0, 1, 2, 3, 4, 5]) { Q.clip(i); p.mown(i); } for (const i of [0, 1, 2, 3]) p.stub(i); for (const i of [0, 1]) { p.frog(i); p.bee(i); p.slot(i); } p.thorn(0); p.thorn(1); for (const w of NOTCH) p.notch(w[1] - w[0]); p.knot(); p.nozzle(); p.box(); p.lid(); p.seed(); p.heap(); GQ.puffs('steam', 'smoke', 'leaf', 'fire', 'dust', 'water'); GARD.wings(); QWater.sheet(96, Q.K); QWater.veil(96, Q.K);
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },

@@ -382,8 +382,8 @@
     pictureRoom() { const st = G.mst; return (st && st.k) || 0; },
     pictures() {
       const st = G.mst, was = { k: st.k, c: st.c }, y = Y, p = SNAILQ.pic; for (const i of [0, 1]) { for (const g of [0, 1]) p.snail(i, g); p.saddle(i); p.fan(i); p.flag(i); p.flower(i); p.sprig(i); boulder(i); p.leg(!i); } for (const i of [0, 1, 2]) pebble(i);
-      cap(); for (const k of ['dew', 'lettuce', 'ramp', 'bug', 'spider', 'stalk', 'drop', 'bee', 'wing', 'oar', 'hose', 'bed', 'lantern', 'boot']) p[k](); p.bed(true); p.lantern(true); p.pole('START'); p.board('FINISH'); ANTQ.pic.boat();
-      ROUNDS.forEach((R, k) => { st.k = k; st.c = compile(R); Y = groundOf(R); Backdrop.get(R.scene); track(k).draw({ x: -100, y: 0, w: R.len + 1500, h: ROWS * T }); for (const q of st.c.arches) arch(st, q); for (const z of st.c.zones) if (z.kind === 'pond') SNAILQ.pool(z, Y, R.skin); p.checks(R.skin); }); Object.assign(st, was); Y = y;
+      cap(); for (const k of ['dew', 'lettuce', 'ramp', 'bug', 'spider', 'stalk', 'drop', 'bee', 'wing', 'oar', 'hose', 'bed', 'lantern', 'boot']) p[k](); p.bed(true); p.lantern(true); p.pole('START'); p.board('FINISH'); ANTQ.pic.boat(); GQ.puffs('steam', 'dust', 'water'); GARD.wings(); ANTQ.halo(-999, -999, 1, '#9fc8e0', 0.01);
+      ROUNDS.forEach((R, k) => { st.k = k; st.c = compile(R); Y = groundOf(R); Backdrop.get(R.scene); track(k).draw({ x: -100, y: 0, w: R.len + 1500, h: ROWS * T }); for (const q of st.c.arches) arch(st, q); for (const z of st.c.zones) if (z.kind === 'pond') SNAILQ.pool(z, Y, R.skin); else { const W4 = SNAILQ.SKIN[R.skin].K; QWater.sheet(96, W4); QWater.veil(96, W4); } p.checks(R.skin); }); Object.assign(st, was); Y = y;
     },
     draw() { const st = G.mst; if (!st.pl) return; Y = st.Y; drawWorld(st); lights(st); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; if (st.c.R.rain) rainStreaks(st); for (const q of st.pops) wordPop(q, 1.3, 34); },
