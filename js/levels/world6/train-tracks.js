@@ -50,8 +50,9 @@ const RLY_PARTS = [
   { x: 0, title: 'The Meadow Line', sub: 'Run ahead and lay the missing rails' }, { x: 1900, title: 'Silver River', sub: 'Watch the levers. And the squirrel' }, { x: 3180, title: 'Thunder Mountain', sub: 'Roll the rocks off the line' },
   { x: 4690, title: 'Snowtop', sub: 'A second train! Keep them both rolling' }, { x: 6240, title: 'Not built yet!', sub: 'Pull up the rails behind, lay them ahead' },
 ];
-// what a hero can't walk through: [x, y, rx, ry] (houses, the mountain, paint pots)
-const RLY_SOLID = [[3652, 280, 300, 178], [250, 226, 62, 26], [420, 200, 40, 20], [1580, 470, 58, 26], [1440, 420, 42, 22], [2740, 330, 40, 20], [2930, 330, 34, 22], [4180, 420, 96, 44], [6230, 170, 74, 26], [6070, 560, 54, 24], [6700, 330, 46, 30], [6980, 250, 40, 26], [7260, 540, 50, 32], [7480, 420, 40, 28], [7740, 560, 58, 30], [8500, 316, 170, 56]];
+// what a hero can't walk through: [x, y, rx, ry] (houses, the mountain, paint pots). There is a way
+// behind the mountain too: without it the edge of the picture could shut a hero in beside it
+const RLY_SOLID = [[3652, 306, 300, 152], [250, 226, 62, 26], [420, 200, 40, 20], [1580, 470, 58, 26], [1440, 420, 42, 22], [2740, 330, 40, 20], [2930, 330, 34, 22], [4180, 420, 96, 44], [6230, 170, 74, 26], [6070, 560, 54, 24], [6700, 330, 46, 30], [6980, 250, 40, 26], [7260, 540, 50, 32], [7480, 420, 40, 28], [7740, 560, 58, 30], [8500, 316, 170, 56]];
 
 const rlyMix = (a, b, t) => a + (b - a) * t, rlyDist = (a, b, x, y) => Math.hypot(a - x, b - y);
 const RLYS = {};

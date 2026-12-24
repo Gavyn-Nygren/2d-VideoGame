@@ -271,7 +271,7 @@ function FX_full(x, y, t) { ctx.save(); ctx.translate(x, y + Math.sin(t * 6) * 3
 /* ---------- effects and sounds ---------- */
 const FEED_CRUMB = { apple: ['#e8402f', '#ffe8d0'], cake: ['#ff9fc0', '#f6cf8c'], fish: ['#74bfe0', '#e8f8ff'], pie: ['#eba850', '#a03a48'], stew: ['#f2622a', '#ffb23a'] };
 function feedFx(kind, o) {
-  const st = G.mst, play = (n, k) => Sfx.play(n, k), word = (s, x, y, c, z) => FX.word(s, x, y, c, z), cr = o && FEED_CRUMB[o.type] || ['#f2c06c', '#fff0c4'];
+  const st = G.mst, play = (n, k) => Sfx.play(n, k), V = Cam.view(), word = (s, x, y, c, z = 20) => { const m = s.length * z * 0.3 + 14; FX.word(s, x > V.x && x < V.x + V.w ? clamp(x, V.x + m, V.x + V.w - m) : x, y, c, z); } /* (whole on the screen) */, cr = o && FEED_CRUMB[o.type] || ['#f2c06c', '#fff0c4'];
   switch (kind) {
     case 'throw': play('feedThrow', o.k); FX.dust(o.x, o.y + 34, -1, 3); break; case 'catch': play('feedCatch', o.n); FX.sparks(o.x, o.y, 5, '#fff2c0'); if (o.n >= 3) word('x' + o.n, o.x + 26, o.y - 22, '#ffe08a', 16 + o.n * 2); break; case 'full': word('Full!', feedCx(o), o.y - 96, '#fff3dc', 20); play('feedBump'); break;
     case 'splat': play('feedSplat'); FX.shards(o.x, o.y, 9, cr, 170); FX.ring(o.x, o.y + 6, 18, cr[0], 3); break; case 'plop': play('feedSplash'); FX.splash(o.x, 770, 0.8, '#bfe8f0'); break;
@@ -287,7 +287,7 @@ function feedFx(kind, o) {
     case 'bump': play('feedBump'); FX.dust(o.x, o.y, -1, 12); break; case 'land': play('feedBump'); FX.dust(o.x, o.y, 0, 14); Cam.kick(0, 7); break;
     case 'stack': play('feedStack', o.n); FX.dust(o.x, o.y + 14, 0, 5); FX.ring(o.x, o.y + 10, 70, '#ffe9b0', 4); word(['One!', 'Two!', 'Three!', 'Four!', 'DONE!'][o.n - 1], o.x, o.y - 44, '#ffd34a', 20 + o.n * 3); Cam.punch(0.012); break; case 'ready': play('feedFeast'); break;
     case 'launch': play('feedTwang'); Cam.punch(0.08); fxShake(0.4); FX.dust(FEED.plate, 660, 0, 22); FX.dust(FEED.spoon, 660, 0, 16); break; case 'gulp': play('feedBite', 0); play('feedGrowl', 0.6); play('feedRock'); word('GULP!', FEED.face[0], FEED.face[1] - 150, '#ffe08a', 60); FX.shards(FEED.face[0], FEED.face[1] + 60, 26, ['#ffc93a', '#e8402f', '#fff3dc', '#eda850'], 330); Cam.kick(10, 12); fxShake(0.4); break;
-    case 'wake': play('feedRock'); play('feedGrowl', 0.5); FX.dust(8500, 650, 0, 24); FX.leaves(8700, 330, 26, ['#3f6a56', '#6f9a6a']); fxShake(0.6); break; case 'roar': play('feedRoar', 0.6); word('HUNGRY!', FEED.face[0] - 60, FEED.face[1] - 170, '#ffb08a', 58); fxShake(0.6); break; case 'empty': play('feedEmpty'); word('Empty!', st.wag.m.x + 180, st.wag.m.y - 70, '#fff3dc', 34); break;
+    case 'wake': play('feedRock'); play('feedGrowl', 0.5); FX.dust(8500, 650, 0, 24); FX.leaves(8700, 330, 26, ['#3f6a56', '#6f9a6a']); fxShake(0.6); break; case 'roar': play('feedRoar', 0.6); word('HUNGRY!', FEED.face[0] - (o.low ? 330 : 60), FEED.face[1] + (o.low ? -24 : -170), '#ffb08a', 58); fxShake(0.6); break; case 'empty': play('feedEmpty'); word('Empty!', st.wag.m.x + 180, st.wag.m.y - 70, '#fff3dc', 34); break;
     case 'aboard': play('feedCreak'); play('feedToot'); break; case 'leap': play('feedToot'); break; case 'munchland': play('feedRock'); FX.dust(o.x, o.y, 0, 26); fxShake(0.5); break; case 'win': confetti(8000, 420, 90); confetti(8300, 380, 60); Sfx.play('feedFeast'); break;
   }
 }

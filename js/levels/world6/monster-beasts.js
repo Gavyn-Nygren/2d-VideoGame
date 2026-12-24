@@ -134,7 +134,7 @@ Object.assign(BEAST, {
   cinder(m, st, t) { YP.live(() => this._cinder(m, st, t)); },
   _cinder(m, st, t) {
     const hot = m.full ? 1 : m.eaten / m.need, cold = 1 - hot, sh = cold > 0.4 ? Math.sin(t * 46) * 1.6 * cold : 0, br = Math.sin(t * 2.2) * 0.018, q = this.mood(m, t), g = this.look(m, st, m.x - 50, 420), sw = m.swell ? 0.12 + Math.sin(t * 30) * 0.02 : 0, K = m.k || 1, warm = Math.round(hot * 4), X = m.x + sh, Y = m.y || 510;
-    ctx.save(); ctx.translate(X, Y); if (!m.fly) YP.shadow(6, 2, 100, 0.4); ctx.scale(K, K); if (hot > 0.05) Lumen.lamp(m.x - 10 * K, Y - 60 * K, 60 + hot * 190, '#ff8a3a', hot * 0.9);
+    ctx.save(); ctx.translate(X, Y); if (!m.fly) YP.shadow(6, 2, 100, 0.4); ctx.scale(K, K); if (m.fly) { ctx.translate(0, -64); ctx.rotate(-0.2 + Math.sin(t * 2.3) * 0.03); ctx.translate(0, 64); } /* (leaning into the wind) */ if (hot > 0.05) Lumen.lamp(m.x - 10 * K, Y - 60 * K, 60 + hot * 190, '#ff8a3a', hot * 0.9);
     // the tail, thick to thin, with the flame on its tip coming back
     ctx.save(); ctx.translate(26, -24); ctx.rotate(Math.sin(t * 1.8) * 0.07); blitSprite(this.ciTail(), 0, 0); if (hot > 0.12) this.flame(97, -46, 14 + hot * 24, t); else { blitSprite(YP.sp('ciash', [84, -64, 110, -38], c => { YP.form(c, [[90, -44], [87, -54, 96, -61], [99, -55, 104, -57], [106, -48, 102, -43]], '#8b8a8c', { seed: 3, w: 1.4, size: [2, 6] }); }), 0, 0); BackLife.smoke(t, 97, -62, 0.5, '190,195,205'); } ctx.restore();
     // wings, then the body
