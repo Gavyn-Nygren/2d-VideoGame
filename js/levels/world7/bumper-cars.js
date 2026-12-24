@@ -5,7 +5,7 @@
    Seen from above with things standing up. def.ownStep: this mode runs the whole live tick; the platformer players are hidden
    (their heroes sit in the cars). Every round is another place with its own trouble:
      yard    the castle court: a fountain in the middle, and cannons on the moat that roll rubber balls across
-     ice     the frozen moat: slippery, snowmen to burst, a parade of penguins on their bellies; the ice breaks early
+     ice     the frozen moat: slippery, snowmen to burst, a parade of geese sliding on their bellies; the ice breaks early
      fair    the jesters' night fair: pinball posts, and a turnstile with two long gloves that swats whoever is near
      garden  the royal garden: carpets that push you, and ramps that throw you over the ponds. Land next to the other: STOMP
      dragon  the dragon's hoard: it spits fire at the cars, and the floor it hits sinks into the lava for a while
@@ -37,7 +37,7 @@ const BUMPER = {
   wellE: 0.5, towerE: 1.2, towerMin: 200, snowV: 90, snowBack: 9,
   // carpets and ramps
   padV: 460, padCD: 0.5, padSlide: 0.35, rampV: 60, jumpV: 345, jumpZ: 275, jumpG: 900, stompR: 120, stompV: 420,
-  // rolling things: cannonballs, penguins
+  // rolling things: cannonballs, sliding geese
   balls: false, ballR: 15, ballV: 330, ballM: 2.2, ballE: 0.8, ballEvery: 5, ballFirst: 9, ballWarn: 1.2, ballLife: 6, parade: 1,
   // the turnstile
   arm: false, armR: 158, armW: 1.05, armUp: 0.95, armE: 0.5, armKick: 130, armTurn: 11,
@@ -49,7 +49,7 @@ const BUMPER = {
 };
 const BUMPER_TWISTS = {
   yard: { name: 'Castle Court', hint: 'Bump the other car into the moat! Boost to ram.', P: { balls: true } },
-  ice: { name: 'The Frozen Moat', hint: 'Slippery! Mind the penguins.', P: { ice: true, grip: 2.5, coast: 1.0, coastMin: 25, accel: 560, turn: 5.5, dizzyGrip: 1.6, maxV: 220, boostV: 360, boostAdd: 180, superV: 420, superAdd: 240,
+  ice: { name: 'The Frozen Moat', hint: 'Slippery! Mind the sliding geese.', P: { ice: true, grip: 2.5, coast: 1.0, coastMin: 25, accel: 560, turn: 5.5, dizzyGrip: 1.6, maxV: 220, boostV: 360, boostAdd: 180, superV: 420, superAdd: 240,
     balls: true, parade: 5, ballR: 12, ballV: 250, ballM: 0.7, ballFirst: 6, ballEvery: 7, crumbleAt: 20 } },
   fair: { name: 'Night Fair', hint: 'The big gloves swat you. Bounce off the posts!', P: { arm: true } },
   garden: { name: 'Royal Garden', hint: 'Race over a ramp and land next to the other car: STOMP!', P: { crumbleAt: 22 } },
@@ -306,7 +306,7 @@ function bumperAir(st, c, inp, dt, live) {
   c.leap = null;
 }
 
-/* ---------- cannonballs (yard) and the penguin parade (ice) ---------- */
+/* ---------- cannonballs (yard) and the parade of geese (ice) ---------- */
 function bumperBalls(st, dt, live) {
   const P = bumperP(), B = st.box; let moved = false;
   if (!P.balls) return moved;
@@ -458,7 +458,7 @@ function bumperEdge(st, c, live, dt) {
 }
 const BUMPER_WHY = {
   super: 'Super-boosted @ into the #!', boost: 'Boosted @ into the #!', side: 'Side-swiped @ into the #!', stomp: 'Stomped @ into the #!', bump: 'Bumped @ into the #!',
-  ball: 'Cannonballed @ into the #!', penguin: 'Penguins pushed @ into the #!', arm: 'The big gloves swatted @!', fire: 'The dragon got @!', crumb: 'The edge crumbled under @!', self: 'Oops! @ drove into the #!',
+  ball: 'Cannonballed @ into the #!', geese: 'The geese pushed @ into the #!', arm: 'The big gloves swatted @!', fire: 'The dragon got @!', crumb: 'The edge crumbled under @!', self: 'Oops! @ drove into the #!',
 };
 function bumperSplash(st, c, live) {
   const P = bumperP();
@@ -472,7 +472,7 @@ function bumperSplash(st, c, live) {
   bumperFxSplash(st, c, live);
   if (!live) return;
   // the results list and the banner print the round winner first, so the reason names the car that splashed
-  const credit = c.lastHitT <= P.creditT ? c.lastHitBy : -1, kind = credit < 0 ? (c.crumbT <= 1.2 ? 'crumb' : 'self') : credit === 2 && P.parade > 1 ? 'penguin' : c.lastHitKind;
+  const credit = c.lastHitT <= P.creditT ? c.lastHitBy : -1, kind = credit < 0 ? (c.crumbT <= 1.2 ? 'crumb' : 'self') : credit === 2 && P.parade > 1 ? 'geese' : c.lastHitKind;
   const why = BUMPER_WHY[kind].replace('@', NAMES[c.id]).replace('#', BUMPER_LIQ[st.place]);
   if (credit === 1 - c.id) st.stat.dunks[1 - c.id]++;
   st.rsplash[c.id]++; st.stat.splashes[c.id]++;
@@ -625,7 +625,7 @@ MODES.bumper = {
     st.balls = []; st.ballT = st.P.ballFirst; st.ballN = 0; st.ballFirstSide = n % 2;
     // the cars are the players: hide the platformer bodies every round (matchResetPlayers revives them)
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity });
-    Lumen.look(BUMP.look[st.place]); Sfx.play('room'); this.cam(true);
+    Lumen.look(BUMP.look[st.place]); Sfx.play('room'); this.cam(true); st.after = info.suddenDeath ? null : n < st.order.length ? st.order[n] : 'dragon';   // (where the next round will be, to have it painted by then)
   },
   // the picture keeps both cars (and a prize) and comes close when they fight; the whole place while a round is being set up
   cam(wide) {
@@ -633,7 +633,7 @@ MODES.bumper = {
     if (st.prize) pts.push([st.prize.x, st.prize.y]); if (!pts.length) pts.push([st.cx, st.cy]);
     const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
     let w = clamp(Math.max(x1 - x0 + 330, (y1 - y0 + 290) * 1.78), 760, 1180), cx = (x0 + x1) / 2 * 0.86 + st.cx * 0.14, cy = (y0 + y1) / 2 * 0.8 + st.cy * 0.2 - 12;
-    if (st.place === 'dragon') { w = Math.max(w, 1060); cy = Math.min(cy, 392) * 0.35 + 385 * 0.65; } // (it looks over the wall: keep it in the picture)
+    if (st.place === 'dragon') { w = Math.max(w, 1060); cy = Math.min(cy, 380) * 0.3 + 358 * 0.7; } // (it looks over the wall: keep it in the picture)
     if (wide || (m && (m.phase === 'ready' || (m.phase === 'count' && m.t < 1.2)))) { w = 1380; cx = st.cx; cy = st.cy - 10; }
     const h = w * 0.5625; Cam.show(cx - w / 2, cy - h / 2, w, h, 0.2);
   },
@@ -661,8 +661,9 @@ MODES.bumper = {
   backdrop() {
     const st = G.mst; if (!st || !st.cars) return true;
     if (!Cam.shot) { this.cam(true); const t = Cam.want(); Cam.cx = t.cx; Cam.cy = t.cy; Cam._z = t.z; Cam.place(); }
-    ctx.save(); Cam.apply(); bumperScene(); ctx.restore(); return true;
+    return true;   // (the whole picture is drawn in back(), where the painters look for it)
   },
+  back() { bumperScene(); },
   draw() { bumperDrawWorld(); },
   drawTop() { bumperDrawTop(); },
   hud() { bumperHud(); },
