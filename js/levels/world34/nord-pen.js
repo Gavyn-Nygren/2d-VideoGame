@@ -188,7 +188,7 @@ const NordPen = {
   icicles(c, x0, x1, y, h, seed = 1, o = {}) { const R = Brush.rng(seed + 9); for (let x = x0; x < x1;) { const w = R(0.1, 0.24) * h, l = h * R(0.3, 1), P = this.poly([x, y - 2, x + w, y - 2, x + w * 0.62, y + l * 0.5, x + w * 0.5, y + l]); Quill.fill(c, P, o.col || '#cfe6ea'); Quill.line(c, [x + w * 0.62, y, x + w * 0.55, y + l * 0.6], clamp(w * 0.24, 0.7, 2.4), 'rgba(255,255,255,0.9)', { b: 0.6 }); Quill.ink(c, P, clamp(h * 0.025, 0.7, 1.5), o.ink || '#33607a', { seed: x | 0 }); x += w * R(0.9, 1.6); } },
   // a cloud, w wide, its foot at y, as Brush.cloud paints it, but the foot thins out in level wisps instead of ending in an edge
   cloud(c, x, y, w, pal, seed = 1) {
-    const R = Brush.rng(seed * 13 + 5), f = y - w * 0.07, wisp = (col, u, d, l, h, a, i) => { c.globalAlpha = a; c.drawImage(Quill.stamp(col, 1 + i % 4), x + u * w - l * w / 2, f + w * (d - u * u * 0.18), l * w, h * w); }; Brush.cloud(c, x, f, w * 0.94, pal, seed, { foot: false }); c.save();
+    const R = Brush.rng(seed * 13 + 5), f = y - w * 0.07, wisp = (col, u, d, l, h, a, i) => { c.globalAlpha = a; Quill.press(c, col, 1 + i % 4, x + u * w - l * w / 2, f + w * (d - u * u * 0.18), l * w, h * w); }; Brush.cloud(c, x, f, w * 0.94, pal, seed, { foot: false }); c.save();
     c.globalCompositeOperation = 'destination-out'; for (let i = 0; i < 130; i++) { const d = R(-0.03, 0.1); wisp('#000000', R(-0.6, 0.6), d, R(0.1, 0.26), R(0.025, 0.05), clamp(0.35 + (d + 0.01) * 16, 0.2, 1), i); }
     c.globalCompositeOperation = 'source-over'; for (let i = 0; i < 24; i++) wisp(i % 3 ? pal.dark : pal.mid, R(-0.42, 0.42), R(-0.05, 0.022), R(0.12, 0.34), R(0.01, 0.026), R(0.16, 0.4), i); c.restore();
   },

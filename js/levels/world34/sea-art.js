@@ -305,11 +305,13 @@ const NORSE = (() => {
 
   // every picture there is, and these seas: for a level's pictures() (js/painters.js). The painters take them in this order, and a
   // slow computer is still at it while one plays: soon = what shows in the first half minute, then the seas and skies as they
-  // come (a sky that is missing is a hole in the picture, a small thing the page paints itself), then all the rest
+  // come, each with its wave crests and fog (a sky that is missing is a hole in the picture, a small thing the page paints
+  // itself), then all the rest
   A.pictures = (seas, soon = []) => {
     for (const k of soon) A.sprite(k); SeaPen.lumps(SeaPen.spray(N.P[seas[0]]), SeaPen.SMOKE); SeaPen.flash(0, 0, 40);
-    for (const n of seas) { for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); if (Quill.scouting && SCENES['w34' + n]) Backdrop.get('w34' + n); }
-    for (const k in P) if (!/^(cap|curl.)-/.test(k) || seas.includes(k.split('-')[1])) A.sprite(k);
+    const own = /^(cap|curl.)-|^bank/, of = k => (/^bank/.test(k) ? 'fog' : k.split('-')[1]);
+    for (const n of seas) { for (const s of ['back', 'front', 'far1', 'far2']) A.sea(n, s); if (Quill.scouting && SCENES['w34' + n]) Backdrop.get('w34' + n); for (const k in P) if (own.test(k) && of(k) === n) A.sprite(k); }
+    for (const k in P) if (!own.test(k)) A.sprite(k);
     for (let i = 0; i < 4; i++) SeaPen.gullAt(0, 0, 60, 0.18 + i * 0.224); for (const n of seas) SeaPen.lumps(SeaPen.spray(N.P[n])); SeaPen.lumps(SeaPen.FIRE); for (let i = 0; i < 5; i++) SeaPen.coinPic(i);
   };
 
