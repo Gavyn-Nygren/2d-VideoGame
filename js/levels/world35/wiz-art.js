@@ -90,7 +90,7 @@ const WZA = (() => {
   const SPOT = [[-3.4, -30.4], [3.2, -31.2], [-0.4, -34.4], [4, -36], [-2.6, -37.6], [1.2, -39.6], [-0.6, -42.6], [2.8, -43.4], [1.6, -46.4], [5, -47.6]];
   // the hat in the body's own units (brim at y -25): its cloth is in the wearer's dark colour, a band, a patch, a star for each spell
   function hatIn(g, id, t, n, tassel, sway = 0) {
-    const col = id ? '#2f4f9a' : '#a8452c', band = id ? '#8fc0ff' : '#ffb45a', f = Math.sin(t * 2.4 + id * 2) * 1.2 + sway * 6;
+    const col = id ? '#2f4f9a' : '#a8304a', band = id ? '#8fc0ff' : '#ffb45a', f = Math.sin(t * 2.4 + id * 2) * 1.2 + sway * 6;
     g.lineJoin = 'round'; g.beginPath(); g.moveTo(-15.5, -24); g.quadraticCurveTo(-9, -28.4, 0, -28.2); g.quadraticCurveTo(9, -28.4, 15.5, -24.4); g.quadraticCurveTo(8, -21.6, 0, -21.9); g.quadraticCurveTo(-8, -21.6, -15.5, -24); g.closePath(); g.fillStyle = lin(g, -15, 0, 15, 0, dark(col, 0.34), col, lite(col, 0.16)); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
     g.beginPath(); g.moveTo(-9.6, -25.6); g.bezierCurveTo(-8, -33, -5, -41, -2 + f * 0.5, -47); g.bezierCurveTo(1 + f, -52, 8 + f * 1.4, -53, 12.5 + f * 1.8, -47.5); g.bezierCurveTo(8 + f, -48.5, 6 + f * 0.6, -45, 6, -40); g.bezierCurveTo(6.6, -35, 8.4, -30, 9.6, -25.6); g.quadraticCurveTo(0, -22.8, -9.6, -25.6); g.closePath(); g.fillStyle = lin(g, -9, 0, 9, 0, dark(col, 0.3), col, lite(col, 0.22), col); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.5; g.stroke();
     g.strokeStyle = A(dark(col, 0.6), 0.5); g.lineWidth = 0.9; g.beginPath(); g.moveTo(-5.6, -37.4); g.quadraticCurveTo(0, -35.4, 5.6, -38.4); g.moveTo(-3.6, -42.4); g.quadraticCurveTo(1, -40.8, 5.4, -43.6); g.stroke();
@@ -100,11 +100,11 @@ const WZA = (() => {
   }
   function hat(id, x, y, s, n, tassel) { ctx.save(); ctx.translate(x, y); ctx.scale(s * 1.7, s * 1.7); ctx.translate(0, 25); hatIn(ctx, id, G.clock, n, tassel); ctx.restore(); }
   defineOutfitPart('mwCape', { layer: 'back', draw(c) { // the short cape of the robe, trailing
-    const g = c.g, id = c.id, col = id ? '#263a70' : '#6e2c22', s = cl(-(c.vx || 0) / 40, -7, 7), w = Math.sin(c.t * 6 + id) * (Math.abs(c.vx || 0) > 20 ? 1.6 : 0.4);
+    const g = c.g, id = c.id, col = id ? '#263a70' : '#6c2036', s = cl(-(c.vx || 0) / 40, -7, 7), w = Math.sin(c.t * 6 + id) * (Math.abs(c.vx || 0) > 20 ? 1.6 : 0.4);
     g.beginPath(); g.moveTo(-9.6, -13); g.bezierCurveTo(-13 + s * 0.4, -8, -13.6 + s, -3, -14 + s * 1.3, 0.6 + w); g.quadraticCurveTo(s, 2.6, 14 + s * 1.3, 0.4 - w); g.bezierCurveTo(13.6 + s, -3, 13 + s * 0.4, -8, 9.6, -13); g.closePath(); g.fillStyle = lin(g, 0, -13, 0, 2, col, dark(col, 0.3)); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.2; g.stroke();
   } });
   defineOutfitPart('mwRobe', { draw(c) {
-    const g = c.g, id = c.id, col = id ? '#31508f' : '#8f3a28', trim = id ? '#a8d0ff' : '#ffc070', s = cl(-(c.vx || 0) / 60, -4, 4);
+    const g = c.g, id = c.id, col = id ? '#31508f' : '#8e2a42', trim = id ? '#a8d0ff' : '#ffc070', s = cl(-(c.vx || 0) / 60, -4, 4);
     g.save(); g.beginPath(); g.moveTo(-10.6, -10.4); g.quadraticCurveTo(0, -7.4, 10.6, -10.4); g.lineTo(11.6 + s * 0.4, -0.4); g.quadraticCurveTo(0, 1.4, -11.6 + s * 0.4, -0.4); g.closePath(); g.fillStyle = lin(g, -11, 0, 11, 0, dark(col, 0.28), col, lite(col, 0.18)); g.fill(); g.strokeStyle = INK; g.lineWidth = 1.1; g.stroke(); g.clip();
     g.fillStyle = trim; g.fillRect(-13, -2.5, 26, 1.7); g.strokeStyle = A(dark(col, 0.6), 0.6); g.lineWidth = 0.8; g.beginPath(); g.moveTo(0, -8); g.lineTo(s * 0.3, 1); g.moveTo(-6, -7); g.lineTo(-7, 0); g.moveTo(6, -7); g.lineTo(7, 0); g.stroke(); g.restore();
     // a striped scarf, one end hanging

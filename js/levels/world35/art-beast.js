@@ -195,5 +195,5 @@ const WZBEAST = (() => {
   // (for the painters in the background: pictures that show only now and then, asked for by pictures.js)
   const pick = re => { for (const [key, f] of ALL) if (re.test(key)) f(); };   // (for the Final Exam and the duel, which borrow some)
   function all() { for (const [, f] of ALL) f(); }
-  return { all, pick, backdrop, back, things, ride, hud, puff, pup, snack, mother, bolt, arcs };
+  return { all, pick, land: k => ({ look: LAND[k], deco: DECO[k] }), backdrop, back, things, ride, hud, puff, pup, snack, mother, bolt, arcs };
 })();

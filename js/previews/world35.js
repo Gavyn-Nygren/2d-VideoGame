@@ -52,16 +52,17 @@ function pw35Size(v, e, t) {
   const wave = pat > 0 && pat < 1 ? Math.sin(pat * 18) * 8 : 0;
   pw35Hero(v, z, cx, cy, 0, 175, F, { k: 1 + 3.4 * grow, face: -1, mood: pat > 0 ? 'joy' : 'wow', pose: 'none', air: false, hands: pat > 0 ? [[-17, -16 + wave], null] : null });
   pw35Hero(v, z, cx, cy, 1, 320, F, { k: 1.1, face: -1, mood: 'happy', air: false });
-  if (grow > 0 && e < 1.1) v.sparkle(218, 110, v.seg(e, 0.35, 1.1), '#9ff0d8', 26);
+  if (e > 0.35 && e < 1.2) pw35Shot(v, z, cx, cy, () => { const u = v.seg(e, 0.35, 1.2); for (let i = 0; i < 14; i++) { const a = i * 2.4, r = 60 + 130 * v.ease.out(u) + (i % 3) * 16; ctx.fillStyle = Brush.a(i % 2 ? '#a8e4cc' : '#fff4cc', 1 - u); WZA.star(ctx, 175 + Math.cos(a) * r * 0.8, -110 + Math.sin(a) * r * 0.8, 9 - 5 * u, 0.34, 4, a); ctx.fill(); } });
   if (e > 1.2) v.bubble('Prrrr!', 92, 40, { size: 11 });
 }
 
+let pw35Land = null;   // the meadow, in three pieces with gaps to hop over
 function pw35Beast(v, e, t) {
   const z = 1.3, F = 0, cy = -120, jump = v.seg(e, 0.9, 1.7), hop = jump > 0 && jump < 1 ? -Math.sin(jump * Math.PI) * 84 : 0, tilt = jump > 0 && jump < 1 ? (jump - 0.5) * 0.34 : 0, X = 40;
   v.scene('mwDawn', 30 + e * 100, { y: 0 });
   pw35Shot(v, z, 0, cy, () => {
-    const gx = 60 - ((e * 380 + 560) % 1200) + 640;
-    for (const [x0, x1] of [[-520, gx - 85], [gx + 85, 520]]) if (x1 > x0) { ctx.fillStyle = '#ffffff'; for (let x = Math.ceil(x0 / 46) * 46; x < x1 - 10; x += 46) { ctx.beginPath(); ctx.arc(x, F + 34, 34, 0, Math.PI * 2); ctx.fill(); } const g = ctx.createLinearGradient(0, F, 0, F + 26); g.addColorStop(0, '#a6e06a'); g.addColorStop(1, '#5fae4c'); ctx.fillStyle = g; rr(x0, F, x1 - x0, 24, 9); ctx.fill(); ctx.strokeStyle = WZA.INK; ctx.lineWidth = 2.4; ctx.stroke(); }
+    const cam = e * 380; if (!pw35Land) pw35Land = [[-900, 55], [225, 1255], [1425, 2700]].map(([a, b], i) => Slope.make(Object.assign({ id: 'pw35land' + i, f: () => F, x0: a - (i ? 0 : 200), x1: b, from: a, to: b, depth: 138 }, WZBEAST.land(0))));
+    ctx.save(); ctx.translate(-cam, 0); for (const q of pw35Land) q.draw({ x: cam - 420, y: -330, w: 840, h: 480 }, 1.3); ctx.restore();
     for (let i = 0; i < 3; i++) { const u = t * 9 + i * 2, y = -Math.abs(Math.sin(u)) * 12; WZBEAST.pup(X - 150 - i * 62, F + y, 1, i, { face: 1, run: true }); }
     ctx.save(); ctx.translate(X, F + hop); ctx.rotate(tilt); WZBEAST.puff(0, 0, 1, 1, { run: true, air: hop < 0, stat: 0.8, mood: 'happy', look: [0.7, 0.05] }); ctx.restore();
   });
@@ -83,14 +84,39 @@ function pw35Exam(v, e, t) {
 function pw35Grad(v, e, t) {
   const z = 1.2, F = 0, cy = -130, up = v.seg(e, 0.5, 2.1), top = -30;
   v.scene('mwCourtC', 40, { y: 4 });
-  for (const [x, y, d, col] of [[70, 40, 0.3, '#ffd86a'], [250, 34, 0.8, '#8fd8ff'], [160, 24, 1.3, '#ff9ab0'], [40, 66, 1.7, '#a8f0a0']]) { const k = v.seg(e, d, d + 0.9); if (k > 0 && k < 1) { v.ctx.globalAlpha = 1 - k; for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8, r = 34 * v.ease.out(k); v.star(x + Math.cos(a) * r, y + Math.sin(a) * r + k * k * 9, 2.6 * (1 - k) + 0.6, col); } v.ctx.globalAlpha = 1; v.glow(x, y, 40 * (1 - k), col, 0.5); } }
+  for (const [x, y, d, col] of [[70, 40, 0.3, '#ffd86a'], [250, 34, 0.8, '#8fd8ff'], [160, 24, 1.3, '#ff9ab0'], [40, 66, 1.7, '#a8f0a0']]) { const k = v.seg(e, d, d + 0.9); if (k > 0 && k < 1) { const c = v.ctx, r = (18 + (d * 10) % 9) * v.ease.out(k) + 8 * k, fall = k * k * 12; c.save(); c.lineCap = 'round'; c.strokeStyle = col; c.globalAlpha = 1 - k * k;
+    for (let i = 0; i < 26; i++) { const a = i * Math.PI / 13 + d, q = r * [1, 0.64, 0.84][i % 3], X = Math.cos(a), Y = Math.sin(a); c.lineWidth = 1.1 * (1 - k) + 0.3; c.beginPath(); c.moveTo(x + X * q * 0.6, y + Y * q * 0.6 + fall * 0.5); c.quadraticCurveTo(x + X * q * 0.88, y + Y * q * 0.88 + fall * 0.68, x + X * q, y + Y * q + fall); c.stroke(); } c.restore();
+    v.glow(x, y, 40 * (1 - k), col, 0.5); } }
   pw35Shot(v, z, 0, cy, () => { WZA.stones(ctx, -480, F, 960, 130, '#8f8698', 5, { row: 22, len: 46 }); ctx.fillStyle = 'rgba(255,240,210,0.5)'; ctx.fillRect(-480, F, 960, 3); });
   for (const id of [0, 1]) { const x = id ? 62 : -62, h = up > 0 && up < 1 ? v.hop(v.phase(e, 0.46, id * 0.2), 20) : 0; v.shadow(v.W / 2 + x * z / 3, v.H / 2 + (F - cy) * z / 3, 22); pw35Hero(v, z, 0, cy, id, x, F + h, { k: 1.9, face: id ? -1 : 1, mood: 'joy', air: false, outfit: up > 0 && up < 0.96 ? 'moonwickBare' : undefined }); }
   if (up > 0 && up < 0.96) pw35Shot(v, z, 0, cy, () => { for (const id of [0, 1]) { const s = id ? 1 : -1; ctx.save(); ctx.translate(s * (62 - up * 14), F + top * 1.9 - Math.sin(up * Math.PI) * 175); ctx.rotate(s * up * Math.PI * 2); WZA.hat(id, 0, 0, 1.12, 10, true); ctx.restore(); } });
   v.confetti(160, 40, v.seg(e, 0.8, 2.8), 26);
 }
 
-definePreview('Moonwick Academy', {
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still and
+// shows its last whole picture (first of all the shut classroom doors), never a school without its walls. (As pw39Whole of World 39.)
+const pw35Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now(); if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw35 && v.pw35.name === name ? v.pw35 : (v.pw35 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 }); if (h.at >= 0) h.lag = mod(t - h.at);   // (the clock stood still at h.at)
+    // (a waiting card gets a little more time with each try: where drawing alone takes the frame's 5 ms, nothing would ever be painted)
+    const waits = h.at >= 0 || !h.last && !h.done, u = mod(t - h.lag), full = waits && now > PV.until + 60; if (waits && !full) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const was = PV.busy; PV.busy = full; if (!full) draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; return; }   // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else { PV.paced = false; try { pw35Doors(v, 1); } finally { PV.paced = true; } }
+    c.restore();
+  } }));
+};
+const pw35Doors = (v, k) => v.game(() => { ctx.save(); ctx.scale(1 / 3, 1 / 3); WZA.doors(k); ctx.restore(); });
+
+pw35Whole('Moonwick Academy', {
   blurb: 'A whole school day of magic: ten spells, a big exam against the Blot, and a graduation duel!',
   loop: PW35_LOOKS.reduce((a, q) => a + q[1], 0), still: 1.5,
   draw(v, t) {
@@ -99,7 +125,7 @@ definePreview('Moonwick Academy', {
     [pw35Broom, pw35Glow, pw35Size, pw35Beast, pw35Exam, pw35Grad][n](v, e, t);
     v.pill(name, 8, 166, { size: 9.5, align: 'left' });
     // the classroom doors swing between two lessons
-    const k = Math.max(1 - v.seg(e, 0, 0.22), v.seg(e, len - 0.2, len)); if (k > 0) v.game(() => { ctx.save(); ctx.scale(1 / 3, 1 / 3); WZA.doors(k); ctx.restore(); });
+    const k = Math.max(1 - v.seg(e, 0, 0.22), v.seg(e, len - 0.2, len)); if (k > 0) pw35Doors(v, k);
     c.restore();
   },
 });

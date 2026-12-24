@@ -66,7 +66,7 @@
   // what the Final Exam and the duel borrow from the classes before them
   const GUEST = {
     exam() { for (let i = 0; i < 8; i++) { WZFROSTFLAME.gust(i); WZFROSTFLAME.jetArt(i); if (i < 4) WZGLOW.shade4(i); } WZFROSTFLAME.crackArt(); WZLIFT.lever(1); WZSIZE.leverArm(1); WZMORPH.frogArt('leap', 2); WZMORPH.frogArt('sit', 2); WZSHIELD.patchArt(); for (const k of [0, 1]) WZPORTAL.leafArt(k); WZBEAST.pick(/^(eye|pepper|berry|bun)/); },
-    duel() { for (const v of [0, 1]) for (const p of ['sit', 'leap']) WZMORPH.frogArt(p, v); WZSHIELD.patchArt(); WZPORTAL.leafArt(0); for (const i of [0, 1, 2]) WZFROSTFLAME.flake(i); WZBEAST.pick(/^eye/); WZEXAM.pick(/^(jam|eball|eiris|esock|cloth)/); },
+    duel() { for (const v of [0, 1]) for (const p of ['sit', 'leap']) WZMORPH.frogArt(p, v); WZSHIELD.patchArt(); for (const k of [0, 1]) WZPORTAL.leafArt(k); for (const i of [0, 1, 2]) WZFROSTFLAME.flake(i); WZBEAST.pick(/^eye/); WZEXAM.pick(/^(jam|eball|eiris|esock|cloth)/); },
   };
   // what every class may use now and then: leaves, wax seals, every class's sign, flames, dust, a lamp post
   function common() {

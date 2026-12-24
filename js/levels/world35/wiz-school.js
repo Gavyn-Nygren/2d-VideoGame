@@ -554,10 +554,10 @@ const wizLevelIndex = () => LEVELS.findIndex(l => l.mode === 'wizschool');
 const wizHatStars = st => (st && st.stars ? st.stars.slice(0, 10).filter(Boolean).length : 0);
 
 /* --- World 35 and its one level (added from here, like Worlds 24-32, so it never conflicts with other worlds) --- */
-// World index 34: it loads after World 34 (Viking Voyage). Dusk purple sky, a big pale moon, old stone and candlelight.
+// World index 34: it loads after World 34 (Viking Voyage). A dusk-blue sky, a big pale moon, old stone and candlelight.
 WORLDS[34] = { name: 'Wizard Academy', blurb: 'One long school day at Moonwick Academy: learn ten spells, then prove it!',
-  theme: { skyTop: '#2a1f5c', skyBot: '#8a5aa8', hillFar: '#4a3a7e', hillNear: '#3a2d66', sun: 'rgba(250, 244, 220, 0.98)', sunGlow: 'rgba(220, 200, 255, 0.35)',
-    stone: '#6a6488', stoneLight: '#8e88b0', stoneEdge: '#3e3858', grass: '#5fae6a', grassDark: '#3f7f4a', plank: '#9a6a3e', plankDark: '#62401f', rope: '#e8d8b0', ropeDark: '#9a8458' } };
+  theme: { skyTop: '#1d2c4c', skyBot: '#a07a72', hillFar: '#44526e', hillNear: '#2f3b54', sun: 'rgba(250, 244, 220, 0.98)', sunGlow: 'rgba(255, 236, 200, 0.35)',
+    stone: '#74747c', stoneLight: '#9a9a9e', stoneEdge: '#3c3e48', grass: '#5fae6a', grassDark: '#3f7f4a', plank: '#9a6a3e', plankDark: '#62401f', rope: '#e8d8b0', ropeDark: '#9a8458' } };
 const WIZ_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 const WIZ_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(

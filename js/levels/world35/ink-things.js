@@ -2,10 +2,10 @@
    More painters for WZK (js/levels/world35/ink-kit.js), which loads first. Same rules: any 2D context, world px, y down,
    (x, y) is the middle of the foot unless it says otherwise, colours as they are.
      shelf(c, x, y, w, h, seed, o)   a bookcase, its foot at y, x its left edge. o: { rows, wood, bare: no frame, far: 0..1 dimmer }
-     pile / hourglass / jar / scrolls / candles(c, x, y, h, ...)     what lies on shelves and tables
+     pile / hourglass / jar / scrolls(c, x, y, h, ...)               what lies on shelves and tables
      armchair / table / chest / crate / barrel / sack / rug / drape    furniture
      lampPost(c, x, y, h, lit)
-     owl(c, x, y, s, o)  cat(c, x, y, s, o)  toad(c, x, y, s, o)      the school's animals          stoneOwl(c, x, y, s)  the founder's owl
+     owl(c, x, y, s, o)  cat(c, x, y, s, o)  the school's animals     stoneOwl(c, x, y, s)  the founder's owl
      ledge(c, w, h, o)  bracket(c, x, y, w, h, side)                  something to stand on: planks with brass ends on carved brackets
      hedge(c, x, y, w, h, seed)                                      a clipped hedge, square at the corners */
 'use strict';
