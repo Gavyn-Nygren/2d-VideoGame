@@ -271,7 +271,7 @@ const PLK_START = [null, { x: 480, y: 1480, post: 1 }, { x: 480, y: 3000, post: 
 {
   const rows = Array.from({ length: PLK.H / 30 }, (_, i) => '.'.repeat(32)); rows[7] = '........1......2'.padEnd(32, '.');
   Object.assign(LEVELS.find(l => l.name === 'Plinko Drop'), {
-    map: rows, big: true, ownStep: true, noFalls: true, signs: [], recordName: 'Plinko Drop 2', outfit: 'bellhop', cam: { zoom: 1.4, min: 1, look: 0, leash: false },
+    map: rows, drawn: true, big: true, ownStep: true, noFalls: true, signs: [], recordName: 'Plinko Drop 2', outfit: 'bellhop', cam: { zoom: 1.4, min: 1, look: 0, leash: false },
     tip: 'Fall down the Lucky Palace! Pip rides in the chip, Bo runs with the spring tray and kicks it where it should go.',
     act: { label: 'kick', labels: ['dive', 'kick'] },
     jobs: {

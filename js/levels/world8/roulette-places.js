@@ -17,7 +17,7 @@ const ROULA = {
   // a picture, painted a step at a time: steps = [fn(c), ...]
   get(key, w, h, res, steps, all) {
     let q = this.kept.get(key); if (!q) { q = { n: 0, w, h, cv: document.createElement('canvas') }; q.cv.width = Math.ceil(w * res); q.cv.height = Math.ceil(h * res); this.kept.set(key, q); }
-    if (q.n < steps.length) { const c = q.cv.getContext('2d'); do { c.setTransform(res, 0, 0, res, 0, 0); c.save(); steps[q.n](c); c.restore(); q.n++; } while (all && q.n < steps.length); } return q;
+    if (q.n < steps.length) { const c0 = q.cv.getContext('2d'), c = Quill.on() ? Quill.wrap(c0) : c0; do { c.setTransform(res, 0, 0, res, 0, 0); c.save(); steps[q.n](c); c.restore(); q.n++; } while (all && q.n < steps.length); } return q;
   },
   res() { return Math.min(2, Math.max(1, canvas.width / W) * 1.15); },
   parts(p) {

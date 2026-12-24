@@ -100,7 +100,7 @@ const PLKA = {
   ],
   cv(i, all) {
     const S = this.secs[i], res = Math.max(1, canvas.width / W) * 1.16; let q = this.kept.get(i); if (!q || q.res !== res) { q = { res, n: 0, cv: document.createElement('canvas') }; q.cv.width = Math.ceil((S[1] - S[0]) * res); q.cv.height = Math.ceil((S[3] - S[2]) * res); this.kept.set(i, q); }
-    if (q.n < S[4].length) { const c = q.cv.getContext('2d'); do { c.setTransform(res, 0, 0, res, -S[0] * res, -S[2] * res); c.save(); S[4][q.n](c); c.restore(); q.n++; } while (all && q.n < S[4].length); } return q;
+    if (q.n < S[4].length) { const c0 = q.cv.getContext('2d'), c = Quill.on() ? Quill.wrap(c0) : c0; do { c.setTransform(res, 0, 0, res, -S[0] * res, -S[2] * res); c.save(); S[4][q.n](c); c.restore(); q.n++; } while (all && q.n < S[4].length); } return q;
   },
   // paint what is coming, one step every few frames; let go of what is far above
   warm(y) { if ((this.tick = (this.tick || 0) + 1) % 5) return; for (const i of [...this.kept.keys()]) if (this.secs[i][3] < y - 1300) this.kept.delete(i); for (let i = 0; i < this.secs.length; i++) { const S = this.secs[i], q = this.kept.get(i); if (S[2] < y + 2600 && S[3] > y - 500 && (!q || q.n < S[4].length)) { this.cv(i); return; } } },

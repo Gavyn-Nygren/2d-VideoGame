@@ -249,7 +249,7 @@ MODES.roulette = {
 {
   const rows = Array.from({ length: 30 }, () => '.'.repeat(48)); rows[15] = '.'.repeat(18) + '1' + '.'.repeat(10) + '2' + '.'.repeat(18);
   Object.assign(LEVELS.find(l => l.name === 'Roulette Wheel'), {
-    map: rows, big: true, ownStep: true, noFalls: true, signs: [], recordName: 'Roulette Wheel 2', outfit: 'casino', match: { bestOf: 5 }, cam: { zoom: 1.3, min: 0.66, look: 0, leash: false }, act: { label: 'leap' },
+    map: rows, drawn: true, big: true, ownStep: true, noFalls: true, signs: [], recordName: 'Roulette Wheel 2', outfit: 'casino', match: { bestOf: 5 }, cam: { zoom: 1.3, min: 0.66, look: 0, leash: false }, act: { label: 'leap' },
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> run', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> run', pad: 'stick: run, <span data-glyph="a"></span> or' },
     tip: 'Stand on the colour the ball picks before the rest falls away! Three falls and the round is lost.', howTo: ['Leap over the ball, over a gap, or right into the other one.'],
   });
