@@ -383,4 +383,7 @@ Object.assign(VDV, {
 });
 KEPT.push(VDV.kept); Pictures.stores.push(() => { let n = 0; for (const q of VDV.kept.values()) n += q.cv.width * q.cv.height; return n; });
 // the valley also stands behind Pip and Bo while the level loads (js/loading.js, loadScene in volcano-dragon.js)
-VDV.scenes = () => { if (!SCENES.vdvalley) Backdrop.scene('vdvalley', { sky: VDV.sets.vale.sky, layers: VDV.sets.vale.strips.filter(L => !L.lit) }); };
+VDV.scenes = () => {
+  const S = VDV.sets, of = (name, sky, set) => SCENES[name] || Backdrop.scene(name, { sky: sky.sky, layers: set.strips.filter(L => !L.lit) });
+  of('vdvalley', S.vale, S.vale); of('vdevening', S.dusk, S.vale); of('vdhome', S.night, S.night); // (the last two: js/previews/world20.js)
+};
