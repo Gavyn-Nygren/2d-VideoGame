@@ -36,18 +36,18 @@ WORLDS[9].kits = ['backdrops/world1-drawn.js'];   // (DrawnKit: air in front of 
     [[107, 109, 17], [110, 112, 16], [113, 115, 15], [116, 118, 15], [119, 121, 16], [122, 124, 17]].forEach(([a, b, y]) => m.fill(a, y, b - a + 1, 1, '='));
     m.fill(131, 18, 2, 1, '#'); m.fill(139, 17, 2, 2, '#'); m.fill(147, 18, 1, 1, '#'); m.fill(GC.vault.door, 0, 2, 14, '#');
   });
-  const R1 = Land.make(40, 24, m => { m.fill(0, 0, 1, 24, '#'); m.fill(39, 0, 1, 24, '#'); m.ground(1, 38, 20); m.put(13, 19, '1'); m.put(26, 19, '2'); m.fill(2, 16, 6, 1, '='); m.fill(32, 16, 6, 1, '='); });
+  const R1 = Land.make(40, 24, m => { m.fill(0, 0, 1, 24, '#'); m.fill(39, 0, 1, 24, '#'); m.ground(1, 38, 20); m.put(13, 19, '1'); m.put(26, 19, '2'); m.fill(1, 16, 7, 1, '='); m.fill(32, 16, 7, 1, '='); });
   const R2 = Land.make(40, 86, m => {
     m.put(12, 79, '1'); m.put(27, 79, '2'); const P = (y, ...l) => l.forEach(([a, b]) => m.fill(a, y, b - a + 1, 1, '='));
     P(77, [15, 18], [21, 24]); P(74, [9, 13], [26, 30]); P(71, [15, 18], [21, 24]); P(65, [12, 16], [23, 27]); P(62, [8, 12], [27, 31], [18, 21]); P(59, [8, 31]);
-    P(50, [6, 11], [28, 33]); P(47, [13, 17], [22, 26]); P(44, [18, 21], [8, 11], [28, 31]); P(38, [11, 15], [24, 28]); P(35, [17, 22]); P(33, [9, 13], [26, 30]); P(30, [10, 29]); P(27, [17, 22]);
+    P(50, [6, 11], [28, 33]); P(47, [13, 17], [22, 26]); P(44, [18, 21], [8, 11], [28, 31]); P(38, [11, 15], [24, 28]); P(35, [17, 22]); P(33, [9, 13], [26, 30]); P(30, [10, 29]); P(27, [9, 12], [27, 30]);
   });
   const R3 = Land.make(40, 30, m => { m.fill(0, 0, 4, 30, '#'); m.fill(36, 0, 4, 30, '#'); m.ground(4, 35, 28); m.fill(4, 26, 6, 1, '='); m.fill(30, 26, 6, 1, '='); m.put(11, 27, '1'); m.put(28, 27, '2'); });
   const R4 = Land.make(40, 24, m => { m.put(17, 10, '1'); m.put(22, 10, '2'); });
   const R5 = Land.make(56, 20, m => { m.fill(0, 0, 14, 20, '#'); m.ground(14, 55, 16); m.put(15, 15, '1'); m.put(17, 15, '2'); });
   const cam = o => Object.assign({ zoom: 1.3, min: 0.8, look: 90, pad: [180, 130], leash: false, y: 0.6 }, o), run = '<kbd>◀</kbd><kbd>▶</kbd> run <kbd>▲</kbd> jump';
   Object.assign(LEVELS.find(l => l.name === 'The Grand Collector'), {
-    mode: 'collector', drawn: true, big: true, noTiles: true, noFalls: true, flowRooms: true, stomp: false, recordName: 'The Grand Collector 2', music: 'boss', scenes: ['c10vault', 'c10dome', 'c10walk', 'c10belly', 'c10sky', 'c10sky2', 'c10dawn'],
+    mode: 'collector', drawn: true, big: true, noTiles: true, ownArt: ['='], noFalls: true, flowRooms: true, stomp: false, recordName: 'The Grand Collector 2', music: 'boss', scenes: ['c10vault', 'c10dome', 'c10walk', 'c10belly', 'c10sky', 'c10sky2', 'c10dawn'],
     tip: 'He stole a piece of every world. Get all nine back, together!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> let go', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> let go' },
     howTo: ['He is far too big to fight. Trick him!', 'Nobody is ever out: a bonk only costs you a medal'],
@@ -92,7 +92,7 @@ Object.assign(Sfx.extra, {
   gcBoom() { this.noise(1.1, { f: 1400, to: 50, vol: 0.26 }); this.tone(70, 0.9, 'triangle', 0.18, 28); },
   gcTiny() { this.tone(1200, 0.08, 'square', 0.03, 1500); this.tone(1000, 0.1, 'square', 0.03, 1300, 0.12); },
 });
-PICKUP_ART.treasure = (c, t) => { const k = Math.cos(t * 2.6); c.save(); c.scale(Math.max(0.2, Math.abs(k)), 1); c.fillStyle = '#8a4a12'; circleOn(c, 0, 0.8, 9.4); c.fill(); c.fillStyle = '#ffcf4a'; circleOn(c, 0, 0, 8.8); c.fill(); c.strokeStyle = '#b8741c'; c.lineWidth = 1.4; circleOn(c, 0, 0, 6.4); c.stroke(); c.fillStyle = '#7a44c8'; c.beginPath(); c.moveTo(0, -4.6); c.lineTo(4, 0); c.lineTo(0, 4.6); c.lineTo(-4, 0); c.closePath(); c.fill(); c.fillStyle = '#d8b8ff'; c.beginPath(); c.moveTo(0, -4.6); c.lineTo(4, 0); c.lineTo(0, 0); c.closePath(); c.fill(); c.restore(); };
+PICKUP_ART.treasure = (c, t) => Quill.bare(() => { const k = Math.cos(t * 2.6); ctx.save(); if (Math.abs(k) < 0.999) ctx.scale(Math.max(0.16, Math.abs(k)), 1); blitSprite(artSprite('gctreasure', 26, 26, 13, 13, c => { c = Quill.raw(c); const O = (r, x = 0, y = 0) => GCbot.oval(x, y, r); GCbot.metal(c, O(9.6), GCbot.brass, { seed: 5, w: 1.7 }); Quill.ink(c, O(7), 0.9, 'rgba(58,32,16,0.8)', {}); const S = Quill.path(g => { for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, d = i & 1 ? 2.3 : 5.2; g[i ? 'lineTo' : 'moveTo'](Math.cos(a) * d, Math.sin(a) * d); } g.closePath(); }); Quill.fill(c, S, '#f0d696'); Quill.ink(c, S, 0.9, GCbot.INK, {}); }, 2), 0, 0); ctx.restore(); });
 
 MODES.collector = {
   legend: '<kbd>◀</kbd><kbd>▶</kbd> run <kbd>▲</kbd> jump <kbd>▼</kbd> let go',
@@ -152,7 +152,7 @@ MODES.collector = {
     v.t += dt; const P = G.players.filter(p => p.alive), free = P.filter(p => !st.birds.some(b => b.id === p.id) && !(v.held && v.held.id === p.id)), lead = Math.max(...P.map(p => p.x)), last = free.length ? Math.min(...free.map(p => p.x)) : lead; for (const p of P) p.mood = v.ph === 'sneak' ? null : v.ph === 'wake' ? 'scared' : p.x - v.fx < 260 ? 'scared' : 'wow';
     if (v.ph === 'sneak') { Cam.show(1 * T, 0, 960, 640, 0.3); this.look(st, (this.mid(P[0]) - V.case) / 300, 0.4, dt); const p = P.find(p => Math.abs(this.mid(p) - V.case) < 44 && p.y < 16.6 * T && p.y > 13.6 * T); if (p) { v.ph = 'wake'; v.t = 0; this.piece(st, V.case, 15.6 * T); Cam.show(2 * T, 0, 32 * T, 24 * T * 0.95, 2.7); for (const q of P) q.stun = Math.max(q.stun, 0.6); } return; }
     if (v.ph === 'wake') {
-      const at = s => v.t >= s && v.t - dt < s; if (at(0.5)) { this.face(st, 'wake'); Sfx.play('gcWake'); fxShake(0.35); } if (at(1.15)) { this.face(st, 'roar'); this.say(st, 'MINE!', 1.5); Sfx.play('gcRoar'); fxShake(0.6); Lumen.flash('#ffb0a0', 0.3); } if (v.t > 0.5 && Math.random() < dt * 26) FX.shards((9 + Math.random() * 18) * T, 60 + Math.random() * 120, 2, ['#7a6a8a', '#574a6a', '#c8a45a'], 120); v.crumble = clamp((v.t - 0.5) / 1.6, 0, 1);
+      const at = s => v.t >= s && v.t - dt < s; if (at(0.5)) { this.face(st, 'wake'); Sfx.play('gcWake'); fxShake(0.35); } if (at(1.15)) { this.face(st, 'roar'); this.say(st, 'MINE!', 1.5); Sfx.play('gcRoar'); fxShake(0.6); Lumen.flash('#ffb0a0', 0.3); } if (v.t > 0.5 && Math.random() < dt * 26) FX.shards((9 + Math.random() * 18) * T, 60 + Math.random() * 120, 2, ['#a98142', '#5c4022', '#d6ae5c'], 120); v.crumble = clamp((v.t - 0.5) / 1.6, 0, 1);
       if (at(2.2)) { v.ph = 'run'; v.t = 0; v.fx = Math.min(14 * T, last - 300); this.face(st, 'angry'); Sfx.play('gcSlam'); fxShake(0.7); for (let i = 0; i < 14; i++) FX.dust((6 + i * 1.6) * T, fy, 1, 3); } return;
     }
     // he comes after them, faster when they are far ahead
@@ -161,7 +161,7 @@ MODES.collector = {
     if (!v.held && v.ph === 'run') { const p = free.find(p => p.x < v.fx + 34 && st.hurtT[p.id] <= 0); if (p) { v.held = { id: p.id, t: 0, x: this.mid(p), y: p.y }; st.bonks++; Sfx.play('gcGrab'); this.say(st, ['Gotcha!', 'Ooh, shiny!', 'What is this?'][st.bonks % 3], 1.2); } }
     if (v.held) { const h = v.held, p = G.players[h.id]; h.t += dt; const k = clamp(h.t / 0.4, 0, 1), x = h.x + (v.fx - 40 - h.x) * k, y = h.y + (250 - h.y) * k + Math.sin(h.t * 16) * 5 * k; this.pin(p, x, y, 'hang'); p.mood = 'scared'; if (h.t > 1.25) { v.held = null; const o = other(p); p.x = Math.max(v.fx + 60, (o.alive ? o.x : v.fx) - 40); const q = this.at(this.mid(p), 300); if (q === '#') p.x += 60; p.y = 200; p.vx = 330; p.vy = -260; p.stun = 0.25; st.hurtT[h.id] = 1.4; Sfx.play('gcToss'); this.face(st, 'laugh', 1.2); } }
     // gates: a plate in one lane opens the gate in the other
-    for (const g of v.gates) { for (const p of free) { const on = p.grounded && Math.abs(this.mid(p) - (g.p + 0.5) * T) < 26; if (on && Math.abs(this.feet(p) - 15 * T) < 4 && !g.lo) { g.lo = 0.01; this.openGate(g, 16, 3); } if (on && Math.abs(this.feet(p) - fy) < 4 && !g.up) { g.up = 0.01; this.openGate(g, 11, 4); } } for (const k of ['up', 'lo']) if (g[k]) g[k] = Math.min(1, g[k] + dt * 4); if (v.fx > g.x * T - 190 && (!g.up || !g.lo)) { if (!g.lo) this.openGate(g, 16, 3); if (!g.up) this.openGate(g, 11, 4); g.up = g.up || 0.01; g.lo = g.lo || 0.01; Sfx.play('gcSlam'); fxShake(0.4); FX.shards(g.x * T, 15 * T, 26, ['#c8a45a', '#8a6a3a', '#5a4a6a'], 420); } }
+    for (const g of v.gates) { for (const p of free) { const on = p.grounded && Math.abs(this.mid(p) - (g.p + 0.5) * T) < 26; if (on && Math.abs(this.feet(p) - 15 * T) < 4 && !g.lo) { g.lo = 0.01; this.openGate(g, 16, 3); } if (on && Math.abs(this.feet(p) - fy) < 4 && !g.up) { g.up = 0.01; this.openGate(g, 11, 4); } } for (const k of ['up', 'lo']) if (g[k]) g[k] = Math.min(1, g[k] + dt * 4); if (v.fx > g.x * T - 190 && (!g.up || !g.lo)) { if (!g.lo) this.openGate(g, 16, 3); if (!g.up) this.openGate(g, 11, 4); g.up = g.up || 0.01; g.lo = g.lo || 0.01; Sfx.play('gcSlam'); fxShake(0.4); FX.shards(g.x * T, 15 * T, 26, ['#c8a45a', '#8a6a3a', '#5f5b5e'], 420); } }
     // big coins roll out of his pockets, and his other hand comes down ahead
     if (v.nC < V.coins.length && lead > V.coins[v.nC] * T) { v.nC++; v.coins.push({ x: v.fx - 30, y: fy - 27, a: 0 }); Sfx.play('gcCoin'); this.say(st, 'Catch!', 1); }
     for (const c of v.coins) { c.x += 400 * dt; c.a += 400 / 27 * dt; const g = this.at(c.x, fy + 4) === '#'; if (!g) { c.vy = (c.vy || 0) + 1600 * dt; c.y += c.vy * dt; } for (const p of free) if (Math.abs(this.mid(p) - c.x) < 32 && Math.abs(p.y + 13 - c.y) < 36) this.bonk(st, p, 300, -360, 'Clonk!'); } v.coins = v.coins.filter(c => c.y < 800 && c.x < 126 * T);
@@ -207,11 +207,11 @@ MODES.collector = {
   // ---------- 2 Up the Giant: he walks, they climb
   room2(st, first, dt) {
     const B = GC.body, b = st.b; if (first) {
-      Object.assign(b, { t: 0, boots: [0, 1].map(i => Movers.add({ x: i ? 690 : 270, y: 80 * T, w: 240, h: 16, kind: 'boot', i })), knees: [0, 1].map(i => Movers.add({ x: i ? 720 : 330, y: 68 * T, w: 150, h: 14, thin: true, kind: 'knee', i })), hatch: [0, 0], open: [0, 0], steam: 0, swat: null, nSw: 4, pads: [], hand: Movers.add({ x: 470, y: B.hand, w: 260, h: 18, kind: 'hand', off: true }), lift: 0, walk: 0, bugs: [[17, 71, 1], [23, 62, -1], [14, 47, 1], [26, 33, -1]].map(([x, y, d]) => ({ x: x * T, y: y * T, d, t: 0 })) }); this.face(st, 'angry');
+      Object.assign(b, { t: 0, boots: [0, 1].map(i => Movers.add({ x: i ? 690 : 270, y: 80 * T, w: 240, h: 16, kind: 'boot', i })), knees: [0, 1].map(i => Movers.add({ x: i ? 705 : 345, y: 68 * T, w: 150, h: 14, thin: true, kind: 'knee', i })), hatch: [0, 0], open: [0, 0], steam: 0, swat: null, nSw: 4, pads: [], hand: Movers.add({ x: 470, y: B.hand, w: 260, h: 18, kind: 'hand', off: true }), lift: 0, walk: 0, bugs: [[17, 71, 1], [23, 62, -1], [14, 47, 1], [26, 33, -1]].map(([x, y, d]) => ({ x: x * T, y: y * T, d, t: 0 })) }); this.face(st, 'angry');
       this.row(3, 15.5 * T, 76 * T, 18.5 * T, 76 * T); this.row(3, 21.5 * T, 76 * T, 24.5 * T, 76 * T); this.gems([[11 * T, 73 * T], [29 * T, 73 * T], [17 * T, 70 * T], [23 * T, 70 * T], [14 * T, 64 * T], [26 * T, 64 * T], [20 * T, 61 * T], [10 * T, 61 * T], [30 * T, 61 * T], [9 * T, 55 * T], [31 * T, 55 * T], [15 * T, 46 * T], [25 * T, 46 * T], [10 * T, 43 * T], [30 * T, 43 * T], [20 * T, 40 * T], [13 * T, 37 * T], [27 * T, 37 * T], [20 * T, 34 * T], [11 * T, 32 * T], [29 * T, 32 * T]]); return;
     }
     const P = G.players, at = s => b.t >= s && b.t - dt < s; b.t += dt; b.walk += dt; this.look(st, 0, 1, dt); if (at(0.5)) this.say(st, 'I am going OUT. Shoo!', 2.2); for (const p of P) p.mood = null;
-    if (Math.floor(b.walk / 1.2) !== Math.floor((b.walk - dt) / 1.2)) { Sfx.play('gcStep'); fxShake(0.14); Cam.kick(0, 6); }
+    if (Math.floor(b.walk / 1.2) !== Math.floor((b.walk - dt) / 1.2)) { Sfx.play('gcStep'); fxShake(0.14); Cam.kick(0, 6); const m = b.boots[Math.floor(b.walk / 1.2) & 1]; for (const d of [-90, 0, 110]) FX.dust(m.x + 120 + d, 2546, 0, 4); }
     // the belt runs under their feet, one way and then the other
     b.belt = Math.sin(b.t * 0.7) > 0 ? 1 : -1; for (const p of P) if (p.alive && p.grounded && Math.abs(this.feet(p) - B.belt) < 3 && !st.holds[p.id]) moveX(p, b.belt * 58 * dt, true);
     // two hatches: both rings at once, a good pull, and it springs open
@@ -231,7 +231,7 @@ MODES.collector = {
     if (b.lift) { const m = b.hand; m.off = false; if (b.lift < 1) { b.lift = Math.min(1, b.lift + dt * 0.9); if (b.lift === 1) this.say(st, 'Hop on. Snack time!', 2.4); } else if (b.go) { b.go += dt; if (b.go > 3 && !b.gulp) { b.gulp = 0.01; st.f.open = true; } if (b.gulp) { b.gulp += dt; if (b.gulp > 0.75 && b.gulp - dt <= 0.75) { Sfx.play('gcGulp'); st.f.open = false; this.leave(st, 'gulp'); } } } else if (P.every(p => p.alive && p.onMover === m)) { b.go = 0.01; Sfx.play('gcRoar'); this.face(st, 'laugh'); } }
   },
   pre2(st, dt) {
-    const B = GC.body, b = st.b, w = Math.sin(b.walk * 2.618); b.boots.forEach((m, i) => Movers.to(m, m.x, 80 * T + (i ? -w : w) * 26)); b.knees.forEach((m, i) => Movers.to(m, m.x, 68 * T + (i ? -w : w) * 40)); if (!b.lift) this.ringStep(st, B.hatch[b.open[0] ? 1 : 0].x.map(x => [x, B.hatch[b.open[0] ? 1 : 0].y]).filter(() => !b.open[b.open[0] ? 1 : 0]));
+    const B = GC.body, b = st.b, w = Math.sin(b.walk * 2.618); const v = Math.cos(b.walk * 2.618); b.boots.forEach((m, i) => Movers.to(m, i ? 690 - v * 36 : 270 + v * 36, 80 * T + (i ? -w : w) * 26)); b.knees.forEach((m, i) => Movers.to(m, i ? 705 - v * 20 : 345 + v * 20, 68 * T + (i ? -w : w) * 40)); if (!b.lift) this.ringStep(st, B.hatch[b.open[0] ? 1 : 0].x.map(x => [x, B.hatch[b.open[0] ? 1 : 0].y]).filter(() => !b.open[b.open[0] ? 1 : 0]));
     if (b.lift) { const m = b.hand, e = b.lift * b.lift * (3 - 2 * b.lift); if (!b.go) Movers.to(m, 470 + (1 - e) * 760, B.hand + 60 * (1 - e)); else { const u = clamp((b.go - 0.3) / 2.6, 0, 1), q = u * u * (3 - 2 * u); Movers.to(m, 470, B.hand - q * 330); if (b.gulp) for (const p of G.players) { const k = clamp(b.gulp / 0.7, 0, 1); this.pin(p, 600 + (p.id ? 30 : -30) * (1 - k), B.hand - 330 - PH - Math.sin(k * 3.14) * 60 - 30 * k, 'cheer'); p.mood = 'scared'; } } }
   },
 

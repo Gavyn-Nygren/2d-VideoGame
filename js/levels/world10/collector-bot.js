@@ -156,8 +156,18 @@ const GCbot = {
   },
   tongue(c) { const P = this.P([[-64, 4], [-60, -34, 0, -36], [60, -34, 64, 4]]); this.cloth(c, P, '#8c2f36', { seed: 4, w: 2.4, pat: () => { Quill.line(c, [0, -34, 0, 4], 3, 'rgba(40,10,16,0.6)', {}); for (const s of [-1, 1]) Quill.lines(c, [[s * 14, -24, s * 22, -14, s * 14, -4, s * 6, -14, s * 14, -24], [s * 40, -20, s * 47, -11, s * 40, -2, s * 33, -11, s * 40, -20]], 1.6, '#d9a858', {}); } }); },
   // puffs of smoke or steam from (x, y): painted once, put down paler and larger as they rise
-  puff(key, lite, mid, dark, n = 7) { return this.sp('puff' + key, 120, 110, 60, 56, c => { const B = [], R = Brush.rng(n); for (let i = 0; i < 11; i++) { const a = i / 11 * 6.28; B.push([Math.cos(a) * 25 * R(0.7, 1.15), Math.sin(a) * 21 * R(0.7, 1.15), R(14, 23), R(-4, 6)]); } B.push([0, 0, 26, 10]); const H2 = QForm.heap(B, [-58, -54, 116, 108], 1.4, { warp: [3, 16] }); QForm.wash(c, H2, [dark, mid, lite, lite], { seed: n, soft: 0.4 }); Quill.lines(c, QForm.creases(B, H2).map(q => q[0]), 1.2, rgbaOf(hexOf(Quill.inkOf(dark, 0.25)), 0.5), { smooth: true, seed: n }); }, 1.2); },
+  puff(key, lite, mid, dark, n = 7) {
+    return this.sp('puff' + key, 120, 110, 60, 56, c => {
+      // round heads of steam, soft at the edge, light from the right; a few loose curls of the pen
+      const R = Brush.rng(n), B = [[0, 4, 34]]; for (let i = 0; i < 9; i++) { const a = i / 9 * 6.28 + R(-0.2, 0.2); B.push([Math.cos(a) * 27 * R(0.75, 1.1), Math.sin(a) * 22 * R(0.75, 1.1), R(15, 25)]); }
+      for (const [d, k, q] of [[0, 1.1, dark], [1, 0.98, mid], [3.4, 0.74, lite]]) for (const [x, y, r] of B) { const X = x + d, Y = y - d, g = c.createRadialGradient(X, Y, r * k * 0.3, X, Y, r * k); g.addColorStop(0, rgbaOf(q, 0.95)); g.addColorStop(0.72, rgbaOf(q, d ? 0.5 : 0.85)); g.addColorStop(1, rgbaOf(q, 0)); c.fillStyle = g; c.beginPath(); c.arc(X, Y, r * k, 0, 6.3); c.fill(); }
+      const L = []; for (const [x, y, r] of B.slice(1)) if (R() < 0.8) { const a = R(2.2, 3.4), q = []; for (let i = 0; i <= 6; i++) q.push(x + Math.cos(a + i * 0.28) * r * 0.86, y + Math.sin(a + i * 0.28) * r * 0.86); L.push(q); } Quill.lines(c, L, 1.5, rgbaOf(hexOf(qMix(dark, '#21161a', 0.55)), 0.6), { smooth: true, seed: n, a: 0.2, b: 0.5 });
+    }, 1.2);
+  },
   smoke(x, y, t, rate = 0.4, drift = 1, kind = 0, size = 1) { const sp = kind ? this.puff('s', '#f6eedd', '#ddd3c4', '#a59a94', 5) : this.puff('d', '#cfc4ba', '#9d9189', '#5f5553', 7), c = ctx, g = c.globalAlpha; for (let i = 0; i < 6; i++) { const u = (t * rate + i / 6) % 1; c.globalAlpha = g * 0.85 * Math.min(1, u * 6) * (1 - u) ** 0.8; this.put(sp, x - u * 40 * drift + Math.sin(u * 7 + i) * 8 * size, y - u * 90 * size, i * 1.7 + u, (0.22 + u * 0.62) * size); } c.globalAlpha = g; },
+
+  // his moustache alone, in front of what he is swallowing
+  tashes() { for (const s of [-1, 1]) this.put(this.sp('tash', 176, 98, 14, 54, c => this.tash(c)), 0, 76, s * 0.1, s, 1); },
 
   // ---------- his gloves
   kid: ['#8f7f79', '#b9aa9c', '#ded2be', '#f1e8d4', '#fffaea'],
