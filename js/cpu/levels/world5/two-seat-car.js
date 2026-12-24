@@ -43,6 +43,9 @@
     // the horn
     const beasts = m.mobs.some(b => b.go && !b.done && b.run <= 0 && b.s > c.s - 20 && b.s - c.s < 240 && b.list.some(a => Math.abs(a.l || 999) < 110)), slow = m.cars.some(v => v.on && !v.gone && v.dir > 0 && !v.cross && v.pull <= 0 && v.s > c.s && v.s - c.s < 160 && Math.abs(v.l - c.l) < 40) || Math.abs(c.v) < 30 && m.cars.some(v => v.on && !v.gone && v.dir < 0 && !v.cross && !(v.aside > 0) && v.s > c.s && v.s - c.s < 130 && Math.abs(v.l - c.l) < 34), gull = m.gulls.some(g => g.t > 0.8 && !g.off);
     if ((beasts || slow || gull) && cpuFor(Q, 'honk', true, info.dt) > 0.25 * (1.4 - info.skill)) { if (m.honkT <= 0) out.act = 'tap'; } else if (!(beasts || slow || gull)) cpuFor(Q, 'honk', false, info.dt);
+    // the person is on the gas, but the car stands against something: only they can back out
+    if (Q.mx === undefined || Math.hypot(c.x - Q.mx, c.y - Q.my) > 26) { Q.mx = c.x; Q.my = c.y; Q.wedge = 0; } else Q.wedge += info.dt;
+    if (!info.partnerCpu && Q.wedge > 3 && m.t > 5 && info.partnerIdle < 1 && G.players[1 - p.id].input.up && F.state !== 'sail' && !(F.state === 'wait' && c.s > S('pier', -60)) && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60)) say(Q, p, 'back' + Math.floor(m.t / 9), 'Back up a bit!');
     if (!info.partnerCpu) { if (m.t > 3 && Math.abs(c.v) < 4 && info.partnerIdle > 4 && F.state !== 'sail' && !m.parked) say(Q, p, 'go' + Math.floor(m.t / 12), 'Hit the gas!'); if (m.brk === 'gone') say(Q, p, 'pump', 'Pump the pedal!'); if (m.bell && !m.landed && m.fuel > 0.3) say(Q, p, 'turbo', 'Turbo! Now!'); if (F.state === 'wait' && c.s > S('pier')) say(Q, p, 'park', 'Stop on the ferry'); }
   }
   // does the car leave the road if nobody turns the wheel?
@@ -62,14 +65,20 @@
     if (c.s > S('camp', -420)) { const d = Math.hypot(m.park.x - c.x, m.park.y - c.y); vT = Math.min(vT, d > 16 ? Math.max(26, Math.sqrt(d * 330)) : 0); }
     if (Math.abs(nose) > 0.7) vT = Math.min(vT, Math.abs(nose) > 1.3 ? 55 : 110); else if (human && Math.sign(nose) === Math.sign(c.l) && Math.abs(c.l) > tripAt(c.s).hw - 14 && Math.abs(nose) > 0.12) vT = Math.min(vT, 120);
     // nobody at the wheel, and straight on leads off the road: wait for them (with nothing to steer round they may sit still)
-    if (human && info.partnerIdle > 2 && leaves(c)) { vT = 0; if (m.t > 4 && Math.abs(c.v) < 4) say(Q, p, 'st' + Math.floor(m.t / 14), 'You steer!'); }
+    // (beside the road with the nose towards it: straight on is right, no need to wait for the wheel)
+    const home = Math.abs(c.l) > tripAt(c.s).hw - 10 && Math.abs(nose) > 0.15 && Math.sign(nose) !== Math.sign(c.l); if (home) vT = Math.min(vT, 110);
+    if (human && info.partnerIdle > 2 && !home && leaves(c)) { vT = 0; if (m.t > 4 && Math.abs(c.v) < 4) say(Q, p, 'st' + Math.floor(m.t / 14), 'You steer!'); }
     if (m.brk === 'gone') { Q.pump = (Q.pump || 0) - info.dt; const bend = [90, 150, 210, 270].some(d => Math.abs(tripAt(c.s + d).k) > 0.0036), lim = Math.min(bend ? 215 : 292, vT < 200 ? 170 : 999); if (c.v > lim && Q.pump <= 0) { out.down = 'tap'; Q.pump = 0.2 + 0.12 * (1 - info.skill); Q.hold = 0.07; } else if ((Q.hold = (Q.hold || 0) - info.dt) > 0) out.down = true; return; }
     const b0 = S('bridge'), toB = b0 - c.s; if (m.bell && !m.landed) { vT = 390; if (toB < 390 && toB > 0 && c.boost <= 0 && m.fuel >= TRIP.turboUse && Math.abs(nose) < 0.35) out.act = 'tap'; }
     else if (m.fuel > 0.72 && c.boost <= 0 && vT > 230 && c.v > 200 && c.s < S('bridge', -1500) && c.s > 500 && Math.abs(nose) < 0.12 && !H.some(h => h.ds > 0 && h.ds < 560) && [150, 300, 450].every(d => Math.abs(tripAt(c.s + d).k) < 0.0016) && !(st && st.s - c.s < 900) && c.s < S('snap', -900)) out.act = 'tap';
     if (c.boost > 0 && vT > 200) vT = 400;
     if (c.v < vT - 8) out.up = true; else if (c.v > vT + 14 || (vT <= 0 && c.v > 1)) out.down = true;
     // nose against something: back off a little
-    if (cpuFor(Q, 'stuck', vT > 60 && Math.abs(c.v) < 8 && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60), info.dt) > 1.6) Q.back = 0.8; if ((Q.back = (Q.back || 0) - info.dt) > 0) { out.up = false; out.down = true; } if (vT <= 0 && c.v <= 1) out.down = false;
+    if (cpuFor(Q, 'stuck', vT > 60 && Math.abs(c.v) < 8 && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60), info.dt) > 1.6) Q.back = 0.8;
+    // wedged between cars: on the gas, but no way made for a while. Back out, further every time it happens again
+    if (Q.mx === undefined || Math.hypot(c.x - Q.mx, c.y - Q.my) > 26) { Q.mx = c.x; Q.my = c.y; Q.wedge = 0; } if (c.s > (Q.far || 0) + 80) { Q.far = c.s; Q.wedged = 0; }
+    if (out.up && m.t > 4 && F.state !== 'sail' && !m.gates.some(g => !g.open && Math.abs(g.s - c.s) < 60) && (Q.wedge = (Q.wedge || 0) + info.dt) > 2.6) { Q.wedge = 0; Q.wedged = (Q.wedged || 0) + 1; Q.back = Math.min(2.2, 0.8 + Q.wedged * 0.35); }
+    if ((Q.back = (Q.back || 0) - info.dt) > 0) { out.up = false; out.down = true; } if (vT <= 0 && c.v <= 1) out.down = false;
   }
   cpuBrain('car', {
     bubbleHidden: true,

@@ -36,7 +36,7 @@ const LAVA = {
   breatherN: 2, breatherWindow: 20, breatherWait: 4, breatherGap: 300, freeze: 5, holdGrace: 0.5, twinHold: 0.25,
   returnHold: 1.0, returnShow: 0.15, afkPause: 10, waitStill: 3, waitBack: 30, autoReturn: 8, autoRows: 3, buildStep: 0.06, holdShield: 90, shieldMin: 30, shieldSink: 60,
   surge: null, surgeStart: 10, surgeAfterOuch: 2,
-  maxSep: 13.6, waitCD: 3.5,
+  maxSep: 13.6, maxSepHold: 17, waitCD: 3.5,
   sealHold: 0.3, sealShake: 0.55, sealTime: 2.5,              // the round stones: both on it this long; it shakes; it flies up
   maskBeat: 4.8, maskGlow: 1.2, maskFire: 1.1,                // a stone mask: one round, eyes glow, fire
   rocks: 0, rockWarn: 1.15, rockV: 640, rockR: 24,            // falling rocks: seconds between two (0: none), the mark before one, how fast, how near is a hit
@@ -296,12 +296,15 @@ MODES.lava = {
     st.breatherNow = false;
     if (cfg.surge) { st.surgeT = Math.max(st.surgeT, cfg.surgeAfterOuch + cfg.surge.warn); st.warned = false; st.surging = 0; }
   },
-  // "Wait for me!": nobody climbs more than maxSep tiles above the partner (yb: the players' y before they moved)
-  leash(st, yb) {
+  // "Wait for me!": nobody climbs more than maxSep tiles (maxSepHold above a holder) above the partner (yb: the players' y before they moved)
+  leash(st, yb, dt) {
     const [a, b] = G.players;
     if (!a.alive || !b.alive) return;
     const up = a.y + a.h < b.y + b.h ? a : b, lo = up === a ? b : a;
-    if ((lo.y + lo.h) - (up.y + up.h) <= st.cfg.maxSep * T || up.y >= yb[up.id]) return;
+    // (somebody who holds a chain plate down there does their job: the walkway above must stay in reach of the climber)
+    const c = st.cfg, held = st.buttons.some(q => q.hold && q.down && q.owner === lo.id);
+    st.sep = held ? c.maxSepHold : Math.max(c.maxSep, (st.sep || 0) - dt * 2);   // (let go bit by bit: a jump under way isn't cut short)
+    if ((lo.y + lo.h) - (up.y + up.h) <= st.sep * T || up.y >= yb[up.id]) return;
     up.y = yb[up.id]; if (up.vy < 0) up.vy = 0; up.jumping = false;
     st.leashes++;
     if (st.waitT[up.id] <= 0) {
@@ -452,7 +455,7 @@ MODES.lava = {
     }
     const yb = ps.map(p => p.y);
     M.move(dt);
-    M.leash(st, yb);
+    M.leash(st, yb, dt);
     if (G.introT <= 0) st.towerT += dt;
     // --- buttons (owner only) ---
     for (const b of st.buttons) {
