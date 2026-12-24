@@ -294,7 +294,7 @@ MODES.runbelt = {
     for (const k in c.links) { const L = c.links[k]; if (!L.on) { const b = L.btn, P = st.H[b.who]; if (!L.to[0].soft && P.x > b.x + 330 && P.on && P.m === 'run') { L.on = true; L.t = -0.25; b.st = 1; b.t = 0; b.late = true; Sfx.play('alButton'); FX.word('Missed it!', b.x, b.y - 70, '#fbecc8', 24); } continue; } const was = L.t; L.t += dt; if (was < 0.3 && L.t >= 0.3) for (const t of L.to) { t.open = true; t.ot = 0; this.opened(st, t); } }
     for (const s of c.S) { if (s.x1 < V[0] || s.x0 > V[1]) continue; this.seg(st, s, dt); }
     for (const t of c.T) {
-      if (t.x < V[0] || t.x > V[1]) continue; t.t += dt; if (t.open) t.ot += dt; if (t.st && t.kind !== 'bot') continue; const k = t.kind;
+      if (t.x < V[0] || t.x > V[1]) continue; t.t += dt; if (t.open) t.ot = (t.ot || 0) + dt; if (t.st && t.kind !== 'bot') continue; const k = t.kind;
       if (k === 'gate') t.up = t.open ? Math.min(130, (t.up || 0) + 330 * dt) : 0;
       else if (k === 'press') this.pressing(st, t, dt, lit(t.x)); else if (k === 'bot') this.bot(st, t, dt); else if (k === 'drums') this.rolling(st, t, dt);
       else if (k === 'steam') { const u = (t0 / t.T + t.ph) % 1, on = u > 0.56; if (on && !t.on && lit(t.x)) Sfx.play('alSteam', 0.7); t.on = on; t.u = u; if (on && u > 0.6) for (const P of st.H) if (P.m === 'run' && Math.abs(P.x - t.x) < 21 && P.y > t.y - 104 && P.y < t.y + 20) this.hurt(st, P, 'steam'); }

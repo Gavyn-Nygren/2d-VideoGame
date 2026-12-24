@@ -156,7 +156,7 @@ MODES.magcrane = {
   },
   // which way box q tips off whatever it lies on: its middle hangs over the drop, only one side is held, and there is room. 0 = it lies well
   tips(st, q, skip = () => false) {
-    const at = (x, w) => { const y = q.y + q.h + 1; return !!this.tiles(x, y, w, 2) || st.T.some(o => o !== q && !o.dead && !skip(o) && this.over(o, x, y, w, 2)); }, m = q.x + q.w / 2, half = q.w / 2 - 1; if (at(m - 3, 6)) return 0;
+    const at = (x, w) => { const y = q.y + q.h + 1; return !!this.tiles(x, y, w, 2) || st.T.some(o => o !== q && !o.dead && !skip(o) && this.over(o, x, y, w, 2)); }, m = q.x + q.w / 2, half = q.w / 2 - 1; if (at(m - 3, 6) || ['car', 'van', 'bug'].includes(q.kind) && !st.g1 && m > MC.scale[0] && m < MC.scale[1] /* (on the scale it may lie on top of something: it weighs just as much there) */) return 0;
     const l = at(q.x + 1, half - 2), r = at(m + 2, half - 2), way = l === r ? 0 : l ? 1 : -1, x = q.x + way * 2; return !way || this.tiles(x, q.y, q.w, q.h - 1) || st.T.some(o => o !== q && !o.dead && !skip(o) && this.over(o, x, q.y, q.w, q.h - 1)) ? 0 : way;
   },
   free(st, q) { const y = q.y + 1.5; if (this.tiles(q.x, y, q.w, q.h)) return false; for (const o of st.T) if (o !== q && !o.dead && this.over(o, q.x, y, q.w, q.h)) return false; return true; },
@@ -199,7 +199,7 @@ MODES.magcrane = {
   // ---------- the shift
   story(st, dt) {
     const [p, b] = G.players, C = st.C, M = st.M, F = MC.F, names = [['Night Shift', 'Pip drives, Bo works the magnet'], ['Wrecking Ball', 'Take a run-up'], ['Catch the Lightning', 'Hop off before it strikes!'], ['The Crusher', 'It is hungry. Go, go, go!'], ['Feeding Time', 'Three gas drums, right in the mouth']], to = k => { if (st.part < k) { st.part = k; HUD.chapter(...names[k]); } };
-    to(0); const car = st.T[0], on = q => !q.dead && q !== st.held && q.rest && q.x + q.w / 2 > MC.scale[0] && q.x + q.w / 2 < MC.scale[1] && q.y + q.h > F - 160 /* (it weighs just as much on top of the ball or a bale) */, wt = st.T.some(q => (q.kind === 'car' || q.kind === 'van' || q.kind === 'bug') && on(q)); st.plate = approach(st.plate, wt ? 1 : 0, dt * 3); if (st.plate >= 1 && !st.g1) { st.g1 = true; this.open(st, 'g1'); Sfx.play('roundWin'); FX.word('Ding!', 960, F - 110, '#a8f07a', 28); }
+    to(0); const car = st.T[0], on = q => !q.dead && q !== st.held && q.rest && q.x + q.w / 2 > MC.scale[0] && q.x + q.w / 2 < MC.scale[1] && q.y + q.h > F - 160 /* (it weighs just as much on top of the ball or a bale) */, wt = st.T.some(q => (q.kind === 'car' || q.kind === 'van' || q.kind === 'bug') && on(q)); st.plate = approach(st.plate, wt ? 1 : 0, dt * 3); if (st.plate >= 1 && !st.g1) { st.g1 = true; for (const q of st.T) if (on(q)) q.rest = false; /* (and off whatever it lay on) */ this.open(st, 'g1'); Sfx.play('roundWin'); FX.word('Ding!', 960, F - 110, '#a8f07a', 28); }
     if (C.x > 1640) to(1); const w2 = st.B.find(q => q.id === 'w2'); if (w2.gone && st.part < 2) { to(2); } if (st.blast) { st.blast += dt; if (st.blast < 1.6 && Math.random() < dt * 22) FX.sparks(w2.x + 45 + Math.random() * 80 - 40, F - 60 - Math.random() * 300, 12, '#a8d8ff', null, 0, 360); }
     st.dark = approach(st.dark, st.part === 2 && !st.power ? 1 : 0, dt * 1.2);
     // hold the battery in the ring until lightning strikes it
