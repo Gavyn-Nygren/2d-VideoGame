@@ -4,7 +4,7 @@
                                  makes one on the bare context, FILM.pure(c, fn) lends the bare context to fn
      people    fan0..7 + 'a' (arms up) / 'b', crowd0..3 + 'a' / 'b' (a row of twelve, 360 wide), boss (Director Bellow, a
                bullfrog, with the megaphone), op (behind a camera), boom, slate, sparky, judge0..2 (big, from the waist up)
-     machines  camera, lamp, mast, bus, taxi, jet, truck, limo, bike0..1 (0, 0 = the ground between the wheels), wheel,
+     machines  camera, lamp, mast, bus, taxi, airliner, lorry, limo, bike0..1 (0, 0 = the ground between the wheels), wheel,
                plane0..1, tramp, copter
      things    hoopB / hoopF (the far and the near half of a ring, 100 wide), balloon0..4 (4 = the gold star), cone, crate, bag,
                front0..5 (house fronts of plywood, 0, 0 = the foot of the middle), palm
@@ -38,7 +38,7 @@ const FILM = (() => {
 
   // Director Bellow, a bullfrog: a great voice, a small beret, and a megaphone nearly as big as the rest of the frog
   const megaphone = c => { K.body(c, 'M0 -6 L9 -10 L62 -27 Q69 0 62 27 L9 9 L0 6Z', '#d9a441', { w: 1.9, per: 60, mark: (g, b, ink) => { Quill.fill(g, K.P('M40 -21 L47 -23 Q53 0 47 23 L40 20 Q45 0 40 -21Z'), '#a8402f'); Quill.lines(g, [[12, -9, 13, 8], [9, -10, 10, 9]], 1, ink, {}); } }); K.body(c, K.ell(63, 0, 6.6, 27.4), '#c98f36', { w: 1.8 }); K.body(c, K.ell(63.4, 0, 4.2, 20), '#5a2c1e', { w: 1, light: 0.5 }); Quill.line(c, [16, -9.6, 38, -17], 1.4, 'rgba(255,244,210,0.75)', { a: 0.2, b: 0.4 }); K.text(c, 'QUIET!', 28, 1, 9.6, '#5a2c1e', { shade: 0, sx: 0.86 }); };
-  pen('boss', [-46, -94, 100, 8], c => {
+  pen('boss', [-46, -94, 114, 8], c => {
     K.shadow(c, 0, 1, 34, 5, 0.5); for (const s of [-1, 1]) { K.limb(c, [s * 11, -16, s * 12, -4], 9.6, '#8a6a44'); K.body(c, `M${s * 12 - 9} 1 Q${s * 12 - 9} -7 ${s * 12} -7 Q${s * 12 + 12} -7 ${s * 12 + 12} 1Z`, '#4a322a', { w: 1.5 }); Quill.line(c, [s * 12 - 5, -4, s * 12 + 8, -4], 0.9, '#c8a878', {}); }
     paint(c, 0, -46, 1, () => K.arm(c, 'toad', '#c9ad7c', -1, -27, 24, { bend: -9, drop: 0 })); K.body(c, 'M-26 -13 Q-33 -46 -14 -52 L14 -52 Q32 -46 27 -13 Q12 -6 0 -6.4 Q-12 -6 -26 -13Z', '#d8c196', { w: 1.9, per: 60, mark: (g, b, ink) => { Quill.lines(g, [[2, -50, 4, -8]], 1, rgba(ink, 0.7), {}); Quill.lines(g, [[-20, -30, -8, -30], [12, -30, 22, -30], [-22, -20, -10, -20], [12, -19, 24, -20]], 1, rgba(ink, 0.6), {}); } }); for (let i = 0; i < 4; i++) K.flat(c, K.ell(3 + i * 0.3, -42 + i * 9, 1.7), '#6a4630', 0.7); K.flat(c, 'M-26 -20 Q0 -13 27 -20 L27.4 -15 Q0 -8 -26 -15Z', '#6a4630', 1); K.body(c, K.rr(-4, -19.6, 9, 8, 1.4), '#d9a441', { w: 1 });
     // the jodhpurs' braces, a scarf blowing, a viewfinder on a cord
@@ -104,14 +104,14 @@ const FILM = (() => {
     K.limb(c, [112, -33, 120, -39], 1.6, '#c99a45'); K.body(c, 'M118 -40 L128 -44 L122 -37Z', '#c99a45', { w: 0.9 }); wheel(c, -108, -10.6, 12, { white: true, hub: '#cfc5b2' }); wheel(c, 106, -10.6, 12, { white: true, hub: '#cfc5b2' }); K.tag(c, -48, -23, -0.1, 0.72);
   }, 1.4);
   // the studio's lorry with the sets in it
-  pen('truck', [-156, -136, 156, 8], c => {
+  pen('lorry', [-162, -136, 160, 14], c => {
     K.shadow(c, -4, 2, 150, 6, 0.42); K.body(c, [-146, -124, 208, 102], '#dccaa2', { w: 2.2, per: 150, mark: (g, b, ink) => { const L = []; for (let x = -146; x < 62; x += 13) L.push([x, -124, x, -22]); Quill.lines(g, L, 0.9, rgba(ink, 0.42), { a: 0, b: 0 }); Quill.fill(g, K.P('M-150 -62 L66 -94 L66 -46 L-150 -28Z'), '#a8402f'); Quill.lines(g, [[-150, -62, 66, -94], [-150, -28, 66, -46]], 2.2, '#e9c87a', { a: 0, b: 0 }); K.scuffs(g, [-140, -118, 196, 90], 40, 8); } });
     K.text(c, 'GIGANTIC', -42, -54, 32, '#efd690', { rot: -0.13, out: '#3a1c18', lw: 6 }); K.text(c, 'PICTURES', -78, -110, 11, '#8a3a2c', { shade: 0 }); K.body(c, [-150, -129, 216, 7], '#8a6440', { w: 1.4 }); K.body(c, [-150, -25, 216, 6], '#8a6440', { w: 1.4 });
     K.body(c, 'M68 -18 L68 -92 Q69 -105 84 -106 L108 -106 Q119 -105 123 -86 L126 -72 Q147 -70 148 -50 L148 -18Z', '#4b7472', { w: 2.2, per: 80, mark: (g, b, ink) => { Quill.lines(g, [[120, -74, 120, -20], [76, -74, 76, -20]], 1.2, rgba(ink, 0.8), {}); K.scuffs(g, [70, -40, 74, 20], 16, 2); } }); K.glass(c, 'M80 -98 L107 -98 Q113 -96 116 -76 L80 -74Z'); paint(c, 95, -76, 0.6, () => { c.save(); c.beginPath(); c.rect(-24, -36, 40, 39); c.clip(); K.bust(c, 'pig', { wear: '#a8483a', cut: 'collar', hat: 'flat', hatCol: '#5a4636', mood: 'calm' }); c.restore(); }); Quill.line(c, [80, -74, 117, -75], 2, '#22302f', { a: 0, b: 0 }); K.flat(c, K.rr(82, -60, 9, 2.4, 1.2), '#cfc5b2', 0.7);
     { const L = []; for (let x = 129; x < 146; x += 3.2) L.push([x, -58 + (x - 129) * 0.3, x, -26]); Quill.lines(c, L, 1.5, '#243231', { a: 0, b: 0 }); } K.body(c, K.ell(143, -40, 4, 6.4), '#f7e3a0', { w: 1.4 }); K.body(c, K.rr(-152, -21, 306, 8, 3), '#5a5552', { w: 1.5 }); K.stripes(c, K.P([-150, -20, 26, 6]), { s: 5, w: 1 }); for (const x of [-112, -76, 104]) { arch(c, x, -13, 18); wheel(c, x, -13.6, 14.4, { hub: '#a8402f' }); }
   }, 1.3);
   // an air liner of the fifties, on its own wheels
-  pen('jet', [-316, -214, 326, 10], c => {
+  pen('airliner', [-322, -214, 328, 18], c => {
     K.shadow(c, 0, 3, 230, 7, 0.4); K.body(c, 'M-250 -112 L-302 -200 Q-304 -206 -296 -206 L-262 -206 Q-240 -202 -178 -122Z', '#a8402f', { w: 2.4, per: 120, mark: g => Quill.lines(g, [[-292, -186, -238, -180], [-282, -170, -224, -164]], 4, '#e9c87a', { a: 0, b: 0 }) }); K.body(c, 'M-262 -104 L-312 -122 L-316 -112 L-250 -92Z', '#c9bfae', { w: 1.8 });
     for (const x of [-92, 196]) { K.limb(c, [x, -56, x, -14], 6, '#7b7672'); K.limb(c, [x - 16, -56, x, -26], 3.4, '#7b7672'); }
     K.body(c, 'M-296 -102 Q-258 -128 -120 -132 L206 -132 Q264 -131 296 -104 Q314 -90 300 -78 Q276 -56 214 -54 L-150 -54 Q-250 -68 -296 -102Z', '#d9d2c2', { w: 2.6, per: 240, mark: (g, b, ink) => { Quill.fill(g, K.P('M-300 -102 Q-160 -84 60 -86 L314 -88 L312 -76 L60 -76 Q-160 -74 -270 -88Z'), '#a8402f'); Quill.line(g, [-292, -98, -160, -84, 60, -82, 310, -84], 2, '#e9c87a', { smooth: true, a: 0, b: 0 }); const L = []; for (const x of [-190, -120, -40, 40, 120, 190, 236]) L.push([x, -134, x, -54]); Quill.lines(g, L, 0.9, rgba(ink, 0.4), { a: 0, b: 0 }); const D = []; for (let x = -240; x < 280; x += 7) D.push([x, -124, x + 2.4, -124]); Quill.lines(g, D, 1, rgba(ink, 0.35), { a: 0, b: 0 }); K.scuffs(g, [-240, -72, 480, 16], 40, 6); } });
@@ -185,7 +185,7 @@ const FILM = (() => {
   /* ---------- house fronts of plywood: painted on this side only, propped up from behind and weighed down with sand ---------- */
   const FRONT = [['#b0654c', '#e2d2ac', 220, 330, 'brick', 'HOTEL', 'steps'], ['#5f827e', '#e6d6b0', 170, 270, 'render', 'CAFE', 'none'], ['#c9a563', '#e9dcb8', 200, 380, 'stone', 'BANK', 'flat'], ['#7d6080', '#e6d2b0', 160, 300, 'render', 'BOOKS', 'steps'], ['#a24a40', '#e2d2ac', 240, 250, 'brick', 'CINEMA', 'flat'], ['#6f8a5c', '#ece0bc', 180, 350, 'render', 'BAKERY', 'none']];
   const SAND = (c, x, y, s = 1) => paint(c, x, y, s, () => { K.body(c, 'M-15 0 Q-19 -10 -7 -12 L7 -12 Q19 -10 15 0Z', '#c2a673', { w: 1.3 }); Quill.lines(c, [[-6, -11, -8, -6], [5, -11, 7, -5]], 0.8, 'rgba(80,54,34,0.7)', {}); });
-  FRONT.forEach(([wall, tr, w, h, kind, name, roof], i) => pen('front' + i, [-w / 2 - 68, -h - (roof === 'steps' ? 92 : roof === 'flat' ? 96 : 16), w / 2 + 68, 20], c => {
+  FRONT.forEach(([wall, tr, w, h, kind, name, roof], i) => pen('front' + i, [-w / 2 - 68, -h - (roof === 'steps' ? 92 + (w - 160) * 0.65 : roof === 'flat' ? 96 : 16), w / 2 + 68, 20], c => {
     const q = w / 2; for (const s of [-1, 1]) { K.bars(c, [[s * (q - 6), -h * 0.84, s * (q + 46), -2], [s * (q - 6), -h * 0.42, s * (q + 30), -h * 0.24], [s * (q - 6), -8, s * (q + 46), -3]], 4.6, '#a8763f'); SAND(c, s * (q + 42), 1); SAND(c, s * (q + 38), -10, 0.86); }
     TownKit.building(c, 0, 0, w, h - (roof === 'steps' ? 30 : 0), { wall, kind, trim: tr, roof: roof === 'none' ? 'none' : roof, shop: i & 1 ? '#4b7472' : '#a8402f', fh: 66, cols: Math.round(w / 52), lit: 0.16, k: 0, box: 0.4, haze: null, pipe: 0, side: 0, shutter: i === 3 ? '#4b6a5c' : null }, i * 7 + 3);
     // the edge of the board, the joints between the sheets, and its name
@@ -203,9 +203,13 @@ const FILM = (() => {
     const L = []; for (let i = 0; i < 6; i++) { const x = -12 + i * 5, y = -8 - (i * 7) % 16; L.push([x, y, x + S(i, 2), y - 9, x + S(i + 1, 5), y - 18]); } Quill.lines(c, L, 1, 'rgba(120,36,20,0.5)', { smooth: true, a: 0.2, b: 0.6 }); for (let i = 0; i < 2; i++) { const v = (f / N + i * 0.5) % 1; K.flat(c, K.ell(S(i * 2.4, 16), -56 - v * 24, 1.8 * (1 - v) + 0.4), '#f0a040', 0); }
   }, 1.5);
   // the jet of a stage flame: the same, but blown up through a nozzle. 1 px high = 1/100 of the picture
-  for (let f = 0; f < 8; f++) pen('jet' + f, [-30, -118, 30, 8], c => {
-    const u = f / 8 * TAU, P = (k, h) => Quill.path(g => { const L = [], M = []; for (let i = 0; i <= 9; i++) { const v = i / 9, y = -h * v, w = k * (4 + 13 * Math.pow(v, 0.8) * (1 - Math.pow(v, 5))), d = Math.sin(u * 2 - v * 7) * 4 * v; L.push(-w + d + Math.sin(u * 3 + i * 2.1) * 2 * v, y); M.unshift(w + d + Math.sin(u * 3 + i * 1.7 + 1) * 2 * v, y); } M.shift(); M.shift(); const q = Quill.curve([...L.slice(0, -2), Math.sin(u * 2 - 7) * 6, -h * 1.05, ...M]); for (let i = 0; i < q.length; i += 2) g.lineTo(q[i], q[i + 1]); g.closePath(); });
-    const O = P(1, 108); Quill.fill(c, O, '#c2442a'); Quill.ink(c, O, 1.3, '#6e2018', { seed: f + 2, wob: 0.4 }); Quill.fill(c, P(0.7, 88), '#e58033'); Quill.fill(c, P(0.42, 66), '#f6c456'); Quill.fill(c, P(0.2, 44), '#fdf0b8'); const L = []; for (let i = 0; i < 5; i++) { const y = -20 - i * 17 - (f * 5) % 17, x = Math.sin(i * 2.3) * 7; L.push([x, y, x + Math.sin(u + i) * 3, y - 14]); } Quill.lines(c, L, 1, 'rgba(120,36,20,0.45)', { a: 0.2, b: 0.6 });
+  for (let f = 0; f < 8; f++) pen('jet' + f, [-34, -122, 34, 8], c => {
+    const u = f / 8 * TAU, sway = v => Math.sin(u * 2 - v * 6) * 4.6 * v, tongues = []; tongues.push([0, 0, 5, 112, Math.sin(u * 2 - 6) * 7]);
+    // licks that leave the column on both sides and climb: 8 pictures make one round
+    for (let i = 0; i < 6; i++) { const v = (i / 6 + f / 8 / 3) % 1, h = v * 78, side = i & 1 ? 1 : -1; tongues.push([sway(v) + side * (3 + v * 7), h, 6.5 - v * 1.6, 30 + (1 - v) * 14, side * (7 + 6 * Math.sin(u + i))]); }
+    const set = (k, h) => tongues.map(([x, y, w, l, d], i) => Quill.path(g => { const W = w * k * (i ? 1 : 1.7), Y = -y * h, L = l * (i ? k * 0.4 + 0.6 : h), q = Quill.curve([x - W * 0.5, Y, x - W, Y - L * 0.34, x - W * 0.6 + d * 0.4, Y - L * 0.68, x + d, Y - L, x + W * 0.75 + d * 0.3, Y - L * 0.6, x + W, Y - L * 0.3, x + W * 0.5, Y]); for (let j = 0; j < q.length; j += 2) g.lineTo(q[j], q[j + 1]); g.closePath(); }));
+    const S0 = set(1, 1); for (const P of S0) Quill.ink(c, P, 2.6, '#6e2018', { seed: f + 2, wob: 0.4 }); for (const P of S0) Quill.fill(c, P, '#c2442a'); for (const P of set(0.7, 0.86)) Quill.fill(c, P, '#e58033'); for (const P of set(0.42, 0.7)) Quill.fill(c, P, '#f6c456'); Quill.fill(c, set(0.24, 0.5)[0], '#fdf0b8');
+    const L = []; for (let i = 0; i < 5; i++) { const y = -20 - i * 17 - (f * 5) % 17, x = Math.sin(i * 2.3) * 6; L.push([x, y, x + Math.sin(u + i) * 3, y - 14]); } Quill.lines(c, L, 1, 'rgba(120,36,20,0.45)', { a: 0.2, b: 0.6 }); for (let i = 0; i < 4; i++) { const v = (f / 8 + i * 0.25) % 1; K.flat(c, K.ell(Math.sin(i * 2.6 + u) * 15, -70 - v * 42, 2 * (1 - v) + 0.4), '#f0a040', 0); }
   }, 1.4);
   A.fire = (x, y, s, t, lamp = 1) => { const f = Math.floor(t * 13 + Math.abs(x) * 0.7) % N; A.put('flame' + (f + N) % N, x, y, { s: s * 0.62, flip: (Math.floor(x) & 1) === 1 }); if (lamp) Lumen.lamp(x, y - 18 * s, 70 * s, '#ff9a4a', 0.75 * lamp); };
   const lick = (x, y, s, t, i) => A.put('flame' + Math.floor(t * 13 + i * 3.7) % N, x, y, { s, flip: i & 1 });
@@ -218,7 +222,7 @@ const FILM = (() => {
     A.put('halo' + (f ? 1 : 0) + (o.lit ? 1 : 0), x, y, { s }); if (o.lit) for (let i = 0; i <= 7; i++) { const u = (f ? 0 : Math.PI) + Math.PI * i / 7; lick(x + Math.cos(u) * 50 * s, y + (Math.sin(u) * 13 + 2) * s, s * (0.36 + 0.05 * Math.sin(i * 2.6)), t + 9, i + (f ? 8 : 0)); } if (!f && o.lit) Lumen.lamp(x, y, 130 * s, '#ff9a4a', 0.8);
   };
   // a pillar of stage fire: h px high
-  A.jet = (x, y, h, t, col = '#ff8a3a') => { if (h < 4) return; ctx.save(); ctx.translate(x, y); ctx.scale(0.62 + h / 330, h / 108); A.put('jet' + (Math.floor(Math.abs(t) * 15) % 8), 0, 0); ctx.restore(); Lumen.lamp(x, y - h * 0.5, 110 + h * 0.7, col, 0.85); };
+  A.jet = (x, y, h, t, col = '#ff8a3a') => { if (h < 4) return; ctx.save(); ctx.translate(x, y); ctx.scale(0.55 + h / 190, h / 108); A.put('jet' + (Math.floor(Math.abs(t) * 15) % 8), 0, 0); ctx.restore(); Lumen.lamp(x, y - h * 0.5, 110 + h * 0.7, col, 0.85); };
   A.beam = (x, y, a, len, col = '#fff2c8', w = 0.09, k = 0.2) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createLinearGradient(0, 0, len, 0); g.addColorStop(0, rgba(col, k)); g.addColorStop(1, rgba(col, 0)); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, -5); ctx.lineTo(len, -len * w); ctx.lineTo(len, len * w); ctx.lineTo(0, 5); ctx.fill(); ctx.restore(); };
   // planks on a scaffold from (x0, y0) up to (x1, y1), its feet on the line y = base. o.f = its curve, o.key says that it stays as it
   // is (then it is painted once, and o.key has to name everything it depends on)
