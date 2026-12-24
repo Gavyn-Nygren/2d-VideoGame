@@ -15,8 +15,10 @@
     for (const d of C.D) if (!d.done && d.x > lead - 60 && Math.min(d.pl[0].x, d.pl[1].x) - lead < 330) { P = d.pl; key = 'd' + d.n; break; }
     if (!P && lead > C.core.x0 + 60 && lead < C.core.x1 && !st.melt) { P = C.core.pairs[st.core.pair]; key = 'c' + st.core.pair; } if (!P) { st.asg = null; return null; }
     if (!st.asg || st.asg.key !== key) { const cost = k => H.reduce((s, h, i) => { const p = P[i ^ k], me = cpuOn(h.id); return s + Math.abs(h.x - p.x) + (h.g === p.s ? 0 : solo && me ? 900 : 260); }, 0); st.asg = { key, k: cost(0) <= cost(1) ? 0 : 1, t: st.T }; }
+    // a door that stays shut because the flip from the person does not come, or comes twice: the other way round, I stay on my side and flip them
+    if (solo && key[0] === 'd' && Math.abs(P[0].x - P[1].x) < 40 && st.T - st.asg.t > 6) { const me = H.find(q => cpuOn(q.id)), i = P.findIndex(p => p.s === me.g); if (me.gr) { st.asg.k = i ^ me.id; st.asg.t = st.T; st.asg.lock = st.T + 5; } }
     // a person standing on a plate has chosen
-    if (solo) { const h = H.find(q => !cpuOn(q.id)), i = P.findIndex(p => M.onPlate(h, p)); if (i >= 0 && (i ^ h.id) !== st.asg.k && st.T - st.asg.t > 0.5) { st.asg.k = i ^ h.id; st.asg.t = st.T; } }
+    if (solo && !(st.T < st.asg.lock)) { const h = H.find(q => !cpuOn(q.id)), i = P.findIndex(p => M.onPlate(h, p)); if (i >= 0 && (i ^ h.id) !== st.asg.k && st.T - st.asg.t > 0.5) { st.asg.k = i ^ h.id; st.asg.t = st.T; } }
     return [P[st.asg.k], P[1 ^ st.asg.k]];
   }
   // the lower and the upper end of the shaft: into the cup, down onto the ledge below, round its lip, up again
@@ -78,8 +80,10 @@
       }
       out.right = S.dir > 0; out.left = S.dir < 0; if (S.jump >= 0 && S.jt <= 0) { if (!me.held) { S.hold = 0.34; S.jump = -1; } else S.jump = -1; } out.jump = S.hold > 0;
       if (S.flip && !CPU.last[p.id].act) { out.act = true; S.flip = false; }
+      // (flipped: the call is over at once, or it is taken for another one)
+      S.gT = (S.gT || 0) + dt; if (S.g !== me.g) { S.g = me.g; S.gT = 0; const b = CPU.bubbles[p.id]; if (b && b.text === 'Flip me!') b.t = 0; }
       // stuck and nobody flips me: call
-      S.lag = S.need && Math.abs(me.vx - me.fx) < 40 ? S.lag + dt : 0; if (S.lag > 0.7 && solo) { S.lag = -1.6; out.down = true; cpuSay(p, 'Flip me!'); }
+      S.lag = S.need && S.gT > 0.8 && Math.abs(me.vx - me.fx) < 40 ? S.lag + dt : 0; if (S.lag > 0.7 && solo) { S.lag = -1.6; out.down = true; cpuSay(p, 'Flip me!'); }
       return out;
     },
   });
