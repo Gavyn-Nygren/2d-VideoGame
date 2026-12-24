@@ -74,11 +74,12 @@ const Backdrop = {
   // one is up, the one after it and the one before it are painted, a layer every few frames, so walking into it never hitches
   warm() {
     const L = G.level && G.level.def.scenes, up = [...this._up]; this._up.clear(); if (!L || G.mode === 'title') return;
-    if (this.job) { if (!this.job.parts && ++this._t % 4 === 0 && this.job.steps.next().done) this.finish(this.job); return; }
+    if (this.job) { const J = this.job; if (J.ahead) this.sent(J); else if (!J.parts && ++this._t % 4 === 0 && J.steps.next().done) this.finish(J); return; }
     for (const d of [1, -1]) for (const name of up) {
       const n = L[L.indexOf(name) + d], k = L.includes(name) && SCENES[n] && this.key(n);
       if (!k || this.cache.has(k) || performance.now() - (this._warmed[k] || -1e9) < 20000) continue; // (never round and round)
-      this._warmed[k] = performance.now(); this.job = this.begin(n, k); return;
+      this._warmed[k] = performance.now(); const J = this.begin(n, k); J.ahead = Painters.on && Quill.on(); // (the painters may have it: the page would stop for every layer)
+      if (!J.ahead || !this.sent(J)) this.job = this.begin(n, k); return;
     }
   },
   // where a layer sits: it slides with the camera, sinks as the camera climbs, and grows a little when it comes close

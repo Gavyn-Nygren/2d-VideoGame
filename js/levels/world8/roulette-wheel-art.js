@@ -72,9 +72,12 @@ const ROULA = { S: LUCKD.rooms('roul'), cheer: -9, mood: 'joy', toss: -9 };
     Quill.ink(c, P, 1.5, INK, { seed: sd + 2, even: true }); const N = []; for (const m of [-1, 1]) for (const r of [r1 - 5, r0 + 5.5]) { const a = -PI / 2 + m * (H - 11 / r); N.push([Math.cos(a) * r, Math.sin(a) * r]); } L.rivets(c, N, 2, K0.trim);
   };
   const cell = (ring, i) => (ring ? [(i & 3) * 216, 392 + (i >> 2) * 174] : [(i % 6) * 138, (i / 6 | 0) * 196]);
-  for (const p in ROUL_LOOK) ROULA.S.add(p + '-plates', [0, 0, 866, 914], 1, c => { for (const ring of [0, 1]) for (let i = 0; i < 12; i++) { const [x, y] = cell(ring, i), b = CELL[ring]; at(c, x + 1 + b[2], y + 1 + b[3], () => plate(c, p, ring, i)); } });
+  // (two sheets, id and id-r, so that two painters share the work: the inner ring and the first row of the outer one, and its other two rows)
+  const SPLIT = 566;
+  for (const p in ROUL_LOOK) for (const [id, y0, y1] of [['-plates', 0, SPLIT], ['-plates-r', SPLIT, 914]]) ROULA.S.add(p + id, [0, y0, 866, y1], 1, c => { for (const ring of [0, 1]) for (let i = 0; i < 12; i++) { const [x, y] = cell(ring, i), b = CELL[ring]; if (y >= y0 && y < y1) at(c, x + 1 + b[2], y + 1 + b[3], () => plate(c, p, ring, i)); } });
+  ROULA.sheet = p => { const a = ROULA.S.get(p + '-plates'), b = ROULA.S.get(p + '-plates-r'); return a && b && [a, b]; };
   // one plate from that sheet, laid down where it is now
-  ROULA.lay = (im, q, th, z) => { const [x, y] = cell(q.ring, q.slice), b = CELL[q.ring], k = im.k; ctx.save(); ctx.translate(ROUL.X, ROUL.Y - z); ctx.scale(1, K); ctx.rotate(th + q.a0 + H + PI / 2); ctx.drawImage(im.cv, x * k, y * k, (b[0] + 2) * k, (b[1] + 2) * k, -b[2] - 1, -b[3] - 1, b[0] + 2, b[1] + 2); ctx.restore(); };
+  ROULA.lay = (sheets, q, th, z) => { const [x, y0] = cell(q.ring, q.slice), im = sheets[y0 < SPLIT ? 0 : 1], y = y0 - im.y, b = CELL[q.ring], k = im.k; ctx.save(); ctx.translate(ROUL.X, ROUL.Y - z); ctx.scale(1, K); ctx.rotate(th + q.a0 + H + PI / 2); ctx.drawImage(im.cv, x * k, y * k, (b[0] + 2) * k, (b[1] + 2) * k, -b[2] - 1, -b[3] - 1, b[0] + 2, b[1] + 2); ctx.restore(); };
 
   /* ---------- the bowl: turned wood, the track for the ball, brass, the gate, and what keeps the guests back ---------- */
   const barrier = (c, p) => {

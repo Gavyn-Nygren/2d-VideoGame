@@ -236,6 +236,10 @@ const LUCKD = {
   },
 
   // ---------- a town at night, its street on y = h. o as in lucky-kit.js
+  // is the other hero right behind this one, where a button hint over the head would cover the face? (feet, on the map; the hint then
+  // goes under the feet: HUD.prompt(..., { under }))
+  hid: [false, false],
+  behind(id, [x, y], [ox, oy]) { const m = this.hid[id] ? 14 : 0; return this.hid[id] = Math.abs(x - ox) < 104 + m && y - oy > 26 - m && y - oy < 128 + m; },
   // ---------- big pictures: a wall, a floor, a pit. Painted in the background (js/painters.js), one by one, and kept.
   //   S = LUCKD.rooms('roul'); S.add(id, [x0, y0, x1, y1], z, paint)   z: how near the camera comes
   //   S.draw(id, x, y)   at its own place (moved by x, y); false while it is still being painted

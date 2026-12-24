@@ -109,7 +109,7 @@ const SLOTA = { S: LUCKD.rooms('slot') };
   S.add('wk3', [4530, 0, 5152, 1200], 1.3, c => { works(c, 4530, 4986); PIER.iron(c, 4980, 150, 172, 1200, { on: () => { K.gauge(c, 5030, 240, 30, 0.85); K.valve(c, 5104, 236, 22); K.glassgears(c, 5066, 352, 40, 2, '#ffb45a'); K.vent(c, 5010, 440, 112, 90, 1); L.pipe(c, [[4994, 580], [5140, 580]], 12, '#9a6438', {}); } }); K.toolbox(c, 5064, 150); });
 
   /* ---------- the red room: the three sevens ---------- */
-  S.add('sevens', [5130, 0, 6032, 1200], 1.3, c => {
+  S.add2('sevens', [5130, 0, 6032, 1200], 1.3, c => {
     const x0 = 5150, x1 = 6030, w = x1 - x0, y1 = 520, red = TN('#6f2030'); c.fillStyle = red; c.fillRect(x0, 0, w, y1);
     // quilted silk with brass nails
     const Q = [], N = [], sx = 52, sy = 46; for (let j = -1; j < 13; j++) for (let i = -1; i < 19; i++) { const x = x0 + i * sx + (j & 1) * sx / 2, y = j * sy; Q.push([x, y, x + sx * 0.28, y + sy * 0.46, x + sx / 2, y + sy]); Q.push([x, y, x - sx * 0.28, y + sy * 0.46, x - sx / 2, y + sy]); if (x > x0 + 4 && x < x1 - 4 && y > 2 && y < y1) N.push([x, y]); const P = pa(g => { g.moveTo(x, y + 8); g.quadraticCurveTo(x + sx * 0.36, y + sy * 0.6, x + 2, y + sy * 1.76); g.quadraticCurveTo(x - 8, y + sy, x, y + 8); g.closePath(); }); c.fillStyle = 'rgba(24,6,14,0.2)'; P.on(c); c.fill(); c.fillStyle = 'rgba(240,140,120,0.08)'; c.beginPath(); c.ellipse(x + 7, y + sy * 0.7, 9, 14, 0.3, 0, TAU); c.fill(); } Quill.lines(c, Q, 1.6, rgbaOf('#2a0c14', 0.75), { smooth: true, seed: 3, each: true }); Quill.lines(c, Q.map(q => q.map((v, i) => v + (i & 1 ? 1 : 1.8))), 0.9, 'rgba(240,160,130,0.25)', { smooth: true, seed: 4, each: true }); L.rivets(c, N, 2.6, '#d9a441'); gloom(c, [x0, 0, w, y1], [110, 90, 60, 120], 0.6);
@@ -131,7 +131,7 @@ const SLOTA = { S: LUCKD.rooms('slot') };
   S.add('run3', [7215, 0, 7650, 1200], 1.3, c => { coinsR(c, 7215, 7386); PIER.copper(c, 7380, 450, 210, 1200, { on: () => { K.glassgears(c, 7484, 556, 42, 7, '#ffb45a'); K.vent(c, 7420, 636, 130, 80, 1); } }); K.toolbox(c, 7440, 450); });
 
   /* ---------- the hall on the other side: the mouth of the machine, and all the coins ---------- */
-  S.add('end', [14790, 240, 15690, 1200], 1.3, c => {
+  S.add2('end', [14790, 240, 15690, 1200], 1.3, c => {
     hallWall(c, 14820, 15690, 240, 1020, 1200); for (const x of [15140, 15400]) { win(c, x, 872, 112, 320, x); for (const m of [-1, 1]) L.curtain(c, x + m * 78 - 18, 520, 36, 372, '#8f2a34', { fringe: true, n: 3 }); L.swag(c, x - 86, 522, 172, '#8f2a34', 54); } for (const x of [14996, 15270, 15536]) { L.column(c, x, 1018, 42, 780); at(c, x, 740, () => L.sconce(c, 46)); } at(c, 15640, 1018, () => L.palm(c, 200, 4));
     // the wall of the machine, sawn through, with a brass lip where the coins shoot out
     sawn(c, 14796, 240, 640, 56); sawn(c, 14796, 742, 1200, 56); QB.boards(c, 14852, 240, 26, 400, '#7c2c34', 6, { up: true, row: 26, nails: 0 }); QB.boards(c, 14852, 742, 26, 278, '#7c2c34', 6, { up: true, row: 26, nails: 0 }); Quill.ink(c, box(14852, 240, 26, 400), 2, INK, {}); Quill.ink(c, box(14852, 742, 26, 278), 2, INK, {});
