@@ -47,12 +47,12 @@ const WIZBEAST = {
 const WIZBEAST_SNACKS = [{ key: 'berry', name: 'cloudberry', col: '#7a6aff' }, { key: 'bun', name: 'thunder bun', col: '#e8c27a' }, { key: 'pepper', name: 'pepper pod', col: '#ff5a3a' }];
 // [kind, offset into the run, ...]: fence | gap w | branch | hay | gate | flock | strike | bounce | pup height | leap w (the last huge gap)
 const WIZBEAST_COURSE = [
-  [['pup', 260, 0], ['fence', 600], ['pup', 820, 0], ['fence', 1050], ['gap', 1450, 150], ['pup', 1525, 150], ['branch', 1850], ['bounce', 2230], ['pup', 2330, 190], ['pup', 2400, 210], ['hay', 2700],
+  [['pup', 260, 0], ['fence', 600], ['pup', 820, 0], ['fence', 1050], ['gap', 1450, 150], ['pup', 1525, 150], ['branch', 1970], ['bounce', 2230], ['pup', 2330, 190], ['pup', 2400, 210], ['hay', 2700],
     ['gap', 3150, 160], ['gate', 3600], ['pup', 3780, 0], ['fence', 4000], ['branch', 4380], ['gap', 4750, 160], ['pup', 5040, 0], ['fence', 5250]],
-  [['pup', 240, 0], ['gap', 500, 160], ['branch', 880], ['flock', 1300], ['gap', 1750, 300], ['pup', 1900, 160], ['bounce', 2350], ['pup', 2450, 190], ['pup', 2520, 210], ['branch', 2900], ['gap', 3350, 160],
+  [['pup', 240, 0], ['gap', 500, 160], ['branch', 1010], ['flock', 1300], ['gap', 1750, 300], ['pup', 1900, 160], ['bounce', 2350], ['pup', 2450, 190], ['pup', 2520, 210], ['branch', 2970], ['gap', 3350, 160],
     ['pup', 3620, 0], ['hay', 3800], ['gate', 4300], ['pup', 4560, 0], ['gap', 4850, 300], ['bounce', 5330], ['pup', 5430, 200]],
-  [['strike', 500], ['hay', 950], ['gate', 1400], ['pup', 1590, 0], ['fence', 1800], ['strike', 2150], ['branch', 2550], ['hay', 2950], ['flock', 3400],
-    ['gap', 3800, 160], ['strike', 4150], ['fence', 4550], ['gate', 4900], ['leap', 5250, 320]],
+  [['strike', 620], ['hay', 950], ['gate', 1400], ['pup', 1590, 0], ['fence', 1800], ['strike', 2150], ['branch', 2550], ['hay', 2950], ['flock', 3400],
+    ['gap', 3800, 160], ['strike', 4560], ['fence', 4590], ['gate', 4900], ['leap', 5250, 320]],
 ];
 const WIZBEAST_NEWS = ['The little ones ran off! Run past them and they follow you home.', 'Windy Ridge: long gaps need a "Hup!" charge. Pepper wakes a sleepy flock!', 'That storm is their mother! Change speed or jump: her lightning aims ahead.'];
 const wizBeastBase = k => WIZBEAST.start + k * (WIZBEAST.len + WIZBEAST.gap);
@@ -140,23 +140,23 @@ function wizBeastPlan(st) {
     const d = o.x - ph.x;
     if (o.kind === 'fence') {
       const a = wizBeastAir(52), lo = v * a.t1 + half + 12, hi = v * a.t2 - half - 12;
-      if (d <= (lo + hi) / 2 && d > lo - 30) { R.jump = true; R.why = 'jump'; }
+      if (d <= hi - 6 && d > lo - 30) { R.jump = true; R.why = 'jump'; }   // (at the first good moment: whoever answers the sign a little late still gets over)
       break;
     }
     if (o.kind === 'gap' || o.kind === 'leap') {
       const d0 = o.x0 - ph.x, long = o.w > 200;
       if (long && d0 < 300 && d0 > -10 && ph.chargeRest <= 0 && ph.chargeT <= 0 && !ph.air) { R.charge = true; R.why = 'charge'; }
       const vv = ph.chargeT > 0 ? K.charge.v : v, T = wizBeastAir(0).T;
-      if (d0 <= Math.min(50, vv * T - o.w + 10) && d0 > -30) { R.jump = true; R.why = 'jump'; }
+      if (d0 <= clamp(vv * T - o.w - 12, 30, vv * 0.42) && d0 > -30) { R.jump = true; R.why = 'jump'; }
       if (long && ph.chargeT <= 0 && ph.chargeRest > 0 && d0 > 0 && d0 < 600) R.spd = -1;   // (the charge isn't ready: slow down)
       break;
     }
-    if (o.kind === 'branch') { if (d - 50 - half < 70 && d + 50 > -half) { R.duck = true; R.why = 'duck'; } if (d > 120) continue; break; }
+    if (o.kind === 'branch') { if (d - 50 - half < Math.max(70, v * 0.5) && d + 50 > -half) { R.duck = true; R.why = 'duck'; } if (d > 120) continue; break; }
     if (o.kind === 'hay') { if (d - half < K.charge.v * 0.55 && ph.chargeRest <= 0 && ph.chargeT <= 0) { R.charge = true; R.why = 'charge'; } else if (ph.chargeT <= 0 && ph.chargeRest > 0 && d < 700) R.spd = -1; break; }
     if (o.kind === 'gate' || o.kind === 'flock') { if (d < 700) R.spd = -1; R.why = 'wait'; if (d > 260) continue; break; }
     if (o.kind === 'strike' && o.warn > 0) {
       const tx = o.tx, at = ph.x + v * o.warn;
-      if (Math.abs(at - tx) < K.strike.r + half + 20 && o.warn < 0.45 && !ph.air) { R.jump = true; R.why = 'jump'; }
+      if (Math.abs(at - tx) < K.strike.r + half + 20 && o.warn < 0.75 && !ph.air) { R.jump = true; R.why = 'jump'; }
       continue;
     }
   }
@@ -184,15 +184,15 @@ function wizBeastTumble(st, word) {
 function wizBeastJump(st, wild) {
   const ph = st.ph, K = WIZBEAST;
   ph.air = true; ph.vy = -(wild ? K.jump.wild : K.jump.v); ph.wild = wild; wizStats(st).jumps++;
-  if (wild) { ph.static = 10; wizPop(st, ph.x, ph.y - 120, 'Wild bound!', '#ffe14a', 20); Sfx.play('wizBeastWild'); }
+  if (wild) { ph.static = 10; wizPop(st, ph.x, ph.y - 120, 'Wild bound!', '#ffe14a', 20).vx = ph.v * 0.85; Sfx.play('wizBeastWild'); }
   else { if (ph.gold <= 0) ph.static = Math.min(K.stat.full, ph.static + K.stat.jump); Sfx.play('wizBeastJump'); }
 }
 function wizBeastSneeze(st, asked) {
   const ph = st.ph, K = WIZBEAST;
   wizStats(st).sneezes++; ph.bolt = 0.35; Sfx.play('wizBeastSneeze');
-  wizPop(st, ph.x + 60, ph.y - 100, 'A-CHOO!', '#ffe14a', 22);
+  wizPop(st, ph.x + 60, ph.y - 100, 'A-CHOO!', '#ffe14a', 22).vx = ph.v * 0.85;
   for (const o of ph.items) if ((o.kind === 'gate' || o.kind === 'flock') && !o.gone && o.x - ph.x > 0 && o.x - ph.x < K.sneeze.range) { o.gone = true; o.goneT = 0; wizSparks(o.x, K.g - 80, 'tame', 14); wizPop(st, o.x, K.g - 160, o.kind === 'gate' ? 'Gate down!' : 'Good morning!', '#ffffff', 18); if (o.kind === 'gate') FX.hit(o.x, K.g - 90, { k: 0.8, col: '#ffe14a', dir: 0 }); else for (let n = 0; n < K.pup.flock; n++) wizBeastJoin(st, o.x - 40 + n * 34, K.g, n); break; }
-  if (!asked) { ph.stumble = K.sneeze.stumble; wizPop(st, ph.x, ph.y - 130, 'It didn\'t want pepper!', '#ff9a8a', 15); }
+  if (!asked) { ph.stumble = K.sneeze.stumble; wizPop(st, ph.x, ph.y - 130, 'It didn\'t want pepper!', '#ff9a8a', 15).vx = ph.v * 0.85; }
 }
 function wizBeastFeed(st, p) {
   const ph = st.ph, K = WIZBEAST, s = WIZBEAST_SNACKS[ph.sel], want = wizBeastWantNow(ph);
@@ -237,7 +237,10 @@ function wizBeastStep(st, dt) {
   // --- the RIDER ---
   const upNow = wizUp(rp), dn = !!rp.input.down && !upNow;
   const auto = ph.shoes === ph.run ? wizBeastPlan(st)[ph.rider] : null;
-  if (((upNow && !ph.upWas) || (auto && auto.jump)) && !ph.air) wizBeastJump(st, ph.static >= K.stat.full && ph.gold <= 0);
+  // (a jump pressed just before it lands, or just after it has run over the edge, still counts)
+  ph.upT = upNow && !ph.upWas ? 0.16 : Math.max(0, (ph.upT || 0) - dt);
+  if ((ph.upT > 0 || (auto && auto.jump)) && (!ph.air || (ph.slip > 0 && ph.y < K.g + 34))) { ph.upT = 0; if (ph.air) ph.y = K.g; ph.slip = 0; wizBeastJump(st, ph.static >= K.stat.full && ph.gold <= 0); }
+  ph.slip = Math.max(0, (ph.slip || 0) - dt);
   ph.upWas = upNow;
   ph.duck = (dn || !!(auto && auto.duck)) && !ph.air;
   if ((hupP || (auto && auto.charge)) && ph.chargeRest <= 0 && ph.chargeT <= 0) {
@@ -273,7 +276,7 @@ function wizBeastStep(st, dt) {
     const J = K.jump;
     ph.vy += J.g * (Math.abs(ph.vy) < J.floatV ? J.float : 1) * dt; ph.y += ph.vy * dt;
     if (ph.y >= K.g && ph.vy > 0 && !wizBeastGap(ph, ph.x)) { ph.y = K.g; ph.vy = 0; ph.air = false; ph.wild = false; ph.squash = 0.3; Sfx.play('wizBeastLand'); FX.dust(ph.x, K.g, 0, 7, ph.run === 2 ? 'rgba(150,176,200,0.7)' : 'rgba(255,250,244,0.85)'); }
-  } else if (wizBeastGap(ph, ph.x)) { ph.air = true; ph.vy = 0; }
+  } else if (wizBeastGap(ph, ph.x)) { ph.air = true; ph.vy = 0; ph.slip = 0.18; }
   if (ph.y > K.g + 60) { wizBeastTumble(st, 'Whoops! Down the gap.'); return; }
   // --- bumps ---
   ph.squash = Math.max(0, (ph.squash || 0) - dt);
@@ -311,15 +314,15 @@ function wizBeastHints(st) {
   const ph = st.ph;
   if (ph.mode !== 'run' || ph.grace > 0) return;
   const P = wizBeastPlan(st), R = P[ph.rider], Fd = P[ph.feeder];
-  if (!st.hints[ph.rider]) {
-    if (R.why === 'jump') wizHint(st, ph.rider, 'Jump! ' + wizKey(ph.rider, 'up'), { cpu: 'Hup, over!', life: 1.2 });
-    else if (R.why === 'duck') wizHint(st, ph.rider, 'Duck! ' + wizKey(ph.rider, 'down'), { cpu: 'Heads down!', life: 1.2 });
-    else if (R.why === 'charge') wizHint(st, ph.rider, 'Charge! ' + wizKey(ph.rider, 'act'), { cpu: 'Hup! Hup!', life: 1.2 });
+  if (wizFree(st, ph.rider)) {
+    if (R.why === 'jump') wizHint(st, ph.rider, 'Jump! ' + wizKey(ph.rider, 'up'), { live: true, cpu: 'Hup, over!', life: 1.2 });
+    else if (R.why === 'duck') wizHint(st, ph.rider, 'Duck! ' + wizKey(ph.rider, 'down'), { live: true, cpu: 'Heads down!', life: 1.2 });
+    else if (R.why === 'charge') wizHint(st, ph.rider, 'Charge! ' + wizKey(ph.rider, 'act'), { live: true, cpu: 'Hup! Hup!', life: 1.2 });
   }
-  if (!st.hints[ph.feeder]) {
-    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! A sneeze! ' + wizKey(ph.feeder, 'act'), { cpu: 'Pepper time!', life: 1.4 });
-    else if (ph.hunger < 40 && Fd.why === 'toss') wizHint(st, ph.feeder, 'It\'s hungry! Toss the snack: ' + wizKey(ph.feeder, 'act'), { cpu: 'Snack time!', life: 1.4 });
-    else if (Fd.why === 'pet' && ph.static > 80) wizHint(st, ph.feeder, 'Too much static! Pet the tail: hold ' + wizKey(ph.feeder, 'down'), { cpu: 'Petting the tail!', life: 1.4 });
+  if (wizFree(st, ph.feeder)) {
+    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! A sneeze! ' + wizKey(ph.feeder, 'act'), { live: true, cpu: 'Pepper time!', life: 1.4 });
+    else if (ph.hunger < 40 && Fd.why === 'toss') wizHint(st, ph.feeder, 'It\'s hungry! Toss the snack: ' + wizKey(ph.feeder, 'act'), { live: true, cpu: 'Snack time!', life: 1.4 });
+    else if (Fd.why === 'pet' && ph.static > 80) wizHint(st, ph.feeder, 'Too much static! Pet the tail: hold ' + wizKey(ph.feeder, 'down'), { live: true, cpu: 'Petting the tail!', life: 1.4 });
   }
 }
 function wizBeastCam(st, dt) {

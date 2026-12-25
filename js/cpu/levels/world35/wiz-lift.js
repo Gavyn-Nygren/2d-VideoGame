@@ -15,18 +15,20 @@ function wizLiftBrainLifter(bst, p, out, S, P) {
   if (P.why === 'climb') {
     // the stairs: the lowest step above our feet, then the balcony
     const feet = p.y + p.h, k = ph.floor;
-    const steps = ph.stairs.filter(r => r.floor === k && !r.off).concat([{ x0: 0, x1: 150, y0: wizLiftBase(k + 1) }]);
+    const steps = ph.stairs.filter(r => r.floor === k && !r.off).concat([{ x0: 0, x1: 136, y0: wizLiftBase(k + 1) }]);   // (short of the railing)
     // (chosen on the ground and kept in the air, or a jump past one step turns round for the next)
     if (p.grounded || !bst.climb) bst.climb = steps.filter(r => r.y0 < feet - 4).sort((a, b) => b.y0 - a.y0)[0];
     const next = bst.climb;
-    if (!next) return out;
+    if (!next) { out.left = true; return out; }   // (on top of the balcony's railing: step in)
     const tx = clamp(p.x + p.w / 2, next.x0 + 18, next.x1 - 18), dx = tx - (p.x + p.w / 2);
     if (Math.abs(dx) > 6) { if (dx > 0) out.right = true; else out.left = true; }
     const edge = dx > 0 ? next.x0 - (p.x + p.w) : p.x - next.x1;
-    if (p.grounded && edge < 34 && feet - next.y0 < 110) { out.jump = true; bst.jumpT = 0.35; }
-    if ((bst.jumpT = (bst.jumpT || 0) - DT) > 0) out.jump = true;
-    return out;
+    bst.jumpT = (bst.jumpT || 0) - DT;
+    if (p.grounded && edge < 34 && feet - next.y0 < 110 && bst.jumpT < -0.1) bst.jumpT = 0.35;   // (a fresh press each time: a key held down never jumps again)
+    if (bst.jumpT > 0) out.jump = true;
+    return wizBrainHop(bst, out, p);   // (the slab lies in the way: over it)
   }
+  if (P.why === 'off') { out.left = true; return wizBrainHop(bst, out, p); }
   if (P.why !== 'lift' && P.why !== 'fetch') return out;
   const s = ph.slabs[P.slab], rd = G.players[ph.ride];
   // a rider in mid-air: keep the slab where it is (let it sink a hair at most)
@@ -92,12 +94,14 @@ function wizLiftRiderBoard(bst, p, out, S) {
     if (l && !l.slab) { if (sx1 + 24 < l.x1 - 8) out.right = true; else if (sx0 - 24 > l.x0 + 8) out.left = true; }
     return out;
   }
-  if (top > feet - 95 && top < feet + 34 && cx > sx0 - 340 && cx < sx1 + 340) {
+  const gd = p.ground, near = gd && !gd.slab ? clamp((sx0 + sx1) / 2, gd.x0, gd.x1) : cx;   // (the end of this ledge on the slab's side: from there it counts)
+  if (top > feet - 95 && top < feet + 34 && near > sx0 - 340 && near < sx1 + 340) {
     const want = (sx0 + sx1) / 2;
     wizLiftWalk(out, cx, want, 4);
     const gap = Math.max(sx0 - cx, cx - sx1);   // > 0: beside the slab, <= 0: over it
     const g = p.ground, edge = g && !g.slab && (out.left ? cx - g.x0 < 14 : out.right ? g.x1 - cx < 14 : false);
-    const brink = edge && gap > -2;   // the next step is off this ledge and not onto the slab
+    const brink = edge && gap > (top >= feet - 6 ? 16 : -2);   // the next step is off this ledge and not onto the slab (one right beside it, a little lower: just step down)
+    bst.aboard = s;
     if (top < feet - 6 && gap < 45) { if (wizBrainTap(bst, 'hop', 0.45)) out.jump = true; }   // the slab is higher: hop up
     else if (brink) { if (gap < 130 && wizBrainTap(bst, 'hop', 0.45)) out.jump = true; else out.left = out.right = false; }   // never walk off
   }
@@ -119,6 +123,13 @@ function wizLiftBrainRider(bst, p, out, S, P) {
   if (!onSlab) return wizLiftRiderLedge(bst, p, out, S, P) ? out : wizLiftRiderBoard(bst, p, out, S);
   // the roof (open, one-way, the whole width): straight up through it
   if (P.kind === 'roof' && onSlab.y - P.y < 90) { if (wizBrainTap(bst, 'hop', 0.6)) out.jump = true; return out; }
+  // floor 4 with too few books: from the second slab back down onto the first, once it waits low and beside it
+  if (wizLiftDown(ph, onSlab, P)) {
+    const s1 = ph.slabs[0];
+    if (p.x - onSlab.x > 10) out.left = true;
+    else if (onSlab.x < K.tracks[1].x0 + 10 && s1.x > K.tracks[0].x1 - 12 && s1.y > onSlab.y && s1.y - onSlab.y < 135) { bst.aboard = s1; out.left = true; if (wizBrainTap(bst, 'hop', 0.4)) out.jump = true; }
+    return out;
+  }
   // on the slab: step off onto the ledge we're heading for when level with it, else walk under the target
   const V = P.via || ((P.kind === 'switch' || P.kind === 'roof') ? { y: P.y, x0: P.x - 40, x1: P.x + 40 } : null);
   const reachV = V && (V.x0 > cx ? V.x0 - (onSlab.x + K.slab.w) : onSlab.x - V.x1) < 100;   // (no wall between: the gap is a hop)
@@ -136,7 +147,10 @@ function wizLiftBrainRider(bst, p, out, S, P) {
     if (onSlab.x >= K.tracks[0].x1 - 8 && s2.y > onSlab.y && s2.y - onSlab.y < 120 && s2.x < onSlab.x + K.slab.w + 60) { out.right = true; if (onSlab.x + K.slab.w - (p.x + p.w) < 14 && wizBrainTap(bst, 'hop', 0.4)) out.jump = true; return out; }
   }
   const tx = V ? ((V.x0 + V.x1) / 2 > cx ? onSlab.x + K.slab.w - 16 : onSlab.x + 16) : P.x;
-  wizLiftWalk(out, cx, clamp(tx, onSlab.x + 12, onSlab.x + K.slab.w - 12), 6);
+  // (level with a ledge that reaches over the slab: stay off it, or the next thing to do is to walk back onto the slab, and so on)
+  let x0 = onSlab.x + 12, x1 = onSlab.x + K.slab.w - 12;
+  for (const r of ph.solids) if (r.kind === 'ledge' && !r.off && Math.abs(r.y0 - onSlab.y) < 14) { if (r.x0 > onSlab.x + 40) x1 = Math.min(x1, r.x0 - p.w / 2 - 5); else if (r.x1 < onSlab.x + K.slab.w - 40) x0 = Math.max(x0, r.x1 + p.w / 2 + 5); }
+  wizLiftWalk(out, cx, clamp(tx, x0, x1), 6);
   return out;
 }
 WIZ_BRAINS.lift = {
@@ -152,6 +166,7 @@ WIZ_BRAINS.lift = {
         else if (R && R.kind === 'book') wizBrainSay(bst, p, 'bk', 'Grab the books: your action button!', 14);
       }
     } else {
+      if (p.grounded) bst.aboard = null;
       wizLiftBrainRider(bst, p, out, S, P);
       // walking into something (the slab's side, a wall) for a moment: hop
       const pushing = p.grounded && (out.left || out.right) && Math.abs(p.x - (bst.lastX == null ? p.x : bst.lastX)) < 0.05;
@@ -162,6 +177,8 @@ WIZ_BRAINS.lift = {
       if ((bst.jh = (bst.jh || 0) - dt) > 0) out.jump = true;
       if ((bst.airT = (bst.airT || 0) - dt) > 0 && !p.grounded && bst.airDir) { out.left = bst.airDir < 0; out.right = bst.airDir > 0; }
       if (p.grounded && !out.jump) bst.airT = 0;
+      // on the way onto the slab: down onto its middle, not across it and off the far side
+      if (!p.grounded && bst.aboard) { const cx = p.x + p.w / 2, mid = bst.aboard.x + WIZLIFT.slab.w / 2; out.left = cx > mid + 8; out.right = cx < mid - 8; }
       if (!info.partnerCpu) {
         const L2 = wizLiftPlan(S)[ph.lift];
         if (L2 && L2.why === 'climb') wizBrainSay(bst, p, 'up', 'Stairs are open! Climb up!', 9);

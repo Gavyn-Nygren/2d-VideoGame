@@ -29,13 +29,13 @@ WIZ_BRAINS.frostflame = {
     // in the air: keep going the way the jump was meant
     if (!p.grounded && bst.air) { out[bst.air] = true; if ((bst.hold = (bst.hold || 0) - DT) > 0) out.jump = true; return out; }
     bst.air = null;
-    wizFFBrainGo(out, p, P.x, P.why === 'bridge' ? 2 : 6, P.why === 'burn' || P.why === 'freeze' ? bst : null);
+    wizFFBrainGo(out, p, P.x, P.why === 'bridge' ? 2 : P.trail ? 26 : 6, P.why === 'burn' || P.why === 'freeze' ? bst : null);
     if (p.id === ph.frost) {
       if (P.hold) out.act = true;
       else if (P.tap && wizBrainTap(bst, 'frost', 0.6)) { out.left = out.right = false; out.act = 'tap'; }
       // never walk off the ice into the water
       const pool = wizFFPoolAt(ph, cx + 24);
-      if (out.right && pool && !P.hold) { const i = Math.floor((cx + 24 - pool.x0) / WIZFF.tile); if (i >= 0 && i < pool.n && pool.ice[i] <= 0.4) out.right = false; }
+      if (out.right && pool && !P.hold && wizFFIceAt(ph, pool, cx + 24) <= 0.4) out.right = false;
     } else if (P.why === 'ward') {
       // Old Gulper: turn round, and let him have it
       if (p.face > 0) out.left = true; else { out.left = out.right = false; out.act = true; }
@@ -47,7 +47,7 @@ WIZ_BRAINS.frostflame = {
       if (P.hold && !iceUnder && Math.abs(P.x - cx) < 34) { out.act = true; out.left = out.right = false; if (P.x + 50 > cx && f < 0) out.right = true; }
       // on a bridge: only step onto ice that will hold a while
       const pool = wizFFPoolAt(ph, cx + 20);
-      if (out.right && pool && !out.act) { const i = Math.floor((cx + 20 - pool.x0) / WIZFF.tile); if (i >= 0 && i < pool.n && pool.ice[i] <= 1.2) out.right = false; }   // (casting: right only turns round)
+      if (out.right && pool && !out.act && wizFFIceAt(ph, pool, cx + 20) <= 1.2) out.right = false;   // (casting: right only turns round)
     }
     // climbing: the geyser pillar and the ledge
     if (P.up && p.grounded) {

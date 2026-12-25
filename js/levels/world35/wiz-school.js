@@ -50,7 +50,7 @@
    st.cls (WIZ_CLASSES[st.phase]: { title, spell, spellName, col, where }), st.hm (Thimblewick), st.cam, st.stars (12
    booleans: the 10 spells, the exam seal, the duel trophy), st.idle, st.cut, st.celebT, st.stats ({ oops: [pip, bo],
    team, kinds, help, phaseT, <phase>: {} }), st.safe, st.warn.
-   HOOKS of WIZ_PHASES.<phase>: setup step wait coast drawBack draw drawTop hide hud hudText progress labels legend roles jobKeys
+   HOOKS of WIZ_PHASES.<phase>: setup step wait coast drawBack draw drawTop hide hud hudText where progress labels legend roles jobKeys
    busy present headLift onBonk onKill onRespawn bubblePos stat statLine, and one more:
      plan(st)          -> [pip, bo]: per player { x, y (world coords, optional), hold: 'act'|'up'|..., tap, why }: what
                        that player should be doing right now. The hint bubbles, the HUD and the brain all read it, so
@@ -554,15 +554,15 @@ const wizLevelIndex = () => LEVELS.findIndex(l => l.mode === 'wizschool');
 const wizHatStars = st => (st && st.stars ? st.stars.slice(0, 10).filter(Boolean).length : 0);
 
 /* --- World 35 and its one level (added from here, like Worlds 24-32, so it never conflicts with other worlds) --- */
-// World index 34: it loads after World 34 (Viking Voyage). Dusk purple sky, a big pale moon, old stone and candlelight.
+// World index 34: it loads after World 34 (Viking Voyage). A dusk-blue sky, a big pale moon, old stone and candlelight.
 WORLDS[34] = { name: 'Wizard Academy', blurb: 'One long school day at Moonwick Academy: learn ten spells, then prove it!',
-  theme: { skyTop: '#2a1f5c', skyBot: '#8a5aa8', hillFar: '#4a3a7e', hillNear: '#3a2d66', sun: 'rgba(250, 244, 220, 0.98)', sunGlow: 'rgba(220, 200, 255, 0.35)',
-    stone: '#6a6488', stoneLight: '#8e88b0', stoneEdge: '#3e3858', grass: '#5fae6a', grassDark: '#3f7f4a', plank: '#9a6a3e', plankDark: '#62401f', rope: '#e8d8b0', ropeDark: '#9a8458' } };
+  theme: { skyTop: '#1d2c4c', skyBot: '#a07a72', hillFar: '#44526e', hillNear: '#2f3b54', sun: 'rgba(250, 244, 220, 0.98)', sunGlow: 'rgba(255, 236, 200, 0.35)',
+    stone: '#74747c', stoneLight: '#9a9a9e', stoneEdge: '#3c3e48', grass: '#5fae6a', grassDark: '#3f7f4a', plank: '#9a6a3e', plankDark: '#62401f', rope: '#e8d8b0', ropeDark: '#9a8458' } };
 const WIZ_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 const WIZ_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 35-1 Moonwick Academy (mode 'wizschool', js/levels/world35/wiz-school.js + wiz-<class>.js) -----
-  { name: 'Moonwick Academy', recordName: 'Moonwick Academy 2', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, outfit: 'moonwick', roomWord: 'Class', jobParts: true,
+  { name: 'Moonwick Academy', recordName: 'Moonwick Academy 2', world: 34, kind: 'team', mode: 'wizschool', ownHUD: true, noFalls: true, outfit: 'moonwick', roomWord: 'Class', jobParts: true, drawn: true, loadScene: 'mwLawns',
     tip: 'One long school day: ten classes, ten spells, then the final exam. Every class has two jobs!',
     act: { label: 'cast' },
     map: WIZ_FLOOR_MAP,
@@ -603,9 +603,24 @@ function wizHelp(st, text, o = {}) {
 // a bubble over player id; in 1-player mode the computer's own bubble shows o.cpu (or nothing)
 function wizHint(st, id, text, o = {}) {
   if (typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id)) text = o.cpu || null;
-  if (text) st.hints[id] = { text, t: 0, life: o.life || WIZ.hintLife, gold: !!o.gold };
+  if (!text) return;
+  // (asked for again while it is still up: it stays, it does not start to come up anew in every step)
+  const h = st.hints[id], life = o.life || WIZ.hintLife; if (h && h.text === text) { h.life = Math.max(h.life, h.t + Math.min(life, 0.6)); h.seen = st.phT; return; }
+  if (h && h.live && o.live && h.t < 0.5 && h.hit == null) { h.seen = st.phT; return; }   // (two things in turn: each stays up long enough to be read)
+  st.hints[id] = { text, t: 0, life, gold: !!o.gold, live: !!o.live, seen: st.phT };
 }
-function wizPop(st, x, y, text, col = C.paper, size = 22) { st.pops.push({ x, y, text, col, size, t: 0 }); }
+// o.live: a hint that a class asks for in every step while it is true. It goes as soon as it isn't, and the next thing to do may
+// take its place at once; what an event says (no live) stays up until it has been read. Once the action key has been pressed (hit)
+// and it is not asked for any more, it goes in the same moment: "Cast it!" left up after the cast made people cast a second time.
+const wizFree = (st, id) => !st.hints[id] || st.hints[id].live;
+// a reminder for somebody who has had one thing to do for T seconds and has not done it (call it in every step; on: it is still to do)
+// (o.slot: a clock of its own for each thing, when a class reminds the same person of more than one)
+function wizNudge(st, id, on, T, text, o = {}) {
+  const N = st.nudge || (st.nudge = {}), k = id + (o.slot || '');
+  N[k] = on ? (N[k] || 0) + DT : 0; if (N[k] < T || st.hints[id]) return;
+  N[k] = 0; wizHint(st, id, text, o);
+}
+function wizPop(st, x, y, text, col = C.paper, size = 22) { const q = { x, y, text, col, size, vx: 0, t: 0 }; st.pops.push(q); return q; }   // (vx: it travels along with somebody fast)
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }
 function wizShowBadges(st, t = WIZ.badgeT) { st.badgeT = t; }
 function wizCelebrate(st, s = WIZ.celebT) { st.celebT = Math.max(st.celebT, s); }
@@ -754,7 +769,9 @@ function wizBody(p, dt, solids, o = {}) {
     else if (!r.one && p.vy < 0 && p.y < r.y1 && top0 >= r.y1 - 2) { p.y = r.y1; p.vy = 0; p.jumping = false; }
     else if (!r.one && p.y + p.h > r.y0 + 0.5 && p.y < r.y1 - 0.5 && p.x + p.w > r.x0 + 0.5 && p.x < r.x1 - 0.5) {   // inside (a mover pushed in): out the short way
       const up = p.y + p.h - r.y0, dn = r.y1 - p.y;
-      if (up < dn) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; } else { p.y = r.y1; p.vy = Math.max(0, p.vy); }
+      // (never down into the floor: an ink wave that freezes round somebody lifts them, it does not press them through the ground)
+      const below = up >= dn && solids.some(q => q !== r && !q.off && !q.one && p.x + p.w > q.x0 + 0.5 && p.x < q.x1 - 0.5 && r.y1 + p.h > q.y0 + 0.5 && r.y1 < q.y1 - 0.5);
+      if (up < dn || below) { p.y = r.y0 - p.h; p.vy = Math.min(0, p.vy); ground = r; } else { p.y = r.y1; p.vy = Math.max(0, p.vy); }
     }
   }
   // still standing (snap down onto a ground that sank a little)
@@ -762,6 +779,8 @@ function wizBody(p, dt, solids, o = {}) {
   p.ground = ground; p.grounded = !!ground; p.tileGround = !!ground; p.onPartner = false; p.onOneWay = !!(ground && ground.one);
   if (p.grounded && !was && p.lastVy > 260) { p.sx = 1.25; p.sy = 0.78; puff(p.x + p.w / 2, p.y + p.h, 5, 'rgba(255,255,255,0.75)'); Sfx.play('land'); }
   p.lastVy = p.grounded ? 0 : p.vy;
+  // a net under every class: nobody falls for ever
+  if (p.grounded) { p.firm = [p.x, p.y]; p.fell = 0; } else if ((p.fell = (p.fell || 0) + Math.max(0, p.vy * dt)) > 1600 && p.firm) { [p.x, p.y] = p.firm; p.y -= 4; p.vx = p.vy = p.fell = 0; }
   return ground;
 }
 // players stand and land with no input (cards, cutscenes)
@@ -911,6 +930,7 @@ function wizStartPhase(st, L) {
   st.badgeT = 0; st.badgeArm = true; st.safe = [0, 0]; st.teamSafe = 0; st.warn = [0, 0]; st.idleT = 0; st.idle = false; st.labKey = '';
   st.arriveT = st.phaseNo > 0 ? WIZ.arriveT : 0;
   st.hm = wizNewHm();
+  for (const p of G.players) { p.firm = p.ground = null; p.fell = 0; }   // (nothing of the class before)
   if (!st.stats[st.phase]) st.stats[st.phase] = {};
   if (typeof def.look === 'number') applyTheme(def.look, def.theme);
   if (G.mode === 'play') setLegend(def.legend || LEVELS[G.levelIndex].legend || null);
@@ -933,11 +953,14 @@ function wizTick(st, dt) {
   if (st.cpNote && G.introT <= 0 && !st.cut && (st.cpNote.t += dt) >= st.cpNote.life) st.cpNote = null;
   for (let k = 0; k < 2; k++) {
     const h = st.hints[k];
+    if (h && h.live && h.hit != null && st.phT - h.seen > dt * 1.5) h.life = h.t;
+    else if (h && h.live && st.phT - h.seen > 0.35) h.life = Math.min(h.life, h.t + 0.2);
+    if (h && G.players[k].pendingAct) h.hit = st.phT; else if (h && h.hit != null && st.phT - h.hit > 0.5) h.hit = null;
     if (h && (h.t += dt) >= h.life) st.hints[k] = null;
     st.safe[k] = Math.max(0, st.safe[k] - dt); st.warn[k] = Math.max(0, st.warn[k] - dt);
   }
   st.teamSafe = Math.max(0, st.teamSafe - dt);
-  for (const q of st.pops) q.t += dt;
+  for (const q of st.pops) { q.t += dt; q.x += q.vx * dt; }
   if (st.pops.length && st.pops[0].t > 1.1) st.pops = st.pops.filter(q => q.t <= 1.1);
   if (st.fly && (st.fly.t += dt) >= st.fly.life) st.fly = null;
   if (st.badgeT > 0 && G.introT <= 0) st.badgeT = Math.max(0, st.badgeT - dt);
@@ -1007,7 +1030,7 @@ function wizEndStep(st, dt) {
   wizHmTick(st, dt);
   if (st.say && (st.say.t += dt) >= st.say.life) st.say = null;
   for (let k = 0; k < 2; k++) { const h = st.hints[k]; if (h && (h.t += dt) >= h.life) st.hints[k] = null; }
-  for (const q of st.pops) q.t += dt;
+  for (const q of st.pops) { q.t += dt; q.x += q.vx * dt; }
   for (const p of G.players) {
     p.pendingJump = false; p.pendingAct = false; p.sx += (1 - p.sx) * Math.min(1, dt * 9); p.sy += (1 - p.sy) * Math.min(1, dt * 9);
     p.vy += PHYS.g * dt; p.y += p.vy * dt;
@@ -1046,6 +1069,7 @@ function wizEndStep(st, dt) {
 
 MODES.wizschool = {
   rand: Math.random,   // gameplay randomness (wizRand); tests may swap in a seeded one (MODES.wizschool.test.seed)
+  allRooms: true,      // pictures() in pictures.js names those of all twelve classes (js/painters.js)
   cpOn: false,         // tests: true makes checkpoints work under G.manual too
   medals: { bronze: 'Graduate from Moonwick Academy', goals: [
     { key: 'time', gold: WIZ.medal.gold.t, silver: WIZ.medal.silver.t },
@@ -1082,8 +1106,9 @@ MODES.wizschool = {
   onRespawn(p) { const st = G.mst; if (st.hm && !(st.cut && st.cut.kind === 'end')) wizCall(wizPh(st), 'onRespawn', st, p); },
   // a class that paints its scenery in layers has a backdrop(st) hook: screen coords, behind everything (WZA.back)
   backdrop() { const st = G.mst; if (!st.hm) return false; if (st.cut && st.cut.kind === 'end') return true; return wizCall(wizPh(st), 'backdrop', st) === true; },
-  draw() { const st = G.mst; if (st.hm) wizDraw(st); },
+  draw() { const st = G.mst; if (st.hm) { wizDraw(st); this.warmLand(st.cam.x); } },
   drawTop() { const st = G.mst; if (st.hm) wizDrawTop(st); },
+  softOf(q, u) { WZA.softOf(q, u); },   // smoke and dust of js/fx.js, drawn with the pen
   hud() { const st = G.mst; if (st.hm) wizHud(st); },
   stats() { return wizStatsOut(G.mst); },
   // the pause card (js/ui.js): "Restart this class" and "Start over from Class 1" while a later class is being played.
@@ -1208,6 +1233,7 @@ function wizHideMask(st) { const h = wizCall(wizPh(st), 'hide', st); return Arra
 function wizUnhide(st) { if (st.hid) { for (const p of G.players) if (st.hid[p.id]) p.alive = true; st.hid = null; } }
 function wizDraw(st) {
   const ph = wizPh(st);
+  wizWordsTurn(st);
   wizUnhide(st);
   if (st.cut && st.cut.kind === 'end') { wizDrawEndScene(st); return; }
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
@@ -1220,30 +1246,13 @@ function wizDraw(st) {
   if (m[0] || m[1]) { st.hid = [false, false]; for (const p of G.players) if (m[p.id] && p.alive) { st.hid[p.id] = true; p.alive = false; } }
 }
 function wizDrawTop(st) {
-  const ph = wizPh(st), z = wizBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end', V = Cam.view();
+  const ph = wizPh(st), end = st.cut && st.cut.kind === 'end';
   wizUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) wizCall(ph, 'drawTop', st);
-  // pop words
-  // (each whole inside the picture, clear of the strip, the class pill, the bubbles over the heroes and the other words)
-  const V2 = { x: st.cam.x + V.x, y: st.cam.y + V.y, w: V.w, h: V.h };
-  if (st.headBoxes && !end) HUD.tags.push(...st.headBoxes);
-  for (const q of st.pops) {
-    if (q.t < 0) continue;
-    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), size = q.size * z;
-    const [x, y] = wordAt(q, q.text, q.x, wizPopTop(q, q.y - k * 30, size * 1.2, V2), size * 1.2, V2);
-    ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, x, y, size, q.col, s2);
-    ctx.restore();
-  }
+  // (the pop words are drawn in the players' own space: js/levels/world35/wiz-words.js)
   ctx.restore();
-}
-// a pop word's y, kept under the class strip (top centre) and the level's and class's pills (top left)
-function wizPopTop(q, y, size, V) {
-  if (y < V.y - 60) return y;
-  const k = V.w / W, B = wizStripBox(), x = (q.x - V.x) / k, half = q.text.length * size * 0.26 / k;
-  const low = x + half > B.x0 && x - half < B.x0 + B.w ? B.y0 + B.h : x - half < 210 ? 76 : 0;
-  return low ? Math.max(y, V.y + (low + 4) * k + size * 0.62) : y;
+  if (!end) { HUD.tags.push(...wizWords(st).heads); wizDrawPops(st); }
 }
 // on the HUD: the "!" warnings and Thimblewick's speech bubble
 function wizDrawTalk(st) {
@@ -1259,39 +1268,16 @@ function wizDrawTalk(st) {
     const { fs, tw, th, side, bx, by, mx, my } = sb, a = clamp(Math.min(st.say.t / 0.12, (st.say.life - st.say.t) / 0.25), 0, 1);
     ctx.font = wizLilita(fs);
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    rr(bx - tw / 2, by - th / 2, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    const ex = bx - side * (tw / 2 - 2);
-    ctx.beginPath(); ctx.moveTo(ex, by - 7); ctx.lineTo(mx, my); ctx.lineTo(ex, by + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillRect(ex - side * 4 - 2, by - 6, 4, 12);
-    text(st.say.text, bx, by + 1, fs, C.ink, 'center');
+    // (a slip of cream paper with a pen line round it, its tail in one piece with it)
+    const ex = bx - side * (tw / 2 - 1), x0 = bx - tw / 2, x1 = bx + tw / 2, y0 = by - th / 2, y1 = by + th / 2, q = Math.min(11, th * 0.36), P = Quill.path(g => {
+      g.moveTo(x0 + q, y0); g.quadraticCurveTo(bx, y0 - 2, x1 - q, y0); g.quadraticCurveTo(x1, y0, x1, y0 + q); if (side < 0) { g.lineTo(x1, by - 6); g.quadraticCurveTo((ex + mx) / 2, by - 3, mx, my); g.quadraticCurveTo((ex + mx) / 2, by + 5, x1, by + 7); } g.lineTo(x1, y1 - q); g.quadraticCurveTo(x1, y1, x1 - q, y1);
+      g.quadraticCurveTo(bx, y1 + 2, x0 + q, y1); g.quadraticCurveTo(x0, y1, x0, y1 - q); if (side > 0) { g.lineTo(x0, by + 7); g.quadraticCurveTo((ex + mx) / 2, by + 5, mx, my); g.quadraticCurveTo((ex + mx) / 2, by - 3, x0, by - 6); } g.lineTo(x0, y0 + q); g.quadraticCurveTo(x0, y0, x0 + q, y0); g.closePath(); });
+    ctx.save(); ctx.translate(1.5, 3); Quill.fill(ctx, P, 'rgba(24,14,16,0.3)'); ctx.restore(); Quill.fill(ctx, P, '#f3ead2'); Quill.ink(ctx, P, 2, '#2a1f1a', { seed: 4, wob: 0.1 });
+    text(st.say.text, bx, by + 1, fs, '#33241c', 'center');
     ctx.restore();
   }
 }
 const wizHeadLift = (st, p) => (st.cut && st.cut.kind === 'end' ? 0 : wizCall(wizPh(st), 'headLift', st, p) || 0);
-// his speech bubble: beside his head (screen coords), under the strip and the news line. Null when he says nothing.
-function wizSayBox(st) {
-  const c = st.hm;
-  if (!st.say || ((c.hidden || c.alpha <= 0) && !c.sayAt)) return null;
-  const z = wizBig() ? 1.4 : 1;
-  let fs = Math.round(16 * z);
-  let hx, hy, hr, mx, my;
-  if (c.sayAt) { hx = Cam.sx(c.sayAt.x); hy = Cam.sy(c.sayAt.y); hr = c.sayAt.r || 30; mx = hx; my = hy; }
-  else { const P = wizHmPts(c); hx = Cam.sx(P.head.x - st.cam.x); hy = Cam.sy(P.head.y - st.cam.y); hr = P.head.r * Cam.z; mx = Cam.sx(P.mouth.x - st.cam.x); my = Cam.sy(P.mouth.y - st.cam.y); }
-  ctx.font = wizLilita(fs);
-  while (fs > 11 && ctx.measureText(st.say.text).width + 26 * z > W - 24) ctx.font = wizLilita(--fs);
-  const tw = ctx.measureText(st.say.text).width + 26 * z, th = fs + 16 * z, B = wizStripBox();
-  let side = c.face || 1;
-  const gap = hr + 18 * z;
-  if ((side < 0 && hx - gap - tw < 6) || (side > 0 && hx + gap + tw > W - 6)) side = -side;
-  const bx = clamp(hx + side * (gap + tw / 2), tw / 2 + 6, W - tw / 2 - 6);
-  let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
-  const nb = wizTopBox(st);
-  // (under the news line, and under a part's big title)
-  for (const b of [nb, HUD.title && HUD.title.box]) if (b && bx + tw / 2 > b.x0 - 4 && bx - tw / 2 < b.x1 + 4 && by - th / 2 < b.y1 + 6 && by + th / 2 > b.y0 - 6) by = Math.min(H - th / 2 - 10, b.y1 + th / 2 + 8);
-  if (G.introT > 0.3 && !(st.cut && st.cut.kind === 'end')) by = Math.min(by, B.y0 + B.h + 8 + th / 2);   // over the spell's name on the class card
-  return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
-}
 function wizNewsBox(st) {
   const n = st.news;
   if (!n || G.introT > 0) return null;
@@ -1334,23 +1320,6 @@ function wizTopBox(st) {
   const nb = wizNewsBox(st), cb = G.introT > 0 ? null : wizCpNoteBox(st);
   return nb && cb ? { x0: Math.min(nb.x0, cb.x0), x1: Math.max(nb.x1, cb.x1), y0: nb.y0, y1: cb.y1 } : nb || cb;
 }
-// 1-player: where cpu-core's cpuDraw() will put the computer's own speech bubble over p (it draws after this HUD and
-// knows nothing of the badges and hints here, so they make room for it): [x, y, w, h] or null. Same sums as cpuDraw.
-function wizCpuSayBox(p) {
-  try {
-    if (typeof cpuSolo !== 'function' || !cpuSolo() || G.mode === 'title') return null;
-    const b = CPU.bubbles[p.id];
-    if (!b || b.t <= 0) return null;
-    const br = cpuBrainFor(G.level.def);
-    if (!p.alive && !(br && br.bubbleHidden)) return null;
-    const at = br && br.bubblePos ? br.bubblePos(p) : { x: Cam.sx(p.x + p.w / 2), y: Cam.sy(p.y) };
-    if (!at) return null;
-    const big = hudBig();
-    ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
-    const w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
-    return [clamp(at.x - w / 2, 4, W - w - 4), clamp(at.y - 22 - h, 4, H - h - 4), w, h + 6];
-  } catch (e) { return null; }
-}
 const wizUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 
 /* --- drawing: the ending scene (the core owns the screen): graduation night in the moonlit courtyard --- */
@@ -1374,15 +1343,14 @@ function wizSlotPos(i) { const B = wizStripBox(); return { x: B.x0 + 12 + i * (B
 function wizDrawStrip(st) {
   const B = wizStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
   ctx.save(); if (wizUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(12,16,24,0.62)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
-  text(end ? 'Graduation night' : st.cls.where + (st.cls.spellName ? ' · ' + st.cls.spellName : ''), W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
+  Quill.tag(B.x0, B.y0, B.w, B.h);
+  text(end ? 'Graduation night' : (wizCall(wizPh(st), 'where', st) || st.cls.where) + (st.cls.spellName ? ' · ' + st.cls.spellName : ''), W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : wizCall(wizPh(st), 'progress', st);
   for (let i = 0; i < WIZ_ORDER.length; i++) {
     const sp = wizSlotPos(i), x = sp.x - B.sw / 2, y = sp.y - B.sw / 2, done = end || i < cur, now = !end && i === cur;
     const won = st.stars[i] || (end && i === WIZ_STARN - 1), flying = st.fly && st.fly.i === i && st.fly.t < 1.9;
-    ctx.fillStyle = now ? 'rgba(246,211,122,0.26)' : done ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)'; rr(x, y, B.sw, B.sw, 7); ctx.fill();
-    if (now) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, B.sw, B.sw, 7); ctx.stroke(); }
+    ctx.fillStyle = now ? 'rgba(246,211,122,0.24)' : done ? 'rgba(255,240,206,0.12)' : 'rgba(18,10,8,0.28)'; rr(x + 1, y + 1, B.sw - 2, B.sw - 2, 4); ctx.fill();
+    if (now) { ctx.strokeStyle = '#d9b05a'; ctx.lineWidth = 1.8; rr(x + 1, y + 1, B.sw - 2, B.sw - 2, 4); ctx.stroke(); }
     ctx.save(); if (!won && !now) ctx.globalAlpha *= 0.28; if (flying) ctx.globalAlpha *= 0.25;
     wizDrawSpellIcon(WIZ_ORDER[i], sp.x, sp.y - (now && prog ? 2 : 0), B.sw * 0.36);
     ctx.restore();
@@ -1408,75 +1376,10 @@ function wizDrawStrip(st) {
     if (k < 1) { ctx.save(); ctx.globalAlpha = 0.35 * (1 - e); ctx.fillStyle = '#fff3c4'; circle(x, y, s * 1.4 + Math.sin(G.clock * 9) * 3); ctx.fill(); ctx.restore(); wizDrawSpellIcon(ph, x, y, s * 0.6); }
   }
 }
-// what draws over (or under) each player's head: role badges, then hint bubbles (from 20-1)
-function wizDrawHeads(st, rightBox, newsBox) {
-  st.headBoxes = null;
-  if (G.introT > 0) return;
-  const big = wizBig(), B = wizStripBox();
-  const clearTop = (x0, x1) => {
-    let y = 4;
-    if (x0 < 290) y = 80;
-    if (x1 > B.x0 - 4 && x0 < B.x0 + B.w + 4) y = Math.max(y, B.y0 + B.h + 6);
-    if (newsBox && x1 > newsBox.x0 - 4 && x0 < newsBox.x1 + 4) y = Math.max(y, newsBox.y1 + 6);
-    if (rightBox && x1 > rightBox[0] - 4) y = Math.max(y, rightBox[1] + 6);
-    return y;
-  };
-  const placed = [], sb = wizSayBox(st);
-  if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
-  const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
-  const place = (x0, w, h, k) => {
-    let y = k.top - h, under = false;
-    for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] - h - 4; }
-    if (y < clearTop(x0, x0 + w)) {
-      under = true; y = Math.min(k.below, H - h - 4);
-      for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] + r[3] + 4; }
-      k.below = y + h + 4;
-    } else k.top = y - 4;
-    placed.push([x0, y, w, h]);
-    return { y, under };
-  };
-  // the computer's own bubble (1-player) takes its place first: badges go above it, and its head shows no core hint
-  // meanwhile (the bubble is the computer talking; the hint would say the same thing twice)
-  const cpuBox = G.players.map(p => wizCpuSayBox(p));
-  for (const r of cpuBox) if (r) placed.push(r);
-  const heads = G.players.filter(p => p.alive).map(p => ({ p, px: Cam.sx(p.x + p.w / 2), top: Cam.sy(p.y - wizHeadLift(st, p)) - 8, below: Cam.sy(p.y + p.h) + 10 }));
-  const roles = st.badgeT > 0 && !st.cut ? wizCall(wizPh(st), 'roles', st) : null;
-  if (roles) for (const k of heads) {
-    const word = roles[k.p.id];
-    if (!word) continue;
-    const fs = big ? 20 : 12, bh = fs + (big ? 10 : 8), a = clamp(st.badgeT / 0.4, 0, 1);
-    ctx.font = wizFont(fs);
-    const bw = ctx.measureText(word).width + 16, bx = clamp(k.px, bw / 2 + 4, W - bw / 2 - 4), was = [k.top, k.below];
-    const pl = place(bx - bw / 2, bw, bh, k), y0 = pl.y;
-    if (pl.under && st.hints[k.p.id] && !cpuBox[k.p.id]) { placed.pop(); [k.top, k.below] = was; continue; }
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = PCOL[k.p.id]; rr(bx - bw / 2, y0, bw, bh, bh / 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
-    text(word, bx, y0 + bh / 2 + 0.5, fs, '#ffffff', 'center', 'body');
-    ctx.restore();
-  }
-  for (const k of heads) {
-    const h = st.hints[k.p.id];
-    if (!h || cpuBox[k.p.id]) continue;
-    // dark glass like HUD.prompt, with the key names in the sentence as buttons
-    const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
-    const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
-    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
-    rr(cx - tw / 2, top, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.beginPath();
-    if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
-    else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
-    ctx.closePath(); ctx.fill();
-    line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
-    ctx.restore();
-  }
-  st.headBoxes = placed.map(([x, y, w, h]) => ({ x0: x, x1: x + w, y0: y, y1: y + h }));   // (the pop words step over these)
-}
 // the class change: two tall classroom doors swing shut over the screen (k = 0 open .. 1 shut), with a brass ring each
 function wizDrawWipe(k) { WZA.doors(k); }
-function wizHud(st) {
+const wizHud = st => Quill.bare(() => wizHudOn(st));   // (words, keys and signs: no ink laid over them)
+function wizHudOn(st) {
   const ph = wizPh(st), big = wizBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
   // the classroom doors swing shut at the end of a class, and open on the next one (under the HUD)
   if (cut && cut.shut) wizDrawWipe(clamp((cut.t - 2.6) / 1.1, 0, 1));
@@ -1492,13 +1395,12 @@ function wizHud(st) {
   while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = wizFont(--fs);
   const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
   text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
-  const rightBox = [rx, 12 + h];
+  const rightBox = st.rightBox = [rx, 12 + h];
   const n = st.news, newsBox = wizNewsBox(st);
   if (newsBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = newsBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1) * (wizUnder(x0, y0, x1, newsBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke(); }
+    Quill.tag(x0, y0, w, nh);
     text(n.text, W / 2, y0 + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
     ctx.restore();
   }
@@ -1507,8 +1409,7 @@ function wizHud(st) {
   if (noteBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = noteBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = noteBox.a * (G.introT <= 0 && wizUnder(x0, y0, x1, noteBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke();
+    Quill.tag(x0, y0, w, nh);
     text(st.cpNote.text, W / 2, y0 + nh / 2 + 0.5, nfs, C.gold, 'center', 'body');
     ctx.restore();
   }
@@ -1519,7 +1420,7 @@ function wizHud(st) {
     if (Cam.sx(p.x) < 294 || Cam.sx(p.x + p.w) > rightBox[0] - 4 && Cam.sy(p.y) - 8 < rightBox[1] + 4) { ctx.save(); Cam.apply(); ctx.globalAlpha = 0.75; drawPlayer(p); ctx.restore(); }
   }
   wizDrawTalk(st);
-  wizDrawHeads(st, rightBox, wizTopBox(st));
+  wizDrawHeads(st);
   if (st.idle && !st.cut) { ctx.save(); ctx.globalAlpha = 0.85; bigText('Thimblewick sips her tea...', W / 2, H - 40, big ? 26 : 18, '#f6d37a', 1); ctx.restore(); }
 }
 

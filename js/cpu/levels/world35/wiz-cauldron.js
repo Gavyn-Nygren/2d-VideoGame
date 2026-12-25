@@ -20,7 +20,7 @@ function wizCaulBrainStir(bst, p, out, S, P) {
   if (bst.k !== key) { bst.k = key; bst.aim = (Math.random() - 0.5) * wizCaulEarly(ph, k) * 1.2; bst.done = false; }
   const d = ph.bt - wizCaulMarkT(ph, k);
   if (!wizCaulStirred(ph) && !bst.done && d >= bst.aim && d < bst.aim + 0.1) { out.act = 'tap'; bst.done = true; }
-  if (P.hold === 'up') out.jump = true; else if (P.hold === 'down') out.down = true; else if (P.hold === 'left') out.left = true;
+  if (P.hold === 'up') out.jump = out.held = true; else if (P.hold === 'down') out.down = true; else if (P.hold === 'left') out.left = true;
   // what the runner (the person) should do
   const w = wizCaulWant(ph);
   if (drop) { if (wizCaulInZone(ph) && !ph.salted) wizBrainSay(bst, p, 'salt', 'Salt now!', 3); }

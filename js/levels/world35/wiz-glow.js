@@ -178,7 +178,7 @@ const wizGlowReach = (p, l) => { const dy = p.y + p.h - l.y; return Math.abs(p.x
 function wizGlowPull(st, lv) {
   const ph = st.ph;
   lv.pulled = true; lv.at = ph.t; wizStats(st).levers++; Sfx.play('wizGlowLever');
-  wizPop(st, lv.x, lv.y - 40, 'Clunk!', '#ffd23f', 18);
+  st.hints = st.hints.map(h => (h && /lever/i.test(h.text) ? null : h)); wizPop(st, lv.x, lv.y - 40, 'Clunk!', '#ffd23f', 18);
   if (lv.gate) { lv.gate.rising = WIZGLOW.gateRise; Sfx.play('wizGlowGate'); }
   for (const q of ph.torches) if (q.lv === lv) { q.lit = true; q.at = ph.t; }
   if (lv.pit) { lv.pit.down = true; lv.pit.at = ph.t; lv.pit.bridge.off = false; Sfx.play('wizGlowGate'); }
@@ -193,6 +193,7 @@ function wizGlowLightsOut(st, p) {
   const x = ph.post.x;
   G.players.forEach(q => { Object.assign(q, { x: x + (q.id === ph.light ? 0 : 50) - q.w / 2, y: WIZGLOW.floor - q.h, vx: 0, vy: -200, grounded: false }); ph.grabT[q.id] = 0; ph.grabs[q.id] = []; });
   ph.shadows = []; ph.moths = []; ph.big.on = false;
+  wizGlowCam(st, 1);   // (the picture goes with them at once: gliding there, its edge would sweep them along to the very start)
   puff(x, WIZGLOW.floor - 30, 10, 'rgba(255,240,200,0.8)');
 }
 function wizGlowStep(st, dt) {
@@ -271,7 +272,7 @@ function wizGlowStep(st, dt) {
   wizGlowHints(st);
 }
 function wizGlowSolids(st) {
-  return st.ph.solids.concat([{ x0: st.cam.x - 40, y0: -400, x1: st.cam.x + 2, y1: 800, kind: 'edge' }, { x0: st.cam.x + W - 2, y0: -400, x1: st.cam.x + W + 40, y1: 800, kind: 'edge' }]);
+  return st.ph.solids.concat([{ x0: st.cam.x - 9e4, y0: -400, x1: st.cam.x + 2, y1: 800, kind: 'edge' }, { x0: st.cam.x + W - 2, y0: -400, x1: st.cam.x + 9e4, y1: 800, kind: 'edge' }]);
 }
 function wizGlowDrips(st, dt) {
   const ph = st.ph, K = WIZGLOW, lt = G.players[ph.light];
@@ -350,13 +351,13 @@ function wizGlowBig(st, dt) {
 function wizGlowHints(st) {
   const ph = st.ph, P = wizGlowPlan(st);
   const l = P[ph.light], f = P[ph.find];
-  if (!st.hints[ph.light]) {
-    if (l.tap) wizHint(st, ph.light, (ph.big.on ? 'Flash it back! ' : 'Flash! ') + wizKey(ph.light, 'act'), { cpu: 'Flash!', life: 1.4 });
-    else if (l.hold === 'up' && ph.raise < 60) wizHint(st, ph.light, 'Raise the light! Hold ' + wizKey(ph.light, 'up'), { cpu: 'Lighting the ledge!' });
+  if (wizFree(st, ph.light)) {
+    if (l.tap) wizHint(st, ph.light, (ph.big.on ? 'Flash it back! ' : 'Flash! ') + wizKey(ph.light, 'act'), { live: true, cpu: 'Flash!', life: 1.4 });
+    else if (l.hold === 'up' && ph.raise < 60) wizHint(st, ph.light, 'Raise the light! Hold ' + wizKey(ph.light, 'up'), { live: true, cpu: 'Lighting the ledge!' });
   }
-  if (!st.hints[ph.find] && f.lever && !f.lever.pulled) {
+  if (wizFree(st, ph.find) && f.lever && !f.lever.pulled) {
     const fd = G.players[ph.find];
-    if (wizGlowReach(fd, f.lever)) wizHint(st, ph.find, 'Pull the lever! ' + wizKey(ph.find, 'act'), { cpu: 'Pulling!', life: 1.4 });
+    if (wizGlowReach(fd, f.lever)) wizHint(st, ph.find, 'Pull the lever! ' + wizKey(ph.find, 'act'), { live: true, cpu: 'Pulling!', life: 1.4 });
   }
 }
 function wizGlowCam(st, dt) {

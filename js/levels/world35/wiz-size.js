@@ -81,7 +81,7 @@ function wizSizeWorld(st) {
   // the Clock Attic
   const pit = { x0: 4420, x1: 5480 }; box(pit.x0, F + K.junk, pit.x1, F + 300, 'junkbed', { giantOnly: true }); box(pit.x1, F, K.roomW, F + 300, 'floor');
   P({ kind: 'junk', flag: 4180, pit, weights: [4660, 4900, 5140, 5350].map((x, i) => ({ x, ph: i * 0.9, y: 0, hitT: 9 })) });
-  P({ kind: 'bunny', flag: 5600, x0: 5520, x1: 6240, wall: box(6240, K.ceil, 6280, F, 'net'), behind: box(5490, K.ceil, 5506, F, 'net', { off: true }) });
+  P({ kind: 'bunny', flag: 5600, x0: 5520, x1: 6240, wall: box(6240, K.ceil, 6280, F, 'net'), behind: box(5490, K.ceil, 5506, F, 'net', { off: true, shuts: true }) });
   ph.bun = { x: 6110, y: F, vx: 0, vy: 0, size: 3, flee: 0, mode: 'nap', t: 0, face: -1, sq: 0, hits: 0 };
   P({ kind: 'door', flag: 6200, x: 6370, y: F });
   // the two wizards at the start
@@ -104,6 +104,11 @@ const wizSizeLife = st => (st.ph.gold ? WIZSIZE.goldLife : WIZSIZE.life);
 function wizSizeDip(t, q, off = 0) {
   const u = (((t + off) % q.every) + q.every) % q.every, a = q.every - q.down - q.move * 2;
   return u < a ? { k: 0, left: a - u } : u < a + q.move ? { k: (u - a) / q.move, left: 0 } : u < a + q.move + q.down ? { k: 1, left: 0 } : { k: 1 - (u - a - q.move - q.down) / q.move, left: 0 };
+}
+// (whoever has stood before it for 8 s never finds the right moment: it stays up until they are past)
+function wizSizeLazy(o, d, was, near, past, dt) {
+  o.wait = past ? 0 : (o.wait || 0) + (near ? dt : 0);
+  return o.wait > 8 ? { k: Math.max(0, (was || 0) - dt * 3), left: 9 } : d;
 }
 const wizSizeWeightY = k => { const q = WIZSIZE.weight; return WIZSIZE.floor - q.r - q.up + k * (q.up - q.low); };   // (its middle)
 // the box a size would have, bottom-centred on the player
@@ -156,11 +161,13 @@ function wizSizePlan(st) {
   if (cp && zcx > cp.zone.x0 - 20 && zcx < cp.zone.x1 + 10) hold = 'down';
   if (pc.kind === 'pet') zx = Math.min(scx - 60, pc.sit.x0 - 110);
   if (pc.kind === 'shove') zx = Math.min(zx, pc.book.x0 - 30);
-  if (pc.kind === 'web') zx = pc.plank.off ? Math.min(Math.max(zx, pc.web.x0 - 120), pc.web.x0 - 70) : Math.max(zx, pc.web.x1 + 30);
+  if (pc.kind === 'web') zx = pc.plank.off ? why === 'closer' && scx < pc.flag - 40 ? pc.flag - 10 : Math.min(Math.max(zx, pc.web.x0 - 120), pc.web.x0 - 70) : Math.max(zx, pc.web.x1 + 30);   // (a tiny one who fell off the shelf: to its edge, near enough to zap them back)
   if (pc.kind === 'flip') zx = wizSizeUp(ph) ? pc.to.x + 40 : pc.low;
   if (pc.kind === 'junk') zx = ph.carry ? zcx : (ph.size === 'giant' ? Math.min(scx - 34, pc.pit.x0 - 20) : Math.min(zx, pc.pit.x0 - 40));
+  const end = ph.solids.find(r => r.kind === 'bookend' && !r.off); if (end && zcx > end.x1) zx = Math.max(zx, end.x1 + z.w / 2 + 3);   // (not into the book end that has shut behind them)
   if (pc.kind === 'bunny') zx = clamp(b.size < 3 && b.mode !== 'run' && !held ? b.x + Math.sign(b.x - scx) * 100 : scx - 110, pc.x0 + 30, pc.x1 - 40);   // (a small one: from the other side)
   if (pc.kind === 'door') zx = pc.x - 20;
+  if (pc.flag != null) zx = Math.max(zx, Math.min(zcx, pc.flag - 80, scx + (why === 'closer' ? K.range - 70 : 380)));   // (a partner who walks back is not followed past the start of this piece, unless they need a zap)
   out[ph.zap] = { why, tap, need: what, hold, x: zx };
   // the SIZER
   let S = { why: 'wait', x: scx, need };
@@ -174,16 +181,17 @@ function wizSizePlan(st) {
     let wx = scx;
     if (pc.kind === 'mouse') wx = Math.min(scx, pc.wall.x0 - 30);
     else if (pc.kind === 'cat') wx = scx > pc.zone.x0 - 10 && scx < pc.lever.x - 20 ? scx : Math.min(scx, pc.zone.x0 - 30);
-    else if (pc.kind === 'pet') wx = Math.min(scx, pc.sit.x0 - 60);
-    else if (pc.kind === 'shove') wx = Math.min(scx, pc.book.x0 - 40);
+    else if (pc.kind === 'pet') wx = scx < pc.sit.x0 - 26 ? scx : pc.sit.x0 - 60;   // (where the giant pats her will do: no step to and fro each time the size changes)
+    else if (pc.kind === 'shove') wx = scx < pc.book.x0 - 16 ? scx : pc.book.x0 - 40;
     else if (pc.kind === 'web' && need === 'tiny') wx = Math.min(Math.max(scx, pc.beam.x1 + 20), pc.pit.x0 - 20);
-    else if (pc.kind === 'flip') wx = need === 'tiny' ? pc.yarn - 20 : clamp(scx, 3110, pc.low - 60);
+    else if (pc.kind === 'flip') wx = need === 'tiny' ? (Math.abs(scx - pc.yarn) < 30 && s.grounded ? scx : pc.yarn - 20) : clamp(scx, 3110, pc.low - 60);
     else if (pc.kind === 'junk') wx = Math.min(scx, pc.pit.x0 - 30);
     S = { why: 'wait', x: wx, need };
   } else if (pc.kind === 'mouse' || pc.kind === 'cat') {
     S = { why: 'lever', x: pc.lever.x, need, tiptoe: pc.kind === 'cat' && scx > pc.zone.x0 - 30 && scx < pc.zone.x1 + 10, tap: Math.abs(scx - pc.lever.x) < 30 ? 'act' : null };
   } else if (pc.kind === 'pet') { const ready = ph.cat.mode === 'sit'; S = { why: 'pat', x: pc.sit.x0 - 34, need, tap: ready && scx > pc.sit.x0 - 60 && pc.patT <= 0 ? 'act' : null }; }
-  else if (pc.kind === 'shove') S = { why: 'shove', x: pc.stop + 10, need };
+  else if (pc.kind === 'shove') S = scx > pc.book.x0 ? { why: 'back', x: pc.book.x0 - 56, need }   // (a giant can jump over the bookcase, and from behind nobody can shove it: back over it)
+    : { why: 'shove', x: pc.stop + 10, need };
   else if (pc.kind === 'web') {
     if (need === 'normal') { const bk = ph.solids.find(r => r.kind === 'book'); S = { why: 'climb', x: pc.pit.x0 - 40, step: bk, need }; }
     else {
@@ -192,7 +200,7 @@ function wizSizePlan(st) {
       S = { why: wait ? 'spider' : 'lever', x: wait ? Math.min(scx, pc.pit.x0 + 30) : pc.lever.x, need, tap: Math.abs(scx - pc.lever.x) < 30 ? 'act' : null };
     }
   } else if (pc.kind === 'flip') {
-    if (need === 'giant') S = { why: 'stomp', x: Math.abs(zcx - pc.low) < 42 && z.grounded ? pc.high + 10 : pc.high + 90, need };
+    if (need === 'giant') { const there = Math.abs(zcx - pc.low) < 42 && z.grounded; S = { why: 'stomp', x: there ? pc.high + 10 : pc.high + 90, hop: there && pc.on && !pc.fly, need }; }   // (hop: it stood on the high end already when the partner came)
     else S = { why: 'yarn', x: s.y + s.h < pc.H + 4 ? pc.to.x : pc.yarn, up: Math.abs(scx - pc.yarn) < 18 && s.y + s.h > pc.H - 1, need };
   } else if (pc.kind === 'junk') {
     if (!ph.carry) S = { why: 'lift', x: zcx + 30, need, tap: Math.abs(scx - zcx) < 46 && s.grounded && z.grounded ? 'act' : null };
@@ -219,7 +227,7 @@ function wizSizeSet(st, size) {
 function wizSizeZap(st) {
   const ph = st.ph, K = WIZSIZE, ps = G.players, z = ps[ph.zap], s = ps[ph.siz];
   const d = Math.hypot((s.x + s.w / 2) - (z.x + z.w / 2), (s.y + s.h / 2) - (z.y + z.h / 2));
-  const to = ph.armed === 'grow' ? 'giant' : ph.armed === 'shrink' ? 'tiny' : 'normal';
+  const to = ph.carry || ph.armed === 'grow' ? 'giant' : ph.armed === 'shrink' ? 'tiny' : 'normal';   // (up on the giant's head every zap keeps them big: nobody shrinks what carries them)
   ph.armed = null; ph.armT = 0; ph.zapT = 0;
   if (to === 'tiny' && wizSizeZapBunny(st)) return;
   ph.zapTo = { x: s.x + s.w / 2, y: s.y + s.h / 2, bun: false };
@@ -350,11 +358,22 @@ function wizSizeStep(st, dt) {
   for (const p of ps) {
     const cx = p.x + p.w / 2, feet = p.y + p.h, size = p.id === ph.siz ? ph.size : 'normal';
     if (pc.kind === 'web' && cx > pc.pit.x0 && cx < pc.pit.x1 && feet > pc.H + 60) { wizStats(st).sinks++; wizSizePop(st, p, size === 'normal' && p.id === ph.siz ? 'Rip! Too heavy for a cobweb.' : 'Oops!'); break; }
-    const pit = ph.pieces.find(q => q.kind === 'junk').pit;
+    const web = ph.pieces.find(q => q.kind === 'web'), pit = ph.pieces.find(q => q.kind === 'junk').pit;
+    // (still falling when the plank came down over the well: back up on top of it)
+    if (pc.kind !== 'web' && cx > web.pit.x0 && cx < web.pit.x1 && feet > web.H + 30) { Object.assign(p, { y: web.H - p.h - 2, vx: 0, vy: -160, grounded: false }); wizPop(st, cx, web.H - 60, 'Hup!', '#ffffff', 16); Sfx.play('wizSizeBoing'); continue; }
     if (cx > pit.x0 && cx < pit.x1 && feet > F + 6 && size !== 'giant' && !(ph.carry && p.id === ph.zap)) {
       if (p.id === ph.zap || !ph.carry) { wizStats(st).sinks++; wizSizePop(st, p, 'Lost in the junk!'); break; }
       if (ph.carry && size !== 'giant') { wizStats(st).sinks++; wizSizePop(st, p, 'Lost in the junk!'); break; }
     }
+  }
+  // --- the book end and the net shut the way behind them: whoever is on the wrong side all the same is wafted over ---
+  for (const p of ps) {
+    const cx = p.x + p.w / 2, shut = ph.solids.filter(r => !r.off && r.only == null && (r.kind === 'bookend' || r.shuts) && cx < r.x0).pop();
+    if (!shut) { p.shutT = 0; continue; }
+    if ((p.shutT = (p.shutT || 0) + dt) < 2) continue;
+    p.shutT = 0; if (ph.carry) wizSizeDrop(st);
+    Object.assign(p, { x: shut.x1 + 40 - p.w / 2, y: shut.y1 - p.h - 2, vx: 0, vy: -160, grounded: false });
+    wizPop(st, shut.x1 + 40, shut.y1 - 70, 'Whoosh!', '#ffffff', 16); wizSparks(shut.x1 + 40, shut.y1 - 16, 'size', 10); Sfx.play('wizWhoosh');
   }
   // the door
   if (pc.kind === 'door' && ps.every(p => p.x + p.w / 2 > pc.x - 70)) {
@@ -409,7 +428,7 @@ function wizSizePat(st, pc) {
 /* --- the spider over the cobweb --- */
 function wizSizeSpider(st, pc, s, dt) {
   const ph = st.ph, q = pc.spider; if (pc.plank && !pc.plank.off) { q.down = Math.max(0, q.down - dt * 2); return; }
-  const d = wizSizeDip(ph.t, WIZSIZE.spider); q.down = d.k; q.left = d.left; q.boing = Math.max(0, (q.boing || 0) - dt);
+  const cx = s.x + s.w / 2, d = wizSizeLazy(q, wizSizeDip(ph.t, WIZSIZE.spider), q.down, ph.size === 'tiny' && cx > pc.pit.x0 - 60 && cx < q.x - 20, cx > q.x + 24, dt); q.down = d.k; q.left = d.left; q.boing = Math.max(0, (q.boing || 0) - dt);
   if (q.down > 0.6 && ph.size === 'tiny' && Math.abs(s.x + s.w / 2 - q.x) < 22 && s.y + s.h > pc.H - 30 && s.y + s.h < pc.H + 10 && !(s.stun > 0)) {
     q.boing = 0.5; Sfx.play('wizSizeBoing'); wizPop(st, q.x, pc.H - 60, 'Boing!', '#ffffff', 18); knock(s, -300, -340, 0.35, 0);
   }
@@ -443,7 +462,7 @@ function wizSizeYarn(st, pc, s, dt) {
 function wizSizeWeights(st, pc, s, dt) {
   const ph = st.ph, K = WIZSIZE, F = K.floor, scx = s.x + s.w / 2;
   for (const w of pc.weights) {
-    const was = w.k || 0, d = wizSizeDip(ph.t, K.weight, w.ph); w.k = d.k; w.left = d.left; w.hitT += dt;
+    const was = w.k || 0, d = wizSizeLazy(w, wizSizeDip(ph.t, K.weight, w.ph), was, ph.carry && scx > w.x - 130 && scx < w.x - 30, scx > w.x + 60, dt); w.k = d.k; w.left = d.left; w.hitT += dt;
     if (w.k >= 1 && was < 1 && Math.abs(scx - w.x) < 700) { Sfx.play('wizSizeTock'); FX.dust(w.x, F + 20, 0, 5); }
     if (w.k > 0.35 && ph.carry && Math.abs(scx - w.x) < K.weight.r + 25 && w.hitT > 0.8) {
       w.hitT = 0; const d2 = scx < w.x ? -1 : 1; Sfx.play('wizSizeSwat'); Cam.kick(0, 7); FX.hit(w.x - 20 * d2 * -1, F - 60, { k: 1, col: '#ffe08a' }); wizPop(st, scx, s.y - 76, 'Bonk!', '#ffffff', 22); s.x += d2 * 46; s.vx = d2 * 160; ph.bonkT = 0.5; ph.sizeT = Math.max(1.5, ph.sizeT - 1);
@@ -500,22 +519,24 @@ function wizSizeBunny(st, pc, dt) {
 }
 function wizSizeHints(st) {
   const ph = st.ph, P = wizSizePlan(st), c = P[ph.zap], s = P[ph.siz], z = ph.zap, q = ph.siz;
-  if (!st.hints[z]) {
-    if (c.why === 'arm') wizHint(st, z, (c.tap === 'up' ? wizKey(z, 'up') + ' then ' + wizKey(z, 'act') + ': GROW' : wizKey(z, 'down') + ' then ' + wizKey(z, 'act') + ': SHRINK'), { cpu: c.need === 'giant' ? 'Giant time!' : 'Tiny time!' });
-    else if (c.why === 'bunny') wizHint(st, z, wizKey(z, 'down') + ' then ' + wizKey(z, 'act') + ': SHRINK the bunny!', { cpu: 'Shrink, bunny!', life: 1.2 });
-    else if (c.why === 'zap' && c.need === 'normal') wizHint(st, z, 'Back to normal: ' + wizKey(z, 'act'), { cpu: 'Back to normal!', life: 1.4 });
-    else if (wizSizePc(ph).kind === 'flip' && !wizSizeUp(ph) && ph.size === 'giant') wizHint(st, z, 'Stand on the low end of the ruler!', { cpu: 'I\'ll stand on the low end!', life: 1.6 });
+  if (wizFree(st, z)) {
+    if (c.why === 'arm') wizHint(st, z, (c.tap === 'up' ? wizKey(z, 'up') + ' then ' + wizKey(z, 'act') + ': GROW' : wizKey(z, 'down') + ' then ' + wizKey(z, 'act') + ': SHRINK'), { live: true, cpu: c.need === 'giant' ? 'Giant time!' : 'Tiny time!' });
+    else if (c.why === 'zap' && c.need !== 'normal') wizHint(st, z, 'Now zap! ' + wizKey(z, 'act') + (c.need === 'giant' ? ': GROW' : ': SHRINK'), { live: true, cpu: c.need === 'giant' ? 'Giant time!' : 'Tiny time!', life: 1.2 });
+    else if (c.why === 'bunny') wizHint(st, z, wizKey(z, 'down') + ' then ' + wizKey(z, 'act') + ': SHRINK the bunny!', { live: true, cpu: 'Shrink, bunny!', life: 1.2 });
+    else if (c.why === 'zap' && c.need === 'normal') wizHint(st, z, 'Back to normal: ' + wizKey(z, 'act'), { live: true, cpu: 'Back to normal!', life: 1.4 });
+    else if (wizSizePc(ph).kind === 'flip' && !wizSizeUp(ph) && ph.size === 'giant') wizHint(st, z, 'Stand on the low end of the ruler!', { live: true, cpu: 'I\'ll stand on the low end!', life: 1.6 });
   }
-  if (!st.hints[q]) {
-    if (s.tiptoe) wizHint(st, q, 'Tiptoe past the cat: hold ' + wizKey(q, 'down'), { cpu: 'Shh... tiptoeing.' });
-    else if (s.why === 'pat') wizHint(st, q, 'Pat the cat! ' + wizKey(q, 'act'), { cpu: 'Good kitty!', life: 1.2 });
-    else if (s.why === 'spider') wizHint(st, q, 'Wait till the spider goes up!', { cpu: 'After you, spider.', life: 1.4 });
-    else if (s.why === 'stomp' && s.x < WIZSIZE.roomW && Math.abs(s.x - wizSizePc(ph).high) < 20) wizHint(st, q, 'Step on the high end!', { cpu: 'Hold on tight!', life: 1.4 });
-    else if (s.why === 'yarn') wizHint(st, q, 'Up the yarn: hold ' + wizKey(q, 'up'), { cpu: 'Climbing!', life: 1.4 });
-    else if (s.why === 'weight') wizHint(st, q, 'Wait till the weight goes up!', { cpu: 'Mind the weight!', life: 1.2 });
-    else if (s.why === 'grab' && s.tap) wizHint(st, q, 'Grab the bunny! ' + wizKey(q, 'act'), { cpu: 'Come here, you!', life: 1 });
-    else if (s.tap === 'act' && s.why === 'lever') wizHint(st, q, 'Pull the lever! ' + wizKey(q, 'act'), { cpu: 'Pulling it!', life: 1.4 });
-    else if (s.why === 'lift' && s.tap) wizHint(st, q, 'Lift your partner: ' + wizKey(q, 'act'), { cpu: 'Hop on!', life: 1.4 });
+  if (wizFree(st, q)) {
+    if (s.tiptoe) wizHint(st, q, 'Tiptoe past the cat: hold ' + wizKey(q, 'down'), { live: true, cpu: 'Shh... tiptoeing.' });
+    else if (s.why === 'back') wizHint(st, q, 'Jump back over the bookcase, then shove it!', { live: true, cpu: 'Oops, wrong side!', life: 1.6 });
+    else if (s.why === 'pat') wizHint(st, q, 'Pat the cat! ' + wizKey(q, 'act'), { live: true, cpu: 'Good kitty!', life: 1.2 });
+    else if (s.why === 'spider') wizHint(st, q, 'Wait till the spider goes up!', { live: true, cpu: 'After you, spider.', life: 1.4 });
+    else if (s.why === 'stomp' && s.x < WIZSIZE.roomW && Math.abs(s.x - wizSizePc(ph).high) < 20) wizHint(st, q, s.hop ? 'Hop on the high end: ' + wizKey(q, 'jump') : 'Step on the high end!', { live: true, cpu: 'Hold on tight!', life: 1.4 });
+    else if (s.why === 'yarn') wizHint(st, q, 'Up the yarn: hold ' + wizKey(q, 'up'), { live: true, cpu: 'Climbing!', life: 1.4 });
+    else if (s.why === 'weight') wizHint(st, q, 'Wait till the weight goes up!', { live: true, cpu: 'Mind the weight!', life: 1.2 });
+    else if (s.why === 'grab' && s.tap) wizHint(st, q, 'Grab the bunny! ' + wizKey(q, 'act'), { live: true, cpu: 'Come here, you!', life: 1 });
+    else if (s.tap === 'act' && s.why === 'lever') wizHint(st, q, 'Pull the lever! ' + wizKey(q, 'act'), { live: true, cpu: 'Pulling it!', life: 1.4 });
+    else if (s.why === 'lift' && s.tap) wizHint(st, q, 'Lift your partner: ' + wizKey(q, 'act'), { live: true, cpu: 'Hop on!', life: 1.4 });
   }
 }
 function wizSizeCam(st, dt) {
