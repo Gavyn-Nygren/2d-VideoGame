@@ -11,6 +11,7 @@
      the nearest pearl a little ahead. It grabs when SUBD.can(st) names the thing it wants. */
   const jobs = { plug: 'plug', knot: 'knot', anchor: 'anchor', bag: 'bag' };
   cpuBrain('subduo', {
+    noIdleStop: true, // (now and then a person can only wait for the computer, and presses nothing)
     reset(S) { S.stuck = 0; S.lx = 0; S.jig = 0; S.wait = 0; S.skip = new Set(); S.want = null; S.wt = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.sub || info.intro || st.phase !== 'go') return out;

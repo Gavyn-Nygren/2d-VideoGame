@@ -31,7 +31,7 @@
      COMIC.focus(x, y, r0, n, a, seed)     focus lines: thin black wedges from the panel edge pointing at x, y
      COMIC.spikes(x, y, r, col, t, n)      a comic power aura: a ring of jagged energy spikes with ink and dots
    The page
-     COMIC.finish(o)                 over the finished scene (no transform): a fine dot screen, warm paper multiply and,
+     COMIC.finish(o)                 over the finished scene (no transform): the grain of the paper, warm paper multiply and,
                                      unless o.light, a faint off-register second impression; then the white gutter and a
                                      hand-wobbled ink panel border. Call it before drawing the HUD. */
 const COMIC = (() => {
@@ -39,9 +39,9 @@ const COMIC = (() => {
   const DISPLAY = '"Bangers", "Lilita One", "Arial Rounded MT Bold", sans-serif';
   const BODY = '"Comic Neue", "Atkinson Hyperlegible", system-ui, sans-serif';
   const P = {
-    ink: INK, paper: PAPER, yellow: '#ffe14a', paleYellow: '#fff3a8', red: '#e8222e', pink: '#ff4f9a', pinkHi: '#ff7ac0',
-    orange: '#ff8a2a', amber: '#ffb02e', teal: '#19a89a', tealHi: '#5fe0cc', cyan: '#7af0ff', blue: '#2e7bff', blueDk: '#2647b8',
-    navy: '#0f1650', magenta: '#a01f6a', violet: '#6a4fe0', green: '#2fc45a', white: '#ffffff', cream: '#fff3d6',
+    ink: INK, paper: PAPER, yellow: '#f5cc4a', paleYellow: '#fff3a8', red: '#c8322e', pink: '#ff4f9a', pinkHi: '#e08a92',
+    orange: '#dc8238', amber: '#e0a03a', teal: '#2f8a80', tealHi: '#7cc4b4', cyan: '#9ed6da', blue: '#2e7bff', blueDk: '#2647b8',
+    navy: '#0f1650', magenta: '#a01f6a', violet: '#6a4fe0', green: '#4f9a62', white: '#ffffff', cream: '#fff3d6',
   };
   const K = { INK, PAPER, DISPLAY, BODY, P, TAU };
   K.disp = n => Math.round(n * 10) / 10 + 'px ' + DISPLAY;
@@ -196,12 +196,12 @@ const COMIC = (() => {
     ctx.restore();
   };
   K.balloon = (x, y, w, h, tailX, o = {}) => {
-    const r = Math.min(h / 2, o.r || h / 2), up = !!o.up, tx = clamp(tailX, x + r * 0.7 + 6, x + w - r * 0.7 - 6);
+    const r = Math.min(h / 2, o.r || h / 2), up = !!o.up, tx = clamp(tailX, x + r * 0.7 + 6, x + w - r * 0.7 - 6), ln = clamp((tailX - tx) * 0.5, -17, 17), tl = 11 - Math.abs(ln) * 0.16; // (whoever speaks stands beside the balloon: the tail leans over to them)
     const shape = () => {
       ctx.beginPath(); ctx.moveTo(x + r, y);
-      if (up) { ctx.lineTo(tx - 7, y); ctx.lineTo(tx + 2, y - 11); ctx.lineTo(tx + 8, y); }
+      if (up) { ctx.lineTo(tx - 7, y); ctx.lineTo(tx + 2 + ln, y - tl); ctx.lineTo(tx + 8, y); }
       ctx.lineTo(x + w - r, y); ctx.arcTo(x + w, y, x + w, y + r, r); ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
-      if (!up) { ctx.lineTo(tx + 8, y + h); ctx.lineTo(tx + 2, y + h + 11); ctx.lineTo(tx - 7, y + h); }
+      if (!up) { ctx.lineTo(tx + 8, y + h); ctx.lineTo(tx + 2 + ln, y + h + tl); ctx.lineTo(tx - 7, y + h); }
       ctx.lineTo(x + r, y + h); ctx.arcTo(x, y + h, x, y + h - r, r); ctx.arcTo(x, y, x + r, y, r); ctx.closePath();
     };
     const sh = o.sh === undefined ? 3 : o.sh;
@@ -209,20 +209,20 @@ const COMIC = (() => {
     shape(); ctx.strokeStyle = INK; ctx.lineWidth = o.lw || 5; ctx.lineJoin = 'round'; ctx.stroke(); ctx.fillStyle = o.fill || '#ffffff'; ctx.fill(); ctx.lineJoin = 'miter';
     if (o.edge) { ctx.strokeStyle = o.edge; ctx.lineWidth = 2; rr(x + 3.5, y + 3.5, w - 7, h - 7, Math.max(2, r - 3.5)); ctx.stroke(); }
   };
-  K.burst = (x, y, str, s = 1, rot = 0, col = '#ffe14a') => {
+  K.burst = (x, y, str, s = 1, rot = 0, col = '#f5cc4a') => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot - 0.1); ctx.scale(s * 1.7, s * 1.7);
     let seed = 0; for (let i = 0; i < str.length; i++) seed += str.charCodeAt(i);
     const shape = () => { ctx.beginPath(); for (let i = 0; i < 22; i++) { const a = i / 22 * TAU, r = i % 2 ? 25 : 42 + ((Math.sin(i * 12.9898 + seed) * 43758.5453) % 1 + 1) % 1 * 14; ctx.lineTo(Math.cos(a) * r * 1.35, Math.sin(a) * r); } ctx.closePath(); };
     K.hard(shape, 4, 5);
     shape(); ctx.fillStyle = col; ctx.fill();
-    ctx.save(); shape(); ctx.clip(); K.dotFade(-80, 80, -8, 52, '#ff8a1e', 7, 0.7); ctx.restore();
+    ctx.save(); shape(); ctx.clip(); K.dotFade(-80, 80, -8, 52, '#e88a2c', 7, 0.7); ctx.restore();
     shape(); ctx.strokeStyle = INK; ctx.lineWidth = 3.5; ctx.lineJoin = 'round'; ctx.stroke(); ctx.lineJoin = 'miter';
-    K.word(str, 0, 1, 30, '#ff2e3e', { lw: 6, shadow: 2.5 });
+    K.word(str, 0, 1, 30, '#d8362e', { lw: 6, shadow: 2.5 });
     ctx.restore();
   };
   // sound words: letter sizes and split colours; one gradient per word, made once
   const grads = new Map();
-  K.sfx = (x, y, str, size, rot = 0, c1 = '#ffe14a', c2 = '#ff2e3e', sc = 1) => {
+  K.sfx = (x, y, str, size, rot = 0, c1 = '#f5cc4a', c2 = '#d8362e', sc = 1) => {
     ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.scale(sc, sc);
     ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     let xx = 0; const L = [];
@@ -270,18 +270,18 @@ const COMIC = (() => {
   };
 
   /* ---------- the printed page ---------- */
-  // the fine dot screen is one picture the size of the canvas, copied on pixel for pixel (a pattern fill of the whole
-  // screen cost about as much as the rest of the frame where the canvas is drawn by the CPU)
+  // the paper: fibres and specks of worn ink, a little darker towards the edges. One picture the size of the canvas, copied on
+  // pixel for pixel. (Until Dec 2026 this was an even screen of dots over everything; now the dots are where the shadows are.)
   let grain = null;
   LOST.push(() => { tiles.clear(); strips.clear(); stripPx = 0; grain = null; });
   function grainFor(s) {
     if (grain && grain.width === canvas.width && grain.height === canvas.height && grain._s === s) return grain;
     const c = grain || mk(1, 1); c.width = canvas.width; c.height = canvas.height; c._s = s;
-    const t = mk(Math.round(6 * s) * 8, Math.round(6 * s) * 8), g = t.getContext('2d'), q = Math.round(6 * s);
-    g.fillStyle = 'rgba(0,0,0,0.18)'; g.beginPath();
-    for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) for (const d of [0.25, 0.75]) { const px = (x + d) * q, py = (y + d) * q; g.moveTo(px + 0.85 * s, py); g.arc(px, py, 0.85 * s, 0, TAU); }
-    g.fill();
+    const n = Math.round(240 * s), t = mk(n, n), g = t.getContext('2d'); let q = 7; const R = () => ((q = (q * 16807) % 2147483647) / 2147483647);
+    for (const [col, k, r] of [['rgba(30,20,40,0.10)', 900, 0.55], ['rgba(255,250,232,0.16)', 1100, 0.6], ['rgba(255,250,232,0.3)', 90, 0.9]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < k; i++) { const x = R() * n, y = R() * n, d = r * s * (0.5 + R() * 0.7); g.moveTo(x + d, y); g.arc(x, y, d, 0, TAU); } g.fill(); }
+    g.lineWidth = 0.55 * s; g.lineCap = 'round'; for (const col of ['rgba(60,40,50,0.07)', 'rgba(255,250,232,0.12)']) { g.strokeStyle = col; g.beginPath(); for (let i = 0; i < 150; i++) { const x = R() * n * 0.94, y = 4 * s + R() * n * 0.92, a = R() * 3; g.moveTo(x, y); g.quadraticCurveTo(x + 5 * s, y + (a - 1.5) * 3 * s, x + 11 * s * Math.min(1, (n - x) / (12 * s)), y + (a - 1.5) * 2 * s); } g.stroke(); }
     const cg = c.getContext('2d'); cg.clearRect(0, 0, c.width, c.height); cg.fillStyle = cg.createPattern(t, 'repeat'); cg.fillRect(0, 0, c.width, c.height);
+    const v = cg.createRadialGradient(c.width / 2, c.height * 0.5, c.height * 0.55, c.width / 2, c.height * 0.5, c.width * 0.62); v.addColorStop(0, 'rgba(24,14,40,0)'); v.addColorStop(1, 'rgba(24,14,40,0.26)'); cg.fillStyle = v; cg.fillRect(0, 0, c.width, c.height);
     return (grain = c);
   }
   K.finish = (o = {}) => {
@@ -297,7 +297,7 @@ const COMIC = (() => {
     }
     ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(grainFor(m.a || 1), 0, 0); ctx.setTransform(m);
-    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#fff0cc'; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = '#fff6e2'; ctx.fillRect(0, 0, W, H);
     ctx.restore();
     K.frame();
   };

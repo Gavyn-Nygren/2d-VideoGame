@@ -14,5 +14,7 @@ WORLDS[33] = { name: 'Viking Voyage', blurb: 'Sail north! Outrun a sea serpent, 
   theme: { skyTop: '#5a6e80', skyBot: '#c8d6de', hillFar: '#5a6a7a', hillNear: '#3e4a58', sun: 'rgba(255,244,220,0.9)', sunGlow: 'rgba(255,240,210,0.3)',
     stone: '#6e737a', stoneLight: '#a0a6ae', stoneEdge: '#464a52', grass: '#c8323a', grassDark: '#8a1a22', plank: '#8a5a32', plankDark: '#5a3418', rope: '#e8d8b0', ropeDark: '#a08a5a' } };
 
+WORLDS[33].kits = ['world18/pirate-pen.js', 'world18/pirate-things.js', 'world18/pirate-scenes.js'];   // the painters in the background need SeaPen, too
+
 // 34-1 Sea Serpent Chase, 34-2 Ice Fortress Raid, 34-3 Mead Hall Feast Brawl, 34-4 Longship Race (Gavyn's order)
 LEVELS.push(...['serpentchase', 'icefort', 'meadhall', 'longshiprace'].map(k => VIKING.defs[k]).filter(Boolean));

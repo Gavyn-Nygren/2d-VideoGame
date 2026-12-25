@@ -120,6 +120,8 @@ function controlsLine(id, html) {
 // a level's legend (def.legend) as each player's keyboard line. { pip, bo } replace a whole line; { jump, down }
 // replace just those words in the default line.
 const LEGEND_DEFAULT = ['<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> drop', '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>↓</kbd> drop'];
+// (a level may write its legend in its def or in its mode)
+const levelLegend = l => l.legend || (l.mode && MODES[l.mode] && MODES[l.mode].legend) || null;
 function legendBase(id, lg, job) {
   // a level with jobs (def.jobs): the player's own job's line, written in Pip's keys (controlsLine gives each player theirs)
   const j = job === undefined ? jobFor(id) : job;
@@ -373,7 +375,7 @@ function controlsTableHTML(id, lg, act, job) {
 function cardLegend() {
   const l = LEVELS[G.levelIndex], def = G.level && G.level.def;
   if (Legend.cur && Legend.cur !== l.legend && G.mode !== 'ready') return Legend.cur;
-  return (def && def.legend) || l.legend;
+  return (def && def.legend) || levelLegend(l);
 }
 // "Pip · Skier": a player's name, and their job's name in a level with jobs
 const jobTitleHTML = j => (j && j.title ? `<span class="job-name">${esc(j.title)}</span>` : '');

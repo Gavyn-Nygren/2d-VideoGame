@@ -100,8 +100,10 @@ const SEA = {
   dark(k, holes, col = '#040a1c') {
     if (k <= 0.01) return; if (Lumen.on()) { Lumen.look({ day: 1 - k * 0.86, rays: 0.5 * (1 - k), caustics: 0.13 * (1 - k), bloom: 0.34 + k * 0.1 }); for (const [x, y, r, c, q] of holes) Lumen.lamp(x, y, r, c || '#fff0c0', q || 1.2); return; }
     const n = 4, w = W / n, h = H / n, cv = this._dk || (this._dk = document.createElement('canvas')); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.fillStyle = rgbaOf(col, 0.9 * k); c.fillRect(0, 0, w, h); c.globalCompositeOperation = 'destination-out'; for (const [x, y, r] of holes) { const X = Cam.sx(x) / n, Y = Cam.sy(y) / n, q = r * (Cam.on ? Cam.z : 1) / n; if (X < -q || X > w + q || Y < -q || Y > h + q) continue; const g = c.createRadialGradient(X, Y, 0, X, Y, q); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(0.4, 'rgba(0,0,0,0.8)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(X - q, Y - q, q * 2, q * 2); }
-    ctx.save(); ctx.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, W, H); ctx.restore();
+    ctx.save(); this.flat(ctx); ctx.imageSmoothingEnabled = true; ctx.drawImage(cv, 0, 0, W, H); ctx.restore();
   },
+  // back to the plain picture, whatever the camera does (a level's little picture in the menus sets its own: _flat)
+  _flat: null, flat(g) { if (this._flat) g.setTransform(this._flat); else g.setTransform(canvas.width / W, 0, 0, canvas.height / H, 0, 0); },
   // ---------- small helpers for levels that own their tick
   chip(label, v) { const big = hudBig() ? 1.25 : 1, s = `${fmtTime(G.time)}   ${label} ${v}`; ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; const w = ctx.measureText(s).width + 28 * big; pill(W - HUD.right, 12, w, 28 * big, 'right'); ctx.font = `700 ${14 * big}px "Atkinson Hyperlegible", system-ui, sans-serif`; text(s, W - HUD.right - 14 * big, 12 + 14.5 * big, 14 * big, C.paper, 'right', 'body'); },
   // what a player is asking for, -1..1 each way

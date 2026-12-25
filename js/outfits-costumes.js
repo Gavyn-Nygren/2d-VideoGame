@@ -39,14 +39,25 @@ defineOutfitPart('headset', { layer: 'front', draw(c, o, k) {
   for (const s of [-1, 1]) { ofRR(g, s * 11.6 - 2.5, -19.4, 5, 7.4, 2.2); ofFillStroke(g, k(o.cup || '#ffc53d', c), ink, 1.1); }
 } });
 defineOutfitPart('botbox', { layer: 'head', lift: 8, draw(c, o, k) {
-  // a home-made robot head: a box with a bolt on each side, a dial and a lamp that blinks
-  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#c9d0da', c), on = Math.sin(c.t * 5 + c.id * 2) > 0;
+  // a home-made robot head: a box with a bolt on each side, a dial and a lamp that blinks (size 0.74: a small one that sits between Bo's ears)
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#c9d0da', c), on = Math.sin(c.t * 5 + c.id * 2) > 0, z = o.size || 1; g.save(); g.translate(0, -23); g.scale(z, z); g.translate(0, 23);
   for (const s of [-1, 1]) { ofRR(g, s * 12.2 - 1.8, -29.6, 3.6, 4.6, 1); ofFillStroke(g, k(o.bolt || '#8a94a4', c), ink, 0.9); }
   ofRR(g, -11.4, -34.4, 22.8, 12, 2.2); ofFillStroke(g, col, ink, 1.4);
   g.fillStyle = 'rgba(255,255,255,0.45)'; g.fillRect(-9.6, -33, 19, 1.4); g.fillStyle = 'rgba(28,26,54,0.18)'; g.fillRect(-11, -25.4, 22, 2.6);
   ofRR(g, -8, -30.6, 7, 4.2, 1); ofFillStroke(g, '#2b3040', null); g.strokeStyle = '#7dffb0'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-7.2, -28.4); for (let i = 0; i < 6; i++) g.lineTo(-7.2 + (i + 1) * 0.92, -28.5 + Math.sin(c.t * 9 + i * 1.7) * 1.2); g.stroke();
   ofCircle(g, 4.6, -28.6, 2.3); ofFillStroke(g, '#fff4dc', ink, 0.8); const a = -1.5 + Math.sin(c.t * 2.3 + c.id) * 0.9; g.strokeStyle = '#e8483a'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(4.6, -28.6); g.lineTo(4.6 + Math.cos(a) * 1.9, -28.6 + Math.sin(a) * 1.9); g.stroke();
   if (c.id) { g.strokeStyle = ink; g.lineWidth = 1.2; g.beginPath(); g.moveTo(0, -34.4); g.lineTo(0, -38); g.stroke(); ofCircle(g, 0, -39.4, 2); ofFillStroke(g, on ? '#ff6b5a' : '#a83a3a', ink, 0.9); }
+  g.restore();
+} });
+defineOutfitPart('boilercap', { layer: 'head', lift: 8, draw(c, o, k) {
+  // the lid of a little boiler worn as a helmet: a riveted brass dome on a broad rim, a valve on each side, a gauge in front
+  const g = c.g, ink = o.ink || OF_INK, col = k(o.col || '#d2a548', c), dark = k(o.rim || '#8a5f2c', c);
+  for (const s of [-1, 1]) { ofRR(g, s * 12.6 - 2, -29.4, 4, 3.4, 1); ofFillStroke(g, dark, ink, 0.9); g.beginPath(); g.ellipse(s * 15, -27.7, 1.3, 3, 0, 0, 6.3); ofFillStroke(g, '#c9d0da', ink, 0.8); }
+  g.beginPath(); g.moveTo(-11.4, -24.6); g.bezierCurveTo(-11.8, -31.6, -6.6, -35.6, 0, -35.6); g.bezierCurveTo(6.6, -35.6, 11.8, -31.6, 11.4, -24.6); g.closePath(); ofFillStroke(g, col, ink, 1.4);
+  g.strokeStyle = 'rgba(28,26,54,0.38)'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(-6.4, -24.6); g.quadraticCurveTo(-6.6, -31.6, -2.4, -35.2); g.moveTo(6.4, -24.6); g.quadraticCurveTo(6.6, -31.6, 2.4, -35.2); g.stroke();
+  g.strokeStyle = 'rgba(255,255,255,0.6)'; g.lineWidth = 1.5; g.lineCap = 'round'; g.beginPath(); g.moveTo(-9.2, -27.4); g.quadraticCurveTo(-8.8, -31.2, -5.6, -33.2); g.stroke();
+  ofRR(g, -13, -26.6, 26, 4.2, 1.6); ofFillStroke(g, dark, ink, 1.2); g.fillStyle = 'rgba(255,240,200,0.75)'; for (let i = 0; i < 6; i++) ofCircle(g, -10.5 + i * 4.2, -24.5, 0.75), g.fill();
+  const x = c.face >= 0 ? 6 : -6, a = -2.2 + Math.sin(c.t * 2.3) * 0.8; ofCircle(g, x, -29.2, 2.7); ofFillStroke(g, '#fff4dc', ink, 1); g.strokeStyle = '#b8402e'; g.lineWidth = 0.9; g.beginPath(); g.moveTo(x, -28.9); g.lineTo(x + Math.cos(a) * 2, -28.9 + Math.sin(a) * 2); g.stroke();
 } });
 defineOutfitPart('fedora', { layer: 'head', lift: 7, draw(c, o, k) {
   // an adventurer's felt hat: a pinched crown, a dark band and a wide brim that dips in front

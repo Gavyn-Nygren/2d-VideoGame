@@ -66,6 +66,7 @@ function pw3Step(R, P) {
 }
 // the round P at time t of the card's loop, drawn on c (the card, or one pixel to see what it takes)
 function pw3Draw(c, w, h, R, P, t) {
+  if (R.draw) return R.draw(c, w, h, R, P, t); // (a card of another world that plays its level like this: js/previews/world38.js)
   let k = R.shots.length - 1; while (k && t < R.shots[k].at) k--; const S = R.shots[k], n = Math.min(S.steps + Math.round(PW3_REST / DT), Math.round((t - S.at) / DT));
   pw3Lend(c, R, P, () => {
     if (P.k !== k || n < P.n) pw3Tee(R, P, k); const from = P.n; while (P.n < n) pw3Step(R, P); const st = G.mst; if (P.n > from) { updateParticles(Math.min(0.1, (P.n - from) * DT)); pw3Near(st); } st.card = c.canvas;
@@ -107,7 +108,7 @@ function pw3Forget(R) { pw3Free(R); R.pics.clear(); R.land.clear(); R.jobs.clear
 KEPT.push(() => { for (const k in PW3) pw3Forget(PW3[k]); pw3Rest(); });
 // goes through the whole loop ahead of time, so that everything is there when the card starts to move: once to ask, once to collect
 function pw3Scout(R) {
-  const Q = R.scout || (R.scout = { P: pw3Round(R.play.G.level), t: 0, turn: 0 }), c = Q.c || (Q.c = Pictures.tend(document.createElement('canvas').getContext('2d'))); if (!Q.turn && !Q.t) c.canvas.width = c.canvas.height = 1;
+  const Q = R.scout || (R.scout = { P: (R.round || pw3Round)(R.play.G.level), t: 0, turn: 0 }), c = Q.c || (Q.c = Pictures.tend(document.createElement('canvas').getContext('2d'))); if (!Q.turn && !Q.t) c.canvas.width = c.canvas.height = 1;
   pw3Draw(c, W, H, R, Q.P, Q.t); if (R.wait && Q.turn) return; Q.t += 0.2; if (Q.t < R.loop) return; Q.t = 0; if (Q.turn++) { R.done = true; R.scout = null; pw3Free(R); R.jobs.clear(); }
 }
 function pw3Show(v, name, t, still) {

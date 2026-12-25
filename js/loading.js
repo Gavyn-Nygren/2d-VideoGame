@@ -64,7 +64,7 @@ const Loading = {
     while (go && performance.now() < end) go = this.hide(() => this.run()) && age < this.MAX - 700;
     if (!go) this.open3();
   },
-  painters() { return Painters.can && !Painters.broken && !!LEVELS[this.i].drawn; },
+  painters() { return Painters.can && !Painters.broken && !!(LEVELS[this.i].drawn || LEVELS[this.i].painted); },
   held() { return !!this.scene || Painters.busy(true) || this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
   // an eighth of a second of the level, and a look at it. False: nothing more to find
   run() {
@@ -110,7 +110,7 @@ const Loading = {
 
   // ----- the screen. Its stage is 960 x 540 like the game's, and covers the window
   // the scenery for a world whose levels paint a sky of their own (any other world: hills in its colours)
-  SCENE: { 2: 'blocktown', 5: 'pizza1', 6: 'feedgarden', 7: 'siegenoon', 8: 'slotalley', 13: 'spooktown', 17: 'w17jungle', 28: 'w28dusk', 29: 'njaGrove', 32: 'ptfNightCity', 33: 'w33farm', 37: 'castledusk', 38: 'ptfNightCity', 42: 'fair-night' },
+  SCENE: { 2: 'blocktown', 5: 'pizza1', 6: 'feedgarden', 7: 'siegenoon', 8: 'slotalley', 13: 'spooktown', 17: 'w17jungle', 28: 'w28dusk', 29: 'njaGrove', 32: 'w32dusk', 33: 'w33farm', 37: 'castledusk', 38: 'ptfNightCity', 42: 'fair-night' },
   RUN: 266, LAP: 2.6, S: 2.15,   // stage px a second, seconds from one log to the next, how big the two are
   show(i) {
     const l = LEVELS[i], T1 = Object.assign({}, BASE_C, WORLDS[l.world].theme, l.theme), z = Math.max(innerWidth / W, innerHeight / H), res = z * Math.min(2, window.devicePixelRatio || 1);
@@ -120,7 +120,8 @@ const Loading = {
       <div class="ld-words"><p class="eyebrow">World ${l.world + 1}: ${esc(WORLDS[l.world].name)} · Level ${levelCode(i)}</p><h2>${esc(l.name)}</h2><div class="ld-bar"><i></i></div></div>`;
     this.fill = el.querySelector('.ld-bar i'); this.res = res;
     const ink = tMix(tMix(T1.hillNear, T1.skyTop, 0.4), '#14161b', 0.78), rim = tMix(T1.skyBot, T1.hillNear, 0.35);
-    const near = el.querySelector('.ld-near'), g = this.land(ink, rim, res); near.append(g); near.style.setProperty('--lap', -this.RUN * this.LAP + 'px');
+    // (loadLand, runner: a world with a style of its own, World 32's comic, brings the ground and the costumes)
+    const near = el.querySelector('.ld-near'), Wd = WORLDS[l.world], g = Wd.loadLand ? Wd.loadLand(l, res, this.RUN * this.LAP, Math.ceil(W + this.RUN * this.LAP)) : this.land(ink, rim, res); near.append(g); near.style.setProperty('--lap', -this.RUN * this.LAP + 'px');
     (l.drawn ? f => Quill.with(f) : f => Quill.without(f))(() => { for (const k of [0, 1]) { const w = el.querySelector('.ld-who' + k); w.querySelector('.ld-legs').append(this.hero(k, l, res, 8)); w.querySelector('.ld-air').append(this.hero(k, l, res, 0)); } });
     if (reduceMotion) el.classList.add('still');
     document.body.append(el);
@@ -133,7 +134,7 @@ const Loading = {
       for (let f = 0; f < (n || 1); f++) {
         const a = heroState(), u = f / (n || 1) * Math.PI * 2; a.t = G.clock; a.ph = u; a.lean = 0.13; a.sway = -0.3 + Math.sin(u * 2) * 0.1; a.wasGround = !!n;
         ctx.setTransform(k, 0, 0, k, (f + 0.5) * Math.ceil(cw * k), (ch - 12) * k);
-        heroDraw({ id, x: -PW / 2, y: -PH, w: PW, h: PH, sx: n ? 1 : 0.95, sy: n ? 1 : 1.06, vx: 230, vy: n ? 0 : -210, face: 1, grounded: !!n, stun: 0, blink: 0, pose: '', hands: null, alive: true, noShade: true, anim: a, outfit, mood: 'happy', gaze: [0.8, n ? 0.05 : -0.4] });
+        heroDraw({ id, x: -PW / 2, y: -PH, w: PW, h: PH, sx: n ? 1 : 0.95, sy: n ? 1 : 1.06, vx: 230, vy: n ? 0 : -210, face: 1, grounded: !!n, stun: 0, blink: 0, pose: '', hands: null, alive: true, noShade: true, anim: a, outfit, mood: 'happy', gaze: [0.8, n ? 0.05 : -0.4], ...(WORLDS[l.world].runner ? WORLDS[l.world].runner(id, l) : null) });
       }
     } finally { ctx = was; }
     cv.style.width = cw * (n || 1) * this.S + 'px'; cv.style.height = ch * this.S + 'px';

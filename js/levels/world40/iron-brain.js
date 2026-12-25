@@ -9,23 +9,24 @@
    floor) on a pattern: a tell (sparks on the knobs), then the bolt. A rubber MAT in the middle is always safe.
    STAIRS: a step block at one end of each floor (the right on even floors, the left on odd), up to the next floor.
    RODS: earthing rod k stands on floor k (left on even floors, right on odd). Holding it (the action, standing by it)
-   switches off quarters k-1 and k; they stay dead `warm` s after letting go.
+   switches off quarters k-1 and k; they stay dead `warm` s after letting go. Quarters the pair has left behind, where no
+   rod in use reaches, rest by themselves for `rest.quiet` s in every `rest.every`: whoever is down there gets up again.
    THE LEAPFROG (ironLampLeap): at step n the holder holds rod n; the dasher runs from rod n-1 through quarters n-1
    and n to rod n+1 and takes over. Twice round the room: lap 1 is floors 0-3, lap 2 floors 4-7 (two patterns).
-   TICK fights for his head: SPANNERS (from step 1, at the dasher: a chalk X and a dashed arc first, then it lands: a
-   bonk), the SWAP lever (from step 2: "SWAP! HA!", 1 s, then for `swap.len` s each held rod kills the WRONG two
+   TICK fights for his head: SPANNERS (from step 1, at the dasher: he runs out on the deck above, an orange cross marks the spot,
+   then it lands: a bonk), the SWAP lever (from step 2: "SWAP! HA!", 1 s, then for `swap.len` s each held rod kills the WRONG two
    quarters), and on lap 2 the chair's own CLAW (reaches for the holder's rod for `claw.reach` s, then closes: still
    holding is a PLUCK).
    THE CORE (rod 8, the top floor): one holds rod 8 so the bulb's cage goes dead, the other climbs the chair (stool,
    seat; Tick hops about, furious, harmless) and unscrews the bulb (hold the action `core.need` s; it only turns while
    the cage is dead). Then Tick grabs the other end: a tug of war (hold the action and pull left, `core.tug` s). The
-   bulb comes out, the eye goes dark, the room fades to pencil, two quiet seconds: core 3.
+   bulb comes out, the eye goes dark, the colour drains from the room, two quiet seconds: core 3.
    Gold help: the arcs fire half as often, the dead quarters get a gold edge, the arcs wait longer, the claw is slow.
    Rivets: 6, along the floors.   Stats (st.stats.brain): zaps, plucks.   Names: ironLamp* / IRONLAMP. */
 const IRONLAMP = {
   fl: 150, top: 8, zone: [180, 780], mat: [470, 530], stepH: 75, grab: 26,
   arcsA: [250, 370, 610, 730], arcsB: [310, 420, 580, 680], perA: 2.2, perB: 1.5, tell: [0.35, 0.55], on: [0.55, 0.8],
-  warm: 1.2, goldWarm: 2.0,
+  warm: 1.2, goldWarm: 2.0, idle: 14, rest: { every: 6.5, quiet: 4 },
   span: { every: 5, tell: 1, goldTell: 1.5, fall: 0.35, lie: 1.2, r: 18 },
   swap: { every: 9, warn: 1, len: 2.5 },
   claw: { every: 8, reach: 1.2, goldReach: 2.0, shut: 0.35, back: 0.6 },
@@ -52,16 +53,20 @@ function ironLampArcs(st, q) {
   if (q >= 4) K.arcsB.forEach((x, i) => out.push({ x, s: ironLampArcState(st, K.perB, i * 0.47 + q * 0.29 + 0.7) }));
   return out;
 }
-// will any arc of quarter q between xa and xb fire (or start its tell) in the next T s? (what a person can read off the
-// knobs: the computer uses it only to get back to its own rod across a live quarter)
-function ironLampArcSoon(st, q, xa, xb, T) {
-  const K = IRONLAMP, ph = st.ph, lo = Math.min(xa, xb) - 16, hi = Math.max(xa, xb) + 16, t0 = ph.t;
-  if (ironLampDead(st, q)) return false;
-  const lists = [[K.arcsA, K.perA, (i) => i * 0.61 + q * 0.37]];
-  if (q >= 4) lists.push([K.arcsB, K.perB, (i) => i * 0.47 + q * 0.29 + 0.7]);
-  for (const [xs, per, off] of lists) xs.forEach((x, i) => { if (x < lo || x > hi) return; for (let u = 0; u <= T; u += 0.05) { ph.t = t0 + u; if (ironLampArcState(st, per, off(i)) !== 'off') { lists.hit = true; break; } } ph.t = t0; });
-  ph.t = t0;
-  return !!lists.hit;
+// can a hero run from xa to xb through the live quarter q now, past every knob while its bolt is off? (what a person can
+// read off the knobs: the computer uses it to cross a quarter that nobody earths)
+function ironLampCanRun(st, q, xa, xb) {
+  if (ironLampDead(st, q)) return true;
+  const K = IRONLAMP, ph = st.ph, dir = Math.sign(xb - xa), far = Math.abs(xb - xa), at = d => clamp(d, 0, far) / PHYS.maxRun + 0.06;
+  const clear = (x, per, off) => {
+    const d = (x - xa) * dir;
+    if (d < -20 || d > far + 20) return true;
+    const t0 = ph.t; let ok = true;
+    for (let u = Math.max(0, at(d - 24) - 0.08); u <= at(d + 24) + 0.18 && ok; u += 0.04) { ph.t = t0 + u; ok = ironLampArcState(st, per, off) !== 'on'; }
+    ph.t = t0;
+    return ok;
+  };
+  return K.arcsA.every((x, i) => clear(x, K.perA, i * 0.61 + q * 0.37)) && (q < 4 || K.arcsB.every((x, i) => clear(x, K.perB, i * 0.47 + q * 0.29 + 0.7)));
 }
 // the quarters a held rod k kills (the SWAP lever kills the wrong two)
 const ironLampKills = (st, k) => (st.ph.swap.st === 'on' ? [k - 2, k + 1] : [k - 1, k]);
@@ -69,7 +74,7 @@ const ironLampKills = (st, k) => (st.ph.swap.st === 'on' ? [k - 2, k + 1] : [k -
 function ironLampSetup(st, L) {
   const ph = st.ph, K = IRONLAMP;
   ph.first = L.def.first || 0;
-  ph.t = 0; ph.n = 0; ph.holder = ph.first;
+  ph.t = 0; ph.n = 0; ph.holder = ph.first; ph.awayT = 0;
   ph.rods = []; for (let k = 0; k <= K.top; k++) ph.rods.push({ k, x: ironLampRodX(k), held: -1, glow: 0 });
   ph.qs = []; for (let q = 0; q <= K.top; q++) ph.qs.push({ q, held: false, deadT: 0, arcs: [] });
   ph.span = { st: 'wait', t: 0, x: 0, q: 0, y: 0 };
@@ -78,11 +83,12 @@ function ironLampSetup(st, L) {
   ph.core = { st: 'shut', prog: 0, tug: 0, t: 0, spark: 0, fade: 0, out: 0 };
   st.cam = { x: 0, y: K.camLo };
   const sx = [ironLampRodX(0), ironLampRodX(0) + 70];
-  G.players.forEach((p, k) => Object.assign(p, { x: sx[k === ph.first ? 0 : 1] - p.w / 2 - st.cam.x, y: -p.h - st.cam.y, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
+  G.players.forEach((p, k) => Object.assign(p, { x: sx[k === ph.first ? 0 : 1] - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   ph.safePt = [{ x: sx[0], y: 0 }, { x: sx[1], y: 0 }];
   ironRivetsSetup(st, K.rivets);
   const s = ironStats(st); Object.assign(s, { zaps: s.zaps || 0, plucks: s.plucks || 0, bonks: s.bonks || 0 });
   Object.assign(st.tick, { hidden: false, x: 672, y: K.core.seat[2], face: -1, pose: 'sit', s: 1.1, mood: 'cross' });
+  ph.room = [0, 960];
   ph.solids = [{ x0: -60, y0: 0, x1: 1020, y1: 90, kind: 'floor' }, { x0: -60, y0: -1800, x1: 0, y1: 90, kind: 'wall' }, { x0: 960, y0: -1800, x1: 1020, y1: 90, kind: 'wall' },
     { x0: -60, y0: -1800, x1: 1020, y1: -1720, kind: 'ceil' }];
   for (let q = 1; q <= K.top; q++) ph.solids.push({ x0: 0, x1: 960, y0: ironLampY(q), y1: ironLampY(q) + 14, one: true, kind: 'deck' });
@@ -91,18 +97,16 @@ function ironLampSetup(st, L) {
   ph.stool = { x0: C.stool[0], x1: C.stool[1], y0: C.stool[2], y1: T, kind: 'stool' };
   ph.seat = { x0: C.seat[0], x1: C.seat[1], y0: C.seat[2], y1: T, kind: 'seat' };
   ph.solids.push(ph.stool, ph.seat, { x0: C.back[0], x1: C.back[1], y0: C.back[2], y1: T, kind: 'chairback' });
-  ph.prep = [];
-  for (let k = 0; k < 4; k++) ph.prep.push(() => IRON_ART.lampWall(k));
-  ph.prep.push(() => IRON_ART.lampDeck(), () => IRON_ART.lampStep(1), () => IRON_ART.lampStep(-1), () => IRON_ART.lampRod(), () => IRON_ART.lampKnob(), () => IRON_ART.lampMat(),
-    () => IRON_ART.lampChair(), () => IRON_ART.lampBulb(), () => IRON_ART.lampCage(), () => IRON_ART.lampSpanner(), () => IRON_ART.lampClaw(0), () => IRON_ART.lampClaw(1));
 }
 
 /* --- the step --- */
 // down never drops through a deck here (the galleries are one-way only from below); the climber is held in place
 function ironLampCtl(p, dt) {
-  control(p, dt); p.dropT = 0;
-  const ph = G.mst && G.mst.ph;
-  if (ph && ph.core && ph.core.lock === p.id) p.vx = 0;
+  const ph = G.mst && G.mst.ph, real = p.input;
+  // both hands on the bulb: neither steps nor hops shake them loose (letting go of the button does)
+  if (ph && ph.core && ph.core.lock === p.id) { p.input = Object.assign({}, real, { left: false, right: false, jump: false, up: false }); p.pendingJump = false; p.vx = 0; }
+  try { control(p, dt); } finally { p.input = real; }
+  p.dropT = 0;
 }
 function ironLampStep(st, dt) {
   const ph = st.ph, ps = G.players;
@@ -113,13 +117,12 @@ function ironLampStep(st, dt) {
   ironTrack(st);
   ironLampRods(st, dt);
   ironLampZaps(st);
-  ironLampLeap(st);
+  ironLampLeap(st, dt);
   ironLampTick(st, dt);
   ironLampCore(st, dt);
   ironLampTickPose(st, dt);
   ironLampCamera(st, dt);
   ironRivetsStep(st, dt);
-  ironLampHints(st);
 }
 function ironLampGoldNow(st) { ironGoldOnce(st, 'brain', 'Gold help! The lightning fires half as often, and the safe floors have a gold edge.'); }
 const ironLampMissed = st => { if (ironMiss(st, 'brain') >= IRON.goldAfter) ironLampGoldNow(st); };
@@ -141,6 +144,7 @@ function ironLampRods(st, dt) {
   }
   for (const q of ph.qs) {
     if (q.held) q.deadT = warm; else q.deadT = Math.max(0, q.deadT - dt);
+    if (!q.held && q.q < ph.n - 1) q.deadT = Math.max(q.deadT, K.rest.quiet - (ph.t + q.q * 1.7) % K.rest.every);
     const live = !q.held && q.deadT <= 0;
     const old = q.arcs;
     q.arcs = live ? ironLampArcs(st, q.q) : [];
@@ -176,16 +180,23 @@ function ironLampZaps(st) {
     if (!ironLampInZone(cx) || ironLampOnMat(cx)) ph.safePt[p.id] = { x: cx, y: p.y + p.h };
   }
 }
-// the leapfrog: the dasher reached the next rod: it is theirs now
-function ironLampLeap(st) {
-  const ph = st.ph, K = IRONLAMP;
+// the leapfrog: whoever reaches the next rod holds it from now on (as a rule the dasher). And when the holder has walked
+// off from the rod, whoever takes hold of it is the holder
+function ironLampLeap(st, dt) {
+  const ph = st.ph, K = IRONLAMP, near = (p, k, d) => p.alive && p.grounded && ironLampFloorOf(p) === k && Math.abs(p.x + p.w / 2 - ironLampRodX(k)) < d;
+  // (standing about beside it without ever holding it counts as walked off too: the other one comes and takes it)
+  ph.idleT = ph.rods[ph.n].held >= 0 ? 0 : (ph.idleT || 0) + dt;
+  ph.awayT = near(G.players[ph.holder], ph.n, 70) && ph.idleT < K.idle ? 0 : ph.awayT + dt;
+  if (ph.awayT > 0.5 && ph.core.st === 'shut' && ph.rods[ph.n].held === 1 - ph.holder) { ph.holder = 1 - ph.holder; ph.awayT = 0; }
   if (ph.n >= K.top) return;
-  const dash = G.players[1 - ph.holder], k = ph.n + 1;
-  if (dash.alive && dash.grounded && ironLampFloorOf(dash) === k && Math.abs(dash.x + dash.w / 2 - ironLampRodX(k)) < 34) {
-    ph.n = k; ph.holder = dash.id; ironNext(st); ironCelebrate(st, 0.3);
+  // (somebody who dashed on through the lightning counts too, however far up)
+  let k = 0; const dash = [G.players[1 - ph.holder], G.players[ph.holder]].find(p => (k = ironLampFloorOf(p)) > ph.n && near(p, k, 34));
+  if (dash) {
+    const from = ph.n;
+    ph.n = k; ph.holder = dash.id; ph.awayT = ph.idleT = 0; ironNext(st); ironCelebrate(st, 0.3);
     ph.claw = { st: 'wait', t: 0, k: 0 };
     if (k === K.top) { ironNews(st, 'The top! Hold rod 9 so the bulb goes dead. ' + NAMES[1 - dash.id] + ': climb the chair!'); ironSay(st, 'NOT THE CHAIR. NOBODY SITS IN THE CHAIR.', 2.4, { caption: false }); }
-    else if (k === 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
+    else if (k >= 4 && from < 4) { ironNews(st, 'Once round! Lap 2: the lightning doubles up.'); ironSay(st, 'Right. Arms! Get them!', 2, { caption: false }); }
     else ironNews(st, 'Rod ' + (k + 1) + ' of 9! ' + NAMES[dash.id] + ' holds it, ' + NAMES[1 - dash.id] + ' runs up.');
   }
 }
@@ -206,7 +217,7 @@ function ironLampTick(st, dt) {
   } else if (S.st === 'tell' && S.t >= (gold ? K.span.goldTell : K.span.tell)) { S.st = 'fall'; S.t = 0; }
   else if (S.st === 'fall' && S.t >= K.span.fall) {
     S.st = 'lie'; S.t = 0; Sfx.play('ironlampSpannerClank');
-    ironWord(st, 'CLANK', S.x, S.y - 30, 14, { life: 0.7, rise: 8, fill: null, col: '#efe8d8' });
+    ironWord(st, 'CLANK', S.x, S.y - 30, 14, { life: 0.7, rise: 8, col: 'steam' });
     for (const p of G.players) {
       if (!p.alive || st.safe[p.id] > 0 || ironLampFloorOf(p) !== S.q) continue;
       if (Math.abs(p.x + p.w / 2 - S.x) < K.span.r && p.y + p.h > S.y - 40) {
@@ -245,7 +256,7 @@ function ironLampCore(st, dt) {
     if (on && climber.input.act) {
       c.lock = climber.id;
       if (dead) { c.prog += dt; if (!(c.sqT > 0)) { Sfx.play('ironlampUnscrew'); c.sqT = 0.4; } }
-      else { c.spark += dt; if (!(c.spT > 0)) { Sfx.play('ironlampSpark'); c.spT = 0.3; ironHint(st, climber.id, 'The cage is live! Wait for ' + NAMES[ph.holder] + ' to hold the rod.', { life: 1.6, cpu: '' }); } }
+      else { c.spark += dt; if (!(c.spT > 0)) { Sfx.play('ironlampSpark'); c.spT = 0.3; } }
     }
     c.sqT = (c.sqT || 0) - dt; c.spT = (c.spT || 0) - dt;
     if (c.prog >= C.need) {
@@ -265,7 +276,7 @@ function ironLampCore(st, dt) {
     }
   }
 }
-// the bulb is out: the eye goes dark, the room fades to pencil, two quiet seconds, then the part is won
+// the bulb is out: the eye goes dark, the colour drains from the room, two quiet seconds, then the part is won
 function ironLampOut(st, dt) {
   const ph = st.ph, c = ph.core;
   c.t += dt; c.out = Math.min(1, c.t / 0.6); c.fade = clamp((c.t - 0.5) / 1.4, 0, 1);
@@ -316,7 +327,9 @@ function ironLampPlan(st) {
   const ph = st.ph, K = IRONLAMP, out = [{}, {}], h = ph.holder, d = 1 - h, n = ph.n;
   const C = ph.claw, clawNear = C.st === 'reach' || C.st === 'shut';
   out[h] = { why: 'hold', k: n, x: ironLampRodX(n), hold: 'act', say: clawNear ? 'The claw! Let go and step back.' : 'Hold ' + ironKey(h, 'act') + ' on the rod.' };
-  if (n < K.top) {
+  // the holder has been away from the rod for a while: the other one takes it over
+  if (ph.awayT > 5 && ph.core.st === 'shut' && Math.abs(ironLampFloorOf(G.players[d]) - n) < 2) out[d] = { why: 'hold', k: n, x: ironLampRodX(n), hold: 'act', say: 'Nobody is on rod ' + (n + 1) + '. Hold it!' };
+  else if (n < K.top) {
     const q = ironLampFloorOf(G.players[d]);
     const ok = ironLampSafeQ(st, Math.min(q, n));
     out[d] = { why: 'dash', k: n + 1, x: ironLampRodX(n + 1), say: ph.swap.st !== 'wait' ? 'SWAP! Wait on a mat or the stairs.' : ok ? 'Lightning off! Run up to rod ' + (n + 2) + '.' : 'Wait for the lightning to stop.' };
@@ -327,166 +340,40 @@ function ironLampPlan(st) {
   }
   return out;
 }
-function ironLampHints(st) {
-  const ph = st.ph, P = ironLampPlan(st);
-  for (const id of [0, 1]) {
-    const s = P[id] && P[id].say;
-    if (s && ph['said' + id] !== s) { ph['said' + id] = s; ironHint(st, id, s, { life: 3.2, cpu: '' }); }
-    if (!s) ph['said' + id] = null;
-  }
-}
-
-/* --- drawing (dark paper: chalk on charcoal; the lantern eye the one big warm light) --- */
-function ironLampDrawBack(st) {
-  const ph = st.ph, K = IRONLAMP, cy = st.cam.y, c = ph.core;
-  ironScreen(st, () => SKETCH.paper(ctx, 'dark'));
-  for (let k = 0; k < 4; k++) { const y = 60 - 540 * (k + 1); if (y > cy + H || y + 540 < cy) continue; SKETCH.blit(ctx, IRON_ART.lampWall(k), 0, y); }
-  // the eye's light through the amber glass (it goes out with the bulb)
-  const eye = IRON_ART.LAMP_EYE, lit = 1 - (c.out || 0);
-  if (lit > 0 && Math.abs(eye.y - cy - 270) < 700) {
-    const fl = 0.85 + Math.sin(ph.t * 2.3) * 0.05 + (ph.qs.some(q => q.arcs.some(a => a.s === 'on')) ? 0.08 : 0);
-    SKETCH.glow(ctx, eye.x, eye.y, eye.r * 1.5, '255,190,90', 0.32 * fl * lit);
-    SKETCH.glow(ctx, eye.x, eye.y, eye.r * 0.8, '255,220,140', 0.22 * fl * lit);
-  }
-  // decks, the stairs, the knobs and mats
-  for (let q = 0; q <= K.top; q++) {
-    const y = ironLampY(q);
-    if (y < cy - 60 || y - 160 > cy + H) continue;
-    if (q > 0) SKETCH.blit(ctx, IRON_ART.lampDeck(), 0, y);
-    if (q < K.top) {
-      const [a] = ironLampStairs(q);
-      SKETCH.glow(ctx, q % 2 === 0 ? 835 : 125, y - 124, 90, '255,200,110', 0.28);
-      SKETCH.blit(ctx, IRON_ART.lampStep(q % 2 === 0 ? 1 : -1), a, y);
-      SKETCH.blit(ctx, IRON_ART.lampMat(), (K.mat[0] + K.mat[1]) / 2, y);
-      const xs = q >= 4 ? K.arcsA.concat(K.arcsB) : K.arcsA;
-      for (const x of xs) { SKETCH.blit(ctx, IRON_ART.lampKnob(), x, y); SKETCH.blit(ctx, IRON_ART.lampKnob(), x, y - 136, { sy: -1 }); }
+// the button prompts and pointers of the moment, one a player
+function ironLampAsks(st) {
+  const ph = st.ph, K = IRONLAMP, P = ironLampPlan(st), C = ph.claw, c = ph.core; if (c.st === 'out') return null;
+  return G.players.map((p, id) => {
+    const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, f = ironLampFloorOf(p), pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
+    if (!p.alive || !w) return null;
+    if (w === 'hold') {
+      if (f !== q.k || Math.abs(cx - q.x) > K.grab - 2) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
+      if (C.k === q.k && (C.st === 'reach' || C.st === 'shut')) return ph.rods[q.k].held === id ? [q.k % 2 ? 'left' : 'right', 'The claw! Let go'] : null;
+      return ph.rods[q.k].held === id ? null : ['act', 'Hold the rod'];
     }
-  }
-}
-// a claw arm segment: a riveted iron strut with a lit edge
-function ironLampArm(d, a, b, w) {
-  const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, nx = -dy / L * w / 2, ny = dx / L * w / 2;
-  const pts = [[a[0] + nx, a[1] + ny], [b[0] + nx, b[1] + ny], [b[0] - nx, b[1] - ny], [a[0] - nx, a[1] - ny]];
-  d.shape(pts, { fill: '#4a3c34', w: 1.8, corner: 30 });
-  d.stroke([[a[0] - nx * 0.5, a[1] - ny * 0.5], [b[0] - nx * 0.5, b[1] - ny * 0.5]], { w: 1.2, col: '#f2c98a', alpha: 0.5, sh: 0 });
-  const n = Math.floor(L / 26);
-  for (let i = 1; i < n; i++) d.rivet(a[0] + dx * i / n, a[1] + dy * i / n, 1.4);
-}
-// a lightning bolt: a jagged white chalk line with black spotting, a glow, sparks at the knobs
-function ironLampBolt(d, x, y0, y1, seed, on) {
-  let s = seed | 0;
-  const r = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff; };
-  const n = 9, pts = [];
-  for (let i = 0; i <= n; i++) { const k = i / n, w = i === 0 || i === n ? 0 : (r() - 0.5) * (on ? 26 : 8); pts.push([x + w, y0 + (y1 - y0) * k]); }
-  if (on) {
-    SKETCH.glow(ctx, x, (y0 + y1) / 2, 90, '200,225,255', 0.45);
-    d.stroke(pts, { w: 10, col: '#cfe6ff', alpha: 0.3, sh: 0, curve: false });
-    d.stroke(pts, { w: 4.4, col: '#ffffff', sh: 0, curve: false });
-    // black spotting along the bolt (the chalk's tooth)
-    for (let i = 1; i < n; i++) if (r() < 0.6) { const [px, py] = pts[i]; ctx.fillStyle = '#16120f'; ctx.fillRect(px - 1 + (r() - 0.5) * 3, py - 1 + (r() - 0.5) * 6, 2, 2); }
-    // a fork or two
-    for (let f = 0; f < 2; f++) { const i = 2 + ((r() * (n - 4)) | 0), [px, py] = pts[i], dx = (r() < 0.5 ? -1 : 1) * (10 + r() * 14); d.stroke([[px, py], [px + dx * 0.6, py + 8], [px + dx, py + 18]], { w: 1.6, col: '#ffffff', sh: 0, curve: false }); }
-  } else {
-    d.stroke(pts.slice(0, 3), { w: 1.2, col: '#cfe6ff', alpha: 0.7, sh: 0, curve: false });
-    d.stroke(pts.slice(n - 2), { w: 1.2, col: '#cfe6ff', alpha: 0.7, sh: 0, curve: false });
-  }
-  for (const yy of [y0, y1]) for (let i = 0; i < (on ? 5 : 3); i++) { const a = r() * Math.PI * 2, l = 4 + r() * (on ? 10 : 6); d.line(x, yy, x + Math.cos(a) * l, yy + Math.sin(a) * l, { w: 1, col: '#ffffff', ov: 0 }); }
-}
-function ironLampDraw(st) {
-  const ph = st.ph, K = IRONLAMP, C = K.core, c = ph.core, cy = st.cam.y, gold = ironLampGold(st);
-  const d = SKETCH.live(ctx, 6160, SKETCH.boil());
-  d.dark = true;
-  const flick = Math.floor(ph.t * 14);
-  // the quarters: gold edges on dead ones (gold help), the arcs on live ones
-  for (let q = 0; q < K.top; q++) {
-    const y = ironLampY(q), Q = ph.qs[q];
-    if (y < cy - 20 || y - 150 > cy + H) continue;
-    if (gold && (Q.held || Q.deadT > 0)) {
-      d.stroke([[K.zone[0], y - 2], [K.zone[1], y - 2]], { w: 3, col: IRON_P.core, sh: 0, alpha: 0.8 });
-      d.stroke([[K.zone[0], y - 134], [K.zone[1], y - 134]], { w: 2, col: IRON_P.core, sh: 0, alpha: 0.5 });
+    if (w === 'dash' || f < K.top) {   // up the stairs, floor by floor
+      const y = ironLampY(f), ok = ironLampSafeQ(st, Math.min(f, ph.n)); if (w === 'dash' && f >= q.k) return pt(q.x, ironLampY(q.k) - 112, 'Rod ' + (q.k + 1));
+      if (!ok && ironLampInZone(cx)) return ironLampOnMat(cx) ? null : pt((K.mat[0] + K.mat[1]) / 2, y - 24, 'Safe mat');
+      if (!ok) return null;
+      if (p.ground && p.ground.kind === 'step') return ['jump', 'Up!'];
+      const [a, b] = ironLampStairs(f); return !p.grounded && cx > a - 30 && cx < b + 30 ? null : pt((a + b) / 2, y - 96, 'Up here');
     }
-    for (const a of Q.arcs) if (a.s !== 'off') ironLampBolt(d, a.x, y - 136, y - 1, flick * 131 + a.x * 7 + q * 977, a.s === 'on');
-  }
-  // the rods (a gold dome round a held one)
-  for (const r of ph.rods) {
-    const y = ironLampY(r.k);
-    if (y < cy - 20 || y - 160 > cy + H) continue;
-    SKETCH.blit(ctx, IRON_ART.lampRod(), r.x, y, { sx: r.k % 2 === 0 ? 1 : -1 });
-    if (r.glow > 0.05) {
-      SKETCH.glow(ctx, r.x, y - 40, 60, '255,214,110', 0.35 * r.glow);
-      d.stroke(SKETCH.ell(r.x, y, 34, 54 * r.glow + 6, 20, 0, Math.PI, Math.PI * 2), { w: 2, col: IRON_P.core, curve: true, sh: 0, alpha: 0.7 * r.glow });
-      for (let i = 0; i < 3; i++) { const a = ph.t * 5 + i * 2.1; d.line(r.x + Math.cos(a) * 6, y - 104, r.x + Math.cos(a) * 14, y - 112 - Math.sin(a) * 4, { w: 1, col: '#ffe9a8', ov: 0 }); }
-    }
-    d.word(String(r.k + 1), r.x + (r.k % 2 === 0 ? 22 : -22), y - 92, 15, { align: 'center', col: r.k === ph.n ? IRON_P.core : '#efe8d8', w: 2 });
-  }
-  // the spanner: a chalk X and a dashed arc first, then it drops, then it lies
-  const S = ph.span;
-  if (S.st === 'tell') {
-    const k = S.t / (gold ? K.span.goldTell : K.span.tell);
-    d.stroke([[S.x - 9, S.y - 9], [S.x + 9, S.y + 1]], { w: 2.4, col: '#ff8a5a', sh: 0 });
-    d.stroke([[S.x + 9, S.y - 9], [S.x - 9, S.y + 1]], { w: 2.4, col: '#ff8a5a', sh: 0 });
-    d.word('!', S.x, S.y - 18, 16, { align: 'center', col: '#ff8a5a', w: 2.2 });
-    const pts = []; for (let i = 0; i <= 14; i++) { const u = i / 14; pts.push([S.x0 + (S.x - S.x0) * u, S.y - 136 - Math.sin(u * Math.PI) * 30 + u * 20]); }
-    for (let i = 0; i < 14; i += 2) d.stroke([pts[i], pts[i + 1]], { w: 1.4, col: '#efe8d8', sh: 0, alpha: 0.5 + 0.5 * k });
-  } else if (S.st === 'fall') {
-    const k = S.t / K.span.fall;
-    SKETCH.blit(ctx, IRON_ART.lampSpanner(), S.x, S.y - 136 + 130 * k * k, { rot: k * 9 });
-    d.speed(S.x, S.y - 150 + 120 * k * k, 0, -40, 3, { w: 1, col: '#efe8d8' });
-  } else if (S.st === 'lie') SKETCH.blit(ctx, IRON_ART.lampSpanner(), S.x, S.y - 5, { rot: 1.57, alpha: 1 - Math.max(0, S.t - K.span.lie + 0.4) / 0.4 });
-  // the claw: down from the dark on a jointed arm
-  const Cw = ph.claw;
-  if (Cw.st !== 'wait') {
-    const r = ph.rods[Cw.k], y = ironLampY(r.k), reach = gold ? K.claw.goldReach : K.claw.reach;
-    const k = Cw.st === 'reach' ? Math.min(1, Cw.t / (reach * 0.7)) : Cw.st === 'shut' ? 1 : 1 - Cw.t / K.claw.back;
-    const tipX = r.x + (r.k % 2 === 0 ? 4 : -4), tipY = y - 130 + (1 - k) * -220, top = cy - 30;
-    const jx = tipX + (r.k % 2 === 0 ? 90 : -90), jy = (top + tipY) / 2 - 10;
-    ironLampArm(d, [480, top], [jx, jy], 11);
-    ironLampArm(d, [jx, jy], [tipX, tipY - 6], 8);
-    d.ellipse(jx, jy, 9, 9, { fill: IRON_P.ironLight, w: 1.6 });
-    d.rivet(jx, jy, 2.2);
-    SKETCH.blit(ctx, IRON_ART.lampClaw(Cw.st === 'reach' ? 0 : 1), tipX, tipY);
-    if (Cw.st === 'reach' && Cw.t > reach - 0.5 && Math.floor(ph.t * 8) % 2) d.word('SNAP?', tipX + (r.k % 2 === 0 ? 40 : -40), tipY - 10, 12, { align: 'center', col: '#ff8a5a', w: 1.8 });
-  }
-  // the chair, the bulb and its cage, Tick
-  const T = ironLampY(K.top);
-  if (T - 300 < cy + H) {
-    SKETCH.blit(ctx, IRON_ART.lampChair(), 620, T);
-    const live = !ph.qs[K.top].held && ph.qs[K.top].deadT <= 0;
-    const bx = C.bulb - (c.st === 'tug' ? Math.min(1, c.tug / C.tug) * 10 : 0) - (c.out || 0) * 40, by = C.bulbY + (c.st === 'shut' ? -c.prog * 4 : -12) + (c.out || 0) * 30;
-    const lit = 1 - (c.out || 0);
-    if (lit > 0) { SKETCH.glow(ctx, bx, by, 160, '255,226,150', (0.45 + Math.sin(ph.t * 7) * 0.05) * lit); }
-    // the socket and its cable up into the dark (it stays when the bulb comes out)
-    d.stroke([[C.bulb, cy - 20], [C.bulb + 2, C.bulbY - 70]], { w: 4, col: '#2a2421', sh: 0 });
-    d.stroke([[C.bulb, cy - 20], [C.bulb + 2, C.bulbY - 70]], { w: 1.4, col: '#efe8d8', sh: 0 });
-    d.shape(SKETCH.box(C.bulb - 16, C.bulbY - 74, 32, 22), { fill: '#5a463c', w: 1.6, corner: 30 });
-    SKETCH.blit(ctx, IRON_ART.lampBulb(), bx, by, { rot: c.st === 'shut' ? c.prog * 2.1 : c.st === 'tug' ? Math.sin(ph.t * 20) * 0.05 : (c.out || 0) * -0.6, alpha: 1 });
-    if (lit < 1) SKETCH.glow(ctx, bx, by, 60, '30,24,40', 0.5 * (1 - lit));
-    if (c.st !== 'out') {
-      SKETCH.blit(ctx, IRON_ART.lampCage(), C.bulb, C.bulbY);
-      if (live) for (let i = 0; i < 3; i++) { const a = (flick * 0.9 + i * 2.1) % 6.28; ironLampBolt(d, C.bulb + Math.cos(a) * 52, C.bulbY + Math.sin(a) * 50 - 6, C.bulbY + Math.sin(a) * 50 + 6, flick * 71 + i * 13, false); }
-      if (live && ph.n >= K.top) d.word('LIVE', C.bulb - 76, C.bulbY - 40, 12, { align: 'center', col: '#cfe6ff', w: 1.8 });
-    }
-    if (c.st === 'shut' && c.prog > 0) d.stroke(SKETCH.ell(C.bulb + 70, C.bulbY - 50, 14, 14, 24, 0, -Math.PI / 2, -Math.PI / 2 + c.prog / C.need * Math.PI * 2), { w: 4, col: IRON_P.core, curve: true, sh: 0 });
-    if (c.st === 'tug') {
-      const k = Math.min(1, c.tug / C.tug);
-      d.stroke([[C.bulb - 60, C.bulbY - 90], [C.bulb - 60 + 120 * k, C.bulbY - 90]], { w: 5, col: IRON_P.core, sh: 0 });
-      d.shape(SKETCH.box(C.bulb - 62, C.bulbY - 96, 124, 12), { w: 1.4, col: '#efe8d8' });
-      d.word('TUG!', C.bulb, C.bulbY - 108, 16, { align: 'center', col: '#efe8d8', w: 2.2 });
-    }
-    ironTickDrawAt(st);
-  }
+    if (p.ground !== ph.seat) return p.grounded ? pt(K.core.bulb, K.core.bulbY - 74, 'The bulb') : null;
+    return w === 'tug' ? [['act', 'left'], 'Hold: pull!', { under: true }] : ph.qs[K.top].held ? ['act', 'Hold: unscrew it', { under: true }] : ['act', 'Hold while ' + NAMES[1 - id] + ' is on rod 9', { under: true }];
+  });
 }
-function ironLampDrawTop(st) {
-  const ph = st.ph, c = ph.core;
-  if (!c.out) ironScreen(st, () => SKETCH.gloom(ctx, 480, 300, 420, 900, '18,14,30', 0.2));
-  // the head fades to pencil: a pale paper wash over everything
-  if (c.fade > 0) ironScreen(st, () => { ctx.save(); ctx.globalAlpha = c.fade * 0.55; ctx.fillStyle = '#d8d2c4'; ctx.fillRect(0, 0, W, H); ctx.restore(); });
+// what the heroes do with their hands
+function ironLampHero(st, p) {
+  const ph = st.ph, C = IRONLAMP.core, c = ph.core, cx = p.x + p.w / 2, r = ph.rods.find(q => q.held === p.id), climber = p.id === 1 - ph.holder;
+  if (c.st === 'out') return climber ? { pose: 'carry', mood: 'happy' } : { pose: c.t < 1.6 ? 'cheer' : 'none', mood: 'wow', gaze: [0.6, -0.6] };
+  if (r) { const d = r.x < cx ? -1 : 1, x = clamp(r.x - cx, -20, 20); return { hands: [[x, -34], [x, -25]], face: d, tilt: -d * 0.06, mood: ph.claw.st === 'reach' && ph.claw.k === r.k ? 'scared' : 'fierce', gaze: [d * 0.4, -0.4] }; }
+  if (c.lock === p.id) { const x = clamp(C.bulb - cx, -24, 24), t = c.st === 'tug'; return { hands: [[x - 11, -47], [x + 11, -47]], face: t ? 1 : x < 0 ? -1 : 1, tilt: t ? -0.22 + Math.sin(ph.t * 22) * 0.04 : Math.sin(c.prog * 8) * 0.08, mood: 'fierce', gaze: [0.2, -0.9] }; }
+  return null;
 }
 
 IRON_PHASES.brain = {
   setup(st, L) { ironLampSetup(st, L); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironCoast(st, dt, ph.solids); },
-  step(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironLampStep(st, dt); },
+  step(st, dt) { ironLampStep(st, dt); },
   plan(st) { return ironLampPlan(st); },
   busy(st) { return st.ph.core.st === 'out'; },
   labels(st) {
@@ -494,17 +381,18 @@ IRON_PHASES.brain = {
     if (!ph || !ph.core || ph.n < IRONLAMP.top) return ['earth', 'earth'];
     const w = ['earth', 'earth']; w[1 - ph.holder] = ph.core.st === 'tug' ? 'pull' : 'unscrew'; return w;
   },
-  hudText(st) {
-    const ph = st.ph;
-    if (ph.n >= IRONLAMP.top) return ph.core.st === 'tug' ? 'Tug of war with Tick!' : 'The bulb: unscrew it';
-    return 'Rod ' + (ph.n + 1) + ' of 9  ·  Lap ' + (ph.n < 4 ? 1 : 2);
+  asks(st) { return ironLampAsks(st); },
+  hero(st, p) { return ironLampHero(st, p); },
+  // both heroes and the floor above them; at the top the whole chair with the bulb over it
+  eye(st) {
+    const ph = st.ph, top = ph.n >= IRONLAMP.top && G.players.every(p => !p.alive || p.y + p.h < ironLampY(IRONLAMP.top) + 10);   // (the chair, once both are up there)
+    return top ? { z: 1.2, min: 1, pad: [120, 60], foot: -1130, box: [0, -1720, 960, 90], keep: [[560, -1500, 800, -1190]], rate: 2.6 } : { z: 1.2, min: 1, pad: [130, 96], box: [0, -1720, 960, 90], rate: 2.6 };
   },
-  drawBack(st) { ironLampDrawBack(st); },
-  draw(st) { ironLampDraw(st); },
-  drawTop(st) { ironLampDrawTop(st); },
+  sky(st) { ILA.skyAll(st); },
+  back(st) { ILA.back(st); },
+  draw(st) { ILA.draw(st); },
   music() { return { song: 'ironworks', amb: 'ironBelly' }; },
   stat(st) { const s = st.stats.brain; return s ? { label: 'Zaps', value: s.zaps || 0 } : null; },
-  leave() { SKETCH.forget('iron:lamp'); },
 };
 
 /* --- sounds --- */

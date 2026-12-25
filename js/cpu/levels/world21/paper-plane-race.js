@@ -8,9 +8,11 @@
      will be when it gets there), and takes the best: clear first, then through the next ring, then low (skimming) or level.
      It re-plans every `react` seconds and holds a key until the nose is within `db` of that line.
      Rolls: into something soft it can't miss, into the other plane when it is right beside it, and the rest near the finish.
-     Easy sees less far, reacts late, misses rings, lets go of everything now and then, and seldom throws in the gold. */
+     Easy sees less far, reacts late, misses rings, lets go of everything now and then, and seldom throws in the gold.
+     Gentle: how Easy flies unless it is behind, so that a small child who is slow or careless wins often too. */
   const SK = {
     easy: { see: 300, react: 0.34, db: 0.13, ring: 0.4, aim: 0.62, sd: 0.2, lapse: 0.24, late: 0.7, roll: 0.15, wob: 0.16, skim: 0 },
+    gentle: { see: 220, react: 0.5, db: 0.18, ring: 0.1, aim: 0.34, sd: 0.16, lapse: 0.85, late: 1.1, roll: 0.03, wob: 0.28, skim: 0 },
     normal: { see: 430, react: 0.17, db: 0.07, ring: 0.75, aim: 0.85, sd: 0.1, lapse: 0.05, late: 0.35, roll: 0.5, wob: 0.06, skim: 0.5 },
     hard: { see: 560, react: 0.08, db: 0.04, ring: 1, aim: 0.95, sd: 0.03, lapse: 0, late: 0.18, roll: 1, wob: 0, skim: 1 },
   };
@@ -23,7 +25,7 @@
     reset(S) { S.pl = null; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst, m = G.match, M = MODES.paperplane; if (!st || !st.pl || !st.c || !m) return out;
-      const sk = info.skill <= 0.4 ? SK.easy : info.skill < 0.9 ? SK.normal : SK.hard, me = st.pl[p.id], op = st.pl[1 - p.id], c = st.c;
+      const sk = info.skill <= 0.4 ? (info.skill < 0.4 && m.wins[p.id] >= m.wins[1 - p.id] ? SK.gentle : SK.easy) : info.skill < 0.9 ? SK.normal : SK.hard, me = st.pl[p.id], op = st.pl[1 - p.id], c = st.c;
       if (S.pl !== st.pl) Object.assign(S, { pl: st.pl, at: sk.late * (0.7 + Math.random() * 0.6), rel: null, plan: 0, want: 0, lapse: 0, said: false, skip: {}, tap: false });
       if (info.frozen) { if (m.phase === 'end' && m.end && !S.said) { S.said = true; cpuSay(p, m.end.winner === p.id ? 'Wheee!' : 'Good race!'); } return out; }
       if (me.phase === 'hold') {

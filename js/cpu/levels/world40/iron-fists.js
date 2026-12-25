@@ -15,6 +15,7 @@ IRON_BRAINS.fists = {
     if (E.st === 'rise' && bst.lastE === 'hunt' && E.tgt !== p.id && ph.li < 3) { const lk = ironFistLock(ph); if (Math.abs(E.sx - lk.x) >= K.crackR) bst.early++; }
     bst.lastE = E.st;
     if (bst.early >= 2 && E.st === 'hunt') ironBrainSay(bst, p, 'stay', 'Stay on the lock until the eye goes narrow!', 14);
+    if (w === 'go' && p.grounded && p.ground && p.ground.kind === 'weight') { ironBrainJump(bst, out, p, 0.3); return ironBrainJumpHold(bst, out); }
     if (w === 'go' || w === 'hatch') { ironBrainSeek(out, p, P.x, 6); return ironFistCpuMice(bst, p, ph, ironBrainJumpHold(bst, ironBrainHop(bst, out, p))); }
     if (w === 'dodge') return ironFistCpuSweep(bst, p, ph, out);
     if (w === 'lure') {
@@ -33,6 +34,9 @@ IRON_BRAINS.fists = {
       // on the floor: get under the forearm and jump up onto it; on the arm: run up it to the elbow
       const onArm = p.grounded && p.ground && (p.ground.kind === 'arm' || p.ground.kind === 'fist');
       // off the arm: walk into the fist and hop up onto it (blocked by it: the hop); on the arm: up to the elbow
+      // the eye looks at the arm between here and the elbow: wait for the partner to lead it away (it would only be shrugged off)
+      const eye = (E.x - cx) * Math.sign(P.x - cx);
+      if (A && onArm && eye > -K.eye.see - 8 && eye < K.eye.see + 34 && Math.abs(cx - P.x) > 30) { if (eye < K.eye.see + 12) out[P.x > cx ? 'left' : 'right'] = Math.abs(cx - A.sx) < 30; ironBrainSay(bst, p, 'eye', 'Lead the eye away!', 8); return out; }
       if (A && !onArm) { if (p.grounded || p.vy < 0) ironBrainSeek(out, p, A.sx, 2); else ironBrainSeek(out, p, P.x, 4); if (p.grounded && Math.abs(cx - A.sx) < K.fist.hw + 26) ironBrainJump(bst, out, p, 0.3); }
       else ironLegNear(bst, out, p, P.x, 10);
       return ironBrainJumpHold(bst, ironBrainHop(bst, out, p));
