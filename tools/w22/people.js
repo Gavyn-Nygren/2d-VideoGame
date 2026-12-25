@@ -25,7 +25,7 @@
 //   idle    never touches a key; kright, kleft, kup, kdown, kact hold theirs down from beginning to end (those needn't finish)
 //   masher  presses anything (it needn't finish, but nothing may break)
 // A run is bad when it doesn't finish, throws, leaves somebody at an impossible place or in rock, or makes no headway for 45 s
-// (90 s beside somebody who is away or stays behind, 75 s where a holder steers the submarine back and forth). "turned" is how often the computer went the other way (8 px or more) within 4 s,
+// (90 s beside somebody who is away or stays behind, 75 s where a holder steers the submarine or the bell back and forth). "turned" is how often the computer went the other way (8 px or more) within 4 s,
 // "out of the picture" the longest time that one of the heroes was not to be seen.
 'use strict';
 const path = require('path'), fs = require('fs');
@@ -152,7 +152,7 @@ async function play({ code, style, as, seed, maxT, skill, trace, words, shots, a
     const r = await page.evaluate(play, { code, style, as, seed, maxT: +opt('max', 480), skill: opt('skill', 'normal'), trace: +opt('trace', 0), words, ask: opt('eval', ''), watch: opt('watch', ''), back: args.includes('--back'), rare: opt('catch', '') ? { what: opt('catch', ''), at: opt('at', '0.1,0.5,1,1.8').split(',').map(Number) } : null, shots: shots ? { every: +opt('every', 4), off: seed % Math.min(3, +opt('every', 4)) } : null });
     if (r.lines.length) console.log(r.lines.join('\n')); for (const s in r.said) (said[s] = said[s] || []).push(style + as + '@' + r.said[s]);
     if (shots) { fs.mkdirSync(shots, { recursive: true }); fs.writeFileSync(path.join(shots, `${code}-${style}${as}s${seed}.jpg`), Buffer.from(r.pic.split(',')[1], 'base64')); }
-    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'holder' && code === '22-1' ? 75 : /away|tail|nobtn/.test(style) ? 90 : 45) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.won) wins++;
+    const free = /^(masher|idle|k[a-z]+)$/.test(style), fault = !r.ok && !free ? 'NOT FINISHED at ' + r.end : r.stall > (style === 'holder' && (code === '22-1' || code === '22-2' && as) ? 75 : /away|tail|nobtn/.test(style) ? 90 : 45) && !free ? 'STALL at ' + r.where : '', wrong = fault || r.odd || errors.length || r.errs.length; if (wrong) bad++; if (r.won) wins++;
     if (!args.includes('--brief') || wrong) console.log(`${code} ${style.padEnd(6)} person is ${as ? 'Bo ' : 'Pip'} s${seed}  ${r.ok ? (r.versus ? 'over ' + r.versus : 'cleared') : 'open'} ${r.t}s ${r.medal || ''} ${r.stats ? JSON.stringify(r.stats).replace(/(\.\d)\d+/g, '$1') : ''} | no headway ${r.stall}s (${r.where.slice(0, 40)}), computer still ${r.idleMax}s (at ${r.idleAt}s), turned ${r.shake}x in 4 s (at ${r.shakeAt}s)${r.out ? `, out of the picture ${r.out}s (${r.outAt}), ${r.outAll}s in all` : ''}${r.jumps ? `, put back ${r.jumps}x` : ''} | ${wrong ? 'BAD ' + [fault, r.odd, ...r.errs, ...errors.slice(0, 3)].filter(Boolean).join(' | ').slice(0, 500) : 'ok'}  [${((Date.now() - t0) / 1000).toFixed(1)}s]`);
   }
   if (words) for (const s of Object.keys(said).sort()) console.log(`  ${s}   ${said[s].slice(0, 6).join(' ')}`);
