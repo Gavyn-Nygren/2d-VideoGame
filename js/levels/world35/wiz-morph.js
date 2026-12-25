@@ -393,7 +393,13 @@ function wizMorphStep(st, dt) {
   // a garden gate falls shut behind the SHIFTER: nobody has to come back through three obstacles in the wrong shape
   { const cx = sh.x + sh.w / 2, q = ph.obs.find(o => o.done && o.fence && o.fence.off && cx > o.fence.x1 + 40); if (q) { q.fence.off = false; q.shutT = ph.t; if (cx < q.fence.x1 + 500) Sfx.play('wizMorphRope'); }
     // (somebody on the wrong side of a gate that is done with: it opens again)
-    const b = ph.obs.find(o => o.done && o.fence && !o.fence.off && cx < o.fence.x0 && cx > o.sx); if (b) { b.fence.off = true; b.openT = ph.t; } }
+    const b = ph.obs.find(o => o.done && o.fence && !o.fence.off && cx < o.fence.x0 && cx > o.sx); if (b) { b.fence.off = true; b.openT = ph.t; }
+    // (back in an obstacle that is done with, say down in the mud, where the shape for it is gone: after 3 s a breeze sets them down behind it)
+    const w = ph.obs.find(o => o.done && o.pad && cx > o.sx - 20 && cx < o.exit - 14); ph.backT = w ? (ph.backT || 0) + dt : 0;
+    if (ph.backT > 3) {
+      const x = (w.pad.x0 + w.pad.x1) / 2; FX.glint(cx, sh.y, '#ffffff', 16); Object.assign(sh, { x: x - sh.w / 2, y: w.pad.y - sh.h - 2, vx: 0, vy: -200, grounded: false, ground: null });
+      ph.backT = ph.sink = ph.float = 0; ph.batTop = null; ph.splashed = false; FX.ring(x, w.pad.y - 14, 26, '#bfe0ff'); wizPop(st, x, w.pad.y - 60, 'This way!', '#bfe0ff', 18); Sfx.play('wizWhoosh');
+    } }
   wizMorphCam(st, dt);
   wizMorphHints(st);
 }

@@ -15,7 +15,7 @@
 // Usage: node tools/w35/people.js [class,class | all (each class by itself) | level (from start to finish)] [--styles=lag,slow] [--as=pip,bo]
 //        [--seeds=1,2] [--max=400 (s for each class)] [--jobs=3] [--draw=5 (draws every 5 s, to find faults in the pictures)]
 //        [--log=T0:T1:EVERY --expr="ph.mode" (st, ph; players in world px)] [--quiet (only the faults)] [--said]
-//        [--toss=25 (about every 25 s one of the two is set down somewhere in the picture where he stood before)]
+//        [--keyboard (up and jump are the same key)] [--toss=25 (about every 25 s one of the two is set down somewhere in the picture where he stood before)]
 //        [--leaps (who was somewhere else from one step to the next, and what the picture said)]
 //        [--shots=<folder> --every=8 (pictures with the light on; needs --jobs=1 or 2)] [--at=g3 (exam)] [--root=<another copy>]
 // Every step is checked. FAULT: an error, a hero without a place, a class that does not end, a hero out of the picture for more than 4 s,
@@ -28,7 +28,7 @@ const first = args.find(a => !a.startsWith('--')) || 'all', what = first === 'al
 const root = path.resolve(opt('root', path.join(__dirname, '..', '..'))), log = opt('log', '-1:-1:1').split(':').map(Number), expr = opt('expr', '0');
 
 // (runs in the page)
-function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps, toss }) {
+function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps, toss, keyboard }) {
   window.requestAnimationFrame = () => 0; for (const k of ['overlay', 'toast']) { const e = document.getElementById(k); if (e) e.style.display = 'none'; }
   const dice = s => { s = (s >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }, game = dice(seed * 7919 + 3), R = dice(seed * 104729 + seat * 77 + name.length * 13 + name.charCodeAt(0));
   Math.random = game; const P = window.__pipbo, G = P.G, DT = P.DT, T = P.MODES.wizschool.test, me = seat, KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'], whole = what === 'level';
@@ -65,7 +65,9 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
     H.next -= dt; if (H.next <= 0) { H.next = 0.3 + R() * 0.9; const k = R(); H.wild = style === 'mash' ? (k < 0.33 ? rnd() : null) : k < 0.24 ? (style === 'crowd' ? { to: 1 } : { left: true, jump: R() < 0.2 }) : null; }
     if (H.wild && H.wild.to) return { left: cx(q) < cx(p) - 6, right: cx(q) > cx(p) + 6, jump: q.y < p.y - 20 && Math.floor(H.t * 3) % 2 === 0 }; return H.wild || o;
   };
-  P.CPU.filter = (p, o, dt) => (p.id === me ? person(p, o, dt) : o); P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear(); G.manual = true; G.cpuOn = [true, true];
+  // (--keyboard: up and jump are one key there, so whoever turns a dial or climbs presses jump; without it they have a controller's stick)
+  const kb = o => (keyboard && o.up ? Object.assign({}, o, { up: false, jump: o.up === 'tap' && !o.jump ? 'tap' : o.jump || true }) : o);
+  P.CPU.filter = (p, o, dt) => (p.id === me ? kb(person(p, o, dt)) : o); P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear(); G.manual = true; G.cpuOn = [true, true];
   // the computer must take the other one for a person; the school counts as in 1-player mode (Thimblewick waits when this person is away)
   const B = P.CPU.brains.wizschool, O = window.__orig || (window.__orig = { think: B.think, say: window.cpuSay }), think = O.think; B.think = function (s, p, o, dt, info) { if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; return think.call(this, s, p, o, dt, p.id === me ? info : Object.assign({}, info, { partnerCpu: false })); }; window.wizHumanIds = () => [me];
   if (window.wizDuEase) { const ease = O.ease || (O.ease = window.wizDuEase); window.wizDuEase = (sk, ph, id) => (id === me ? Object.assign({ pause: 0 }, sk) : ease(sk, ph, id)); }   // (a person doesn't ease off when he leads)
@@ -107,7 +109,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
   const run = async (W, cls, style, as, seed) => {   // (W: this worker's page, used again as long as nothing goes wrong)
     let page = W.page; const errs = W.errs || (W.errs = []); if (!page) { page = W.page = await browser.newPage({ viewport: { width: 960, height: 540 } }); page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => (m.type() === 'error' || /Lighting is off|is not defined/.test(m.text())) && errs.push(m.text().slice(0, 300)));
     await page.goto('file://' + path.join(root, 'index.html') + (shots ? '?lumen=1' : '?lumen=0')); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G); if (shots) await page.waitForFunction(() => document.fonts.status === 'loaded'); } errs.length = 0;
-    await page.evaluate(people, { what: cls, style, seat: as === 'bo' ? 1 : 0, seed, max: style === 'idle' ? 60 : ['good', 'lag', 'slow'].includes(style) ? max : max * 1.6, draw, log, expr, at: opt('at', ''), leaps: flag('leaps'), toss: +opt('toss', 0) }); if (shots) await page.evaluate(() => { window.__pics = true; });
+    await page.evaluate(people, { what: cls, style, seat: as === 'bo' ? 1 : 0, seed, max: style === 'idle' ? 60 : ['good', 'lag', 'slow'].includes(style) ? max : max * 1.6, draw, log, expr, at: opt('at', ''), leaps: flag('leaps'), toss: +opt('toss', 0), keyboard: flag('keyboard') }); if (shots) await page.evaluate(() => { window.__pics = true; });
     let r, i = 0; for (;;) { r = await page.evaluate(s => window.__go(s), shots ? every : 20); if (shots) { fs.mkdirSync(shots, { recursive: true }); await page.evaluate(() => { for (let k = 0; k < 3; k++) window.__pipbo.render(1 / 30); }); await page.screenshot({ path: path.join(shots, `${cls}-${style}-${as}-s${seed}-${String(++i).padStart(3, '0')}.jpg`), type: 'jpeg', quality: 82 }); } if (r.end || r.late) break; }
     const bugs = [...errs.slice(0, 3).map(e => 'error ' + e), ...r.errs.map(e => 'error in the computer ' + e), ...r.bugs]; if (style === 'idle') { if (r.end) bugs.push('ended all by itself'); if (r.oops.some(q => q)) bugs.push('hurt while nobody plays ' + r.oops); } else if (r.late) bugs.unshift('NOT DONE ' + r.where);
     all.push({ cls, bugs, key: r.sum + '|' + r.t }); if (bugs.length || shots || cls === 'level') { await page.close(); W.page = null; } for (const l of r.leaps) console.log(`leap ${style} ${as} s${seed} ` + l); if (flag('quiet') && !bugs.length) return;

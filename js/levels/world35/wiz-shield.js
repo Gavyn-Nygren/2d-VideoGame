@@ -296,6 +296,9 @@ function wizShAlley(st, dt) {
     else if (p && !wizShIn(ph, p)) { wizShKnock(st, p, 'Poke! Back to the pillar.'); k.jab = 0.25; k.stop = 1; }
     else if (!ahead && k.stop <= 0 && k.x > ph.base + 405) k.x -= K.knight.v * (1 + v.row * 0.12) * dt;
     k.jab = Math.max(0, (k.jab || 0) - dt);
+    // (one that both have got behind can't be bowled over any more: it turns round and round to look for them, and tips over)
+    k.lost = ps.every(q => wizShCx(q) > k.x + 40) ? (k.lost || 0) + dt : 0;
+    if (k.lost > 2.5) { Object.assign(k, { down: true, vx: -60 - Math.random() * 80, vy: -240, vr: 6 + Math.random() * 6, t: 0 }); wizPop(st, k.x, F - 90, 'Dizzy!', '#ffffff', 15); Sfx.play('wizShFall'); }
   }
   // the cannon
   if (v.fuse > 0) { v.fuse -= dt; if (v.fuse <= 0) { v.ball = { x: v.x - 40, v: -K.ball.v * (1 + v.row * 0.08), back: false, power: K.ball.power, rot: 0 }; v.kick = 1; Sfx.play('wizShBoom'); FX.smoke(v.x - 50, F - 40, 12, 'rgba(240,236,230,0.9)', 14); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3); } }
