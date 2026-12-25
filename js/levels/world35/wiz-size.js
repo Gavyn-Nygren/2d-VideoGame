@@ -184,7 +184,7 @@ function wizSizePlan(st) {
     else if (pc.kind === 'pet') wx = scx < pc.sit.x0 - 26 ? scx : pc.sit.x0 - 60;   // (where the giant pats her will do: no step to and fro each time the size changes)
     else if (pc.kind === 'shove') wx = scx < pc.book.x0 - 16 ? scx : pc.book.x0 - 40;
     else if (pc.kind === 'web' && need === 'tiny') wx = Math.min(Math.max(scx, pc.beam.x1 + 20), pc.pit.x0 - 20);
-    else if (pc.kind === 'flip') wx = need === 'tiny' ? pc.yarn - 20 : clamp(scx, 3110, pc.low - 60);
+    else if (pc.kind === 'flip') wx = need === 'tiny' ? (Math.abs(scx - pc.yarn) < 30 && s.grounded ? scx : pc.yarn - 20) : clamp(scx, 3110, pc.low - 60);
     else if (pc.kind === 'junk') wx = Math.min(scx, pc.pit.x0 - 30);
     S = { why: 'wait', x: wx, need };
   } else if (pc.kind === 'mouse' || pc.kind === 'cat') {
@@ -200,7 +200,7 @@ function wizSizePlan(st) {
       S = { why: wait ? 'spider' : 'lever', x: wait ? Math.min(scx, pc.pit.x0 + 30) : pc.lever.x, need, tap: Math.abs(scx - pc.lever.x) < 30 ? 'act' : null };
     }
   } else if (pc.kind === 'flip') {
-    if (need === 'giant') S = { why: 'stomp', x: Math.abs(zcx - pc.low) < 42 && z.grounded ? pc.high + 10 : pc.high + 90, need };
+    if (need === 'giant') { const there = Math.abs(zcx - pc.low) < 42 && z.grounded; S = { why: 'stomp', x: there ? pc.high + 10 : pc.high + 90, hop: there && pc.on && !pc.fly, need }; }   // (hop: it stood on the high end already when the partner came)
     else S = { why: 'yarn', x: s.y + s.h < pc.H + 4 ? pc.to.x : pc.yarn, up: Math.abs(scx - pc.yarn) < 18 && s.y + s.h > pc.H - 1, need };
   } else if (pc.kind === 'junk') {
     if (!ph.carry) S = { why: 'lift', x: zcx + 30, need, tap: Math.abs(scx - zcx) < 46 && s.grounded && z.grounded ? 'act' : null };
@@ -531,7 +531,7 @@ function wizSizeHints(st) {
     else if (s.why === 'back') wizHint(st, q, 'Jump back over the bookcase, then shove it!', { live: true, cpu: 'Oops, wrong side!', life: 1.6 });
     else if (s.why === 'pat') wizHint(st, q, 'Pat the cat! ' + wizKey(q, 'act'), { live: true, cpu: 'Good kitty!', life: 1.2 });
     else if (s.why === 'spider') wizHint(st, q, 'Wait till the spider goes up!', { live: true, cpu: 'After you, spider.', life: 1.4 });
-    else if (s.why === 'stomp' && s.x < WIZSIZE.roomW && Math.abs(s.x - wizSizePc(ph).high) < 20) wizHint(st, q, 'Step on the high end!', { live: true, cpu: 'Hold on tight!', life: 1.4 });
+    else if (s.why === 'stomp' && s.x < WIZSIZE.roomW && Math.abs(s.x - wizSizePc(ph).high) < 20) wizHint(st, q, s.hop ? 'Hop on the high end: ' + wizKey(q, 'jump') : 'Step on the high end!', { live: true, cpu: 'Hold on tight!', life: 1.4 });
     else if (s.why === 'yarn') wizHint(st, q, 'Up the yarn: hold ' + wizKey(q, 'up'), { live: true, cpu: 'Climbing!', life: 1.4 });
     else if (s.why === 'weight') wizHint(st, q, 'Wait till the weight goes up!', { live: true, cpu: 'Mind the weight!', life: 1.2 });
     else if (s.why === 'grab' && s.tap) wizHint(st, q, 'Grab the bunny! ' + wizKey(q, 'act'), { live: true, cpu: 'Come here, you!', life: 1 });

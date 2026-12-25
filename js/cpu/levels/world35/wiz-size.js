@@ -35,6 +35,7 @@ function wizSizeBrainSiz(bst, p, out, S, P) {
   if (P.why === 'shove') { out.right = true; return out; }
   if (P.up) { out.up = out.jump = out.held = true; return out; }
   wizSizeBrainGo(out, p, P.x, P.why === 'lever' ? 12 : ph.size === 'tiny' ? 5 : 6);
+  if (P.hop) { if (wizBrainTap(bst, 'hop', 0.9)) out.jump = true; return out; }   // (a stomp on the spot)
   if (P.tiptoe) out.down = true;
   if (P.tap === 'act' && wizBrainTap(bst, 'act', 0.5)) out.act = 'tap';
   if (P.why === 'wait' && P.need && P.need !== ph.size) wizBrainSay(bst, p, 'want' + P.need, P.need === 'tiny' ? 'Make me tiny, please!' : P.need === 'giant' ? 'Make me a giant!' : 'Back to normal, please!', 12);
