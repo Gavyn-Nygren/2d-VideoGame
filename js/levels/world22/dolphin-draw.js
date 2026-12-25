@@ -72,11 +72,11 @@ const DOLDraw = {
     if (half && !flat) SeaPen.gullAt(r.x + Math.sin(A) * 47 + both * 200, y - Math.cos(A) * 47 - 9 - up, 46, t + r.x, false);
   },
   rider(D, k, st, t) {
-    const inA = D.air, s = 0.94, diz = D.dizzy > 0 || D.stun > 0, zap = D.zapT > 0 && Math.floor(t * 26) & 1, jit = D.zapT > 0 ? Math.sin(t * 90) * 4 : 0; ctx.save(); if (zap) ctx.filter = 'brightness(1.7)';
-    const q = DOLart.dolphin(k, D.x + jit, D.y, D.a, s, D.beat, D.bend, { happy: D.happy > 0 || D.gulp > 0 || D.zoomT > 0 || (inA && D.airT > 0.2), dizzy: diz, beat: D.air ? 0.7 : 1 }), fast = clamp((D.air ? D.vx : D.sp) / 700, 0, 1), cheer = inA && D.airT > 0.12 && !diz, ph = t * 12 + k;
+    const inA = D.air, s = 0.94, diz = D.dizzy > 0 || D.stun > 0, zap = D.zapT > 0 && Math.floor(t * 26) & 1, jit = D.zapT > 0 ? Math.sin(t * 90) * 4 : 0; ctx.save();
+    const fast = clamp((D.air ? D.vx : D.sp) / 700, 0, 1), cheer = inA && D.airT > 0.12 && !diz, ph = t * 12 + k;
     const hands = diz ? [[-11, -20 + Math.sin(ph * 2) * 3], [11, -20 - Math.sin(ph * 2) * 3]] : cheer ? [[-12, -29 + Math.sin(ph) * 2], [8, -7]] : D.zoomT > 0 ? [[10, -9], [13, -11]] : [[8, -7], [12, -8]];
-    SEA.hero(k, q.x, q.y, { rot: q.a - (D.air ? 0 : fast * 0.12), scale: 0.98, pose: 'sit', face: 1, hands, mood: diz ? 'scared' : D.zoomT > 0 ? 'fierce' : D.happy > 0 || cheer ? 'happy' : inA && D.vy > 300 ? 'wow' : undefined, gaze: [0.8, D.air && D.vy > 150 ? 0.6 : -0.1], stun: D.stun > 0 ? 1 : 0 });
-    DOLart.flipper(k, q, s, D.beat); ctx.restore();
+    const all = () => { const q = DOLart.dolphin(k, D.x + jit, D.y, D.a, s, D.beat, D.bend, { happy: D.happy > 0 || D.gulp > 0 || D.zoomT > 0 || (inA && D.airT > 0.2), dizzy: diz, beat: D.air ? 0.7 : 1 }); SEA.hero(k, q.x, q.y, { rot: q.a - (D.air ? 0 : fast * 0.12), scale: 0.98, pose: 'sit', face: 1, hands, mood: diz ? 'scared' : D.zoomT > 0 ? 'fierce' : D.happy > 0 || cheer ? 'happy' : inA && D.vy > 300 ? 'wow' : undefined, gaze: [0.8, D.air && D.vy > 150 ? 0.6 : -0.1], stun: D.stun > 0 ? 1 : 0 }); DOLart.flipper(k, q, s, D.beat); };
+    all(); if (zap) { ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 0.4; all(); } ctx.restore(); // (a shock lights them up. ctx.filter made the game stutter for as long as it lasted)
     if (D.bub) DEEP.put(ctx, this.big(), D.x, D.y - 12, Math.sin(t * 3) * 0.06, 1 + Math.sin(t * 9) * 0.025, 1 - Math.sin(t * 9) * 0.025); // (a big bubble carries whoever is stuck past the rock)
     // water streams off whoever has just come out
     if (inA && D.airT < 0.9) { const g = Quill.raw(ctx); g.fillStyle = rgbaOf(this.K(st.i).foam, 0.9); g.beginPath(); for (let i = 0; i < 14; i++) { const u = (t * 2.2 + i * 0.17) % 1, w = i / 13 - 0.5, X = D.x + Math.cos(D.a) * w * 120 - D.vx * u * 0.05, Y = D.y + Math.sin(D.a) * w * 120 + 16 + u * u * 46, r = 2.2 * (1 - u) * (1 - D.airT); if (r > 0.3) { g.moveTo(X + r, Y); g.ellipse(X, Y, r, r * 1.6, 0, 0, 6.3); } } g.fill(); }
