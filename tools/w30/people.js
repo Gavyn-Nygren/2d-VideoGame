@@ -12,9 +12,10 @@
 // The person plays Pip or Bo (--as=pip,bo). What a player would call a bug is looked for in every step:
 //   error / nan      the page threw, or a hero has no place        no way   nothing goes on for 60 s of play (120 s beside the lazy one, or in the clock tower when somebody holds the wrong keys)
 //   sleeps           the partner presses and says nothing for 12 s while the person plays and nothing goes on
-//   jitter           the partner turns round and round on the spot  apart    the partner is out of the picture for 6 s
+//   jitter           the partner turns round and round on the spot  apart    one of the two is out of the picture for 2.5 s
 //   nobody there?    the Thief waits for a person who is playing
 //   same spot        a hero is bumped 5 times in one place (9: who holds keys down, or at the smash)         NOT DONE  the era is not over after --max seconds
+// Two people without the computer: join two kinds with a plus, such as good+lost (the first one plays --as).
 // Usage: node tools/w30/people.js <era[,era]|all> [kinds|all] [--as=pip,bo] [--seeds=1,2] [--max=480] [--skill=normal] [--log] [--jobs=4]
 //        node tools/w30/people.js run [kinds] ...   the whole chase from the first era to the results card, with everything between;
 //        TRACE='(S, M) => { if (M.t > 33) console.log("T " + M.t) }' looks into it at every step (lines that begin with "T " are printed)
@@ -30,16 +31,18 @@ const ORDER = ['dino', 'henge', 'troy', 'olympics', 'vikings', 'davinci', 'wrigh
 const pos = args.filter(a => !a.startsWith('--')), what = pos[0] || 'all', whole = what === 'run', eras = whole ? ['run'] : what === 'all' ? ORDER : what.split(','), kinds = !pos[1] || pos[1] === 'all' ? KINDS : pos[1].split(',');
 const seats = opt('as', 'pip,bo').split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', whole ? 3600 : 480), draw = +opt('draw', 0), shots = opt('shots', ''), words = opt('words', ''), every = +opt('every', 30), skill = opt('skill', 'normal');
 
-function people({ era, kind, seat, seed, skill }) {
+function people({ era, kind: kinds, seat, seed, skill }) {
   window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
-  const dice = s => { s = (s >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }, game = dice(seed * 7919 + 1), other = dice(seed + 77), R = dice(seed * 104729 + kind.length * 31 + (seat === 'bo' ? 5 : 0));
+  const dice = s => { s = (s >>> 0) || 1; return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; }; }, game = dice(seed * 7919 + 1), other = dice(seed + 77), R = dice(seed * 104729 + kinds.split('+')[0].length * 31 + (seat === 'bo' ? 5 : 0));
   let inStep = false; Math.random = () => (inStep ? game() : other());   // (drawing never moves the game's own dice)
   const P = window.__pipbo, G = P.G, T = P.MODES.timethief.test, CPU = P.CPU, me = seat === 'bo' ? 1 : 0, DT = P.DT, KEYS = ['left', 'right', 'jump', 'down', 'act'];
-  const K = Object.assign({ lag: 0.2, rest: 0, restT: [1, 3], silly: 0, miss: 0 }, { good: {}, slow: { lag: 0.55, rest: 0.13 }, kid: { lag: 0.35, rest: 0.06, silly: 0.35, miss: 0.1 }, wait: { rest: 0.12, restT: [4, 9] }, rush: { lag: 0.15 }, mash: { lag: 0.25 }, holder: { lag: 0.25 }, chaos: { lag: 0.3 }, lost: { lag: 0.35, silly: 0.05 }, away: { lag: 0.25 }, lazy: { lag: 0.3 }, tip: { lag: 0.3 } }[kind]);
   const log = window.__log = { bugs: [], eras: {}, bumps: [0, 0], team: 0, still: 0, stillAt: '', spots: {}, medal: null };
   const tail = [], bug = (k, s = '') => { if (window.__tail && k === window.__tail && !log.tail) log.tail = tail.slice(); if (log.bugs.filter(b => b.startsWith(k)).length < 3) log.bugs.push(`${k} ${G.mst && G.mst.phase} ${(M.t || 0).toFixed(1)}s${s ? ' (' + s + ')' : ''}`); };
-  const M = { t: 0, q: [], brain: {}, rest: 0, odd: 0, said: {}, phase: '', hold: 0, wild: 0 }, W = { key: '', at: 0, far: 0, turns: [], face: 0, apart: 0, still: 0, work: 0 };
+  const W = { key: '', at: 0, far: 0, turns: [], face: 0, apart: 0, still: 0, work: 0 };
 
+  const person = (kind, me, R) => {
+  const K = Object.assign({ lag: 0.2, rest: 0, restT: [1, 3], silly: 0, miss: 0 }, { good: {}, slow: { lag: 0.55, rest: 0.13 }, kid: { lag: 0.35, rest: 0.06, silly: 0.35, miss: 0.1 }, wait: { rest: 0.12, restT: [4, 9] }, rush: { lag: 0.15 }, mash: { lag: 0.25 }, holder: { lag: 0.25 }, chaos: { lag: 0.3 }, lost: { lag: 0.35, silly: 0.05 }, away: { lag: 0.25 }, lazy: { lag: 0.3 }, tip: { lag: 0.3 } }[kind]);
+  const M = { t: 0, q: [], brain: {}, rest: 0, odd: 0, said: {}, phase: '', hold: 0, wild: 0 };
   // what the era's own brain would do in the person's place, seen a little late
   const sense = () => {
     const p = G.players[me], o = G.players[1 - me], S = G.mst, B = CPU.brains.timethief; let out = {};
@@ -65,24 +68,27 @@ function people({ era, kind, seat, seed, skill }) {
     if (K.miss && (out.act || out.jump) && R() < K.miss) { out.act = false; } return out;
   };
 
+  return { M, press }; };
+  const [kind, second] = kinds.split('+'), One = person(kind, me, R), M = One.M, press = One.press, Two = second ? person(second, 1 - me, dice(seed * 15485863 + second.length * 17 + me)) : null;
+
   // how far the era has come: anything that only moves when the pair gets something done
   const far = S => { const ph = S.ph, D = T.TTH_PHASES[S.phase], g = D.progress ? D.progress(S) : null, h = D.hudText ? String(D.hudText(S)).replace(/\d+:\d\d(\.\d)?|\d+(\.\d+)? ?s\b/g, '') : ''; return [S.phase, g ? g.n : '', h, Math.round(S.cam.x / 40), Math.round(S.cam.y / 40), ph.stage || '', ph.mode || '', ph.brook ? ph.brook.n : '', S.stats.help.length].join('|'); };   // (brook: logs in the stream at Stonehenge)
   const watch = () => {
     const S = G.mst; if (!S || !S.thief) return; const p = G.players[me], o = G.players[1 - me], at = q => Math.round(q.x + q.w / 2 + S.cam.x) + ',' + Math.round(q.y + q.h + S.cam.y);
     for (const q of G.players) if (!isFinite(q.x + q.y + q.vx + q.vy)) { bug('nan', q.id ? 'Bo' : 'Pip'); G.mode = 'broken'; return; }
     const calm = G.introT > 0 || S.cut || S.idle || S.celebT > 0, i = o.input, key = far(S); if (key !== W.key || calm) { W.key = key; W.at = M.t; }
-    if (S.idle && !W.idle && !['away', 'none', 'wait', 'lazy'].includes(kind)) bug('nobody there?', `the game thinks the person is gone, ${key}`); W.idle = S.idle;
-    if (kind !== 'none' && M.t - W.at > (S.phase === 'race' ? 110 : kind === 'lazy' || S.phase === 'finale' && /rush|holder|chaos/.test(kind) ? 120 : 60)) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
+    if (S.idle && !W.idle && !['away', 'none', 'wait', 'lazy'].includes(kind) && !['away', 'none', 'wait', 'lazy'].includes(second)) bug('nobody there?', `the game thinks the person is gone, ${key}`); W.idle = S.idle;
+    if (kind !== 'none' && second !== 'none' && M.t - W.at > (S.phase === 'race' ? 110 : kind === 'lazy' || second === 'lazy' || S.phase === 'finale' && /rush|holder|chaos/.test(kinds) ? 120 : 60)) { bug('no way', `person ${at(p)}, partner ${at(o)}, ${key}`); W.at = M.t; }
     // the partner: asleep, or turning round and round
-    { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down || (b => b && b.t > 0)(CPU.bubbles[o.id])) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
+    { const q = p.input; if (q.left || q.right || q.jump || q.act || q.down) W.press = M.t; } if (calm || M.t - (W.press || 0) > 3 || i.left || i.right || i.jump || i.act || i.down || (b => b && b.t > 0)(CPU.bubbles[o.id])) W.still = 0; else { W.still += DT; if (W.still > log.still) { log.still = W.still; log.stillAt = S.phase + ' ' + M.t.toFixed(0) + 's ' + at(o); } if (!Two && W.still > 12 && W.still - DT <= 12 && M.t - W.at > 11 && kind !== 'none') bug('sleeps', `partner ${at(o)}, person ${at(p)}, ${key}`); }
     if (window.__tail) { const k = q => (i => (i.left ? 'L' : '') + (i.right ? 'R' : '') + (i.jump ? 'J' : '') + (i.act ? 'A' : '') + (i.down ? 'D' : ''))(q.input) + (q.face < 0 ? '<' : '>'); tail.push(`${M.t.toFixed(3)} partner ${at(o)} ${k(o)} v${Math.round(o.vx)} person ${at(p)} ${k(p)} v${Math.round(p.vx)} ${window.__more ? window.__more(S) : ''}`); if (tail.length > 90) tail.shift(); }
     const d = o.face; if (d && d !== W.face) { W.face = d; W.turns.push([M.t, o.x + S.cam.x]); } while (W.turns.length && M.t - W.turns[0][0] > 3) W.turns.shift();
-    if (W.turns.length > 9 && !calm) { const x = W.turns.map(q => q[1]); if (Math.max(...x) - Math.min(...x) < 90) { bug('jitter', `partner ${at(o)}, person ${at(p)}, ${W.turns.length} turns in 3 s, ${key}`); W.turns = []; } }
-    const V = o.alive !== false && !calm && S.phase !== 'race' && (o.x + o.w < -14 || o.x > 974 || o.y + o.h < -60 || o.y > 560); W.apart = V ? W.apart + DT : 0; if (W.apart > 6) { bug('apart', `partner ${at(o)}, person ${at(p)}`); W.apart = 0; }
+    if (!Two && W.turns.length > 9 && !calm) { const x = W.turns.map(q => q[1]); if (Math.max(...x) - Math.min(...x) < 90) { bug('jitter', `partner ${at(o)}, person ${at(p)}, ${W.turns.length} turns in 3 s, ${key}`); W.turns = []; } }
+    for (const q of [p, o]) { const V = q.alive !== false && !calm && S.phase !== 'race' && (q.x + q.w < 4 || q.x > 956 || q.y + q.h < 4 || q.y > 536), k = q === p ? 'gone' : 'apart'; W[k] = V ? (W[k] || 0) + DT : 0; log.out = Math.max(log.out || 0, W[k]); if (W[k] > 2.5) { bug('apart', `${q === p ? 'the person' : 'the partner'} is out of the picture: partner ${at(o)}, person ${at(p)}`); W[k] = 0; } }
   };
-  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === (kind === 'holder' || S.ph && S.ph.stage === 'top' ? 9 : 5) && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; if (S.phase === 'race' && S.ph.wins && Math.max(...S.ph.wins) > 1) log.race = S.ph.wins[me] + '-' + S.ph.wins[1 - me]; };
+  const seen = { bumps: [0, 0], team: 0 }, count = () => { const S = G.mst, s = S && S.stats; if (!s) return; for (const k of [0, 1]) if (s.bumps[k] > seen.bumps[k]) { const q = G.players[k], id = `${k === me ? 'person' : 'partner'} ${S.phase} ${Math.round((q.x + S.cam.x) / 90) * 90} ${S.ph && S.ph.k != null ? S.ph.k : ''}`; log.spots[id] = (log.spots[id] || 0) + 1; if (log.spots[id] === (/holder/.test(kinds) || S.ph && S.ph.stage === 'top' ? 9 : 5) && kind !== 'none' && kind !== 'wait') bug('same spot', id); } seen.bumps = s.bumps.slice(); log.bumps = s.bumps.slice(); log.team = s.team; if (S.phase === 'race' && S.ph.wins && Math.max(...S.ph.wins) > 1) log.race = S.ph.wins[me] + '-' + S.ph.wins[1 - me]; };
 
-  G.manual = true; G.clock = 0; G.tickN = 0; CPU.clock = 0; CPU.cfg.skill = skill; CPU.cfg.human = me; CPU.cfg.players = 1; G.cpuOn = [me !== 0, me !== 1];
+  G.manual = true; G.clock = 0; G.tickN = 0; CPU.clock = 0; CPU.cfg.skill = skill; CPU.cfg.human = me; CPU.cfg.players = Two ? 2 : 1; G.cpuOn = Two ? [false, false] : [me !== 0, me !== 1];
   T.seed(seed * 1000 + kind.length * 10 + me); if (era === 'run') { P.loadLevel(T.index()); if (G.mode === 'ready') readyGo(); } else T.jump(T.TTH_ORDER.indexOf(era), { intro: false });
   // (--toss) where the two stood, once a second, and now and then one of them is back there
   const back = { old: [[], []], note: 0, next: 12, n: 0 }, putBack = S => {
@@ -95,7 +101,7 @@ function people({ era, kind, seat, seed, skill }) {
     const n0 = G.room;
     for (; M.t < until;) {
       if (G.mode === 'ready') readyGo(); if (G.mode !== 'play') break; const S0 = G.mst;
-      inStep = true; cpuApply(G.players[me], press()); P.step(DT); inStep = false; G.clock += DT; M.t += DT;
+      inStep = true; cpuApply(G.players[me], press()); if (Two) cpuApply(G.players[1 - me], Two.press()); P.step(DT); inStep = false; G.clock += DT; M.t += DT; if (Two) Two.M.t = M.t;
       if (window.__trace) window.__trace(S0, M);
       if (window.__toss && G.mode === 'play' && G.mst && G.mst.thief) putBack(G.mst);
       if (window.__pics) { for (const h of G.players) if (h.alive) P.heroAnim(h); P.updateParticles(DT); }

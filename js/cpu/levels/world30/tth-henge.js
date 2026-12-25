@@ -168,7 +168,7 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
   let want = null;
   for (const l of ph.logs) {
     if (!tthHengeFree(ph, l) || l.lock > 0 || l.age < 0.15) continue;
-    if (!(l.x < St.x || (St.block === 'log' && l.x > front + 150))) continue;
+    if (!(l.x < St.x || (St.block === 'log' && l.x > front + K.log.hi + 2))) continue;
     if (l === pinch) { want = l; break; }
     if (!want || Math.abs(l.x - cx) < Math.abs(want.x - cx)) want = l;
   }

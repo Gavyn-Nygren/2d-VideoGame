@@ -156,10 +156,13 @@ function tthHengeFront(ph) {
   for (let i = 2; i >= 0; i--) if (B.slots[i] && B.at[i].x >= lo && B.at[i].x <= hi) return B.at[i];
   return null;
 }
-// where a dropped log lands: just ahead of the nose, or 40 px past a log already lying there
+// where a dropped log lands: just ahead of the nose, or 40 px past a log already lying there. With nothing under the front
+// half it is always right at the nose: a log that lies a little too far ahead (the stone was towed or rolled back, or the
+// mud ate the one in between) rolls on to make room. Before, the new one went past it too, and the stone never moved again.
 function tthHengeSpot(ph) {
   const S = ph.stone, L = TTHHENGE.log;
   let x = S.x + S.hw + L.ahead;
+  if (!tthHengeFront(ph)) return x;
   for (let n = 0; n < 6; n++) {
     let hit = null;
     for (const l of ph.logs) if (l.s === 'ground' && Math.abs(l.x - x) < L.gap - 0.01 && (!hit || l.x > hit.x)) hit = l;
@@ -515,6 +518,12 @@ function tthHengeJobHints(st) {
 }
 
 /* ---------- logs, mud, sheep ---------- */
+// a log that has just landed ahead of the stone: the ones that lie too close beyond it roll on
+function tthHengeRoom(ph, l) {
+  if (l.x < ph.stone.x + ph.stone.hw) return;
+  let x = l.x;
+  for (const q of ph.logs.filter(q => q !== l && q.s === 'ground' && q.x >= l.x).sort((a, b) => a.x - b.x)) { if (q.x >= x + TTHHENGE.log.gap - 0.5) break; x += TTHHENGE.log.gap; q.to = x; }
+}
 function tthHengeLogs(st, dt) {
   const ph = st.ph, r = TTHHENGE.log.r, S = ph.stone;
   for (const l of ph.logs) {
@@ -524,8 +533,9 @@ function tthHengeLogs(st, dt) {
     if (l.s === 'fall') {
       l.vy += 1900 * dt; l.y += l.vy * dt; l.rot += dt * 6;
       const g = tthHengeG(ph, l.x) - r;
-      if (l.y >= g) { l.s = 'ground'; l.y = g; l.age = 0; l.u = Math.abs(l.x - S.x) <= S.hw + 2; puff(l.x, g + r, 4, 'rgba(240,234,210,0.9)'); Sfx.play('tthHengeLand'); }
+      if (l.y >= g) { l.s = 'ground'; l.y = g; l.age = 0; l.u = Math.abs(l.x - S.x) <= S.hw + 2; tthHengeRoom(ph, l); puff(l.x, g + r, 4, 'rgba(240,234,210,0.9)'); Sfx.play('tthHengeLand'); }
     } else if (l.s === 'ground') {
+      if (l.to != null) { const d = l.u ? 0 : l.to - l.x; if (Math.abs(d) < 1) l.to = null; else { const v = clamp(d, -170 * dt, 170 * dt); l.x += v; l.rot += v / r; } }
       if (l.x < st.cam.x + 36) l.x = st.cam.x + 36;       // never left behind off the screen
       for (const m of ph.mud) if (!m.fed && Math.abs(l.x - m.x) < 20) {
         m.fed = true; m.t = 0; ph.glubT = st.phT; l.s = 'sunk'; l.x = m.x; l.t = 0; l.u = false;
