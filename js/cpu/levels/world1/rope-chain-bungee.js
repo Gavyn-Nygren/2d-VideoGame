@@ -27,6 +27,8 @@
       if (x < e - 46) { goatNear(p, out); if (x > ox + 80) return out; if (!out.jump) out.right = true; else out.right = S.goat.f < 0; return out; }
       const at = Math.abs(x - (e - 12)) < 9; goatNear(p, out); if (out.jump) return out; if (!at) return stand(p, e - 12, 6);
       if (cpuFor(st, 'across', o.grounded && ox > b - 16, dt) > 0.3) { out.right = true; return tap(p, out); }   // (they are over there already: after them)
+      // they jumped without me, and hop on the taut rope before the far side: it is too short for that, so jump along
+      if (!info.partnerCpu && cpuFor(st, 'hops', !o.grounded && ox > e + 24, dt) > 1.6 && o.vy < -200) { out.right = true; return tap(p, out); }
       const ready = o.grounded && Math.abs(ox - x) < 26; if (info.partnerCpu ? ready && Math.floor(S.t * 120) % 60 === 0 : (!o.grounded && o.vy < 0 && Math.abs(ox - x) < 70)) { out.right = true; return tap(p, out); }
       if (!info.partnerCpu && cpuFor(st, 'edge', ready, dt) > 0.7) cpuSay(p, 'Jump together!', 1.6); return out;
     }
@@ -52,7 +54,8 @@
     if (mine) {
       const th = norm(H0.th);
       st.past = x > 3876 || (st.past && x > 3800);   // (over the end of the ledge, or beside it: back to them, all the way)
-      if (st.past && ox < 130 * T && th < -0.5 && th > -2.64) { out.down = true; return out; }   // (up above them: down the chain, onto their head)
+      // up above them: along the chain, straight onto their head (only down, or up and sideways, swings you to and fro on one spot)
+      if (st.past && ox < 130 * T && th < 0.2 && th > -2.95) { out.down = th < -0.35; if (Math.abs(Math.cos(th)) > 0.35) out[Math.cos(th) > 0 ? 'left' : 'right'] = true; return out; }
       if (st.past || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
       // hanging still at the cliff on a short chain: no swing will come of that, so up the rock and once more
       const mv = Math.abs(x - (st.hx || 0)) + Math.abs(feet(p) - (st.hy || 0)); st.hx = x; st.hy = feet(p); if (cpuFor(st, 'limp', mv < 0.15 && x < BC.mill.edge + 70 && (ck.st === 'hook' || S.posts[S.posts.length - 1].up >= 1), dt) > 0.7) st.upT = 1.4; if ((st.upT = (st.upT || 0) - dt) > 0) { out.jump = true; cpuSteer(out, p, ox, 4); return out; }
