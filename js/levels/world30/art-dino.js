@@ -312,13 +312,15 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
     bare(g => { for (const p of G.players) { const D = Q.path(q => q.arc(X(p.x + p.w / 2 + st.cam.x), y + (p.id ? 2 : -2) * z, 4.6 * z, 0, TAU)); Q.fill(g, D, PCOL[p.id]); Q.ink(g, D, 1.5, '#fbf3dc', { wob: 0 }); } }); const e = ph.egg; if (e.state !== 'thief' && e.state !== 'nest') lootAt(X(e.x), y - 10 * z, 0.24 * z, 0);
   }
 
-  // everything that only shows later on, for the painters in the background (tth-dino.js: pictures)
+  // everything that only shows later on, for the painters in the background (tth-dino.js: pictures), in the order in which it comes into sight:
+  // the animals of the first stretch, what lies in the way, the ground, then the swamp, and the slope of lava last
   function pictures(st) {
-    const K = TTHDINO, ph = st && st.ph; for (const n of ['ttxSwamp', 'ttxVolcano']) Backdrop.get(n); for (let k = 0; k < 3; k++) { boulder(K.boulder.w, K.boulder.h, k); log(K.log.w, K.log.h, k); for (let v = 0; v < 7; v++) plant(k, v); pitWall(K.gap, k); pitWall(K.vine, k); step(k + 1); }
-    meteorRock(K.rock.w, K.rock.h); crater(); napArt(); goldStep(K.gap - 2 * K.stoneGap); goldStep(K.vine - 2 * K.stoneGap); for (const i of [1, 2]) { stake(i); leaf(String(i), 0); leaf(String(i), 1); } knot(0); knot(1); pole(); nestArt(1); nestArt(-1); seam(0); seam(1); clubArt(); heart(); rockArt(); for (let i = 0; i < 4; i++) { flyer(i); for (const col of ['#738a56', '#6c6844', '#4a2f34']) runner(col, i); }
-    QThings.pool(Quill.WATER.tar); QThings.pool(Quill.WATER.lava); if (ph && ph.c) (ph.land || (ph.land = build(ph))).walk();
-    // the animals that are put together from parts, and the clouds of smoke: draw them once out of sight
-    ctx.save(); ctx.translate(-4000, 0); for (const [col, belly, spot] of [['#93a084', '#cfcba0', '#7f8c72'], ['#8d8866', '#c9b682', '#777356']]) DINO.bronto(ctx, 62, { col, belly, spot, t: 0 }); DRIFT(0); DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }); for (const mood of ['wow', '']) for (const z of [1, 1.19]) DINO.trike(ctx, Object.assign({ run: 1, mood, z }, TRI)); ctx.restore();   // (z: as sharp as the camera comes close)
+    const K = TTHDINO, ph = st && st.ph, unseen = f => { ctx.save(); ctx.translate(-4000, 0); f(); ctx.restore(); };   // (the animals are put together from parts: draw them once out of sight)
+    unseen(() => { for (const [col, belly, spot] of [['#93a084', '#cfcba0', '#7f8c72'], ['#8d8866', '#c9b682', '#777356']]) DINO.bronto(ctx, 62, { col, belly, spot, t: 0 }); DRIFT(0); for (const mood of ['wow', '']) for (const z of [1, 1.19]) DINO.trike(ctx, Object.assign({ run: 1, mood, z }, TRI)); });   // (z: as sharp as the camera comes close)
+    napArt(); clubArt(); for (let k = 0; k < 3; k++) { boulder(K.boulder.w, K.boulder.h, k); log(K.log.w, K.log.h, k); pitWall(K.gap, k); step(k + 1); } meteorRock(K.rock.w, K.rock.h); crater(); for (let i = 0; i < 4; i++) { flyer(i); for (const col of ['#738a56', '#6c6844', '#4a2f34']) runner(col, i); }
+    if (ph && ph.c) (ph.land || (ph.land = build(ph))).walk(); for (let k = 0; k < 3; k++) for (let v = 0; v < 7; v++) plant(k, v); Backdrop.get('ttxSwamp'); QThings.pool(Quill.WATER.tar);
+    for (let k = 0; k < 3; k++) pitWall(K.vine, k); goldStep(K.gap - 2 * K.stoneGap); goldStep(K.vine - 2 * K.stoneGap); for (const i of [1, 2]) { stake(i); leaf(String(i), 0); leaf(String(i), 1); } knot(0); knot(1); pole(); nestArt(1); nestArt(-1); seam(0); seam(1); heart(); rockArt();
+    Backdrop.get('ttxVolcano'); QThings.pool(Quill.WATER.lava); unseen(() => DINO.rex(ctx, { col: '#7d6a45', t: 0, jaw: 0, mood: 'sad' }));
   }
   return { backdrop, drawBack, mid, top, hud, pictures, treeFern, runner, comet };
 })();
