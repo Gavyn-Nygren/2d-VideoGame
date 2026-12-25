@@ -52,7 +52,7 @@ Object.assign(DPEN, {
     const id = this.key + '|' + x + ',' + y + '|' + sharp, M = DPEN.pieces, CH = Crag.CH; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); return q; }
     if (!DPEN.inLand(this, x * CH, y * CH, CH)) { M.set(id, q = {}); return q; }
     const make = () => { const n = Math.round((CH + 2) * sharp), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -(x * CH - 1) * sharp, -(y * CH - 1) * sharp); const p = Quill.pure, a = Quill.air; Quill.pure = true; Quill.air = 0; try { DPEN.paintLand(c, this, x * CH - 1, y * CH - 1, CH + 2); } finally { Quill.pure = p; Quill.air = a; } return cv; };
-    const far = Quill._whole ? false : Painters.ask('L|dino|' + id, make, null, later); if (far === true) return null; if (!far && later) return null;
+    const far = Quill._whole ? false : Painters.ask('L|dino|' + id, make, null, later); if (far === true) return null; if (!far && (later || Quill.scouting && Quill.later())) return null;   // (without painters: ahead of the picture one piece at a time, Quill.ahead)
     let n = 0; for (const v of M.values()) if (v.cv) n++; if (!Pictures.more(n, 26)) { if (Loading.unseen) return null; for (const [k, v] of M) if (v.cv && v.at !== Pictures.frame) { Pictures.free(v.cv); M.delete(k); break; } }
     M.set(id, q = { cv: Pictures.still(far || make()), at: Pictures.frame }); return q;
   },
