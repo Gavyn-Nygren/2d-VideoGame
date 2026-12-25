@@ -21,7 +21,7 @@ QLand.ttDune = (c, f, t, L, R) => {
 };
 
 const TTHKH = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHWRIGHT, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
+  const { INK, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K = TTHWRIGHT, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
 
   /* ---------- the beach far away, in four lights ---------- */
   // sea oats: long bent blades and heavy ears that nod with the wind

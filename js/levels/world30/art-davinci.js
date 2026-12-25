@@ -12,7 +12,7 @@ Object.assign(DPEN.LOOKS, {
 Quill.WATER.ttArno = { top: '#e9b47c', mid: '#8a6a5a', deep: '#43353f', foam: '#ffe6b8', line: '#3a2626', a: 1 };
 
 const TTHLEO = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHVINCI, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f);
+  const { INK, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K = TTHVINCI, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f);
 
   /* ---------- trees and houses of the country ---------- */
   // an Italian cypress: a dark flame, all its twigs point up

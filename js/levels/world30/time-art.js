@@ -18,11 +18,11 @@
      TTX.shade(x, y, w, a)           the soft shadow under a thing      TTX.pill(x, y, w, h)  the card an era's own HUD stands on
      TTX.flutter(sp, x, y, t, amp, o) a flag, held at its left edge      TTX.pips(x, y, n, full, col)    hits left, as small enamel studs
      TTX.arrow(x, y, t)              the gold help arrow, pointing down
-     TTX.folk(c, o)                  = TPen.man: one of history's people, feet at (0, 0), facing right
+     TTX.folk(c, o)                  = TimePen.man: one of history's people, feet at (0, 0), facing right
      TTX.person(key, o)              the same as a kept sprite          TTX.crowd(list, x0, x1, y, t, o)  a cheering row of them
      TTX.spr / lin / rad / ink       for the era art files (art-<era>.js) */
 const TTX = (() => {
-  const TAU = Math.PI * 2, INK = '#241a1c', rng = Brush.rng, A = Brush.a, lite = Brush.lite, dark = Brush.dark, mix = Brush.mix, T = TPen;
+  const TAU = Math.PI * 2, INK = '#241a1c', rng = Brush.rng, A = Brush.a, lite = Brush.lite, dark = Brush.dark, mix = Brush.mix, T = TimePen;
   const spr = (k, w, h, ox, oy, fn, z = 1.4) => artSprite('ttx' + k, w, h, ox, oy, fn, z);
   const lin = (c, x0, y0, x1, y1, ...cs) => { const g = c.createLinearGradient(x0, y0, x1, y1); cs.forEach((q, i) => (Array.isArray(q) ? g.addColorStop(q[0], q[1]) : g.addColorStop(i / (cs.length - 1), q))); return g; };
   const rad = (c, x, y, r0, r1, ...cs) => { const g = c.createRadialGradient(x, y, r0, x, y, r1); cs.forEach((q, i) => (Array.isArray(q) ? g.addColorStop(q[0], q[1]) : g.addColorStop(i / (cs.length - 1), q))); return g; };
@@ -67,7 +67,7 @@ const TTX = (() => {
   // its hands are drawn live: a spade on the hour, a leaf on the minute
   function hand(x, y, a, l, w, spade) { const co = Math.cos(a), si = Math.sin(a), p = (u, v) => [x + co * u - si * v, y + si * u + co * v], go = q => { ctx.beginPath(); q.forEach((k, i) => (i ? ctx.lineTo(...k) : ctx.moveTo(...k))); ctx.closePath(); ctx.fill(); }; go(spade ? [p(-l * 0.16, -w), p(l * 0.55, -w * 0.7), p(l * 0.66, -w * 2.2), p(l * 0.8, -w * 1.6), p(l, 0), p(l * 0.8, w * 1.6), p(l * 0.66, w * 2.2), p(l * 0.55, w * 0.7), p(-l * 0.16, w)] : [p(-l * 0.2, -w * 1.2), p(l * 0.5, -w), p(l, 0), p(l * 0.5, w), p(-l * 0.2, w * 1.2)]); }
   function clock(x, y, r, t, sp = 1.6, base = 0) { const K = r > 60 ? 80 : r > 24 ? 40 : r > 9 ? 16 : 8; put(dial(K), x, y, r / K); ctx.fillStyle = '#2a1a1c'; hand(x, y, t * sp / 12 + base, r * 0.44, Math.max(0.5, r * 0.05), r > 9); hand(x, y, t * sp - TAU / 4, r * 0.68, Math.max(0.4, r * 0.036), 0); if (r > 7) { ctx.fillStyle = '#a4522f'; circle(x, y, r * 0.075); ctx.fill(); ctx.fillStyle = '#f0b98a'; circle(x + r * 0.02, y - r * 0.02, r * 0.03); ctx.fill(); } }
-  // a cog. col: a colour (a ramp is made of it) or one of TPen's metals
+  // a cog. col: a colour (a ramp is made of it) or one of TimePen's metals
   const rampOf = col => (Array.isArray(col) ? col : [hexOf(qMix(col, '#1a1014', 0.68)), hexOf(qMix(col, '#2a1a18', 0.4)), hexOf(col), hexOf(qMix(col, '#ffe9bd', 0.34)), hexOf(qMix(col, '#fff6dc', 0.7))]);
   function gearArt(c, r, n, col, o = {}) {
     c = Quill.raw(c); const rp = rampOf(col), m = o.arms || 5, P = Quill.path(g => { for (let i = 0; i < n; i++) { const a = i * TAU / n, d = TAU / n, p = (u, q) => [Math.cos(a + u * d) * r * q, Math.sin(a + u * d) * r * q]; g[i ? 'lineTo' : 'moveTo'](...p(-0.27, 0.85)); g.lineTo(...p(-0.17, 1)); g.lineTo(...p(0.17, 1)); g.lineTo(...p(0.27, 0.85)); g.quadraticCurveTo(...p(0.5, 0.81), ...p(0.73, 0.85)); } g.closePath(); });

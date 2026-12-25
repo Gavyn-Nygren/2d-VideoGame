@@ -10,7 +10,7 @@ const TTHOLY_PAL = {
 };
 
 const TTHO = (() => {
-  const { INK, shade, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
+  const { INK, shade, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
 
   /* ---------- Olympia from the track: far mountains, the hill of Kronos, the temple in its grove, tents of the visitors ---------- */
   function temple(c, x, y, w, col, roof, n, seed) {   // y: its lowest step

@@ -17,7 +17,7 @@ QLand.ttMoon = (c, f, t, L, R) => {
 };
 
 const TTHMN = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHMOON, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
+  const { INK, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K = TTHMOON, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
   const arc = (x, y, r, a, b, n = 28, q = 1) => { const e = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; e.push(x + Math.cos(u) * r, y + Math.sin(u) * r * q); } return e; };
 
   /* ---------- space, the Earth, the Moon from above ---------- */

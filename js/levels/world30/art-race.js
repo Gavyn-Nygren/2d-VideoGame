@@ -6,7 +6,7 @@
 'use strict';
 
 const TTHRC = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K = TTHRACE, GY = K.gy, LH = K.laneH, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), mod = (a, n) => ((a % n) + n) % n;
+  const { INK, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K = TTHRACE, GY = K.gy, LH = K.laneH, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), mod = (a, n) => ((a % n) + n) % n;
   const still = { a: 0, b: 0, wob: 0 }, curve = { smooth: true, a: 0, b: 0, wob: 0 }, arc = (x, y, r, a, b, n = 28, q = 1) => { const e = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; e.push(x + Math.cos(u) * r, y + Math.sin(u) * r * q); } return e; };
   const link = (x0, y0, x1, y1, w, col, lite) => bare(c => { Q.line(c, [x0, y0, x1, y1], w, INK, still); Q.line(c, [x0, y0, x1, y1], w - 2.6, col, still); if (lite) Q.line(c, [x0 - 0.8, y0 - w * 0.16, x1 - 0.8, y1 - w * 0.16], Math.max(0.8, w * 0.16), lite, still); });
 

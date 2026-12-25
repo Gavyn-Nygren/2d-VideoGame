@@ -10,7 +10,7 @@
 
 const TTHFINC = { brass: '#d0a04a', brassDk: '#8a5a1e', brassLt: '#f0d08a', iron: '#5f5b5e', ironDk: '#3a373c', ironLt: '#8b8680', cream: '#f6ecd2', red: '#d8553f', green: '#b8cc7a', ice: '#a8d0d4' };
 const TTHFNL = (() => {
-  const { INK, puff } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, F = TTHFINC, K = TTHFIN, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
+  const { INK, puff } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, F = TTHFINC, K = TTHFIN, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f), mod = (a, n) => ((a % n) + n) % n;
   const X0 = K.x0, X1 = K.x1, WD = X1 - X0, HY = 178, HR = 187, DR = 172;   // the round opening of every wall: 178 px under the upper deck; the dial in it
   const arc = (x, y, r, a, b, n = 28, q = 1) => { const e = []; for (let i = 0; i <= n; i++) { const u = a + (b - a) * i / n; e.push(x + Math.cos(u) * r, y + Math.sin(u) * r * q); } return e; };
   const still = { a: 0, b: 0, wob: 0 }, curve = { smooth: true, a: 0, b: 0, wob: 0 };

@@ -29,7 +29,7 @@ Object.assign(DPEN.LOOKS, {
 });
 
 const TTHY = (() => {
-  const { INK, person, crowd, rope, cord, want } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K14 = DrawnKit, C0 = TTHTROYC, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f);
+  const { INK, person, crowd, rope, cord, want } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K14 = DrawnKit, C0 = TTHTROYC, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t)), rng = s => Brush.rng(s), P = f => Q.path(f);
   const S0 = { moon: 0, cx: 0 };
 
   /* ---------- the night, far away ---------- */
