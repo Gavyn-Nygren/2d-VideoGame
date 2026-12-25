@@ -19,6 +19,8 @@
     let tx = null; if (best) tx = best.X; const land = m.landX(st), low = h < 210 && P.vy > 0;
     if (reach && P.burst <= 0 && best.X > P.x - 60 && (best.q.kind !== 'gate' || best.q.st === 1)) { const dx = best.X - P.x, dy = best.Y - P.y; if (Math.abs(dx) > 34) out[dx > 0 ? 'right' : 'left'] = true; if (dy < -60 && Math.abs(dy) > Math.abs(dx) * 0.42) out.jump = true; else if (dy > 60 && dy > Math.abs(dx) * 0.42) out.down = true; S.wait = (S.wait || 0) + dt; if (S.wait > 0.07) { out.act = 'tap'; S.wait = 0; } return; }
     S.wait = 0;
+    // never further ahead than the way back to the truck allows: a driver who is slow, or has stopped, gets waited for
+    { const tl = (-P.vy + Math.sqrt(Math.max(0, P.vy * P.vy + 2 * HCAN.g * Math.max(0, h)))) / HCAN.g, away = P.x - n.x - 20 - Math.max(0, T0.vx) * Math.min(0.8, tl) * 0.7; if (away > 50 && away > 250 * Math.max(0, tl - 0.2)) { out.left = true; if (P.vy > 0) out.jump = true; return; } }
     // over the truck when coming down with nothing left to burst at
     if (low && !(best && P.charge)) { const d = n.x + T0.vx * Math.max(0.1, h / Math.max(120, P.vy)) * 0.8 - P.x; if (d > 26) out.right = true; else if (d < -26) out.left = true; if (Math.abs(d) > 110 && h < 260) out.jump = true; return; }
     if (P.x - T0.x > 520) { if (P.vy > 40) out.jump = true; return; } if (tx !== null && Math.abs(tx - P.x) < 40 && P.vy < 0) return; if (P.x > wall - 200) { if (P.x > wall - 110) out.left = true; return; }

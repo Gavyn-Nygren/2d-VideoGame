@@ -120,6 +120,9 @@ const SHRUNK = (() => {
   K.quiet = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
   // each player's own key names (a player with a controller sees its buttons, touch shows the arrows)
   K.key = (id, what) => btnLabel(id, what === 'lr' ? 'move' : what === 'up' ? 'jump' : what);   // (as Settings has them)
+  // true now and then while a key is held down: whoever keeps the action key down goes on slashing or pulling,
+  // a little slower than somebody who taps it (h: any object that is this player's)
+  K.again = (h, on, dt, every = 0.42) => { h.keep = on ? (h.keep || 0) + dt : 0; if (h.keep < every) return false; h.keep = 0; return true; };
   // who pressed anything this tick (st.inT per seat; st.personT for a person)
   K.track = st => {
     for (const q of [0, 1]) {

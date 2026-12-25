@@ -21,19 +21,20 @@ function pw9Stage(v, name, cam, go, heroes = () => {}) {
 /* Each level here shows three pieces of itself (len seconds each), and together they need some hundred paintings: opening the
    world's page would halt for seconds. So in a menu (PV.paced) they are painted a picture or two a frame, on a canvas nobody
    sees: first the opening piece of every card, then the others. A card shows the pieces that are ready, one after the other, and until then the two on the run */
-const pw9Cards = {}, pw9Load = { frame: 0, k: 0, v: null };
+const pw9Cards = {}, pw9Load = { frame: 0, k: 0 /* how many frames of the menu so far */, v: null };
 LOST.push(() => { for (const k in pw9Cards) delete pw9Cards[k]; });
 const pw9Pieces = (len, still, draw) => function (v, t) {
   if (!PV.paced || !Quill._force) return draw(v, t);
-  const name = v.level.name, q = pw9Cards[name] || (pw9Cards[name] = { name, len, draw, level: v.level, cv: v.ctx.canvas, ready: [], todo: [still, ...[0, 1, 2].filter(n => n !== still)], at: 0, seen: 0 }), n = Math.floor(t / len), R = q.ready; q.cv = v.ctx.canvas; q.seen = PV.last;
-  if (q.todo.length) { PV.busy = true; if (pw9Load.frame !== PV.last) { pw9Load.frame = PV.last; pw9Step(v); } }
+  const name = v.level.name, q = pw9Cards[name] || (pw9Cards[name] = { name, len, draw, level: v.level, cv: v.ctx.canvas, ready: [], todo: [still, ...[0, 1, 2].filter(n => n !== still)], at: 0, seen: 0 }), n = Math.floor(t / len), R = q.ready; if (pw9Load.frame !== PV.last) { pw9Load.frame = PV.last; pw9Load.k++; } q.cv = v.ctx.canvas; q.seen = pw9Load.k;
+  if (q.todo.length) { PV.busy = true; if (pw9Load.at !== PV.last) { pw9Load.at = PV.last; pw9Step(v); } }
   if (R.length) return draw(v, R.includes(n) ? t : R[n % R.length] * len + t % len);
   const c = v.ctx, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#2c2430'); g.addColorStop(1, '#6a4a40'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); // (the two are off already)
   c.fillStyle = '#2a2024'; c.beginPath(); c.moveTo(0, v.H); for (let i = 0; i <= 16; i++) c.lineTo(i * v.W / 16, v.H - 26 - Math.sin(i * 1.7 - t * 3) * 1.2 - (i % 3)); c.lineTo(v.W, v.H); c.fill();
   for (const id of [0, 1]) v.hero(id, v.W / 2 + 22 - id * 44, v.H - 26 - Math.abs(Math.sin(t * 9 + id * 1.4)) * 5, { face: 1, vx: 200, mood: 'happy' });
 };
 function pw9Step(v) {
-  const L = Object.values(pw9Cards).filter(q => q.todo.length && PV.last - q.seen < 400).sort((a, b) => b.todo.length - a.todo.length), q = L[0]; if (!q) return;
+  // (seen lately is counted in frames, not in seconds: on a slow computer two cards took turns, and each threw away what the other had begun)
+  const L = Object.values(pw9Cards).filter(q => q.todo.length && pw9Load.k - q.seen < 12).sort((a, b) => b.todo.length - a.todo.length), q = L[0]; if (!q) return;
   const S = pw9Load, cv = S.cv || (S.cv = document.createElement('canvas')), w = q.cv.width, h = q.cv.height, was = [Quill.opens, Quill._until, Quill._wait, Quill._made]; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; S.v = pvKit(cv.getContext('2d'), v.W, v.H); }
   S.v.setWorld(v.world); S.v.level = q.level; S.v.t = (q.todo[0] + [0.12, 0.5, 0.88][q.at]) * q.len; const c = S.v.ctx; c.setTransform(w / v.W, 0, 0, h / v.H, 0, 0); c.save(); Quill.opens = true; Quill._until = PV.until; Quill._wait = 0; Quill._made = 1;
   let wait = 0; try { q.draw(S.v, S.v.t); wait = Quill._wait; } catch (e) { console.warn('Preview for "' + q.name + '": ' + e.message); } finally { c.restore(); [Quill.opens, Quill._until, Quill._wait, Quill._made] = was; }

@@ -12,17 +12,24 @@
        gets more than 4 cells (about 150 px) ahead of the hacker;
      - as HACKER: opens the panel and presses the arrows at a person-like 0.25 s a press, only while they're readable;
        in the dark it says "Light, please!" instead of guessing;
-     - in the Furnace Run it never waits for anybody; in the laundry chute it steers to where the next row is open;
+     - in the Furnace Run it only waits when it is far ahead and well clear of the fire; in the laundry chute it steers to where the next row is open;
      - shuts doors behind it when a Sniffer is close (the plan's optional 'close' steps); reels in side ducts are
        skipped while a Sniffer is within 320 px. */
   const M = () => MODES.spyvents;
   cpuBrain('spyvents', {
-    reset(s) { s.pulse = 0; s.pressT = 0; s.darkT = 0; s.coverT = 0; },
+    noIdleStop: true, // (while it holds the torch, a person may have nothing to press)
+    reset(s) { s.pulse = 0; s.pressT = 0; s.darkT = 0; s.coverT = 0; s.go = 0; s.goT = 0; s.stay = false; },
     think(s, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.ag || info.intro || st.waiting) return out;
       // the laundry chute: steer to where the next row is open
-      if (st.state === 'plunge') { const a = st.pl.a[p.id], d = M().plungeAim(st, p.id) - a.x - a.vx * 0.09; if (d > 5) out.right = true; else if (d < -5) out.left = true; return out; }
+      // (calm hands: it starts for 14 px or more, goes on until it will glide there, and no key is touched for less than 0.1 s)
+      if (st.state === 'plunge') {
+        const a = st.pl.a[p.id], d = M().plungeAim(st, p.id) - a.x - a.vx * 0.09, go = Math.abs(d) > 14 ? Math.sign(d) : s.go && d * s.go > 3 ? s.go : 0;
+        s.goT = (s.goT || 0) - dt; if (go !== (s.go || 0) && s.goT <= 0) { s.go = go; s.goT = 0.1; }
+        if (s.go > 0) out.right = true; else if (s.go < 0) out.left = true;
+        return out;
+      }
       if (st.state !== 'go') return out;
       const m = M(), hot = st.fire && st.fire.on, S = m.S, pl = m.plan(st), a = st.ag[p.id], b = st.ag[1 - p.id], P = pl.ag[p.id];
       if (!P) return out;
@@ -58,14 +65,21 @@
         if (!isLight && P.hack != null && !st.hack) out.act = 'tap';
         return out;
       }
+      // (somebody waits at the fan already: line up behind them, not on top of them)
+      if (P.why === 'waitFan' && Math.hypot(b.x - m.cx(tc), b.y - m.cy(tr)) < 14 && off > 33 && off < 43) return out;
       // never stop inside a steam vent
       const inSteam = m.chAt(st, here.c, here.r) === 's';
       // pacing: the one ahead waits (the light stays within about 150 px of the hacker, and the hacker never crawls
       // off into the dark ahead of the light)
       const far = ahead(st, m, a, b, pl);
-      // (a reel is a short side trip: it goes and comes back, rather than wait at the side duct for a person who
-      // has crawled on along the main duct)
-      if (!inSteam && !hot && P.why !== 'rush' && P.why !== 'reel' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
+      // (the Furnace Run: well clear of the fire and a long way ahead of a person, it stops and lets them come up)
+      if (hot && !info.partnerCpu) {
+        const me = m.fireDist(st, a.x, a.y), gap = me - m.fireDist(st, b.x, b.y);
+        s.stay = me - st.fire.d > 6 && gap > (s.stay ? 5 : 8); if (s.stay && !inSteam) return out;
+      } else s.stay = false;
+      // (a reel, or the briefcase that slid down a side duct, is a short side trip: it goes and comes back, rather than wait
+      // at the side duct for a person who has crawled on along the main duct, or who waits there for the case)
+      if (!inSteam && !hot && P.why !== 'rush' && P.why !== 'reel' && P.why !== 'fetch' && far > ((P.why === 'catch' || P.why === 'shine') ? 6 : isLight ? 4 : 3)) return out;
       // the next cell along the shortest way
       const D = m.bfs(st, tc, tr, a);
       const id = here.c + here.r * st.L.cols;
@@ -93,6 +107,8 @@
     const D = m.bfs(st, cb.c, cb.r, null, { thru: () => false });
     const d = D[ca.c + ca.r * st.L.cols];
     if (d < 0) return 0;
+    // (on the way back to b, it is no use waiting for it: both would)
+    const T0 = pl.ag[a.id].to; if (T0) { const q = D[T0[0] + T0[1] * st.L.cols]; if (q >= 0 && q < d) return 0; }
     if (a.step === b.step) {
       const P = pl.ag[a.id];
       if (!P.to) return 0;

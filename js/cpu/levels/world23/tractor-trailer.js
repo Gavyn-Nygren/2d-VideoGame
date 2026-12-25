@@ -6,8 +6,12 @@
      a jump that is too fast, keeps the wagon under the combine's spout, and inside the twister flies to the king first. Bo
      runs to whatever is about to fall off or fly past and forks it back, and lies on the load when it shakes. */
   cpuBrain('haytractor', {
-    reset(S) { S.hop = 0; S.act = 0; S.lie = 0; },
+    reset(S) { S.hop = 0; S.act = 0; S.lie = 0; S.dir = 0; S.dirT = 9; },
+    // Bo stops for a moment before turning round: things fly past on both sides, and running after each would be a tremble
     think(S, p, o, dt, info) {
+      const out = this.plan(S, p, o, dt, info); if (p.id === 0) return out; const d = (out.right ? 1 : 0) - (out.left ? 1 : 0); S.dirT += dt; if (d && d === -S.dir && S.dirT < 0.3) { delete out.left; delete out.right; } else if (d) { S.dir = d; S.dirT = 0; } return out;
+    },
+    plan(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.T || info.intro || st.fail || st.ph === 'win' || st.ph === 'top') return out; const R = RIDE, C = st.C, f = st.f, x = st.T.x, v = st.v; S.hop = Math.max(0, S.hop - dt); S.act = Math.max(0, S.act - dt); S.lie = Math.max(0, S.lie - dt); const act = t => { if (S.act <= 0) { S.act = t; out.act = 'tap'; } };
       if (p.id === 0) {
         if (st.ph === 'air') { const A = st.air, W = [st.W.x, st.W.y - 110], L = A.o.filter(q => q.load && q.z > -0.75), K = L.find(q => q.kind === 'king'), q = K || L.sort((a, b) => Math.hypot(a.x - W[0], a.y - W[1]) - Math.hypot(b.x - W[0], b.y - W[1]))[0]; if (!q) return out; const lead = q.x - Math.sin(q.ph) * q.r * q.v * 0.25, dx = clamp(lead, C.eye - 330, C.eye + 330) - W[0] - A.vx * 0.3, dy = q.y + 24 - W[1] - A.vy * 0.3; if (dx > 26) out.right = true; else if (dx < -26) out.left = true; if (dy < -22) out.up = true; else if (dy > 22) out.down = true; return out; }

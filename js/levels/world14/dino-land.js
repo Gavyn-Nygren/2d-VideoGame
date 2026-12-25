@@ -20,13 +20,18 @@ Object.assign(DPEN, {
     const yb = k => k * B + (h(k, 1, 0) - 0.5) * 0.7 * B, wk = k => W2 * (0.62 + 0.9 * h(k, 2, 1)), xb = (j, k) => (j + (h(j, k, 2) - 0.5) * 0.62 + h(k, 3, 3)) * wk(k);
     const bed = Y => { let k = Math.floor(Y / B); if (Y < yb(k)) k--; else if (Y >= yb(k + 1)) k++; return k; }, col = (X, k) => { const w = wk(k); let j = Math.floor(X / w - h(k, 3, 3)); if (X < xb(j, k)) j--; else if (X >= xb(j + 1, k)) j++; return j; };
     const f = d => (d >= bev ? 1 : d <= 0 ? 0 : Math.sqrt(1 - (1 - d / bev) * (1 - d / bev))), joint = (j, k) => (h(j, k, 20) < 0.42 ? 0.12 : 1), seam = (k, x) => clamp(QForm.n2(x * 0.9 / W2 + k * 7.3, k * 3.1 + s) * 3.4 - 0.95 - h(k, 1, 21) * 0.6, 0.06, 1);
+    // what the bed and the block one stands in are like: looked up once, and kept until one leaves them (a wall asks for every dot of a row)
+    let bk = NaN, b0 = 0, b1 = 0, b7 = 0, bj = NaN, c0 = 0, c1 = 0, q0 = 0, q8 = 0, jl = 0, jr = 0, bg = NaN, g5 = 0, g6 = 0; const sx = [], sk = [], s0 = [], s1 = [];
     return {
       K, h, yb, xb, wk, wx, wy, bed, col, joint, seam,
-      // [height, bed, block]
-      z(x, y, o) {
-        const Y = wy(x, y), k = bed(Y), X = wx(x, y), j = col(X, k), y0 = yb(k), y1 = yb(k + 1), x0 = xb(j, k), x1 = xb(j + 1, k), v = (Y - y0) / (y1 - y0), u = (X - x0) / (x1 - x0), q = h(j, k, 4);
-        const m = (g, a) => 1 - (1 - g) * a, e = m(f(X - x0), joint(j, k)) * m(f(x1 - X), joint(j + 1, k)) * m(f(Y - y0), seam(k, x)) * m(f(y1 - Y), seam(k + 1, x)), gb = (x + N(x * 0.7 / big + s, y * 0.0035) * big * 1.1) / big, gi = Math.floor(gb), g = gb - gi, r = 0.36 + 0.3 * h(gi, 5, 5), tri = g < r ? g / r : (1 - g) / (1 - r), deep = 0.55 + 0.9 * h(gi, 6, 6);
-        o[1] = k; o[2] = j; o[0] = e * bev * 1.15 + ((q - 0.5) * 5 + (h(k, 7, 7) - 0.4) * 8) * out + (u - 0.5) * W2 * (h(j, k, 8) - 0.5) * 0.7 + ((1 - v) * seam(k, x) * 0.24 + (v - 0.5) * 0.06) * B + Math.pow(tri, 0.75) * big * 0.42 * deep * fold + N(x * 0.09, y * 0.09 + s) * 4 + N(x * 0.27 + s, y * 0.24) * 1.5; return o;
+      // [height, bed, block]; i: which dot of the row it is, if one goes row by row (the seams above and below it are kept, too)
+      z(x, y, o, i) {
+        const Y = wy(x, y), X = wx(x, y); let S0, S1;
+        if (!(Y >= b0 && Y < b1)) { bk = bed(Y); b0 = yb(bk); b1 = yb(bk + 1); b7 = h(bk, 7, 7); bj = NaN; } const k = bk;
+        if (bj !== bj || !(X >= c0 && X < c1)) { bj = col(X, k); c0 = xb(bj, k); c1 = xb(bj + 1, k); q0 = h(bj, k, 4); q8 = h(bj, k, 8); jl = joint(bj, k); jr = joint(bj + 1, k); } const j = bj, y0 = b0, y1 = b1, x0 = c0, x1 = c1, v = (Y - y0) / (y1 - y0), u = (X - x0) / (x1 - x0), q = q0;
+        if (i !== undefined && sx[i] === x && sk[i] === k) { S0 = s0[i]; S1 = s1[i]; } else { S0 = seam(k, x); S1 = seam(k + 1, x); if (i !== undefined) { sx[i] = x; sk[i] = k; s0[i] = S0; s1[i] = S1; } }
+        const m = (g, a) => 1 - (1 - g) * a, e = m(f(X - x0), jl) * m(f(x1 - X), jr) * m(f(Y - y0), S0) * m(f(y1 - Y), S1), gb = (x + N(x * 0.7 / big + s, y * 0.0035) * big * 1.1) / big, gi = Math.floor(gb), g = gb - gi; if (gi !== bg) { bg = gi; g5 = h(gi, 5, 5); g6 = h(gi, 6, 6); } const r = 0.36 + 0.3 * g5, tri = g < r ? g / r : (1 - g) / (1 - r), deep = 0.55 + 0.9 * g6;
+        o[1] = k; o[2] = j; o[0] = e * bev * 1.15 + ((q - 0.5) * 5 + (b7 - 0.4) * 8) * out + (u - 0.5) * W2 * (q8 - 0.5) * 0.7 + ((1 - v) * S0 * 0.24 + (v - 0.5) * 0.06) * B + Math.pow(tri, 0.75) * big * 0.42 * deep * fold + N(x * 0.09, y * 0.09 + s) * 4 + N(x * 0.27 + s, y * 0.24) * 1.5; return o;
       },
       yAt(k, x) { let y = yb(k); for (let i = 0; i < 4; i++) y -= wy(x, y) - yb(k); return y; }, xAt(j, k, y) { let x = xb(j, k); for (let i = 0; i < 4; i++) x -= wx(x, y) - xb(j, k); return x; },
     };
@@ -34,15 +39,16 @@ Object.assign(DPEN, {
   // paint a box of it, whatever outline has been cut out of c before. o as rock(); H (from volume) lets the outline turn away
   wall(c, box, L, col, o = {}, P) {
     const [bx, by, bw, bh] = box, n = o.n || clamp(560 / Math.max(bw, bh), 0.55, 1.6), w = Math.max(3, Math.ceil(bw * n) + 2), h = Math.max(3, Math.ceil(bh * n) + 2), Z = new Float32Array(w * h), T1 = new Float32Array(w * h), J = new Int16Array(w * h), q = [0, 0, 0], sd = o.seed || 1, air = Quill.air;
-    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { L.z(bx + (x - 1) / n, by + (y - 1) / n, q); Z[i] = q[0] * n; T1[i] = q[1]; J[i] = q[2]; }
+    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) { L.z(bx + (x - 1) / n, by + (y - 1) / n, q, x); Z[i] = q[0] * n; T1[i] = q[1]; J[i] = q[2]; }
     if (P && o.round !== 0) { const A = this.mask(P, [bx - 1 / n, by - 1 / n, w / n, h / n], n).A, m = Math.min(bw, bh) * n; for (const [r, k] of [[0.05, 0.5], [0.16, 0.8]]) { const B = QForm.blur(A.slice(), w, h, Math.max(1, m * r)); for (let i = 0; i < Z.length; i++) { const v = clamp(B[i] * 2 - 1, 0, 1); Z[i] += Math.sqrt(1 - (1 - v) * (1 - v)) * m * r * k * 2.2 * (o.round || 1); } } }
     QForm.blur(Z, w, h, Math.max(1, n * 0.5)); const S = QForm.blur(Z.slice(), w, h, Math.max(2, n * 7));
     const ramp = q2 => this._lut(o.ramp ? o.ramp(q2) : this.ramp(q2, o)), base = hexOf(col), tints = (o.tints || [qMix(col, '#8a7a62', 0.35), qMix(col, '#6d7680', 0.3), qMix(col, '#c09a6a', 0.3)]).map(ramp), L0 = ramp(base), G = o.moss && this._lut([qMix(o.moss, '#1c2430', 0.62), qMix(o.moss, '#1f2c30', 0.36), hexOf(o.moss), qMix(o.moss, '#f0e6a0', 0.26), qMix(o.moss, '#fff4c4', 0.5)].map(hexOf)), much = o.much === undefined ? 0.5 : o.much, lay = o.lay;
-    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), d = im.data, V = new Float32Array(w * h), U = o.moss ? new Float32Array(w * h) : null, flat = o.contrast || 1.15;
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), d = im.data, V = new Float32Array(w * h), U = o.moss ? new Float32Array(w * h) : null, flat = o.contrast || 1.15; let kk = NaN, jj = NaN, tw = 0, t12 = 0, t13 = 0;
     for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
       const X = bx + (x - 1) / n, Y = by + (y - 1) / n, xr = x < w - 1 ? 1 : 0, xl = x ? 1 : 0, yr = y < h - 1 ? w : 0, yl = y ? w : 0, gx = (Z[i + xr] - Z[i - xl]) * 0.5, gy = (Z[i + yr] - Z[i - yl]) * 0.5, l = Math.sqrt(1 + gx * gx + gy * gy), sx = (S[i + xr] - S[i - xl]) * 0.5, sy = (S[i + yr] - S[i - yl]) * 0.5, l2 = Math.sqrt(1 + sx * sx + sy * sy);
       const N = QForm.n2(X * 0.05 + sd, Y * 0.034 + sd) * 0.6 + QForm.n2(X * 0.17 + sd, Y * 0.13) * 0.4 - 0.5, v = clamp(0.27 + (((-gx * 0.44 + gy * 0.62 + 0.62) / l) * 0.42 + ((-sx * 0.6 + sy * 0.5 + 0.62) / l2) * 0.3 - clamp((S[i] - Z[i]) / (9 * n), -0.3, 1) * 0.16) * flat + N * 0.2 + (o.lift || 0), 0, 1); V[i] = v;
-      const t = Math.round(v * 64) * 3, tw = L.h(T1[i], 11, 11), A = tints[Math.floor(tw * 2.999)], a = clamp(0.2 + 0.75 * L.h(T1[i], 12, 12) + N * 0.6 + (L.h(J[i], T1[i], 13) - 0.5) * 0.5, 0, 1); let r = L0[t] + (A[t] - L0[t]) * a, g2 = L0[t + 1] + (A[t + 1] - L0[t + 1]) * a, b2 = L0[t + 2] + (A[t + 2] - L0[t + 2]) * a;
+      if (T1[i] !== kk) { kk = T1[i]; jj = NaN; tw = L.h(kk, 11, 11); t12 = L.h(kk, 12, 12); } if (J[i] !== jj) { jj = J[i]; t13 = L.h(jj, kk, 13); }
+      const t = Math.round(v * 64) * 3, A = tints[Math.floor(tw * 2.999)], a = clamp(0.2 + 0.75 * t12 + N * 0.6 + (t13 - 0.5) * 0.5, 0, 1); let r = L0[t] + (A[t] - L0[t]) * a, g2 = L0[t + 1] + (A[t + 1] - L0[t + 1]) * a, b2 = L0[t + 2] + (A[t + 2] - L0[t + 2]) * a;
       if (G) { const up = gy / l * 0.75 + sy / l2 * 0.6, m = clamp((up + (QForm.n2(X * 0.03 + 5, Y * 0.045 + sd) - 0.5) * 1.1 + (QForm.n2(X * 0.21, Y * 0.2) - 0.5) * 0.5 + much - 0.78 + (lay ? lay(X, Y) : 0)) * 5, 0, 1); U[i] = m; if (m > 0) { r += (G[t] - r) * m; g2 += (G[t + 1] - g2) * m; b2 += (G[t + 2] - b2) * m; } }
       const k = i * 4; d[k] = r; d[k + 1] = g2; d[k + 2] = b2; d[k + 3] = 255;
     }

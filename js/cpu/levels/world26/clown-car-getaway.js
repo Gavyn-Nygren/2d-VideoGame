@@ -6,7 +6,8 @@
    Bo's seat: leans to where the next clown or pie comes down, ducks in time for whatever hangs low, winds up the spring so
    the top of the jump meets a clown on a balcony or the bell, and throws a pie whenever the baker can see it coming.
    It reads the road, the tower and everything in the air (G.mst). Never the other player's keys. Alone it can't get past a
-   gate: Bo can't drive there and Pip can't ring the bell. */
+   gate: Bo can't drive there and Pip can't ring the bell. So it never goes to sleep either: Bo may have nothing to press for half a
+   minute, and a car that stops in the middle of the road would only be a riddle. */
 (() => {
   const M = () => MODES.clowncar;
   function drive(S, st, p, out, info) {
@@ -27,6 +28,7 @@
     const b = m.ahead(st, ['balcony'], 900); if (b && !W0.pop && soon > 0.7) { const dh = W0.top[1] - b.y; if (dh > 24 && dh < 190) { const v0 = clamp(Math.sqrt(2500 * Math.min(150, dh)), 320, 625), hold = (v0 - 300) / 330 * 0.45, rise = Math.sqrt(v0 * v0 + 2500 * n * CC.H * 0.7) / 1250 * 0.92, T1 = (b.x - F.x) / v; if (T1 < hold + rise && T1 > rise) out.down = true; } }
   }
   cpuBrain('clowncar', {
+    noIdleStop: true,
     think(S, p, o, dt, info) {
       const out = {}, st = G.mst; if (!st.D || st.bow || st.fall) return out; info.dt = dt; (p.id === 0 ? drive : ride)(S, st, p, out, info);
       if (!info.partnerCpu) { const gate = !st.R && M().ahead(st, ['gate'], 260); if (p.id === 0 && gate && Math.abs(st.D.vx) < 20) cpuSay(p, 'Ring the bell!', 1.6); if (p.id === 1 && st.D.vx < 20 && !gate && st.t > 3) cpuSay(p, 'Drive!', 1.4); }

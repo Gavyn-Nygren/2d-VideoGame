@@ -6,8 +6,8 @@
    files and the four World 32 level files, so its levels land in LEVELS after World 31 (level codes come from the world
    number). Each level's def lives at the bottom of its own level file as HEROCITY.defs.<mode>; this file only sets the
    order.
-   Superhero City: Pip and Bo are superheroes for a day. In every level each hero has a different power and the two
-   powers only work together; the powers swap between stretches so both players try both.
+   Superhero City: Pip and Bo are superheroes for a day. In every level each hero has a power of their own for the whole
+   level, and the two powers only work together.
    Gavyn picked the theme and these four levels from ten ideas (Nov 2026); he skipped Skyscraper Rescue, Giant Robot
    Attack, Meteor Shower, Villain's Freeze Ray, Hero Training Course and Race Across the City. */
 // a city at night: deep blue sky, a big moon, dark towers with lit windows
@@ -17,5 +17,7 @@ WORLDS[31] = { name: 'Superhero City', blurb: 'Powers on! Stop a runaway train, 
   // beside the cards (js/cast.js): in costume, with the powers of the job they start with
   cast(id, o) { const j = jobFor(id), K = HEROCITY, joy = o.pose === 'cheer'; K.suit(id, 0, 0, { face: o.face, sy: 1 - (o.sq || 0) * 0.22, vy: o.air || joy ? o.vy || 0 : 0, capeV: joy || o.state === 'go' ? 0.8 : 0.25 + Math.sin(G.clock * 1.3 + id) * 0.12, arms: joy || o.state === 'win' ? 'up' : undefined, hands: true, kit: G.lmode === MODES.punchout ? 'champ' : (j && K.JOBKIT[(j.title || '').toLowerCase()]) || null }); } };
 
+// (32-1 to 32-4 borrow a helper of World 31's kit: the painters in the background load it too, js/painters.js)
+WORLDS[31].kits = ['world31/shrunk-kit.js'];
 // 32-1 Runaway Subway, 32-2 Bridge Collapse, 32-3 Rooftop Chase, 32-4 Power Punch Showdown (Gavyn's order)
 LEVELS.push(...['subway', 'bridge', 'roofchase', 'punchout'].map(k => HEROCITY.defs[k]).filter(Boolean));

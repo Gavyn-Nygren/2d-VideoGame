@@ -29,7 +29,7 @@ IRON_BRAINS.heart = {
       if (Math.abs(cx - c.x) > 10) ironLegNear(bst, out, p, c.x, 6);
       const g = ironHeartLeg(ph.leg), px = g.xd + 330 * g.dir, row = g.rows[g.L.j2];
       // the pendulum (and the rivet over it): jump at the stop under it, just before it swings through
-      if (Math.abs(c.x - px) < 4 && Math.abs(c.y - row) < 4 && ph.tickT > 0.46 && ph.tickT < 0.6 && p.grounded) ironBrainJump(bst, out, p, 0.3);
+      if (Math.abs(c.x - px) < 4 && Math.abs(c.y - row) < 4 && ph.tickT > 0.4 && ph.tickT < 0.62 && p.grounded) ironBrainJump(bst, out, p, 0.3);
       const need = ironHeartNeed(S);
       bst.wrong = ph.lever[ph.leg] !== need ? bst.wrong + dt : 0;
       if (bst.wrong > 4) ironBrainSay(bst, p, 'route', ['Top', 'Middle', 'Bottom'][need] + ' rail, please!', 8);

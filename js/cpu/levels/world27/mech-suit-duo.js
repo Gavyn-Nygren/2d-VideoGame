@@ -27,6 +27,7 @@
     for (const t of c.T) if (t.kind === 'box' && !t.st && t.x > M.x && t.x - t.w / 2 - M.x < 150 && Math.abs(t.y - M.y) < 100) { tap(); if (t.x - t.w / 2 - M.x < 80) go = Math.min(go, 0.5); } else if (t.kind === 'ball' && !t.to.done && t.x0 - M.x < 330 && t.x0 > M.x) { const d = t.x0 - t.r - M.x; go = d > 160 ? 1 : d < 110 ? -1 : 0; } else if (t.kind === 'beam' && M.x > t.x - 190 && M.x < t.x + t.w + 66 && Math.abs(t.y - M.y) < 40) o.down = true; else if (t.kind === 'drums' && t.go && t.left > 0 && t.x - M.x < 420 && t.x > M.x) go = 0;
     if (st.s1 > 0 && st.s1 < 4.6 && M.x > 1980) go = 0;
     // under the first hold, then up
+    if (info.rest && M.on && M.x > c.shaft.x0 - 40 && M.x < 9620) return;
     const sh = c.shaft; if (M.x > sh.x0 - 40 && M.x < sh.x1 && M.y > MECH.R + 300) { const n = c.H.find(q => q.y < M.y - 300 && q.y > M.y - 620); if (n && M.on) { const d = n.x - 60 - M.x; if (Math.abs(d) > 34) o[d > 0 ? 'right' : 'left'] = true; else jump(); } else if (n) { const d = n.x - 50 - M.x; if (!M.leap && Math.abs(d) > 20) o[d > 0 ? 'right' : 'left'] = true; o.jump = true; } return; }
     if (M.on && c.zip && !c.zip.used && M.x > 9000 && M.x < 9600) { const d = 9430 - M.x; if (Math.abs(d) > 26) o[d > 0 ? 'right' : 'left'] = true; else jump(); return; } if (!M.on && !M.leap && M.x > 9300 && M.x < 9620 && !c.zip.used) { o.jump = true; return; }
     if (M.on && go > 0) { const s = M.on, e = s.x1; let n = null; for (const q of c.S) if (!q.gone && !q.off && q !== s && q.x0 < e + 12 && q.x1 > e + 12 && Math.abs(q.y - s.y) < 14) n = q; if (!n) { const up = c.S.find(q => !q.off && !q.gone && q.x0 <= e + 12 && q.x1 > e + 12 && q.y < s.y - 14 && q.y > s.y - 200), dn = c.S.find(q => !q.off && !q.gone && q.x0 <= e + 12 && q.x1 > e + 12 && q.y > s.y + 14 && q.y < s.y + 800), to = c.S.filter(q => !q.off && !q.gone && q.x0 > e && q.x0 < e + 260 && Math.abs(q.y - s.y) < 200)[0]; if (up) { if (M.x > e - 190) jump(); } else if (dn) { } else if (to) { if (M.x > e - 34) jump(); } else if (M.x > e - 110) go = 0; } }
@@ -45,10 +46,12 @@
     if (!best) return; aim(o, best); if (best.l < 238 + (best.q ? 40 : 0) || best.l < 300 && best.t && best.t.kind === 'drone' && best.t.m === 'dive') tap(); else if (best.t && (best.t.kind === 'far' || best.t.kind === 'crate') && best.l < 800 && Math.abs(M.vx) < 60 || best.t && best.t.kind === 'crate' && best.l < 420) { if (!(S.tap > 0)) { S.hold = 0.95; S.tap = 1.6; o.act = true; } }
   }
   const aim = (o, g) => { const a = Math.atan2(g.dy, g.dx); if (a < -0.42 && a > -2) o.up = o.jump = true; else if (a > 0.42 && a < 2) o.down = true; else if (Math.abs(a) >= 2) o.left = true; };
+  // (it never stops for somebody who presses nothing: whoever waits to be jumped up to a hold can only wait; it only tries less often)
   cpuBrain('mechduo', {
+    noIdleStop: true,
     reset(S) { S.tap = 0; S.jt = 0; S.hold = 0; S.r = Math.random(); },
     think(S, p, o, dt, info) {
-      const out = {}, st = info.mst; if (!st || !st.M || info.intro || st.done) return out; S.tap -= dt; S.jt -= dt; const q = { dt, t: st.t, r: S.r }; if (!st.P.length) S.r = Math.random(); if (p.id) arms(S, st, out, q); else legs(S, st, out, q); return out;
+      const out = {}, st = info.mst; if (!st || !st.M || info.intro || st.done) return out; S.tap -= dt; S.jt -= dt; const q = { dt, t: st.t, r: S.r, rest: info.partnerIdle > 30 && st.t % 6 > 1.5 }; if (!st.P.length) S.r = Math.random(); if (p.id) arms(S, st, out, q); else legs(S, st, out, q); return out;
     },
   });
 })();
