@@ -2,10 +2,12 @@
    On a platform: run and jump to the next bar when it swings close. On a bar: push with the swing until the bar glows
    (the mode's own aim() says that letting go now arrives) and let go. Ahead of the friend: hang by the knees, lean towards
    them and hold the action; with the friend in hand swing on, and let go of the action on the glow. In the air: steer to
-   the target, and roll one flip when there is time for it. */
+   the target, and roll one flip when there is time for it. It never goes to sleep: whoever has got across first has nothing
+   to press until the computer is there too (and alone it gets no further than the first far bar). */
 'use strict';
 
 cpuBrain('trapeze', {
+  noIdleStop: true,
   think(st, p, o, dt, info) {
     const M = MODES.trapeze, S = G.mst, r = S.R[p.id], q = S.R[o.id], TZ = M.test.TZ, out = {}, x = cpuCx(p), run = d => { out[d > 0 ? 'right' : 'left'] = true; return out; }, to = (X, tol = 6) => { if (Math.abs(X - x) > tol) run(X - x); return out; };
     if (!p.alive || S.bow || S.curtain < 0.7) return out;
@@ -21,6 +23,8 @@ cpuBrain('trapeze', {
       if (!wait && b.ok && r.t > 0.4 && (M.gap(S, b) < 700 || q.act)) { out.jump = !CPU.last[p.id].jump; return run(b.dir); }
       return push();
     }
+    // (a friend who hangs on to it for too long: it lets go itself when that arrives)
+    if (r.s === 'held' && r.t > 6 && r.b.ok) { out.jump = !CPU.last[p.id].jump; return out; }
     if (r.s === 'held') return Math.abs(r.b.w) > 0.12 ? run(r.b.w) : out;
     if (r.s === 'air') {
       if (r.up) return out;
@@ -31,7 +35,7 @@ cpuBrain('trapeze', {
     // on foot
     const feet = cpuFeet(p), F = TZ.floor;
     if (S.crown) return out;
-    if (feet > F - 40 || (x > 7050 && feet > 40 * T)) return feet < F - 40 && p.grounded ? run(1) : S.saw ? out : to(p.id ? 7612 : 7562, 5);
+    if (feet > F - 40 || (x > TZ.decks[3][0] - 30 && feet > 40 * T)) return feet < F - 40 && p.grounded ? run(1) : S.saw ? out : to(p.id ? 7612 : 7562, 5);
     if (feet < 30 * T && x < 4100) return to(S.deck.x + (p.id ? 190 : 110), 6);
     const up = feet < 30 * T, b = S.bars.find(k => k.up === (up ? 1 : 0) && (up ? k.x0 < x + 60 : k.x0 > x - 60)); if (!b || Math.abs(b.x - x) > 800) return out;
     const d = b.dir, edge = up ? TZ.top.x + 4 : (TZ.decks.find(([x0, x1]) => x > x0 - 30 && x < x1 + 30) || [0, 690])[1] - 4, back = edge - d * 78; if (!p.grounded) { const [hx] = M.hands(b); out.jump = p.vy < 0; return Math.abs(hx - x) > 5 ? run(hx - x) : out; }

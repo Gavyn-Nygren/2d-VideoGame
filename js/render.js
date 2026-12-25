@@ -1967,7 +1967,7 @@ function drawIntroJobs(a, def) {
 }
 
 // a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
-// standing on posts with { post: true } (then y is the ground)
+// standing on posts with { post: true } (then y is the ground; bare: true = no grass round the feet, on a wooden stage)
 // (over: the signs that a level draws itself, in front of something of its own)
 function drawSigns(L, over) {
   for (const sg of L.def.signs || []) {
@@ -1979,7 +1979,7 @@ function drawSigns(L, over) {
     const w = Math.ceil(Math.max(...lines.map(s => ctx.measureText(s).width)) / 8) * 8 + 30, h = lines.length * (fs + 4) + 15, wood = C.signWood || '#a8703f';
     // (drawn by hand, each post goes down to the ground it stands on: a sign can stand on a step)
     const feet = sg.post && Quill.on() ? [-1, 1].map(s => { const c = Math.floor((sg.x + s * w * 0.34) / T); let r = Math.floor((sg.y + 2) / T), n = 0; while (n < 4 && tile(c, r) !== '#') { r++; n++; } return n < 4 ? n * T : 0; }) : null, low = feet ? Math.max(...feet) : 0;
-    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : '') + (low ? feet : ''), w + 12, h + (sg.post ? 34 : 12) + low, w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0, feet }, w), 2);
+    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : '') + (sg.bare ? 'b' : '') + (low ? feet : ''), w + 12, h + (sg.post ? 34 : 12) + low, w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0, feet, bare: sg.bare }, w), 2);
     ctx.save(); ctx.translate(sg.x, sg.post ? sg.y - 24 - h / 2 : sg.y);
     if (!sg.post) {
       // the ropes go up to whatever is over the board
