@@ -13,14 +13,20 @@ const ZFK = (() => {
   const HX = (H0.c0 + 1) * T, HY = (H0.r1 + 1) * T; // the heart's bottom centre
 
   function cellAt(x, y) { const st = G.mst; if (x < 0 || x >= CO || y < 0 || y >= RO) return null; return st.cell[idx(x, y)]; }
+  // solid for heroes: every block but a turret
+  const wallAt = (x, y) => { const c = cellAt(x, y); return c && c.k !== 'turret' ? c : null; };
   // solid for zombies (off the sides and below the map count as solid, the sky above is open)
   function zSolid(x, y) { if (y < 0) return false; if (x < 0 || x >= CO || y >= RO) return true; return !!G.mst.cell[idx(x, y)]; }
   // a dug tunnel cell lets a zombie stand and climb, but only while some side of it is still solid
   const tunOK = (x, y) => !!G.mst.tun[idx(x, y)] && (zSolid(x - 1, y) || zSolid(x + 1, y) || zSolid(x, y + 1));
+  // the side of the spur under the heart: nobody can dig there, but zombies claw their way up it and over its edge. Without
+  // that a wide enough pit all round the heart would keep them out for ever
+  const spur = (x, y) => y >= ZF.ground && x >= ZF.footing[0] && x <= ZF.footing[1];
+  const rough = (x, y) => y < ZF.bedRow && y >= ZF.ground - 1 && (x === ZF.footing[0] - 1 || x === ZF.footing[1] + 1) && !zSolid(x, y);
   function setCell(x, y, c) {
     const st = G.mst, i = idx(x, y);
     st.cell[i] = c;
-    G.level.grid[y][x] = c ? '#' : '.';
+    G.level.grid[y][x] = c && c.k !== 'turret' ? '#' : '.'; // (a turret hangs on its bracket: heroes climb and walk past it, zombies have to knock it down)
     if (c) st.tun[i] = 0;
     st.ver++; st.touched.push(i);
   }
@@ -29,14 +35,14 @@ const ZFK = (() => {
   const natural = c => !!c && c.by < 0 && (c.k === 'dirt' || c.k === 'stone');
   // the first solid row of a column, from the top
   function topRow(x) { let y = 0; while (y < RO && !zSolid(x, y)) y++; return y; }
-  // is there nothing solid between two points (px)? own: only natural ground counts (a turret shoots over its own wall)
+  // is there nothing solid between two points (px)? turrets never do; own: only natural ground counts (a turret shoots over its own wall)
   function lineClear(x0, y0, x1, y1, own, skipX, skipY) {
     const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 7);
     for (let k = 1; k < n; k++) {
       const cx = Math.floor((x0 + (x1 - x0) * k / n) / T), cy = Math.floor((y0 + (y1 - y0) * k / n) / T);
       if (skipX !== undefined && Math.abs(cx - skipX) <= 1 && Math.abs(cy - skipY) <= 1) continue;
       const c = cellAt(cx, cy);
-      if (c && (!own || c.by < 0)) return false;
+      if (c && c.k !== 'turret' && (!own || c.by < 0)) return false;
     }
     return true;
   }
@@ -45,7 +51,7 @@ const ZFK = (() => {
     const N = CO * RO;
     st.cell = new Array(N).fill(null); st.tun = new Uint8Array(N); st.ver = 1; st.touched = [];
     for (let y = 0; y < RO; y++) for (let x = 0; x < CO; x++) {
-      const k = y >= ZF.bedRow ? 'bed' : y >= ZF.stone[x] ? 'stone' : y >= ZF.surf[x] ? 'dirt' : null;
+      const k = y >= ZF.bedRow || spur(x, y) ? 'bed' : y >= ZF.stone[x] ? 'stone' : y >= ZF.surf[x] ? 'dirt' : null;
       st.cell[idx(x, y)] = k ? mk(k) : null;
     }
     for (const [x0, y0, x1, y1] of ZF.caves) for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) st.cell[idx(x, y)] = null;
@@ -68,7 +74,7 @@ const ZFK = (() => {
   function movesFrom(x, y, J, digW, out, asDug, downPen) {
     out.length = 0;
     const dc = (cx, cy) => { const h = digHp(cx, cy); return h === Infinity ? Infinity : 1 + digW + h; };
-    const tunHere = asDug || tunOK(x, y);
+    const tunHere = asDug || tunOK(x, y) || rough(x, y);
     const sup = y + 1 >= RO || zSolid(x, y + 1) || inHeart(x, y + 1) || tunHere;
     if (!sup) { out.push(idx(x, y + 1), 0.3); return out; }
     for (let d = -1; d <= 1; d += 2) {
@@ -90,7 +96,7 @@ const ZFK = (() => {
     }
     if (y - 1 >= 0) {
       if (zSolid(x, y - 1)) { const c = dc(x, y - 1); if (c < Infinity) out.push(idx(x, y - 1), c); }
-      else if (tunOK(x, y - 1)) out.push(idx(x, y - 1), 1);
+      else if (tunOK(x, y - 1) || rough(x, y - 1)) out.push(idx(x, y - 1), tunOK(x, y - 1) ? 1 : 2);
     }
     return out;
   }
@@ -138,7 +144,7 @@ const ZFK = (() => {
       st.fields[k] = buildField(k); st.fieldV[k] = st.ver; st.fieldT = 0.08; return;
     }
   }
-  const supported = (x, y) => y + 1 >= RO || zSolid(x, y + 1) || inHeart(x, y + 1) || tunOK(x, y);
+  const supported = (x, y) => y + 1 >= RO || zSolid(x, y + 1) || inHeart(x, y + 1) || tunOK(x, y) || rough(x, y);
 
-  return { CO, RO, idx, inHeart, isPad, isLane, HX, HY, cellAt, zSolid, tunOK, setCell, mk, playerBlock, natural, topRow, lineClear, build, digHp, movesFrom, isGoal, buildField, fieldsFresh, supported };
+  return { CO, RO, idx, inHeart, isPad, isLane, HX, HY, cellAt, wallAt, zSolid, tunOK, rough, spur, setCell, mk, playerBlock, natural, topRow, lineClear, build, digHp, movesFrom, isGoal, buildField, fieldsFresh, supported };
 })();
