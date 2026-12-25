@@ -952,6 +952,7 @@ Gavyn (2026-11-16): refine and add detail to every level's graphics (not World 3
 - Medal goals should be reachable: Bronze for any finish, Silver for a decent run, Gold for a clean, quick one (check with the computer pair: tools/cpu-test.js).
 
 ### Conventions for every level
+- **Up is `p.input.up || p.input.jump`** in every level but the 3D ones: on a keyboard ▲ / W is the jump key, `input.up` comes only from a controller's stick (js/input.js) and from the computer. A job that reads `input.up` alone can't be done at a keyboard (15-3: the claw never came up again and the pair was stuck for good; 19-3: holding ▲ worked for half a second). A simulated person must press what a keyboard sends too: `tools/w15/people.js` (odd seeds) and `tools/w19/people.js` do.
 - Fixed physics step `DT` = 1/120 s; canvas 960×540 with 30 px tiles (32×18). Maps are 18 rows of 32 characters with spawns `1` and `2`.
 - Versus: `kind: 'versus'`, `match: { bestOf, roundTime }`. End a round with `matchRoundEnd(winner, reason)` (`-1` is a tie). Reasons are short, end in "!", and name who fell when it matters.
 - Team: `kind: 'team'`, timed, ends at the door or with `levelClear()`. Falls are counted unless `noFalls: true`.
