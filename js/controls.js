@@ -286,7 +286,7 @@ function btnLine(id, str, size, o = {}) {
   words.forEach((w, i) => {
     let k = key(w); const prev = words[i - 1], next = words[i + 1];
     if (w === '/' && key(prev) >= 0 && key(next) >= 0) k = -1;                                                       // "W / S"
-    if (/^[A-Z]$/.test(w) && (!prev || /[:.!?]$/.test(prev)) && next && key(next) < 0 && !/^[\/+]$/.test(next)) k = -1; // "A girder!"
+    if (/^[AI]$/.test(w) && (!prev || /[:.!?]$/.test(prev)) && next && key(next) < 0 && !/^[\/+]$/.test(next)) k = -1; // "A girder!", "I climb"; "W climbs" is a key
     if (k >= 0) { bits.push({ k, s: names[k] }); const end = w.slice(bare(w) ? bare(w).length : 1); say(end + ' '); } else say(w + ' ');
   });
   const last = bits[bits.length - 1]; if (last && last.k < 0) { last.s = last.s.replace(/ $/, ''); if (!last.s) bits.pop(); }

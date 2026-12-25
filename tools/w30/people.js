@@ -23,13 +23,15 @@
 //        --tail=jitter prints the last 90 steps before the first fault of that kind (MORE='S => ...' adds to each line)
 //        --words=dir reads along twice a second and names words that nobody can read (see tools/words-check.js); nothing is
 //        painted for it, which is far quicker: --pics paints and keeps a picture of each find in dir
+//        --events=dir a picture (light on) shortly after everything that happens for the first time: each word that pops up, news line,
+//        line of the Thief, hint, computer's bubble, stage; events.txt in dir says what each one shows (tools/w30/events.py lays them out)
 //        --draw=2 also paints a picture every 2 s (light on) and reports what goes wrong there; --shots=dir keeps them (--every=30)
 'use strict';
 const path = require('path'), fs = require('fs'), { chromium } = require('playwright'), args = process.argv.slice(2);
 const opt = (k, d) => { const a = args.find(x => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
 const ORDER = ['dino', 'henge', 'troy', 'olympics', 'vikings', 'davinci', 'wright', 'moon', 'finale', 'race'], KINDS = ['good', 'slow', 'kid', 'wait', 'rush', 'mash', 'holder', 'chaos', 'lost', 'away', 'lazy', 'tip'];
 const pos = args.filter(a => !a.startsWith('--')), what = pos[0] || 'all', whole = what === 'run', eras = whole ? ['run'] : what === 'all' ? ORDER : what.split(','), kinds = !pos[1] || pos[1] === 'all' ? KINDS : pos[1].split(',');
-const seats = opt('as', 'pip,bo').split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', whole ? 3600 : 480), draw = +opt('draw', 0), shots = opt('shots', ''), words = opt('words', ''), every = +opt('every', 30), skill = opt('skill', 'normal');
+const seats = opt('as', 'pip,bo').split(','), seeds = opt('seeds', '1').split(',').map(Number), max = +opt('max', whole ? 3600 : 480), draw = +opt('draw', 0), shots = opt('shots', ''), words = opt('words', ''), events = opt('events', ''), every = +opt('every', 30), skill = opt('skill', 'normal');
 
 function people({ era, kind: kinds, seat, seed, skill }) {
   window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
@@ -97,6 +99,17 @@ function people({ era, kind: kinds, seat, seed, skill }) {
     if (M.t < back.next) return; const id = R() < 0.5 ? 0 : 1, L = back.old[id].filter(q => M.t - q[0] > 3 && M.t - q[0] < 20), p = G.players[id], q = L[Math.floor(R() * L.length)]; back.next = M.t + window.__toss * (0.6 + R() * 0.8);
     if (!q || !p.grounded || p.hide || !p.alive || S.phase === 'finale' && (q[2] - S.cam.y > 480 || q[2] < S.cam.y)) return; p.x = q[1] - S.cam.x; p.y = q[2] - S.cam.y - 2; p.vx = p.vy = 0; p.grounded = false; back.n++;
   };
+  // (--events) what is new on the screen; the picture follows 0.45 s later, with the light on and the words come to rest
+  const EV = { seen: new Set(), due: 0, list: [], pics: [], last: '' }; window.__pull = () => EV.pics.splice(0);
+  const events = () => {
+    const S = G.mst; if (!S || !S.pops || G.mode !== 'play') return; const plain = s => String(s).replace(/<[^>]+>/g, '').replace(/[0-9]+/g, '#'), now = [];
+    for (const q of S.pops) if (!(q.t < 0)) now.push('pop ' + plain(q.text)); if (S.news) now.push('news ' + plain(S.news.text)); if (S.say) now.push('thief ' + plain(S.say.text));
+    S.hints.forEach((h, i) => { if (h && h.text) now.push('hint ' + (i === me ? 'person ' : 'other ') + plain(h.text)); }); CPU.bubbles.forEach(b => { if (b && b.text) now.push('bubble ' + plain(b.text)); });
+    now.push('stage ' + [S.phase, S.ph && S.ph.stage || '', S.ph && S.ph.mode || '', S.ph && S.ph.state || '', S.cut ? 'cut ' + (S.cut.stage || S.cut.step || '') : '', S.idle ? 'idle' : '', S.celebT > 0 ? 'cheer' : ''].join(' '));
+    for (const k of now) { const id = S.phase + k; if (EV.seen.has(id)) continue; EV.seen.add(id); EV.list.push(k); if (!EV.due) EV.due = M.t + 0.45; }
+    if (EV.due && M.t > EV.due - 0.4 && G.tickN % 4 === 0) P.render(DT * 4);
+    if (EV.due && M.t >= EV.due) { P.render(DT); EV.pics.push([S.phase, M.t, EV.list.splice(0).join(' | '), canvas.toDataURL('image/jpeg', 0.86)]); EV.due = 0; }
+  };
   window.__go = until => {
     const n0 = G.room;
     for (; M.t < until;) {
@@ -104,9 +117,9 @@ function people({ era, kind: kinds, seat, seed, skill }) {
       inStep = true; cpuApply(G.players[me], press()); if (Two) cpuApply(G.players[1 - me], Two.press()); P.step(DT); inStep = false; G.clock += DT; M.t += DT; if (Two) Two.M.t = M.t;
       if (window.__trace) window.__trace(S0, M);
       if (window.__toss && G.mode === 'play' && G.mst && G.mst.thief) putBack(G.mst);
-      if (window.__pics) { for (const h of G.players) if (h.alive) P.heroAnim(h); P.updateParticles(DT); }
+      if (window.__pics) { for (const h of G.players) if (h.alive) P.heroAnim(h); P.updateParticles(DT); } if (window.__events) events();
       if (G.mode === 'play' && G.mst === S0) { count(); watch(); } const S = G.mst; if (S && S.phase) log.eras[S.phase] = (log.eras[S.phase] || 0) + DT;
-      if (era !== 'run' && (S.cut || S.phase !== era || G.room !== n0)) return { over: true, t: M.t, mode: G.mode };
+      if (era !== 'run' && (S.cut && !window.__events || S.phase !== era || G.room !== n0)) return { over: true, t: M.t, mode: G.mode };
     }
     return { over: G.mode !== 'play', t: M.t, mode: G.mode, want: M.want };
   };
@@ -127,9 +140,11 @@ async function reading(page, era, kind, seat, seed, t, seen) {
   const browser = await chromium.launch(), all = [], wins = {};
   const run = async (page0, era, kind, seat, seed) => {
     const page = await browser.newPage({ viewport: { width: 960, height: 540 } }), errs = []; if (words) { await page.addInitScript(require('../words-check.js').listen); if (!args.includes('--pics')) await page.addInitScript(() => { const c = CanvasRenderingContext2D.prototype; for (const k of ['drawImage', 'fill', 'stroke', 'fillRect', 'strokeRect', 'clearRect', 'putImageData', 'clip']) c[k] = () => {}; }); } page.on('pageerror', e => errs.push(String(e.stack || e).slice(0, 300))); page.on('console', m => { const t = m.text(); if (t.startsWith('T ')) console.log(t); else if (m.type() === 'error' || /Lighting is off|not defined|threw|failed/i.test(t)) errs.push(t.slice(0, 260)); });
-    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots ? '' : '?lumen=0'), { timeout: 180000 }); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots) await page.evaluate(() => { window.__pics = true; }); if (+opt('toss', 0)) await page.evaluate(t => { window.__toss = t; }, +opt('toss', 0)); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
-    let r = { t: 0 }, next = every; const step = words ? 0.5 : draw || (shots ? every : 60), seen = {}, t0 = Date.now(); if (shots) fs.mkdirSync(shots, { recursive: true });
-    for (let s = step; s <= max + step; s += step) { r = await page.evaluate(t => window.__go(t), Math.min(s, max)); if (words) await reading(page, era, kind, seat, seed, r.t, seen); if (draw || shots) { const pic = shots && r.t >= next - 0.01; if (pic) next += every; const d = await page.evaluate(q => window.__look(q), !!pic); if (pic) fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${String(Math.round(r.t)).padStart(4, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } if (r.over || r.t >= max) break; }
+    await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html') + (draw || shots || events ? '' : '?lumen=0'), { timeout: 180000 }); await page.waitForFunction(() => window.__pipbo && window.__pipbo.G && document.fonts.status === 'loaded'); await page.evaluate(people, { era, kind, seat, seed, skill }); if (draw || shots || events) await page.evaluate(e => { window.__pics = true; window.__events = e; }, !!events); if (+opt('toss', 0)) await page.evaluate(t => { window.__toss = t; }, +opt('toss', 0)); if (opt('tail', '')) await page.evaluate(([k, js]) => { window.__tail = k; window.__more = js && (0, eval)(js); }, [opt('tail', ''), process.env.MORE || '']); if (process.env.TRACE) await page.evaluate(js => { window.__trace = (0, eval)(js); }, process.env.TRACE);
+    let r = { t: 0 }, next = every; const step = words ? 0.5 : draw || (shots ? every : events ? 20 : 60), seen = {}, t0 = Date.now(); for (const d of [shots, events]) if (d) fs.mkdirSync(d, { recursive: true });
+    for (let s = step; s <= max + step; s += step) { r = await page.evaluate(t => window.__go(t), Math.min(s, max));
+      if (events) for (const [ph, t, text, pic] of await page.evaluate(() => window.__pull())) { const name = `${era === 'run' ? 'run-' : ''}${ph}-${kind}-${seat}-s${seed}-${t.toFixed(1).padStart(6, '0')}.jpg`; fs.writeFileSync(path.join(events, name), Buffer.from(pic.split(',')[1], 'base64')); fs.appendFileSync(path.join(events, 'events.txt'), name + '\t' + text + '\n'); }
+      if (words) await reading(page, era, kind, seat, seed, r.t, seen); if (draw || shots) { const pic = shots && r.t >= next - 0.01; if (pic) next += every; const d = await page.evaluate(q => window.__look(q), !!pic); if (pic) fs.writeFileSync(path.join(shots, `${kind}-${seat}-s${seed}-${String(Math.round(r.t)).padStart(4, '0')}.jpg`), Buffer.from(d.split(',')[1], 'base64')); } if (r.over || r.t >= max) break; }
     const log = await page.evaluate(() => window.__log), bugs = [...errs.slice(0, 3).map(e => 'error ' + e), ...log.bugs]; if (!r.over && kind !== 'none') bugs.unshift('NOT DONE' + (r.want ? ' (would have pressed ' + JSON.stringify(r.want) + ')' : '')); if (r.over && kind === 'none' && era !== 'race') bugs.unshift('went on by itself');
     all.push({ era, kind, bugs, t: r.t }); if (log.race) (wins[`${skill} ${kind}`] = wins[`${skill} ${kind}`] || []).push(log.race); const times = whole ? ' | ' + Object.entries(log.eras).map(([k, v]) => k + ' ' + Math.round(v)).join(', ') : '';
     if (bugs.length || args.includes('--log') || whole) console.log(`${bugs.length ? 'FAULT' : 'ok   '} ${era.padEnd(8)} ${kind.padEnd(6)} as ${seat.padEnd(3)} s${String(seed).padEnd(3)} ${r.over ? 'over' : 'not over'} ${r.t.toFixed(0)} s, bumps person ${log.bumps[seat === 'bo' ? 1 : 0]} partner ${log.bumps[seat === 'bo' ? 0 : 1]} team ${log.team}, partner still ${log.still.toFixed(0)} s (${log.stillAt})${times}${bugs.map(b => '\n      ! ' + b).join('')}${whole ? ` [${Math.round((Date.now() - t0) / 1000)} s]` : ''}`);

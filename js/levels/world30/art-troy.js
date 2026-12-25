@@ -354,6 +354,8 @@ const TTHY = (() => {
   function top(st) {
     const ph = st.ph, K = TTHTROY, c = ph.c, cam = st.cam, t = G.clock, h = ph.h, z = tthBig() ? 1.35 : 1;
     if (ph.light > 0.01) for (const g of c.gates) { if (g.x + 260 < cam.x || g.x - 120 > cam.x + W) continue; ctx.save(); ctx.globalAlpha = ph.light; put(g.alley ? archA() : archG(), g.x + K.gateLen / 2, 184); if (!g.alley) for (const x of [-90, 90]) torch(g.x + K.gateLen / 2 + x, 128, t, x, ph.light); ctx.restore(); }
+    // the Thief flies in front of the gate, not through it
+    const th = st.thief; if (ph.light > 0.01 && !th.hidden && !ph.claw && !ph.done && c.gates.some(g => Math.abs(g.x + K.gateLen / 2 - th.x) < 240)) { ctx.save(); ctx.globalAlpha = ph.light; tthDrawThief(th); ctx.restore(); }
     if (ph.frz > 0.05 && !ph.done && !ph.caught) { ctx.save(); ctx.globalAlpha = ph.frz; bigText('FREEZE!', h.x - 66, h.y - 200, 26 * z, '#ffe0a0', 1 + Math.sin(t * 14) * 0.04); ctx.restore(); }
     const pt = ph.patrol; if (pt && pt.walk && ph.light < 0.6) { const px = cl(pt.x, cam.x + 60, cam.x + W - 60), u = (t * 1.5) % 1; ctx.save(); ctx.globalAlpha = (1 - ph.light) * (1 - u); bigText(Math.floor(t * 1.5) % 2 ? 'tap' : 'TAP', px + (Math.floor(t * 1.5) % 2 ? 14 : -14), tthTroyGy(ph, px) - 16 - u * 14, 17 * z, '#efe6d2', 1); ctx.restore(); }
     if (ph.k === 2 && !ph.done && ph.light > 0.3) { const gx = c.goal + (K.park[0] + K.park[1]) / 2; if (gx - h.x < 620 && Math.abs(h.x - gx) > 40) { const y = tthTroyGy(ph, gx) - 96; ctx.save(); ctx.globalAlpha = ph.light; bigText('PARK HERE', gx, y - 40 * z, 20 * z, '#f0c04a', 1); TTX.arrow(gx, y, t); ctx.restore(); } }

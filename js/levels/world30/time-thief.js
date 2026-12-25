@@ -854,12 +854,23 @@ function tthDraw(st) {
   if (m[0] || m[1]) { st.hid = [false, false]; for (const p of G.players) if (m[p.id] && p.alive) { st.hid[p.id] = true; p.alive = false; } }
 }
 function tthDrawTop(st) {
-  const ph = tthPh(st), z = tthBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end', V = Cam.view();
+  const ph = tthPh(st), end = st.cut && st.cut.kind === 'end';
   tthUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) tthCall(ph, 'drawTop', st);
-  // pop words: the whole word stays in the picture, clear of the bubbles, badges and hints over the heroes' heads and of each other
-  const B = tthStripBox(), taken = [...(st.taken || []), [B.x0, B.y0, B.w, B.h], [0, 0, 290, 74]];   // (the strip, the pills top left)
+  ctx.restore();
+}
+// where the heroes are in the picture (hat or helmet included): words and the Thief's bubble keep off them
+function tthHeroBoxes(st) {
+  return G.players.filter(p => p.alive && !(st.hid && st.hid[p.id])).map(p => {
+    const y = Cam.sy(p.y - Math.min(24, tthHeadLift(st, p)));
+    return [Cam.sx(p.x) - 3, y - 3, Cam.sx(p.x + p.w) - Cam.sx(p.x) + 6, Cam.sy(p.y + p.h) - y + 3];
+  });
+}
+// the pop words: on the HUD, so that neither smoke nor the night lies over them (screen coords). The whole word stays in the
+// picture, clear of the heroes, of the bubbles, badges and hints over their heads and of each other
+function tthDrawPops(st) {
+  const z = tthBig() ? 1.4 : 1, V = Cam.view(), B = tthStripBox(), taken = [...(st.taken || []), ...tthHeroBoxes(st), [B.x0, B.y0, B.w, B.h], [0, 0, 290, 74]];   // (the strip, the pills top left)
   for (const q of st.pops) {
     if (q.t < 0) continue;
     const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), cz = Cam.on ? Cam.z : 1;
@@ -873,10 +884,9 @@ function tthDrawTop(st) {
     q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * (1 - Math.exp((q.offT - q.t) * 18)); q.offT = q.t;   // (it glides there)
     taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, x, y + q.off / cz, q.size * z, q.col, s2);
+    bigText(q.text, sx + w / 2, sy + q.off + h / 2, q.size * z * cz, q.col, s2);
     ctx.restore();
   }
-  ctx.restore();
 }
 // on the HUD: the "!" warnings and the Thief's speech bubble
 function tthDrawTalk(st) {
@@ -885,7 +895,8 @@ function tthDrawTalk(st) {
   for (const p of G.players) {
     if (!p.alive || end) continue;
     if (st.warn[p.id] > 0) {
-      let x = Cam.sx(p.x + p.w / 2); const y = Cam.sy(p.y - tthHeadLift(st, p)) - 24, hw = 10 * z, bob = Math.abs(Math.sin(G.clock * 12)) * 5, r = tthCpuSayBox(G.players[1 - p.id]);
+      let x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y - tthHeadLift(st, p)) - 24; const hw = 10 * z, bob = Math.abs(Math.sin(G.clock * 12)) * 5, own = tthCpuSayBox(p), r = tthCpuSayBox(G.players[1 - p.id]);
+      if (own && y + 16 * z > own[1] && y - 16 * z - 5 < own[1] + own[3]) y = own[1] - 14 * z;   // (over his own bubble)
       if (r && x > r[0] - hw && x < r[0] + r[2] + hw && y + 16 * z > r[1] && y - 16 * z - 5 < r[1] + r[3]) x = x < r[0] + r[2] / 2 ? r[0] - hw : r[0] + r[2] + hw;   // (beside the friend's speech bubble, never on its letters)
       bigText('!', x, y - bob, 30 * z, '#ff5f6d', 1);
     }
@@ -920,12 +931,22 @@ function tthSayBox(st) {
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = tthTopBox(st);
   if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
+  // never over a hero: above both, or below where there is no room (it glides there)
+  const s = st.say, lid = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4;
+  if (!c.sayAt) {
+    const over = tthHeroBoxes(st).filter(r => bx + tw / 2 > r[0] - 4 && bx - tw / 2 < r[0] + r[2] + 4), on = y => over.find(r => y + th / 2 > r[1] - 3 && y - th / 2 < r[1] + r[3] + 3);
+    let to = by;
+    for (let n = 0, r; n < 2 && (r = on(to)); n++) to = r[1] - th / 2 - 5;
+    if (to < lid) { to = by; for (let n = 0, r; n < 2 && (r = on(to)); n++) to = r[1] + r[3] + th / 2 + 5; to = Math.min(to, H - th / 2 - 10); }
+    s.dy = s.dy == null ? to - by : s.dy + (to - by - s.dy) * (1 - Math.exp((s.dyT - s.t) * 14)); s.dyT = s.t;
+    by += s.dy;
+  }
   // the computer partner's bubble (under the HUD) keeps its place: his goes over it, or under it where there is no room
   for (const p of G.players) {
     const r = tthCpuSayBox(p);
     if (!r || bx + tw / 2 < r[0] - 2 || bx - tw / 2 > r[0] + r[2] + 2 || by + th / 2 < r[1] - 2 || by - th / 2 > r[1] + r[3] + 2) continue;
-    const up = r[1] - th / 2 - 4, top = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4;
-    by = up >= top ? up : Math.min(H - th / 2 - 10, r[1] + r[3] + th / 2 + 4);
+    const up = r[1] - th / 2 - 4;
+    by = up >= lid ? up : Math.min(H - th / 2 - 10, r[1] + r[3] + th / 2 + 4);
   }
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
@@ -1001,6 +1022,8 @@ function tthCpuSaySpot(st, p, at) {
   if (nb && r[0] + r[2] > nb.x0 && r[0] < nb.x1) top = Math.max(top, nb.y1);
   return r[1] < top + 2 ? Object.assign({}, at, { y: p.y, under: true }) : at;
 }
+// the Thief's face behind a piece of the HUD (he dives and swoops up there): it turns see-through for him too
+const tthUnderThief = (st, x0, y0, x1, y1) => { const c = st.thief; if (c.hidden || c.alpha <= 0) return false; const q = tthThiefPts(c).head, x = Cam.sx(q.x - st.cam.x), y = Cam.sy(q.y - st.cam.y); return x > x0 - 12 && x < x1 + 12 && y > y0 - 14 && y < y1 + 14; };
 const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 
 /* --- drawing: the ending scene (the core owns the screen): home, today, at the town clock --- */
@@ -1015,7 +1038,7 @@ function tthStripBox() {
 function tthSlotPos(i) { const B = tthStripBox(); return { x: B.x0 + 12 + i * (B.sw + B.gap) + B.sw / 2, y: B.slotY + B.sw / 2, r: B.sw / 2 }; }
 function tthDrawStrip(st) {
   const B = tthStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
-  ctx.save(); if (tthUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
+  ctx.save(); if (tthUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h) || tthUnderThief(st, B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
   Quill.tag(B.x0, B.y0, B.w, B.h);
   text(end ? 'Home, today' : st.era.when, W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : tthCall(tthPh(st), 'progress', st);
@@ -1108,6 +1131,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
 function tthDrawWarp(x, y, R, t) { TTX.warp(x, y, R, t); }
 function tthHud(st) {
   const ph = tthPh(st), big = tthBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
+  tthDrawPops(st);
   // the portal warp at the end of an era, and the arrival in the next one (under the HUD)
   if (cut && cut.warp) { const k = clamp((cut.t - 2.9) / (TTH.leaveT - 2.9 - 0.15), 0, 1); tthDrawWarp(cut.wx, cut.wy, 760 * (1 - k) * (1 - k), G.clock); }
   else if (st.arriveT > 0) { const k = 1 - st.arriveT / TTH.arriveT; tthDrawWarp(W / 2, H / 2, 760 * k * k, G.clock); }
@@ -1119,8 +1143,11 @@ function tthHud(st) {
   let fs = big ? 20 : 14;
   ctx.font = tthFont(fs);
   while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
-  const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
+  const rw = ctx.measureText(s).width + 28;
+  ctx.save(); if (tthUnderThief(st, W - HUD.right - rw, 12, W - HUD.right, 12 + h)) ctx.globalAlpha *= 0.55;
+  const rx = pill(W - HUD.right, 12, rw, h, 'right');
   text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
+  ctx.restore();
   const rightBox = [rx, 12 + h];
   const n = st.news, newsBox = tthNewsBox(st);
   if (newsBox) {

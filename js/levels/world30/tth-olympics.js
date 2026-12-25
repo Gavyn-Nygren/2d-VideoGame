@@ -696,7 +696,7 @@ TTH_PHASES.olympics = {
   },
   roles: st => (st.ph.mode === 'done' ? null : st.ph.driver === 0 ? ['Drive!', 'Grab!'] : ['Grab!', 'Drive!']),
   // hints and badges: over the heads; over the hook's ring too on phones (big bubbles) and in the tease
-  headLift: st => (tthBig() || st.ph.mode === 'tease' ? 62 : 4),
+  headLift: st => (tthBig() || st.ph.mode === 'tease' ? 62 : 28),
 };
 tthRoom('olympics', {
   jobs: {

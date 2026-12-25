@@ -610,7 +610,7 @@ function tthHengeThief(st, dt) {
       else if (th.t % 14 > 12.6) pose = 'laugh';
       if (th.t > 9 && (th.sayT -= dt) <= 0 && !tthCalm(st) && !st.say) {
         th.sayT = 16 + tthRand() * 8;
-        tthSay(st, ['No wheels in 2500 BC! Too bad!', 'Push harder! Hee hee!', 'That stone is as heavy as 4 elephants!', 'It\'s 25 km to the circle. Give up?'][th.sayN++ % 4], 2.4);
+        tthSay(st, ['No wheels in 2500 BC! Too bad!', ph.leg ? 'Arms tired yet? Give up!' : 'It\'s 25 km to the circle. Give up?', 'Push harder! Hee hee!', 'That stone is as heavy as 4 elephants!'][th.sayN++ % 4], 2.4);
       }
       break;
     case 'pinch': {
@@ -766,16 +766,16 @@ function tthHengeHints(st, dt) {
   if (PR.log) {
     PR.carryT += dt;
     if (ph.carryN < 3 ? PR.carryT > 0.2 : PR.carryT > 4.5) {
-      const txt = nearBrook ? 'Drop it in the stream: ' + act(ro) : 'Jump on the stone (' + tthHengeK(ro, 'jump') + '), run to its front, drop the log: ' + act(ro);
+      const txt = nearBrook ? 'Drop it in the stream: ' + act(ro) : 'Jump on the stone: ' + tthHengeK(ro, 'jump') + ', run to its front, drop the log: ' + act(ro);
       if (tthHengeTip(st, ro, 'carry', txt, 7, { life: 3.6, cpu: null })) ph.carryN++;
     }
   } else {
     if (ph.popN < 3 && ph.logs.some(l => tthHengeFree(ph, l) && l.x < S.x && l.age > 0.25 && l.lock <= 0) && tthHengeTip(st, ro, 'popped', 'A log rolled out the back! Grab it: ' + act(ro), 5, { cpu: null })) ph.popN++;
     ph.needT = S.block === 'log' && S.pushT < 1 ? ph.needT + dt : 0;
-    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', tthHengeCx(Ro) > front && !PR.on ? 'Thud! It needs a log in FRONT. Hop back over the stone (' + tthHengeK(ro, 'jump') + ') and fetch one!' : 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
+    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', tthHengeCx(Ro) > front && !PR.on ? 'Thud! It needs a log in FRONT. Hop back over the stone with ' + tthHengeK(ro, 'jump') + ' and fetch one!' : 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
   }
   PR.pushT = (tthHengeAtRear(ph, Ro) && Ro.input.right && !S.push) ? PR.pushT + dt : 0;
-  if (PR.pushT > 1.2) tthHengeTip(st, ro, 'noPush', 'Only ' + NAMES[pu] + ' can push this time. You bring the logs!', 7, { cpu: null });
+  if (PR.pushT > 1.2 && !(ph.lasso && ph.lasso.on)) tthHengeTip(st, ro, 'noPush', 'Only ' + NAMES[pu] + ' can push this time. You bring the logs!', 7, { cpu: null });
   // the pusher: hills
   const down = TTHHENGE.hills[2];
   if (S.grade === 1 && ph.upHint !== S.hill) { ph.upHint = S.hill; tthHengeTip(st, pu, 'uphill', 'Uphill! Keep holding ' + tthHengeK(pu, 'right') + ' or the stone rolls back!', 0, { life: 4, cpu: 'I hold it! Hurry with the logs!' }); }
@@ -828,7 +828,7 @@ function tthHengeStuck(st, dt) {
     if (ph.lim.sheep) arrow(ph.lim.sheep.x, tthHengeBase(ph.lim.sheep.x) - 62);
   } else if (S.block === 'stream') {
     if (PR.log) { gold(ro, 'Walk to the stream and drop the log: ' + act(ro), 'Logs in the stream!'); arrow(B.x0 + 45, tthHengeBase(B.x0) - 40); }
-    else { gold(ro, 'Grab a log from the pile (' + act(ro) + '), drop it in the stream!', 'Logs in the stream!'); arrow(B.pile, tthHengeBase(B.pile) - 70); }
+    else { gold(ro, 'Grab a log from the pile: ' + act(ro) + ', drop it in the stream!', 'Logs in the stream!'); arrow(B.pile, tthHengeBase(B.pile) - 70); }
   } else if (S.block === 'log') {
     if (PR.log) { gold(ro, 'Jump on the stone, run to its front, drop the log: ' + act(ro), 'A log to the front!'); arrow(tthHengeSpot(ph), tthHengeBase(S.x + S.hw) - 40); }
     else {

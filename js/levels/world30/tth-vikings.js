@@ -219,8 +219,11 @@ function tthVikTip(st, id, key, text, cpuText, again = 9, o = {}) {
   if (st.hints[id] && !o.force && st.hints[id].t < 1.2) return false;
   ph.tips[k] = ph.t;
   tthHint(st, id, text, { cpu: cpuText, life: o.life || 3, gold: !!o.gold });
+  ph.hintKey[id] = key;
   return true;
 }
+// a hint whose job is done goes away at once
+function tthVikDone(st, id, keys) { if (st.hints[id] && keys.includes(st.ph.hintKey[id])) st.hints[id] = null; }
 function tthVikFb(ph, text, col) { ph.fb = { text, col, t: 0 }; }
 function tthVikSpray(x, y, n, col = 'rgba(235,250,255,0.9)', up = 260) {
   FX.splash(x, y, clamp(n / 14, 0.5, 1.8), col); if (n > 10) FX.dust(x, y, -1, 6);
@@ -282,7 +285,7 @@ function tthVikRower(st, p, dt) {
     if (go && ph.state === 'finale') tthVikTip(st, p.id, 'norow', 'No steering now: row up the big waves!', 'I row up the waves!', 8);
     else if (go) {
       const to = clamp(ph.lane + go, 0, 2);
-      if (to !== ph.lane) { ph.laneFrom = ph.lanePos; ph.lane = to; ph.laneK = 0; Sfx.play('tthVikSteer', p.id); }
+      if (to !== ph.lane) { ph.laneFrom = ph.lanePos; ph.lane = to; ph.laneK = 0; Sfx.play('tthVikSteer', p.id); tthVikDone(st, p.id, ['steer', 'berg']); }
     }
   }
   ph.steerDir = dir;
@@ -296,7 +299,7 @@ function tthVikScoop(st, p, fresh) {
   L.cd = fresh ? K.scoopCd : K.scoopHold; L.scoopT = 0.3;
   if (ph.water <= 0.015) { tthVikTip(st, p.id, 'dry', 'Dry! Nothing to bail', 'All dry!', 10); return; }
   ph.water = Math.max(0, ph.water - K.scoop * (ph.gold.bucket ? 2 : 1));
-  S.scoops++;
+  S.scoops++; tthVikDone(st, p.id, ['rain', 'tobucket', 'bail', 'bucket']);
   Sfx.play('tthVikScoop', p.id);
   const q = tthVikPt(ph, K.bucketX + 26, -30);
   for (let i = 0; i < 5; i++) G.particles.push({ x: q.x, y: q.y, vx: 60 + Math.random() * 90, vy: -150 - Math.random() * 90, life: 0.6, max: 0.6, col: '#c3dad4', size: 1.6 + Math.random() * 1.8, grav: 900, kind: 'dot' });
@@ -309,7 +312,9 @@ function tthVikLookout(st, p, dt) {
   if (L.onMast) {
     if (up && !dn) { if (L.h < top) { L.h = Math.min(top, L.h + K.climbV * dt); if ((L.gripT -= dt) <= 0) { L.gripT = 0.16; Sfx.play('tthVikGrip', p.id); } } }
     else if (dn && !up) L.h -= K.slideV * dt;
-    if (L.h <= 0) { L.h = 0; L.onMast = false; }
+    if (L.h > top * 0.5 && up) tthVikDone(st, p.id, ['mast', 'job', 'where', 'rain', 'tobucket', 'bail', 'bucket']);
+    if (tthVikAtTop(ph)) tthVikDone(st, p.id, ['up', 'fin']);
+    if (L.h <= 0) { L.h = 0; L.onMast = false; tthVikDone(st, p.id, ['down', 'slide']); }
     else if (mv && !up && L.h < 16) { L.h = 0; L.onMast = false; }
     else if (mv && !up) tthVikTip(st, p.id, 'slide', 'Slide down first: ' + tthKey(p.id, 'down'), null, 5);
   }
@@ -791,7 +796,7 @@ TTH_PHASES.vikings = {
       haz: course.haz, marks: course.marks, heads: course.heads, hi: 0, humps: [], vis: tthVikBow() + K.near, caw: false, cawT: 0, cawSfx: 0, cawNews: false, spotT: 0,
       evT: K.ev[0].first, evI: 0, rain: null, rainN: 0, jet: null, jetN: 0, jetDue: false, fin: null, winner: -1, shore: null,
       sy: K.laneY[1], rot: 0, kick: 0, fog: 1, fogTo: 1, clear: 0, clearTo: 0, sail: 0, sailTo: 0, swell: 1, swellTo: 1, flash: 0, boltT: 3.5, boltN: 0, boltX: 300,
-      tips: {}, met: {}, coachT: 1.5, hello: false, legT0: 0, tauntT: 16, tauntN: 0,
+      tips: {}, hintKey: ['', ''], met: {}, coachT: 1.5, hello: false, legT0: 0, tauntT: 16, tauntN: 0,
     });
     Object.assign(tthStats(st), { strokes: 0, perfect: 0, good: 0, weak: 0, scoops: 0, spotted: 0, threads: 0, crashes: 0, splashes: 0, swamps: 0, grabs: 0, waves: 0, legs: [], gold: [] });
     Object.assign(c, { x: K.thief.x, y: K.thief.y, s: K.thief.s, face: -1, pose: 'idle', jet: true, item: st.era.loot, claw: 0.3 });
@@ -847,7 +852,7 @@ TTH_PHASES.vikings = {
     return 'Vinland ' + Math.floor(clamp(ph.dist / ph.marks[2], 0, 1) * 100) + '%';
   },
   progress(st) { const ph = st.ph; return { n: Math.min(ph.k, 3) + (ph.fin ? ph.fin.grabs : 0), of: 6 }; },
-  headLift(st, p) { const ph = st.ph; return ph.state === 'won' && p.id === ph.winner ? 40 : 0; },
+  headLift(st, p) { const ph = st.ph; return ph.state === 'won' && p.id === ph.winner ? 40 : 16; },   // (over the horns of the helmets)
   backdrop(st) { return tthVikBackdrop(st); },
   drawBack(st) { tthVikDrawBack(st); },
   draw(st) { tthVikDraw(st); },

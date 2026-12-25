@@ -261,7 +261,7 @@ function tthRaceRing(st, r) {
   // the first one in: the lap's name and a true fact in the news
   if (!ph.lapSaid[r.lap]) {
     ph.lapSaid[r.lap] = true;
-    tthNews(st, th.name + (th.when ? ', ' + th.when : '') + '. ' + th.fact, false, 4.6);
+    tthNews(st, (th.when ? th.when[0].toUpperCase() + th.when.slice(1) + '. ' : '') + th.fact, false, 4.6);   // (the lap's pill names the place)
     if (r.lap === ph.T.laps.length - 1) tthRaceSay(st, 'Last lap! Sprint!', 1.8);
   }
   tthRaceLapHint(st, r);
@@ -630,7 +630,7 @@ TTH_PHASES.race = {
       if (ph.cardT >= K.cardT) {
         ph.state = 'live'; ph.go = 1; Sfx.play('tthRaceGo');
         const th = ph.T.laps[0].th;
-        ph.lapSaid[0] = true; tthNews(st, th.name + (th.when ? ', ' + th.when : '') + '. ' + th.fact, false, 4.6);
+        ph.lapSaid[0] = true; tthNews(st, (th.when ? th.when[0].toUpperCase() + th.when.slice(1) + '. ' : '') + th.fact, false, 4.6);   // (the lap's pill names the place)
         tthRaceSay(st, 'GO! Run, run, run!', 1.4, true);
         for (const k of [0, 1]) { tthRaceHint(st, k, 'go', 'Hold ' + tthKey(k, 'right') + ' to run!', 3); tthRaceLapHint(st, ph.R[k]); }
       }

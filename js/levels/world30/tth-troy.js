@@ -283,10 +283,10 @@ function tthTroyRamps(st, dt) {
     ph.kick = Math.min(h.x, r.x0 - K.wheel - 24); ph.kickV = K.rollBackV; h.v = 0;
     tthPop(st, h.x, h.y - 290, 'Rolling back!', '#ffffff', 20); Sfx.play('tthTroyNope');
     const rl = ph.roller, lk = 1 - rl;
-    tthHint(st, rl, 'Take a run-up: hold ' + tthKey(rl, 'right') + ' all the way!', { life: 3.2, cpu: 'A run-up, all the way up!' });
+    if (r.miss === K.goldMiss) { r.gold = true; tthHelp(st, 'Gold help: a gentler ramp! No run-up needed.'); }
+    tthHint(st, rl, (r.gold ? 'Just roll up it: hold ' : 'Take a run-up: hold ') + tthKey(rl, 'right') + (r.gold ? '!' : ' all the way!'), { life: 3.2, cpu: 'A run-up, all the way up!' });
     tthHint(st, lk, 'Keep peeking up the ramp!', { life: 3.2, cpu: 'I\'ll keep the light on!' });
     ph.hintT = 3.2;
-    if (r.miss === K.goldMiss) { r.gold = true; tthHelp(st, 'Gold help: a gentler ramp! No run-up needed.'); }
     return;
   }
 }
