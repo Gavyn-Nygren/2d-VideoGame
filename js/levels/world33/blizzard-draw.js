@@ -57,14 +57,14 @@ Object.assign(MODES.whiteout, {
     // ice in the way
     for (const q of st.ice) {
       if (q.hp <= 0 || !see((q.x + 1) * T, (q.y + 2) * T, 260)) continue; const w = q.w * T, h = q.h * T, x = (q.x + q.w / 2) * T + (q.hit > 0 ? Math.sin(q.hit * 90) * 3 : 0);
-      if (q.kind === 'melt') { put(`cur${w}x${h + 6}`, x, q.y * T); if (Math.random() < 0.02) FX.glint(x + (Math.random() - 0.5) * w, (q.y + Math.random() * q.h) * T, '#ffffff', 7); }
+      if (q.kind === 'melt') { put(`cur${w}x${h + 6}`, x, q.y * T); if (!Quill.scouting && Math.random() < 0.02) FX.glint(x + (Math.random() - 0.5) * w, (q.y + Math.random() * q.h) * T, '#ffffff', 7); }
       else put(BLIZ.serac(w, h, 3 + q.x % 5, q.kind === 'pick' ? Math.min(3, Math.round((1 - q.hp / q.max) * 4)) : 0), x, (q.y + q.h) * T);
     }
     this.drawCave(st, see, t); if (st.part === 6 || see((S + 30) * T, G0 * T, 500)) this.drawStation(st, S, G0, t);
     // lamps and fires
     for (const l of st.lamps) {
       if (!see(l.x, l.foot - 40, 180)) continue; const pole = l.kind === 'pole', X = l.x + (pole ? 23 : 0), k = Math.min(1, l.t * 4); put(pole ? 'lamp' + (l.on ? 1 : 0) : 'fire', l.x, l.foot + 1);
-      if (l.on) { BLIZ.flame(X, l.y + (pole ? 6 : 4), (pole ? 0.5 : 1.5) * k, t); Lumen.lamp(X, l.y - 4, pole ? 230 : 250, '#ffb057', (0.85 + Math.sin(t * 13 + X) * 0.06) * k); if (!pole && Math.random() < 0.12) FX.sparks(X, l.y - 16, 1, '#ffb057', -1.57, 0.4, 90); }
+      if (l.on) { BLIZ.flame(X, l.y + (pole ? 6 : 4), (pole ? 0.5 : 1.5) * k, t); Lumen.lamp(X, l.y - 4, pole ? 230 : 250, '#ffb057', (0.85 + Math.sin(t * 13 + X) * 0.06) * k); if (!pole && !Quill.scouting && Math.random() < 0.12) FX.sparks(X, l.y - 16, 1, '#ffb057', -1.57, 0.4, 90); }
     }
     for (const b of st.lumps) put('lump', b.x, b.y, { rot: b.a });
     Pickups.draw(); this.drawSled(st, t); this.drawRope(st);
@@ -165,7 +165,7 @@ Object.assign(MODES.whiteout, {
   drawTop() {
     const st = G.mst, ps = G.players, [pip, bo] = ps, t = reduceMotion ? 0 : G.clock, q = st.sled, put = BLIZ.put;
     // the flare in Pip's hand, the pick in Bo's
-    if (pip.alive) { const f = pip.face || 1, up = st.up[0], x = pip.x + pip.w / 2 + f * (up ? 9 : 15), y = pip.y + pip.h - (up ? 30 : 13) - (st.kickT > 0 ? 8 : 0), a = f * (st.kickT > 0 ? 0.9 : 0.25); if (st.shotT < 0.2 || st.kickT > 0) { put('flare', x, y, { rot: a }); BLIZ.flame(x + Math.sin(a) * 11, y - Math.cos(a) * 11 + 2, 0.56, t); if (Math.random() < 0.3) FX.sparks(x + f * 2, y - 14, 1, '#ffc06a', -1.57, 0.8, 80); } Lumen.lamp(x, y - 10, 185, '#ffa85c', 0.5 + Math.sin(t * 15) * 0.04); }
+    if (pip.alive) { const f = pip.face || 1, up = st.up[0], x = pip.x + pip.w / 2 + f * (up ? 9 : 15), y = pip.y + pip.h - (up ? 30 : 13) - (st.kickT > 0 ? 8 : 0), a = f * (st.kickT > 0 ? 0.9 : 0.25); if (st.shotT < 0.2 || st.kickT > 0) { put('flare', x, y, { rot: a }); BLIZ.flame(x + Math.sin(a) * 11, y - Math.cos(a) * 11 + 2, 0.56, t); if (!Quill.scouting && Math.random() < 0.3) FX.sparks(x + f * 2, y - 14, 1, '#ffc06a', -1.57, 0.8, 80); } Lumen.lamp(x, y - 10, 185, '#ffa85c', 0.5 + Math.sin(t * 15) * 0.04); }
     if (bo.alive) { const f = bo.face || 1, s = st.swing, up = st.up[1], u = s > 0 ? 1 - s / 0.3 : 1, a = s > 0 ? -1.5 + Math.sin(Math.min(1, u * 1.6) * 1.57) * 3.1 : up === 'ice' ? 0.7 + Math.sin(G.time * 13) * 0.5 : -0.55, x = bo.x + bo.w / 2 + f * (up ? 6 : 12), y = bo.y + bo.h - (up ? 32 : 12); put('pick', x, y, { rot: f * a, sx: f, s: 1.06 }); if (s > 0.08) { const L = []; for (let i = 0; i <= 8; i++) { const b = -2.6 + u + i / 8 * (2.9 - u * 0.4); L.push(x + f * Math.cos(b) * 28, y - 4 + Math.sin(b) * 28); } FLOOD.lines([L], 6, `rgba(244,250,250,${Math.min(0.85, s * 3)})`, { smooth: true, a: 0.6, b: 0.1 }); } Lumen.lamp(bo.x + 11, bo.y + 10, 110, '#d6e6ea', 0.14); }
     Props.draw('front');
     // firs close to the eye tear past
