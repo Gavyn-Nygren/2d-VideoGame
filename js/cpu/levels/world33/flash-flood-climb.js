@@ -48,7 +48,7 @@
       if (M.gey.on || p.onMover === M.tub || (M.cp >= 7 && x > 149 && h > 60)) {
         const t = M.tub, mid = t.x + t.w / 2; if (p.onMover !== t) { if (M.gey.on) { cpuSteer(out, p, mid, 20); return out; } if (x < 154.6 && p.grounded && cx < 156 * T - 14) return leap(st, p, 156 * T, mid + (k ? 26 : -26)); if (!p.grounded) { cpuSteer(out, p, mid + (k ? 26 : -26), 8); out.jump = p.vy < 0; return out; } return leap(st, p, 156 * T, mid); }
         if (!M.gey.on) { cpuSteer(out, p, mid + (k ? 30 : -30), 8); if (!(t.on[1 - k]) && cpuFor(st, 'tub', true, dt) > 2.5) cpuSay(p, 'Hop in!', 2); return out; }
-        const th = (FF.F * T - t.y) / T, j = FF.juts.find(q => q[1] + 2 > th - 0.6), want = !j ? 162 * T : j[0] === 154 ? 162 * T + 40 : 163 * T - t.w - 40, off = clamp((want - t.x) / 46 - (M.gey.vx || 0) / 150, -1, 1) * 62; cpuSteer(out, p, mid + off + (k ? 7 : -7), 7); return out;
+        const th = (FF.F * T - t.y) / T, j = FF.juts.find(q => q[1] + 2 > th - 0.6), want = !j ? 162 * T : j[0] === 154 ? 162 * T + 40 : 163 * T - t.w - 40, off = clamp((want - t.x) / 46 - (M.gey.vx || 0) / 150, -1, 1) * 62; const to = mid + off + (k ? 7 : -7); st.lean = cpuSteer(out, p, to, st.lean ? 4 : 17) ? 0 : 1; return out;   // (it sets off late and stops in time: no trembling)
       }
       // ----- the trestle
       if (h > 68 && x > 105.6 && x < 156 && M.lift.y <= FF.y(72) + 1) {

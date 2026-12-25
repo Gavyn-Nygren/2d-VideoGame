@@ -284,7 +284,7 @@ MODES.whiteout = {
   sledStep(st, dt) {
     const q = st.sled, ps = G.players, X0 = BZ.x0; q.t += dt; q.pick = Math.max(0, (q.pick || 0) - dt); q.hop = Math.max(0, (q.hop || 0) - dt);
     if (q.stop > 0) { // swallowed or dropped: a moment of white, then off again from the last flag
-      q.stop -= dt; st.white = approach(st.white, 1, dt * 5); if (q.stop <= 0) { const cp = BZ.stops[q.cp]; Object.assign(q, { d: Math.max(cp, BZ.sledX - X0), v: 330, air: false, vy: 0, lead: 470, spin: 0, armed: [false, false], press: [-9, -9] }); q.y = BZ.at(q.d); for (const d of [...BZ.bars, ...BZ.curts]) if (d > cp) delete st.broke[d]; st.flares = []; }
+      q.stop -= dt; st.white = approach(st.white, 1, dt * 5); if (q.stop <= 0) { const cp = BZ.stops[q.cp]; Object.assign(q, { d: Math.max(cp, BZ.sledX - X0), v: 330, air: false, vy: 0, lead: 470, spin: 0, armed: [false, false], press: [-9, -9] }); q.y = BZ.at(q.d); for (const d of [...BZ.bars, ...BZ.curts]) if (d > cp) delete st.broke[d]; st.flares = []; this.seat(st); Cam.settle(); G.particles.length = 0; }
       if (q.dead) { q.y += 300 * dt; } this.seat(st); return;
     }
     st.white = approach(st.white, 0, dt * 2.4);
