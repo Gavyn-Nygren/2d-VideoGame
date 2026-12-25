@@ -1,5 +1,6 @@
-/* Pip & Bo - Level 33-4 Twister Tag (versus, World 33 Storm Chasers): the rules and the drawing of a round. The things to
-   pick up are in twister-art.js, the five places in twister-places.js, the funnels in funnel.js. */
+/* Pip & Bo - Level 33-4 Twister Tag (versus, World 33 Storm Chasers): the rules and the drawing of a round. How it is
+   drawn is in twister-draw.js, the things to pick up in twister-art.js, the five places in twister-places.js and twister-land.js,
+   the funnels in funnel.js. */
 'use strict';
 
 /* ===== 33-4 Twister Tag (mode 'twistertag', versus, best of 5, rebuilt Dec 2026) =====
@@ -28,6 +29,7 @@
   const gap = (st, T) => (T.fire > 0 || st.t > TT.roundTime - TT.lastT ? 1 : 2);   // how many grades bigger it must be to swallow
 
   /* ---------- a round ---------- */
+  const BOX = { x: 0, y: -270, w: W0, h: 1350 };   // the camera keeps inside it: some storm above the land, for the rider of a tall twister
   function newRound(st, n, info) {
     const w = info.wins || [0, 0], pl = TAG.places[(n - 1) % TAG.places.length];
     Object.assign(st, { round: n, t: 0, end: null, place: pl, items: [], shots: [], marks: [], crops: [], said: {}, scarOf: null, trail: [null, null], pumpT: undefined, blow: 4 });
@@ -37,9 +39,9 @@
       shape(T); return T;
     });
     for (const [k, x0, y0, x1, y1] of pl.crops) for (const mir of [0, 1]) { const cols = Math.round((x1 - x0) / TAG.CELL), rows = Math.floor((y1 - y0) / TAG.ROW) + 1; st.crops.push({ k, x0: mir ? W0 - x1 : x0, y0, cols, rows, cut: new Uint8Array(cols * rows) }); }
-    for (const [k, x, y, v] of pl.stuff) { st.put(k, x, y, v); const o = st.put(k, W0 - x, y, v); o.flip = !KIND[k].walk || true; }
+    for (const [k, x, y, v] of pl.stuff) { st.put(k, x, y, v); const o = st.put(k, W0 - x, y, v); o.flip = !!(KIND[k].walk || KIND[k].turns); }
     for (const [k, x, y, v] of pl.mid) st.put(k, x, y, v);
-    pl.start(st); Cam.lock({ x: 0, y: -170, w: W0, h: 1250 }); Lumen.look(pl.look); HUD.chapter(pl.name, pl.sub); mirror(st);
+    pl.start(st); Cam.lock(BOX); Lumen.look(pl.look); HUD.chapter(pl.name, pl.sub); mirror(st);
   }
   const put = st => (k, x, y, v = 0) => { const o = { k, v: v % KIND[k].v, m: KIND[k].m * (st.place.rich || 1), x, y, z: 0, vx: 0, vy: 0, vz: 0, rot: 0, vr: 0, st: 'stand', wob: 0, face: 1, flip: false, run: 0, wt: Math.random() * 3, a: 0, rr: 0, hv: 0 }; st.items.push(o); return o; };
 
@@ -51,7 +53,7 @@
     if (T.held.length > 26) { const s = T.held.reduce((a, b) => (b.m < a.m ? b : a)); T.held.splice(T.held.indexOf(s), 1); T.base += s.m; s.st = 'gone'; }
     const big = q.need >= 3; if (G.time - (T.snd || 0) > 0.07) { T.snd = G.time; Sfx.play('ttSuck', 1.5 - q.need * 0.16); } if (q.say && Math.random() < (big ? 1 : 0.6)) Sfx.play(q.say);
     if (big) { fxShake(0.16 + 0.05 * q.need); FX.dust(o.x, o.y, 0, 12, st.place.dust); if (st.t - (T.bigT || -9) > 1.6 || q.need > 3) { T.bigT = st.t; FX.word(['', '', '', 'BIG ONE!', 'HUGE!', 'WHAAAT?!'][q.need], T.x, T.y - T.h * 0.6, PCOL[T.id], 22 + q.need * 3); } rumble(T.id, 0.3, 0.5, 180); } else if (q.need === 2) fxShake(0.05);
-    if (q.wash) { FX.splash(o.x, o.y - 60, 3, '#cfeeff'); }
+    if (q.wash) { GALE.splash(o.x, o.y - 60, 3); }
     if (q.fuel) { T.fire = 7; st.fires.push({ x: o.x, y: o.y, t: 6 }); FX.boom(o.x, o.y - 20, 1.2); Sfx.play('ttFire'); if (!st.said.fire) { st.said.fire = 1; HUD.say('Fire twister! One grade bigger is enough now', 3); } }
     weigh(T);
   }
@@ -103,7 +105,7 @@
     if (T.x < B.x0 + e) { T.x = B.x0 + e; T.vx = Math.max(T.vx, 40); } if (T.x > B.x1 - e) { T.x = B.x1 - e; T.vx = Math.min(T.vx, -40); } if (T.y < B.y0) { T.y = B.y0; T.vy = Math.max(T.vy, 0); } if (T.y > B.y1) { T.y = B.y1; T.vy = Math.min(T.vy, 0); }
     if (!on) return;
     // the torn-up track it leaves
-    const q = st.trail[T.id]; if (!q || Math.hypot(q.x - T.x, (q.y - T.y) * 2) > T.r * 0.55) { st.trail[T.id] = { x: T.x, y: T.y }; if (!T.wet) { st.marks.push([T.x, T.y, T.r, T.fire > 0]); if (st.marks.length > 400) st.marks.shift(); } else FX.ring(T.x, T.y, T.r * 1.3, 'rgba(230,250,255,0.6)', 3, 0.5); }
+    const q = st.trail[T.id]; if (!q || Math.hypot(q.x - T.x, (q.y - T.y) * 2) > T.r * 0.55) { st.trail[T.id] = { x: T.x, y: T.y }; if (!T.wet) { if (q) { const dx = T.x - q.x, dy = (T.y - q.y) / 0.62; st.marks.push([(T.x + q.x) / 2, (T.y + q.y) / 2, T.r, T.fire > 0, Math.atan2(dy, dx), Math.hypot(dx, dy)]); if (st.marks.length > 400) st.marks.shift(); } } else FX.ring(T.x, T.y, T.r * 1.3, 'rgba(230,250,255,0.6)', 3, 0.5); }
   }
   function dash(st, T) {
     T.dash = TT.dashT; T.cd = TT.dashCd; T.ram = true; T.vx = T.fx * TT.dashV; T.vy = T.fy * TT.dashV * 0.8; T.eat = 0; st.stat.dashes[T.id]++; Sfx.play('ttDash'); Cam.kick(-T.fx * 6, -T.fy * 4); FX.ring(T.x, T.y, 60 + T.r, 'rgba(255,255,255,0.8)', 4, 0.25);
@@ -128,7 +130,7 @@
       if (o.st === 'held' || o.st === 'shot' || o.st === 'gone') continue; const q = KIND[o.k]; if (o.safe > 0) o.safe -= dt;
       if (o.st === 'fly') {
         o.x += o.vx * dt; o.y += o.vy * dt; o.vz -= 1000 * dt; o.z += o.vz * dt; o.rot += o.vr * dt;
-        if (o.z <= 0 && o.vz < 0) { o.z = 0; const wet = st.place.water && st.place.water(o.x, o.y); if (wet) FX.splash(o.x, o.y, 0.6, '#e0f6ff'); else FX.dust(o.x, o.y, 0, 3, st.place.dust); if (o.hard && q.need >= 2 || q.need >= 3 && q.into && o.vz < -300) { smash(st, o); continue; } if (Math.abs(o.vz) > 220 && !wet) { o.vz *= -0.35; o.vx *= 0.5; o.vy *= 0.5; } else { o.st = 'stand'; o.vx = o.vy = 0; o.rot = 0; o.hard = false; } o.x = clamp(o.x, TAG.X0, TAG.X1); o.y = clamp(o.y, TAG.Y0 + 10, TAG.Y1); }
+        if (o.z <= 0 && o.vz < 0) { o.z = 0; const wet = st.place.water && st.place.water(o.x, o.y); if (wet) GALE.splash(o.x, o.y, 0.6); else FX.dust(o.x, o.y, 0, 3, st.place.dust); if (o.hard && q.need >= 2 || q.need >= 3 && q.into && o.vz < -300) { smash(st, o); continue; } if (Math.abs(o.vz) > 220 && !wet) { o.vz *= -0.35; o.vx *= 0.5; o.vy *= 0.5; } else { o.st = 'stand'; o.vx = o.vy = 0; o.rot = 0; o.hard = false; } o.x = clamp(o.x, TAG.X0, TAG.X1); o.y = clamp(o.y, TAG.Y0 + 10, TAG.Y1); }
         if (o.safe > 0 || o.z > 90) continue;
       }
       if (!on) continue; o.wob = Math.max(0, o.wob - dt * 3);
@@ -158,7 +160,7 @@
       const rr = T.r + 24, C2 = TAG.CELL, R2 = TAG.ROW; if (T.x < c.x0 - rr || T.x > c.x0 + c.cols * C2 + rr || T.y < c.y0 - rr || T.y > c.y0 + c.rows * R2 + rr) continue;
       for (let j = Math.max(0, Math.floor((T.y - rr - c.y0) / R2)); j < Math.min(c.rows, (T.y + rr - c.y0) / R2 + 1); j++) for (let i = Math.max(0, Math.floor((T.x - rr - c.x0) / C2)); i < Math.min(c.cols, (T.x + rr - c.x0) / C2 + 1); i++) {
         const n = j * c.cols + i; if (c.cut[n]) continue; const x = c.x0 + (i + 0.5) * C2, y = c.y0 + j * R2; if (Math.hypot(x - T.x, (y - T.y) * 1.3) > rr) continue;
-        c.cut[n] = 1; T.base += 0.2; st.marks.push([x, y, 13, false]); if (Math.random() < 0.6) { const a = Math.atan2(y - T.y, x - T.x) - 1.3; fxAdd({ kind: 'leaf', x, y: y - 16, vx: Math.cos(a) * 190, vy: Math.sin(a) * 90 - rnd(90, 230), life: rnd(0.5, 1), col: { corn: '#6f9a3c', wheat: '#e8bf58', tulip: '#f08a9a', reed: '#7ab054' }[c.k], size: rnd(4, 8), grav: 60, rot: rnd(0, 3), vr: rnd(-9, 9) }); }
+        c.cut[n] = 1; T.base += 0.2; if (Math.random() < 0.6) { const a = Math.atan2(y - T.y, x - T.x) - 1.3; fxAdd({ kind: 'leaf', x, y: y - 16, vx: Math.cos(a) * 190, vy: Math.sin(a) * 90 - rnd(90, 230), life: rnd(0.5, 1), col: { corn: '#6f9a3c', wheat: '#e8bf58', tulip: '#f08a9a', reed: '#7ab054' }[c.k], size: rnd(4, 8), grav: 60, rot: rnd(0, 3), vr: rnd(-9, 9) }); }
         if (G.time - (T.mowS || 0) > 0.09) { T.mowS = G.time; Sfx.play('ttMow'); }
       }
     }
@@ -204,100 +206,21 @@
       Object.assign(st, { t: 0, clock: 0, noHelp: !!this.testNoHelp, stat: { wins: [0, 0], top: [0, 0], cows: [0, 0], swallows: [0, 0], got: [0, 0], hits: [0, 0], dashes: [0, 0] }, stats: { helps: 0 }, put: put(st), take: (T, o) => take(st, T, o), hit: hit(st), bounds: () => bounds(st), hideMarks: true, fires: [] });
       st.drop = (k, x, y, v) => { const o = st.put(k, x, y, v); Object.assign(o, { st: 'fly', z: 420, vz: -120, vx: rnd(-60, 60), vr: rnd(-6, 6) }); return o; };
     },
+    opening() { Cam.lock(BOX); Cam.settle(); }, // (loading a level lets the camera's box go, after the first round was set up)
     resetRound(n, info) { newRound(G.mst, n, info); G.particles.length = 0; G.slow = 1; },
     go() { const st = G.mst, g = st.tw.find(T => T.gold); Sfx.play('stormSiren'); if (g) { st.stats.helps++; Sfx.play('stormHelp'); HUD.say(NAMES[g.id] + ' is a round behind and starts as an F1', 3); } else if (st.round === 1) HUD.say('Pick things up to grow. Two grades bigger? Swallow the other one!', 4.5); },
     step(dt) { tick(G.mst, dt, true); },
-    idle(dt) { tick(G.mst, dt, false); },
+    // (the round card waits until the new place is painted)
+    idle(dt) { W4.hold(dt); tick(G.mst, dt, false); },
     timeUp() { const [A, B] = G.mst.tw; return Math.abs(A.m - B.m) < 1 ? -1 : A.m > B.m ? 0 : 1; }, // (the tick ends a round itself, just before this)
     tiebreak() { const s = G.mst.stat; return s.got[0] !== s.got[1] ? { winner: s.got[0] > s.got[1] ? 0 : 1, reason: 'Most things picked up this match wins the tiebreak!' } : -1; },
     stats() { const s = G.mst.stat; return s ? [{ label: 'Things picked up', values: s.got }, { label: 'Biggest twister', values: s.top.map(g => 'F' + g) }, { label: 'Cows', values: s.cows }, { label: 'Hits', values: s.hits }] : []; },
   };
 
-  /* ---------- drawing: the land ---------- */
-  // the land of a round is painted in steps; the next round's is painted ahead while this one is played
-  const LAND = []; KEPT.push(() => { LAND.length = 0; });
-  function land(i) { if (LAND[i]) return LAND[i]; const k = Math.min(2, Math.max(1, canvas.width / W)), cv = document.createElement('canvas'); cv.width = W0 * k; cv.height = 790 * k; const c = cv.getContext('2d'); c.scale(k, k); c.translate(0, -290); return (LAND[i] = { cv, job: TAG.places[i].ground(c, Brush.rng(i * 7 + 3)), k, warm: [...new Set([...TAG.places[i].stuff, ...TAG.places[i].mid].map(q => q[0] + '|' + (q[3] || 0)))] }); }
-  function paintLand(i, ms) {
-    const q = land(i), t0 = performance.now();
-    while (q.job) { if (q.job.next().done) q.job = null; if (performance.now() - t0 > ms) return; }
-    while (q.warm.length) { const [k, v] = q.warm.pop().split('|'); TAG.sprite(k, +v % KIND[k].v); if (performance.now() - t0 > ms) return; }
-  }
-  // ploughed-up earth: painted into a picture of its own over the land
-  function scars(st) {
-    const cv = st.scar || (st.scar = document.createElement('canvas')); if (st.scarOf !== st.round) { st.scarOf = st.round; cv.width = 960; cv.height = 400; st.marks.length = 0; st.ploughed = []; st.scarLost = lostN; }
-    if (st.scarLost !== lostN) { st.scarLost = lostN; st.marks.unshift(...st.ploughed); st.ploughed = []; } // (js/core.js: wiped, so the round's marks go on again)
-    if (st.marks.length) { const c = cv.getContext('2d'); for (const [x, y, r, hot] of st.marks) { const X = x / 2, Y = (y - 290) / 2, R = r * 0.62; const P1 = hot ? ['rgba(24,14,16,0.5)', 'rgba(70,34,22,0.4)'] : st.place.scar || ['rgba(84,58,40,0.36)', 'rgba(140,102,64,0.36)', 'rgba(62,44,36,0.28)']; for (let i = 0; i < 5; i++) { const a = Math.random() * TAU, d = Math.random() * R * 0.6, g = R * (0.4 + Math.random() * 0.55); c.drawImage(softPuff(P1[i % P1.length]), X + Math.cos(a) * d - g, Y + Math.sin(a) * d * 0.4 - g * 0.42, g * 2, g * 0.84); } } st.ploughed.push(...st.marks); st.marks.length = 0; }
-    if (st.ploughed.length) ctx.drawImage(cv, 0, 290, 1920, 800);
-  }
-  function backLand(st) {
-    const i = TAG.places.indexOf(st.place), t = st.clock; if (LAND._k !== canvas.width) { LAND.length = 0; LAND._k = canvas.width; } paintLand(i, 1e9); if (isLive() && st.t > 3) { const n = (i + 1) % TAG.places.length; paintLand(n, 3); } for (const k in LAND) if (+k >= 0 && +k !== i && +k !== (i + 1) % 5) delete LAND[k];
-    ctx.imageSmoothingEnabled = true; TAG.sky(st.place, t); ctx.drawImage(LAND[i].cv, 0, 290, W0, 790); scars(st);
-    // cloud shadows sliding over
-    ctx.save(); const sp = softPuff('rgba(18,20,44,1)'); for (let j = 0; j < 5; j++) { const x = ((j * 520 + t * 34) % (W0 + 900)) - 450, y = 420 + (j * 173) % 560; ctx.globalAlpha = 0.17; ctx.drawImage(sp, x - 330, y - 100, 660, 200); } ctx.restore();
-    if (st.place.under) st.place.under(st);
-  }
-
-  /* ---------- drawing: things ---------- */
-  const visible = (x, y, m) => Cam.see(x, y - 40, m * Cam.z + 40);
-  function drawItem(st, o) {
-    const q = KIND[o.k], s = TAG.sc(o.y); if (!visible(o.x, o.y, q.w)) return; let rot = o.rot, y = o.y - o.z, dx = 0;
-    if (o.z > 4) { ctx.fillStyle = 'rgba(18,14,34,0.28)'; ctx.beginPath(); ctx.ellipse(o.x, o.y, q.w * 0.36 * s, q.w * 0.1 * s, 0, 0, TAU); ctx.fill(); }
-    if (o.st === 'stand') { if (o.wob > 0) { dx = Math.sin(st.clock * 44 + o.wt * 9) * 2.6 * o.wob; rot += Math.sin(st.clock * 31 + o.wt) * 0.035 * o.wob; } if (o.run || o.hop === 1) { const g = Math.abs(Math.sin(st.clock * 13 + o.wt * 3)); y -= g * 7; rot += Math.sin(st.clock * 13 + o.wt * 3) * 0.09; } else if (q.wet) { y += Math.sin(st.clock * 2 + o.wt * 3) * 2; rot += Math.sin(st.clock * 1.6 + o.wt * 2) * 0.05; } }
-    TAG.draw(o.k, o.x + dx, y, { v: o.v, s, rot, flip: o.flip !== (o.run < 0 && !o.flip) && o.flip });
-    if (q.lamp && o.st === 'stand' && st.place.look.day < 0.9) Lumen.lamp(o.x, y + (q.lampY || -40) * s, 60 + q.w * 0.75, q.lamp, st.place.look.day < 0.7 ? 0.9 : 0.45);
-  }
-  // standing crops, a row at a time; the ones near a twister thrash about
-  function pushCrops(st, push) {
-    const V = Cam.view(), C2 = TAG.CELL; for (const c of st.crops) { if (c.x0 > V.x + V.w + 40 || c.x0 + c.cols * C2 < V.x - 40) continue; const hh = TAG.cropH(c.k); for (let j = 0; j < c.rows; j++) { const y = c.y0 + j * TAG.ROW; push(y, () => {
-      const sp = TAG.cropStrip(c.k, j % 3), k = _spriteScale * sp.k, near = st.tw.filter(T => !T.eaten && Math.abs(T.y - y) < T.pull + 60), sway = Math.sin(st.clock * 1.7 + j * 0.6 + c.x0) * 2.5; let i = 0;
-      while (i < c.cols) {
-        if (c.cut[j * c.cols + i]) { i++; continue; } const x = c.x0 + i * C2, T = near.find(q => Math.abs(q.x - x - 15) < q.pull + 80);
-        if (T) { const dx = T.x - x - 15, d = Math.hypot(dx, (T.y - y) * 1.3), f = clamp(1 - d / (T.pull + 90), 0, 1), sk = clamp(dx / 90, -1, 1) * f * 0.7 + Math.sin(st.clock * 26 + i * 1.7 + j) * 0.16 * f; ctx.save(); ctx.transform(1, 0, -sk, 1, x, y); ctx.drawImage(sp, (16 + i % 8 * C2 - 3) * k, 0, (C2 + 6) * k, sp.height, -3, -hh - 2, C2 + 6, sp.height / k); ctx.restore(); i++; continue; }
-        let n = 1; while (i % 8 + n < 8 && i + n < c.cols && !c.cut[j * c.cols + i + n] && !near.some(q => Math.abs(q.x - c.x0 - (i + n) * C2 - 15) < q.pull + 80)) n++;
-        ctx.save(); ctx.transform(1, 0, -sway / hh, 1, x, y); ctx.drawImage(sp, (16 + i % 8 * C2 - 3) * k, 0, (n * C2 + 6) * k, sp.height, -3, -hh - 2, n * C2 + 6, sp.height / k); ctx.restore(); i += n;
-      } }); } }
-  }
-
-  /* ---------- drawing: the twisters ---------- */
-  const opt = (st, T) => { const s = TAG.sc(T.y) * (1 + 0.12 * Math.sin(T.pop * Math.PI)), k = T.fade; return { foot: T.r * 1.15 * s * (1 - k * 0.8), top: T.top * s * (1 - k * 0.7) * (0.35 + 0.65 * T.born), lean: clamp(T.vx * 0.2, -90, 90) * s, snake: (12 + T.sm * 0.1 + k * 50) * s, seed: T.id * 2, pal: T.fire > 0 ? 'fire' : T.wet ? 'water' : ['pip', 'bo'][T.id], spin: 0.85, s, H: T.h * s }; };
+  /* ---------- where a twister and its rider are (the drawing is in twister-draw.js) ---------- */
+  const opt = (st, T) => { const s = TAG.sc(T.y) * (1 + 0.12 * Math.sin(T.pop * Math.PI)), k = T.fade; return { foot: T.r * 1.15 * s * (1 - k * 0.8), top: T.top * s * (1 - k * 0.7) * (0.35 + 0.65 * T.born), lean: clamp(T.vx * 0.2, -90, 90) * s, snake: (12 + T.sm * 0.1 + k * 50) * s, seed: T.id * 2, pal: ['pip', 'bo'][T.id], spin: 0.85, s, H: T.h * s }; };
   // where the rider sits
   function seat(st, T) { const o = opt(st, T), p = FUNNEL.at(1, T.x, T.y, o.H, T.spin, o), bob = Math.sin(st.clock * 5 + T.id) * 3 * o.s; return { x: p.x, y: p.y + 6 * o.s + bob, s: o.s }; }
-  const heldAt = (T, h, o) => { const e = h.lift * h.lift * (3 - 2 * h.lift), p = FUNNEL.at(h.hv * e, T.x, T.y, o.H, T.spin, o), q = KIND[h.k], R = Math.max(p.r + 10 + q.w * 0.16, 0) * e + h.rr * (1 - e); return { x: p.x + Math.cos(h.a) * R, y: p.y + Math.sin(h.a) * R * 0.32, front: Math.sin(h.a) > 0, s: (q.need >= 3 ? 0.56 : q.need === 2 ? 0.72 : 0.92) * o.s * (0.94 + 0.1 * Math.sin(h.a)) }; };
-  function drawTwister(st, T) {
-    const t = st.clock, o = opt(st, T), dust = T.wet ? 'rgba(226,246,252,0.95)' : T.fire > 0 ? 'rgba(255,150,60,0.9)' : st.place.dust, A = plan(st, T.id), up = 1 - T.born;
-    if (T.eaten || T.fade >= 1) return;
-    ctx.save(); ctx.fillStyle = 'rgba(14,12,30,0.34)'; ctx.beginPath(); ctx.ellipse(T.x, T.y + 4, T.r * 1.9 * o.s, T.r * 0.72 * o.s, 0, 0, TAU); ctx.fill();
-    // how far it pulls, the dash filling up, and red while it can swallow
-    const hot = A.prey; ctx.globalAlpha = T.fade ? 0 : hot ? 0.55 + 0.3 * Math.sin(t * 12) : 0.4; ctx.strokeStyle = hot ? '#ff5038' : PCOL[T.id]; ctx.lineWidth = hot ? 5 : 3; ctx.setLineDash([16, 12]); ctx.lineDashOffset = t * 50 * (T.id ? 1 : -1); ctx.beginPath(); ctx.ellipse(T.x, T.y, T.pull, T.pull / 1.6, 0, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.globalAlpha = T.fade ? 0 : 0.95; ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(14,12,30,0.5)'; ctx.beginPath(); ctx.ellipse(T.x, T.y, T.r * 1.5, T.r * 0.75, 0, 0, TAU); ctx.stroke(); ctx.strokeStyle = T.cd <= 0 ? '#ffffff' : PCOL[T.id]; ctx.lineWidth = 4; ctx.beginPath(); ctx.ellipse(T.x, T.y, T.r * 1.5, T.r * 0.75, 0, -1.57, -1.57 + TAU * clamp(1 - T.cd / TT.dashCd, 0, 1)); ctx.stroke(); ctx.globalAlpha = 1;
-    const F = Object.assign({}, o, { a: (0.97 - T.fade * 0.6) * (T.hurtT > 0 && Math.sin(t * 60) > 0 ? 0.7 : 1), mouth: true }), y = T.y - up * 260, held = front => { for (const h of T.held) { const p = heldAt(T, h, o); if (p.front !== front) continue; TAG.draw(h.k, p.x, p.y + KIND[h.k].h * 0.5 * p.s, { v: h.v, s: p.s, rot: h.rot || 0.001 }); } };
-    const bits = { n: 16 + T.g * 7, cols: T.fire > 0 ? ['#ffd24a', '#ff8a2a', '#fff2b0'] : st.place.bits, s: 1.1 + T.g * 0.12 };
-    if (T.born >= 1) FUNNEL.skirt(T.x, T.y, T.r * 1.7 * o.s, t, { col: dust, n: 12 + T.g }); FUNNEL.bits(T.x, y, o.H, T.spin, Object.assign({ front: false }, o, bits)); held(false);
-    FUNNEL.draw(T.x, y, o.H, T.spin, F);
-    if (T.born >= 1) FUNNEL.skirt(T.x, T.y, T.r * 1.7 * o.s, t, { col: dust, n: 12 + T.g, front: true }); FUNNEL.bits(T.x, y, o.H, T.spin, Object.assign({}, o, bits, { front: true })); held(true);
-    if (T.fire > 0) { for (let i = 0; i < 2; i++) if (Math.random() < 0.5) { const v = Math.random(), p = FUNNEL.at(v, T.x, T.y, o.H, T.spin, o); fxAdd({ kind: 'soft', x: p.x + rnd(-1, 1) * p.r, y: p.y, vx: rnd(-40, 40), vy: rnd(-130, -40), life: rnd(0.25, 0.6), col: ['rgba(255,196,80,0.9)', 'rgba(255,110,40,0.85)'][i], size: rnd(5, 12), grow: -8, grav: -80 }); } Lumen.lamp(T.x, T.y - o.H * 0.35, 330, '#ff8a3a', 1.3); }
-    const dk = 1 - st.place.look.day; if (dk > 0.05 && !(T.fire > 0)) { Lumen.lamp(T.x + o.lean * 0.4, y - o.H * 0.55, o.H * 0.8, T.id ? '#a8c8ff' : '#ffc898', 0.12 + dk * 1.15 + (Math.sin(t * 3.1 + T.id * 2) > 0.93 ? 0.6 : 0)); Lumen.lamp(o.lean + T.x, y - o.H - 20, 120, '#fff0d8', dk * 1.6); }
-    if (T.fade < 0.2) rider(st, T, seat(st, T), y - T.y);
-    ctx.restore();
-    // its grade, on the ground in front of it
-    if (!T.fade && T.born >= 1) { const yy = T.y + T.r * 0.75 + 17, z = 21 + T.g * 1.6 + 9 * Math.sin(T.pop * Math.PI); bigText('F' + T.g, T.x, yy, z, hot ? '#ffd24a' : PCOL[T.id], 1); }
-  }
-  // Pip surfs on a barn door, Bo sits in a bathtub
-  function rider(st, T, q, dy = 0) {
-    const end = st.end, won = end && end.w === T.id, A = plan(st, T.id), face = T.fx < -0.2 ? -1 : T.fx > 0.2 ? 1 : (T.id ? -1 : 1), s = 1.75 * q.s, tilt = clamp(T.vx / 900, -0.4, 0.4);
-    const mood = won ? 'happy' : T.stun > 0 ? undefined : A.drag > 0 || A.threat && A.dist < 420 ? 'scared' : A.prey ? 'fierce' : T.hurtT > 0 ? 'wow' : T.pop > 0 ? 'wow' : T.dash > 0 ? 'fierce' : 'happy';
-    ctx.save(); ctx.translate(q.x, q.y + dy); ctx.scale(s, s); ctx.rotate(tilt * 0.6 + Math.sin(st.clock * 3.4 + T.id) * 0.05);
-    ride(T.id, st.clock, { face, mood, tilt: -tilt * 0.5, stun: T.stun > 0 ? 1 : 0, vx: T.vx * 0.5, cheer: won, point: T.dash > 0 });
-    ctx.restore();
-  }
-  function ride(id, t, o = {}) {
-    const P2 = TAG, h = o.hero || ((x, y, e) => heroDraw(Object.assign({ id, x: x - PW / 2, y: y - PH, w: PW, h: PH, vx: 0, vy: 0, face: o.face || 1, grounded: true, alive: true, sx: 1, sy: 1, stun: o.stun || 0, noShade: true, mood: o.mood, tilt: o.tilt || 0, stompSafe: 0, input: NOIN }, e)));
-    if (id === 0) {
-      ctx.save(); ctx.rotate(0.04 * Math.sin(t * 5)); P2.P(ctx, [-25, 1, 19, -4, 27, 3, -17, 9], P2.lg(ctx, -25, 0, 27, 0, '#8a2c22', '#c8483a', '#e8745a'), '#3e0f0c', 1.6); P2.L(ctx, [-20, 1.8, 21, -2.4], '#f4ead2', 1.6); P2.L(ctx, [-15, 7, 24, 2.8], '#f4ead2', 1.6); P2.L(ctx, [-16, 2, 20, 2.4], '#f4ead2', 1.2); ctx.restore();
-      h(0, 3, { hands: o.cheer ? null : [[-17, -13 + Math.sin(t * 6) * 3], [17, -15 - Math.sin(t * 6) * 3]], pose: o.cheer ? 'cheer' : undefined });
-    } else { h(0, 0, { pose: o.cheer ? 'cheer' : 'sit', hands: o.cheer ? null : [[-17, -8], [17, -8]] }); ctx.save(); ctx.translate(0, 7); ctx.scale(0.94, 0.8); P2.K.bath.paint(ctx, 0); ctx.restore(); ctx.fillStyle = 'rgba(240,252,255,0.95)'; for (const [x, y, r] of [[-14, -13, 3.4], [-8, -14.4, 3], [13, -13.4, 3.6], [7, -14.2, 2.8], [18, -12.4, 2.4]]) { circle(x, y + 1 + Math.sin(t * 4 + x) * 0.6, r); ctx.fill(); } for (const s of [-1, 1]) { ctx.fillStyle = HERO_SKIN[1].mid; ctx.strokeStyle = HERO_SKIN[1].edge; ctx.lineWidth = 1.2; if (!o.cheer) { circle(s * 17, -11, 3); ctx.fill(); ctx.stroke(); } } }
-  }
-  TAG.ride = ride;
   // the loser: round and round and out of the top, or down on an umbrella as the funnel dies
   function falling(st) {
     const e = st.end, L = st.tw[1 - e.w], A = st.tw[e.w], u = e.t; let x, y, rot = 0, brolly = false;
@@ -305,47 +228,7 @@
     else { const o = opt(st, L); x = L.x + Math.sin(u * 2) * 26; y = Math.min(L.y, L.y - L.h * o.s * (1 - clamp((u - 0.15) / 2.1, 0, 1))); brolly = y < L.y - 4 && u > 0.2; }
     return { x, y, rot, brolly, L };
   }
-  function loser(st) {
-    const e = st.end; if (!e || e.w < 0) return; const u = e.t, s = 1.6; if (e.why === 'time') { st.tw[1 - e.w].fade = clamp(u / 0.9, 0, 1); if (u < 0.18) return; } const { x, y, rot, brolly, L } = falling(st);
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); if (rot) { ctx.translate(0, -13); ctx.rotate(rot); ctx.translate(0, 13); }
-    if (brolly) { const c = ['#f2c53a', '#4fb8a0'][L.id]; ctx.rotate(Math.sin(u * 5) * 0.14); TAG.L(ctx, [6, -12, 6, -46], '#5a3a24', 1.8); for (let i = 0; i < 5; i++) { ctx.fillStyle = i & 1 ? '#fff6e4' : c; ctx.beginPath(); ctx.moveTo(6, -58); ctx.quadraticCurveTo(-16 + i * 9 - 2, -56, -18 + i * 9.6, -43); ctx.quadraticCurveTo(-13 + i * 9.6, -47, -8.4 + i * 9.6, -43); ctx.quadraticCurveTo(-6 + i * 9, -56, 6, -58); ctx.fill(); } }
-    heroDraw({ id: L.id, x: -PW / 2, y: -PH, w: PW, h: PH, vx: 0, vy: brolly ? 60 : 500, face: 1, grounded: !brolly && !rot, alive: true, sx: 1, sy: 1, stun: rot ? 1 : 0, noShade: true, mood: brolly ? 'sad' : undefined, hands: brolly ? [null, [7, -18]] : null, stompSafe: 0, input: NOIN }); ctx.restore();
-  }
-
-  Object.assign(MODES.twistertag, {
-    backdrop() { const S = G.mst.place && G.mst.place.sky; ctx.fillStyle = S ? S.near[1] : '#334'; ctx.fillRect(0, 0, W, H); return true; },
-    back() { if (G.mst.tw) backLand(G.mst); },
-    draw() {
-      const st = G.mst; if (!st.tw) return; const list = [], push = (y, f) => list.push([y, f]);
-      for (const o of st.items) push(o.st === 'fly' ? o.y + 2 : o.y, () => drawItem(st, o)); for (const o of st.shots) push(o.y, () => drawItem(st, o)); pushCrops(st, push); if (st.place.things) st.place.things(st, push); for (const T of st.tw) push(T.y, () => drawTwister(st, T));
-      list.sort((a, b) => a[0] - b[0]); for (const q of list) q[1](); if (st.place.over) st.place.over(st); loser(st);
-    },
-    drawTop() {
-      const st = G.mst; if (!st.tw) return; const t = st.clock, k = wallK(st), V = Cam.view();
-      // the storm's wall: churning cloud from every side
-      if (k > 0) { const B = bounds(st), S = st.place.sky, d = Brush.a(Brush.dark(S.cl[2], 0.3), 0.92), g = (x0, y0, x1, y1, x, y, w, h) => { const q = ctx.createLinearGradient(x0, y0, x1, y1); q.addColorStop(0, d); q.addColorStop(0.6, Brush.a(S.cl[2], 0.8)); q.addColorStop(1, Brush.a(S.cl[2], 0)); ctx.fillStyle = q; ctx.fillRect(x, y, w, h); }; const e = 50;
-        g(B.x0 - 260, 0, B.x0 + e, 0, 0, -170, B.x0 + e, 1250); g(B.x1 + 260, 0, B.x1 - e, 0, B.x1 - e, -170, W0 - B.x1 + e, 1250); g(0, B.y1 + 170, 0, B.y1 + 10, B.x0 - 50, B.y1 + 10, B.x1 - B.x0 + 100, 1070 - B.y1); const P1 = [softPuff(Brush.a(S.cl[2], 0.95)), softPuff(Brush.a(Brush.mix(S.cl[1], S.cl[2], 0.3), 0.9)), softPuff(Brush.a(Brush.mix(S.cl[0], S.cl[1], 0.6), 0.7))];
-        for (const s2 of [0, 1]) { const q = Math.sin(t * 2.3 + s2 * 4) * Math.sin(t * 7.1 + s2); if (q > 0.72) Lumen.lamp(s2 ? B.x1 + 120 : B.x0 - 120, 420 + 420 * (0.5 + 0.5 * Math.sin(t * 0.9 + s2 * 2)), 330, '#cfe0ff', (q - 0.72) * 5); }
-        for (let i = 0; i < 40; i++) for (const s of [0, 1]) { const y = -140 + ((i * 97 + t * (90 + i % 4 * 30) * (s ? 1 : -1)) % 1240 + 1240) % 1240, r = 80 + 34 * Math.sin(i * 3.1 + t), x = (s ? B.x1 + 34 : B.x0 - 34) + (s ? 1 : -1) * ((i * 53) % 90) + Math.sin(t * 2 + i) * 14; if (x < V.x - 160 || x > V.x + V.w + 160) continue; ctx.globalAlpha = 0.85 * Math.min(1, k * 8); ctx.drawImage(P1[i % 3], x - r, y - r * 0.8, r * 2, r * 1.6); }
-        for (let i = 0; i < 22; i++) { const x = B.x0 + ((i * 137 + t * 120) % (B.x1 - B.x0 + 1)), r = 70 + 26 * Math.sin(i * 2.3 + t); ctx.drawImage(P1[i % 3], x - r, B.y1 + 44 + (i * 31) % 40 - r * 0.6, r * 2, r * 1.3); } ctx.globalAlpha = 1; }
-      if (st.place.rain) { ctx.save(); ctx.strokeStyle = 'rgba(214,232,248,0.3)'; ctx.lineWidth = 1.4 / Cam.z; ctx.beginPath(); const n = Math.round(190 * st.place.rain); for (let i = 0; i < n; i++) { const v = 0.8 + (i * 0.618 % 1) * 0.8, x = V.x + (((i * 0.7549 % 1 * V.w - t * 420 * v) % V.w) + V.w) % V.w, y = V.y + ((i * 0.5698 % 1 * V.h + t * 1250 * v) % V.h); ctx.moveTo(x, y); ctx.lineTo(x - 9 * v, y + 27 * v); } ctx.stroke(); ctx.restore(); }
-      // straw and leaves carried across on the wind
-      ctx.save(); for (let i = 0; i < 26; i++) { const v = 0.7 + (i % 6) * 0.13, x = V.x + ((i * 211 + t * 360 * v) % (V.w + 80)) - 40, y = V.y + ((i * 149 + Math.sin(t * 1.4 + i) * 40) % V.h + V.h) % V.h; ctx.globalAlpha = 0.75; ctx.fillStyle = st.place.bits[i % st.place.bits.length]; ctx.save(); ctx.translate(x, y); ctx.rotate(t * 5 * v + i); ctx.fillRect(-4.5, -1.3, 9, 2.6); ctx.restore(); } ctx.restore();
-      if (!(st.bz > 0) && Math.random() < 0.004) { st.bz = 0.3; Lumen.flash('#dce8ff', 0.16); Sfx.play('ttFar'); } else if (st.bz > 0) st.bz -= 0.016;
-    },
-    hud() {
-      const st = G.mst; if (!st.tw || !G.match) return; const z = hudBig() ? 1.25 : 1, on = G.match.phase === 'live';
-      for (const T of st.tw) {
-        const w = 176 * z, h = 40 * z, x = T.id ? W - 14 - w : 14, y = H - 12 - h, a = TT.GR[T.g], b = TT.GR[T.g + 1], k = T.g > 4 ? 1 : clamp((T.sm - a) / (b - a), 0, 1);
-        ctx.fillStyle = 'rgba(20,22,28,0.72)'; rr(x, y, w, h, h / 2); ctx.fill(); ctx.strokeStyle = PCOL[T.id]; ctx.lineWidth = 2; rr(x, y, w, h, h / 2); ctx.stroke();
-        text('F' + T.g, x + 28 * z, y + h / 2 + 1, (22 + 8 * Math.sin(T.pop * Math.PI)) * z, PCOL[T.id], 'center'); ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(x + 52 * z, y + 12 * z, 108 * z, 9 * z, 4.5 * z); ctx.fill(); ctx.fillStyle = T.g > 4 ? C.gold : PCOL[T.id]; if (k > 0.04) { rr(x + 52 * z, y + 12 * z, 108 * z * k, 9 * z, 4.5 * z); ctx.fill(); }
-        const c = clamp(1 - T.cd / TT.dashCd, 0, 1); ctx.fillStyle = 'rgba(255,255,255,0.14)'; rr(x + 52 * z, y + 26 * z, 108 * z, 4 * z, 2 * z); ctx.fill(); ctx.fillStyle = c >= 1 ? '#ffffff' : 'rgba(255,255,255,0.5)'; rr(x + 52 * z, y + 26 * z, Math.max(4, 108 * z * c), 4 * z, 2 * z); ctx.fill();
-        if (!on || K.quiet(T.id) || T.eaten || st.end) continue; const A = plan(st, T.id), q = seat(st, T), at = [q.x, q.y - 60 * q.s];
-        if (A.drag > 0 && A.ready) HUD.prompt(T.id, 'act', 'Get out!', { at }); else if (A.aimed && A.ready && (st.round <= 2 || T.held.some(o => o.m > 6))) HUD.prompt(T.id, 'act', 'Throw', { at }); else if (st.round === 1 && st.t < 6 && st.t > 1.5) HUD.prompt(T.id, ['left', 'right'], 'Go', { at });
-        if (A.prey && A.dist < 700) HUD.point(st.tw[1 - T.id].x, st.tw[1 - T.id].y - st.tw[1 - T.id].h - 90, { id: T.id, text: 'Swallow!' });
-      }
-    },
-  });
+  TAG.R = { TT, plan, bounds, wallK, opt, seat, falling, newRound };
 
   /* ---------- sounds ---------- */
   Object.assign(Sfx.extra, {
@@ -378,8 +261,8 @@
   // Pip had time for the flying cap and a scarf; Bo was in the bath
   defineOutfit('w33twist', { pip: [['pilotcap', { col: '#8a5a32', lens: '#ffe9a0', scarf: '#f6f0dc' }], ['belt', { col: '#5b3a24' }]], bo: [['swimcap', { col: '#7fd0b4' }], ['scarf', { col: '#fff4dc' }]] });
   STORMCHASE.defs.twistertag = {
-    name: 'Twister Tag', recordName: 'Twister Tag 2', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true, outfit: 'w33twist',
-    big: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 120], leash: false, y: 0.5 },
+    name: 'Twister Tag', recordName: 'Twister Tag 2', drawn: true, loadScene: 'w33farm', world: 32, kind: 'versus', mode: 'twistertag', ownStep: true, outfit: 'w33twist',
+    big: true, noTiles: true, cam: { zoom: 1.05, min: 0.5, look: 50, pad: [250, 135], leash: false, y: 0.56 },
     match: { bestOf: 5, roundTime: TT.roundTime },
     act: { label: 'dash' }, tagLift: 10,
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> spin around', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> spin around', pad: 'stick spins around,' },

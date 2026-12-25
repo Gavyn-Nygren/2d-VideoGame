@@ -114,6 +114,7 @@ const QLand = {
       const pt = ([z, o]) => (v ? [o, z] : [z, o]); L.forEach((q2, i) => { const g = pt(q2); i ? c.lineTo(g[0], g[1]) : c.moveTo(g[0], g[1]); }); M.reverse().forEach(q2 => { const g = pt(q2); c.lineTo(g[0], g[1]); }); c.closePath();
     }
     c.fill();
+    if (t.rim && QRock[t.rim + 'Rim']) for (const [s, k, p, q] of QLand.runs(a, e, b, f, S, t.seams)) if (s === 'l' || s === 'r') { const x = k - (s === 'r' ? 1 : 0), d = s === 'r' ? 1 : -1; QRock[t.rim + 'Rim'](c, t, k * T, QLand.up(x, p, S, d) * T, QLand.down(x, q - 1, S, d) * T, d, QLand.cutOf(t)); } // (a world's own ledges)
     if (t.body === 'rock' && t.cut === 'cliff') for (const [s, k, p, q] of QLand.runs(a, e, b, f, S, t.seams)) if (s === 'l' || s === 'r') QRock.lips(c, t, k * T, QLand.up(k - (s === 'r' ? 1 : 0), p, S, s === 'r' ? 1 : -1) * T, QLand.down(k - (s === 'r' ? 1 : 0), q - 1, S, s === 'r' ? 1 : -1) * T, s === 'r' ? 1 : -1, QLand.cutOf(t));
   },
   // a slope's ground (js/slope.js): it gets as dark with depth as the level ground beside it, in soft steps along the hill
