@@ -112,7 +112,7 @@ if (typeof definePreview === 'function') {
   // egg over a floor that falls away, the boulder grows legs, and the coffin ride with the beetle right behind.
   let pw28bC = null;
   const pw28bRun = (v, st, x, y, K, fn) => { const lamp = Lumen.lamp; Lumen.lamp = () => {}; try { v.game(() => { ctx.save(); ctx.scale(K, K); ctx.translate(-x, -y); fn(MODES.boulderrun, { x, y, w: v.W / K, h: v.H / K }); ctx.restore(); }); } finally { Lumen.lamp = lamp; } };
-  const pw28bStones = (M, x, y, u, n, dir) => { for (let i = 0; i < n; i++) { const a = -0.4 - (i * 0.618 % 1) * 2, s = 170 + (i * 67) % 260, X = x + (Math.cos(a) * s + dir * 190) * u, Y = Math.min(y - 7, y - 90 + Math.sin(a) * s * 1.5 * u + 620 * u * u), r = 8 + i % 4 * 4; ctx.save(); ctx.translate(X, Y); ctx.rotate(i + u * 8 * dir); ctx.fillStyle = '#5a2a20'; ctx.fillRect(-r, -r * 0.8, r * 2, r * 1.6); ctx.fillStyle = i % 2 ? '#e8bc80' : '#c0834e'; ctx.fillRect(-r + 2, -r * 0.8 + 2, r * 2 - 4, r * 1.6 - 4); ctx.restore(); } };
+  const pw28bStones = (M, x, y, u, n, dir) => { for (let i = 0; i < n; i++) { const a = -0.4 - (i * 0.618 % 1) * 2, s = 170 + (i * 67) % 260, X = x + (Math.cos(a) * s + dir * 190) * u, Y = Math.min(y - 7, y - 90 + Math.sin(a) * s * 1.5 * u + 620 * u * u), k = 0.8 + i % 4 * 0.32; ctx.save(); ctx.translate(X, Y); ctx.rotate(i + u * 8 * dir); ctx.scale(k, k); M.bitArt({ k: i }, 2); ctx.restore(); } };
   definePreview('Rolling Boulder Run', {
     blurb: 'Grab the golden egg and RUN! A giant boulder wants it back.',
     loop: 10.2, still: 2.42,

@@ -414,6 +414,7 @@ Object.assign(MODES.boulderrun, {
     const beetle = (o, x, y) => B => Object.assign(B, { x, y, legs: 6, eyes: 1, mood: 'mad', open: 1 }, o);
     try {
       for (const k in NILE.PUFFS) for (let v = 0; v < 4; v++) NILE.puff(k, v);
+      NILE.sailer(0); NILE.sailer(1);
       walk(2, {}, st => { Object.assign(st.B, { m: 'roll', x: 900, y: 860, eyes: 1, mood: 'mad' }); st.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: 900, y: 900, a: 0, s: 1, t: 0, life: 1 })); });
       { const st = at({ part: 3, marks: [] }, (r, c) => { r.marks.push({ x: c.stair.x0 + 700, y: c.stair.y0 + 420 }); r.bits = [0, 1, 2, 3, 4].map(k => ({ k, x: c.stair.x0, y: c.stair.y0, a: 0, s: 1, t: 0, life: 1 })); }), c = st.c; for (let x = c.stair.x0 - 300; x < c.foot.wall; x += 700) look(st, x, this.line(st, 3, x) - 60);
         for (const o of [{ m: 'stuck' }, { m: 'wake', open: 0.5 }]) { beetle(o, c.foot.wall - 100, c.foot.y - 128)(st.B); look(st, c.foot.wall - 300, c.foot.y - 200, 1200); } }

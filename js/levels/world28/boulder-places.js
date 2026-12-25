@@ -128,6 +128,8 @@
   });
 
   /* ---------- 6 outside: the river in the evening ---------- */
+  // a sail boat on the river far away (0 light, 1 dark). They sail by themselves, so 28-1's pictures() asks for both by name.
+  N.sailer = i => artSprite('nilefel' + i, 110, 120, 55, 106, c => N.felucca(c, 0, 0, 100, { sail: i ? '#f0ddb4' : '#d9a982' }), 1);
   Backdrop.scene('brsunset', {
     sky: (c, w, h) => { QB.sky(Quill.raw(c), w, h, [[0, '#5b6484'], [0.24, '#a07a86'], [0.46, '#dd9470'], [0.62, '#f2b978'], [1, '#f7d9a0']], { sun: [640, 316, 44, '#fff0c0'], seed: 4 }); },
     clouds: { paint: NILE.cloud, n: 6, y: [70, 210], w: [160, 340], pal: { lite: '#ffe2ba', mid: '#eaa583', dark: '#a87a86' }, speed: 5, par: 0.02, seed: 33 },
@@ -144,7 +146,7 @@
       }) },
     ],
     live(t, k, at) {
-      if (k === 0) { for (let i = 0; i < 5; i++) { const q = at((i * 330 + t * (7 + i * 1.6)) % (W * 1.5), 396 + (i * 17) % 44); if (q.on) blitSprite(artSprite('nilefel' + i % 2, 110, 120, 55, 106, c => N.felucca(c, 0, 0, 100, { sail: i % 2 ? '#f0ddb4' : '#d9a982' }), 1), q.x, q.y + Math.sin(t * 1.3 + i), (0.34 + ((i * 17) % 44) / 100) * q.s); } }
+      if (k === 0) { for (let i = 0; i < 5; i++) { const q = at((i * 330 + t * (7 + i * 1.6)) % (W * 1.5), 396 + (i * 17) % 44); if (q.on) blitSprite(N.sailer(i % 2), q.x, q.y + Math.sin(t * 1.3 + i), (0.34 + ((i * 17) % 44) / 100) * q.s); } }
       if (k === 1) N.flock(9, 110, 'rgba(74,48,56,0.85)', 2, { sp: 24, flap: 6, r: 10 });
     },
   });
