@@ -8,6 +8,7 @@
 //   chaos   3 s of any keys at all, then 4 s of sense        lost    40 s of walking about at the start of the era, and again later
 //   away    puts the keys down for 20 s, twice an era       lazy    plays for 3 s, rests for 4 to 8 s, and so on
 //   tip     presses down and the action only when a prompt over its head has just named that key (told three times, it remembers; tries a jump now and then)
+//   right, hammer   only hold the key to the right, the second also hammers the action (made for the race: who wins that way?)
 //   none    presses nothing but one short key every 9 s: the era must not go on by itself (and nothing may break)
 // The person plays Pip or Bo (--as=pip,bo). What a player would call a bug is looked for in every step:
 //   error / nan      the page threw, or a hero has no place        no way   nothing goes on for 60 s of play (120 s beside the lazy one, or in the clock tower when somebody holds the wrong keys)
@@ -56,6 +57,7 @@ function people({ era, kind: kinds, seat, seed, skill }) {
   const press = () => {
     const S = G.mst, p = G.players[me], calm = !S || !S.thief || G.introT > 0 || S.cut; if (kind === 'none') { M.beat = (M.beat || 0) + DT; if (M.beat > 9) M.beat = 0; return M.beat < 0.12 ? { [['jump', 'left', 'act'][Math.floor(M.t / 9) % 3]]: true } : {}; }
     if (calm) { M.now = null; M.q = []; return {}; } let out = sense(); const t = M.t - M.t0, race = S.phase === 'race';
+    if (kind === 'right' || kind === 'hammer') return { right: true, act: kind === 'hammer' && M.t % 0.2 < 0.08 };
     if (kind === 'away') for (const g of M.gone) if (t > g && t < g + 20) return {};
     if (S.idle) return { [KEYS[Math.floor(M.t) % 5]]: M.t % 1 < 0.15 };   // (back again: any key says so)
     if (kind === 'lost' && (t < M.lostT || t > 70 && t < 82)) { if ((M.odd -= DT) <= 0) { M.odd = 0.5 + R() * 2.4; M.do = {}; const d = R(); if (d < 0.35) M.do.left = true; else if (d < 0.7) M.do.right = true; if (R() < 0.25) M.do.jump = true; if (R() < 0.25) M.do.act = true; if (R() < 0.12) M.do.down = true; } return Object.assign({}, M.do); }
