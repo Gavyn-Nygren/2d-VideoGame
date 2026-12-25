@@ -125,7 +125,7 @@ function people({ era, kind: kinds, seat, seed, skill }) {
     }
     return { over: G.mode !== 'play', t: M.t, mode: G.mode, want: M.want };
   };
-  window.__look = pic => { const S = G.mst; P.updateParticles(DT); P.render(DT); if (pic) { P.render(DT); return canvas.toDataURL('image/jpeg', 0.88); } return S ? S.phase : ''; };
+  window.__look = pic => { const S = G.mst; P.updateParticles(DT); P.render(DT); if (pic) { /* (words take their place at once: the last picture before this one may be 2 s old) */ if (S && S.pops) for (const q of S.pops) q.off = null; if (S && S.say) S.say.dy = null; P.render(DT); return canvas.toDataURL('image/jpeg', 0.88); } return S ? S.phase : ''; };
 }
 
 // reads along twice a second: words that nobody can read (on top of each other, cut off) for 1 s are a fault, with a picture
