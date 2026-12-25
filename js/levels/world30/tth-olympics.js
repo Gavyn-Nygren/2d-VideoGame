@@ -90,14 +90,13 @@ const TTHOLY = {
   disc: { v: 170, warn: 0.8 }, rowWarn: 0.55,
   rival: { v: 215, tell: 0.75, move: 0.35, every: [1.5, 2.3], shove: 0.8 },
   gear: { fall: 1.1, every: 0.75 },
-  gold: { hook: 3, lane: 3, crash: 3, skid: 2, whiff: 3, whiff2: 6, taps: 6, teaseT: 16, teaseT2: 30, chaseT: 60, chaseEvery: 8, clearK: 0.45 },
+  gold: { hook: 3, lane: 3, crash: 3, skid: 2, whiff: 3, whiff2: 6, taps: 6, teaseT: 16, teaseT2: 30, teaseT3: 45, chaseT: 60, chaseEvery: 8, clearK: 0.45 },
   wonT: 2.1,
 };
 const TTHOLY_TAUNTS = ['Too slow, slowpokes!', 'My horse has a JET! Ha ha!', 'Chariots, 96 years early. You\'re welcome!', 'One foot race? Boring! I added chariots!',
   'Giddy-up! Ha ha ha!', 'Mind the pottery!'];
 const tthOlyLaneY = ly => TTHOLY.laneY[0] + ly * TTHOLY.laneH;
 const tthOlyLapK = ph => TTHOLY.laps[Math.min(ph.lap, TTHOLY.laps.length - 1)];
-const tthOlyIsCpu = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 // the action button in a hint: on touch it is named by its word ("the grab button")
 const tthOlyAct = (st, id) => (tthDev(id) === 'touch' ? 'the ' + (id === st.ph.driver ? 'gallop' : 'grab') + ' button' : tthKey(id, 'act'));
 // the hook's tip at full reach (world): where a branch is taken and where the wreath must swing to
@@ -201,7 +200,7 @@ function tthOlyDrive(st, dt) {
     ph.dustT = ph.boostT > 0 ? 0.03 : 0.06;
     const y = tthOlyLaneY(ph.ly);
     G.particles.push({ x: ph.x - 10 + Math.random() * 90, y: y - 2 - Math.random() * 6, vx: -v * (0.5 + Math.random() * 0.4), vy: -20 - Math.random() * 50, life: 0.45, max: 0.45,
-      col: ph.inMud ? 'rgba(110,74,40,0.9)' : ph.boostT > 0 ? 'rgba(190,230,150,0.9)' : 'rgba(240,222,180,0.85)', size: 4 + Math.random() * 5, grav: 60, kind: 'dot' });
+      col: ph.inMud ? '#5b3a2a' : '#b98f5e', size: 1.2 + Math.random() * (ph.inMud ? 2.6 : 1.4), grav: 60, kind: 'dot' });
   }
 }
 
@@ -265,8 +264,8 @@ function tthOlySnatch(st, auto) {
       return true;
     }
     ph.got++; s.branches++; ph.boostT = K.boostT; ph.cheerT = 1.2; ph.leafT = 0.5;
-    tthPop(st, tip.x, tip.y - 26, ph.got >= ph.need ? 'Caught up!' : s.branches === 1 ? 'Olive boost!' : 'Boost!', '#bff29a', 22);
-    FX.leaves(tip.x, tip.y, 14); FX.ring(tip.x, tip.y, 60, '#d8ffb0', 5, 0.35); FX.hit(tip.x, tip.y, { k: 0.9, col: '#d8ffb0' });
+    tthPop(st, tip.x + 120, tip.y - 20, ph.got >= ph.need ? 'Caught up!' : s.branches === 1 ? 'Olive boost!' : 'Boost!', '#bff29a', 22);
+    FX.leaves(tip.x, tip.y, 14); FX.ring(tip.x, tip.y, 52, '#e8dca4', 3, 0.3); FX.hit(tip.x, tip.y, { k: 0.7, col: '#e8dca4' });
     Sfx.play('tthOlyGrab', g.id); rumble(g.id, 0.3, 0.5, 120);
     return true;
   }
@@ -498,9 +497,12 @@ function tthOlyFlow(st, dt) {
     const period = LK.swing * (ph.gold.swing ? TK.goldSlow : 1);
     t.phi = (t.phi + dt * 2 * Math.PI / period) % (2 * Math.PI);
     // he drifts ahead of a slow chariot, and comes back to a fast one
-    t.lag = clamp(t.lag + (TK.keepV - ph.v) * dt * (ph.v < TK.keepV ? 0.9 : 1.6), 0, TK.lagMax);
+    // (gold help for somebody who drives in fits and starts: his jets tire, and he hangs over the horses however slow they are)
+    if (t.live && !t.tired && t.T >= K.gold.teaseT3) { t.tired = true; t.tell = 0; tthHelp(st, 'Gold help: his jets are tired! Now he can\'t get away.'); }
+    if (t.tired) { t.lag = approach(t.lag, 0, 160 * dt); if (Math.abs(t.ly - t.lane) < 0.01) t.lane = ph.lane; }
+    else t.lag = clamp(t.lag + (TK.keepV - ph.v) * dt * (ph.v < TK.keepV ? 0.9 : 1.6), 0, TK.lagMax);
     // from lap 2: he weaves to another lane (an arrow first)
-    if (LK.weave && t.live && !tthCalm(st)) {
+    if (LK.weave && t.live && !t.tired && !tthCalm(st)) {
       if (t.tell > 0) { if ((t.tell -= dt) <= 0) { t.lane += t.dir; t.dir = 0; Sfx.play('tthOlyLane'); } }
       else if (t.ly === t.lane && (t.wT -= dt) <= 0) {
         t.wT = LK.weave + tthRand() * 1.2;
@@ -548,7 +550,7 @@ function tthOlyThief(st, dt) {
   const near = clamp(ph.got / Math.max(1, ph.need), 0, 1);
   if (ph.mode === 'tease' && t) {
     const TK = K.tease, tip = tthOlyTip({ x: ph.x, ly: t.ly });
-    s = TK.s; claw = 1; face = -1; flame = 0.6;
+    s = TK.s; claw = 1; face = -1; flame = t.tired ? 0.15 + 0.35 * (Math.sin(ph.t * 23) > 0.2 ? 1 : 0) : 0.6;
     tx = tip.x + Math.sin(TK.amp) * TK.rope + 16 * s + t.lag;
     ty = tip.y - Math.cos(TK.amp) * TK.rope - 52 * s;
     if (!t.live && Math.abs(c.x - tx) < 14 && Math.abs(c.y - ty) < 10 && t.out >= 1) t.live = true;
@@ -596,6 +598,11 @@ function tthOlyHints(st, dt) {
     if (ph.modeT > 1.2) tthOlyTipOnce(st, g, 'how', 'Hold ' + tthOlyAct(st, g) + ', let go at a branch!', 999, { cpu: 'I\'ll grab!', life: 4 });
     // the turning post is coming and the chariot is too fast
     if (ph.postD < 760 && ph.postD > 60 && ph.v > K.skidV && !ph.gold.turn[d]) tthOlyTipOnce(st, d, 'turn', 'Turn! Hold ' + tthKey(d, 'left') + ' to rein in!', 4, { cpu: 'Whoa! Slow for the turn!', life: 2.2 });
+    // a branch comes to the hook and the grabber has not caught on yet: the key, just in time
+    if (!ph.gold.hook && (!ph.got || ph.miss.hook > 0) && !G.players[g].input.act && ph.modeT > 5) {
+      const d1 = ph.obs.reduce((m, o) => (o.kind === 'branch' && !o.sock && !o.got && !o.passed && o.lane === ph.lane && o.x > ph.x + K.hookDx ? Math.min(m, o.x - ph.x - K.hookDx) : m), 9999), v = Math.max(ph.v, 100);
+      if (d1 < v * 1.5 && d1 > v * 0.5) tthOlyTipOnce(st, g, 'soon', 'A branch! Hold ' + tthOlyAct(st, g) + ', let go as it passes', 5, { life: 1.8, cpu: null });
+    }
     // the first socks
     const sock = ph.obs.find(o => o.kind === 'branch' && o.sock && !o.passed && !o.got && o.x - ph.x < 620 && o.x > ph.x);
     if (sock) tthOlyTipOnce(st, g, 'sock', 'A smelly sock! Don\'t grab it!', 30, { life: 2.2 });
@@ -603,7 +610,7 @@ function tthOlyHints(st, dt) {
   if (ph.mode === 'tease' && ph.tease) {
     const t = ph.tease;
     if (t.live) tthOlyTipOnce(st, g, 'wreath', ph.gold.hook ? 'Just hold ' + tthOlyAct(st, g) + '!' : 'Hold ' + tthOlyAct(st, g) + ', let go at NOW!', 9, { life: 3.6, cpu: 'I\'ll snatch it!' });
-    if (t.lag > 70) tthOlyTipOnce(st, d, 'keep', 'Faster! Hold ' + R + '!', 5, { cpu: null });
+    if (t.lag > 70 && !t.tired) tthOlyTipOnce(st, d, 'keep', 'Faster! Hold ' + R + '!', 5, { cpu: null });
     else if (Math.abs(t.lane - ph.lane) >= 1 && t.tell <= 0 && (t.hintT += dt) > 1) tthOlyTipOnce(st, d, 'follow', 'Follow him! ' + (t.lane < ph.lane ? U : Dn), 4, { cpu: null });
     else if (t.live) { tthOlyTipOnce(st, d, 'under', 'Gallop: stay under him!', 12, { cpu: 'I\'ll stay under him!' }); }
     if (Math.abs(t.lane - ph.lane) < 1) t.hintT = 0;
@@ -629,7 +636,7 @@ TTH_PHASES.olympics = {
       miss: { hook: 0, lane: 0, crash: 0, whiff: 0, tap: 0 }, skids: [0, 0],
       gold: { hook: false, long: false, clear: false, turn: [false, false], swing: 0, crowd: false },
       chaseT: 0, freeT: 0, tease: null, flee: null, tauntT: 7, tauntN: 0, poseT: 0, cheerT: 0, leafT: 0,
-      stallT: 0, tipT: {}, said: false, newsQ: null,
+      stallT: 0, quietT: 0, tipT: {}, said: false, newsQ: null,
     });
     ph.gen.on = false;
     st.cam = { x: 0, y: 0 };
@@ -647,6 +654,7 @@ TTH_PHASES.olympics = {
       tthSay(st, 'Ha! I brought the chariots EARLY!', 3);
       tthNews(st, TTHOLY.laps[0].fact, false, 6);
     }
+    ph.quietT = G.players[1 - ph.driver].input.act ? 0 : ph.quietT + dt;
     tthOlyDrive(st, dt);
     tthOlyGrab(st, dt);
     tthOlyWorld(st, dt);
@@ -677,6 +685,8 @@ TTH_PHASES.olympics = {
   hud(st) { tthOlyHud(st); },
   hudText: st => (st.ph.mode === 'won' || st.ph.mode === 'done' ? 'Lap 3/3' : 'Lap ' + Math.min(3, st.ph.lap + 1) + '/3'),
   progress: st => ({ n: st.ph.mode === 'won' || st.ph.mode === 'done' ? 3 : st.ph.lap, of: 3 }),
+  // a grabber who watches the track roll by and waits for the next branch is not away (half a minute at most)
+  present(st, p) { const ph = st.ph; return p.id !== ph.driver && ph.v > 100 && ph.quietT < 30; },
   labels: st => (st.ph.driver === 0 ? ['gallop', 'grab'] : ['grab', 'gallop']),
   jobKeys: st => (st.ph.driver === 1 ? ['grabber', 'driver'] : ['driver', 'grabber']),
   legend(st) {
@@ -686,7 +696,7 @@ TTH_PHASES.olympics = {
   },
   roles: st => (st.ph.mode === 'done' ? null : st.ph.driver === 0 ? ['Drive!', 'Grab!'] : ['Grab!', 'Drive!']),
   // hints and badges: over the heads; over the hook's ring too on phones (big bubbles) and in the tease
-  headLift: st => (tthBig() || st.ph.mode === 'tease' ? 62 : 4),
+  headLift: st => (tthBig() || st.ph.mode === 'tease' ? 62 : 28),
 };
 tthRoom('olympics', {
   jobs: {

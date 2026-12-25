@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 30-1 vikings, 1-player: a person who watches from the mast top without pressing anything is NOT away.
-// The person rows stretch 1 (played by the era brain), becomes the lookout at the first buoy, bails the hull dry,
+// The person is the lookout (each keeps their job for the whole era): played by the era brain up to the first buoy, bails the hull dry,
 // climbs to the mast top and then presses nothing. For 20 s the Thief must not "wait" (st.idle) and the computer
 // must keep rowing; a person who stays up there for good (swamped, or 45 s) does trigger the wait in the end.
 //   node tools/w30/vikings-mast.js [--seed=1]
@@ -22,7 +22,7 @@ const opt = (k, d) => { const a = process.argv.find(x => x.startsWith('--' + k +
     const era = TT.TTH_ORDER.indexOf('vikings');
     P.cpuSetCfg('players', 1); P.cpuSetCfg('human', 0);
     TT.jump(era, { seed, intro: false });
-    const me = G.mst.ph.rower;                                  // the person rows first, so is the lookout in stretch 2
+    const me = 1 - G.mst.ph.rower;                              // the person is the lookout
     if (me !== 0) { P.cpuSetCfg('human', me); TT.jump(era, { seed, intro: false }); }
     const hs = {}, brain = cpuBrainFor(G.level.def), p = G.players[me];
     if (brain.reset) brain.reset(hs, p, cpuInfo(p));

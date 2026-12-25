@@ -153,7 +153,6 @@ function tthRaceTrack(i) {
   T.len = x;
   return T;
 }
-function tthRaceLapAt(T, x) { let i = 0; while (i < T.laps.length - 1 && x >= T.laps[i + 1].x0) i++; return i; }
 // the things near a runner: the next few from r.oi (the first one not yet well behind)
 function tthRaceNear(T, r, fn) {
   for (let i = r.oi; i < T.obs.length && i < r.oi + 4; i++) { const o = T.obs[i]; if (o.x0 > r.x + 900) break; if (fn(o, i) === false) break; }
@@ -181,10 +180,12 @@ function tthRaceRunner(k) {
     stun: 0, clean: 0, dash: 0, dashCd: 0, boost: 0, gold: 0, fallT: 0, fallGap: null, lastGap: null, fin: null, goneT: 0, lap: 0, oi: 0, land: 0, step: 0,
     stumbles: 0, boosts: 0, miss: {}, wind: false, flash: 0, place: 0, dustT: 0, whoa: 0, lead: 0, dive: true };
 }
-function tthRacePop(ph, k, s, col = '#ffffff', size = 20, life = 0.9) {
+function tthRacePop(ph, k, s, col = '#f6ecd2', size = 20, life = 0.9) {
   ph.pops = ph.pops.filter(q => q.k !== k || q.t > 0.3);
   ph.pops.push({ k, s, col, size, t: 0, life });
 }
+// what a foot throws up: snow, moon dust, or plain dust
+const tthRaceDust = (r, T) => { const th = T.laps[r.lap].th; return th.ice ? 'snow' : th.deco === 'moon' ? 'moon' : 'dust'; };
 function tthRacePart(ph, k, x, y, vx, vy, life, col, size, grav = 900, kind = 'dot') {
   if (ph.parts.length > 260) ph.parts.shift();
   ph.parts.push({ k, x, y, vx, vy, life, max: life, col, size, grav, kind });
@@ -209,9 +210,9 @@ function tthRaceStumble(st, r, o, word) {
   r.v = Math.max(K.st.min, r.v * (ph.help[k] ? K.help.st : K.st.mul)); r.stun = K.st.t; r.clean = 0; r.dash = 0; r.boost = 0; r.gold = 0; r.low = false;
   r.stumbles++; ph.stat.stumbles[k]++;
   r.miss[o.kind] = (r.miss[o.kind] || 0) + 1;
-  tthRacePop(ph, k, word || 'Bonk!', '#ffffff', 22);
-  for (let n = 0; n < 8; n++) tthRacePart(ph, k, o.x, gy - 12, -40 + tthRaceVR() * 240, -120 - tthRaceVR() * 200, 0.7, n % 2 ? '#ffffff' : '#ffd27a', 2.5 + tthRaceVR() * 3, 1100);
-  FX.hit(r.x + 14 - ph.cam[k].x, K.laneY[k] + gy - 18, { k: 0.9 });
+  tthRacePop(ph, k, word || 'Bonk!', '#f6ecd2', 22);
+  for (let n = 0; n < 8; n++) tthRacePart(ph, k, o.x, gy - 12, -40 + tthRaceVR() * 240, -120 - tthRaceVR() * 200, 0.7, n % 2 ? '#e2cfa6' : '#8a5f3a', 1.6 + tthRaceVR() * 1.8, 1100, 'chip');
+  for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2; tthRacePart(ph, k, r.x + 14, gy - 18, Math.cos(a) * 150, Math.sin(a) * 150, 0.28, '#f6e2a4', 3.4, 0, 'spark'); }
   Sfx.play('tthRaceBonk', k); rumble(k, 0.5, 0.3, 140);
   // the same kind twice: say how, in their own keys
   if (r.miss[o.kind] === 2) {
@@ -225,7 +226,7 @@ function tthRaceFall(st, r, g) {
   r.fallT = K.fall.t; r.fallGap = g; r.clean = 0; r.dash = 0; r.boost = 0; r.gold = 0; r.low = false; r.stun = 0;
   r.stumbles++; ph.stat.stumbles[k]++;
   r.miss.g = (r.miss.g || 0) + 1;
-  tthRacePop(ph, k, 'Whoops!', '#ffffff', 22);
+  tthRacePop(ph, k, 'Whoops!', '#f6ecd2', 22);
   Sfx.play('tthRaceFall', k); rumble(k, 0.4, 0.3, 160);
   if (r.miss.g === 2) tthRaceHint(st, k, 'againg', g.w > 150 ? (g.look === 'bowl' ? 'Jump at the crater\'s rim: ' + tthKey(k, 'jump') : 'Jump in the updraft: ' + tthKey(k, 'jump')) : 'Jump at the edge: ' + tthKey(k, 'jump'), 3);
 }
@@ -234,8 +235,8 @@ function tthRaceJump(st, r) {
   r.buf = 0; r.air = true; r.airT = 0; r.jumped = true; r.low = false; r.flo = J.flo; r.vy = J.v; r.g = J.g;
   r.dive = !G.players[r.k].input.down;   // (▼ held through the hop, as on the ice, is no dive: let go and press it in the air)
   if (J.up) {
-    tthRacePop(ph, r.k, 'Whoosh!', '#fff3c4', 22);
-    for (let n = 0; n < 8; n++) tthRacePart(ph, r.k, r.x - 16 + tthRaceVR() * 32, TTHRACE.gy - 6, -30 + tthRaceVR() * 60, -220 - tthRaceVR() * 160, 0.6, '#ffffff', 2.5, -200);
+    tthRacePop(ph, r.k, 'Whoosh!', '#f4e2b0', 22);
+    for (let n = 0; n < 8; n++) tthRacePart(ph, r.k, r.x - 16 + tthRaceVR() * 32, TTHRACE.gy - 6, -30 + tthRaceVR() * 60, -220 - tthRaceVR() * 160, 0.6, 'steam', 2.5, -200);
     Sfx.play('tthRaceWhoosh', r.k);
   } else Sfx.play(J.flo ? 'tthRaceFloat' : 'tthRaceHop', r.k);
 }
@@ -247,20 +248,20 @@ function tthRaceRing(st, r) {
   if (behind > K.catchUp.d) {
     // far behind: a gold boost (announced)
     r.boost = K.catchUp.t; r.gold = K.catchUp.t; r.boosts++;
-    tthRacePop(ph, k, 'Gold boost!', C.gold, 24, 1.1);
+    tthRacePop(ph, k, 'Gold boost!', '#f2cf6a', 24, 1.1);
     if (!ph.goldSaid[k]) { ph.goldSaid[k] = true; tthHelp(st, 'Gold boost for ' + NAMES[k] + ': far behind at a portal, a longer time boost!', { life: 4 }); }
     Sfx.play('tthRaceBoost', k);
   } else if (r.v >= K.boost.min * K.run && r.stun <= 0) {
     r.boost = K.boost.t * (hp ? K.help.boost : 1); r.boosts++; ph.stat.boosts[k]++;
-    tthRacePop(ph, k, 'Time boost!', '#9fe9ff', 24, 1.1);
+    tthRacePop(ph, k, 'Time boost!', '#cfe4e0', 24, 1.1);
     Sfx.play('tthRaceBoost', k);
     tthRaceHint(st, k, 'boost', 'Fast through a ring: Time boost!', 2.2);
-  } else { tthRacePop(ph, k, th.name + '!', '#f6d37a', 20, 1.1); Sfx.play('tthRaceRing', k); }
-  for (let n = 0; n < 12; n++) tthRacePart(ph, k, r.x, K.gy - 20 - tthRaceVR() * 110, 60 + tthRaceVR() * 260, -80 + tthRaceVR() * 160, 0.6, n % 3 ? '#b28dff' : '#9fe9ff', 3, 0, 'spark');
+  } else { tthRacePop(ph, k, th.name + '!', '#f2cf6a', 20, 1.1); Sfx.play('tthRaceRing', k); }
+  for (let n = 0; n < 12; n++) tthRacePart(ph, k, r.x, K.gy - 20 - tthRaceVR() * 110, 60 + tthRaceVR() * 260, -80 + tthRaceVR() * 160, 0.6, n % 3 ? '#f2dfa4' : '#cfe4e0', 3, 0, 'spark');
   // the first one in: the lap's name and a true fact in the news
   if (!ph.lapSaid[r.lap]) {
     ph.lapSaid[r.lap] = true;
-    tthNews(st, th.name + (th.when ? ', ' + th.when : '') + '. ' + th.fact, false, 4.6);
+    tthNews(st, (th.when ? th.when[0].toUpperCase() + th.when.slice(1) + '. ' : '') + th.fact, false, 4.6);   // (the lap's pill names the place)
     if (r.lap === ph.T.laps.length - 1) tthRaceSay(st, 'Last lap! Sprint!', 1.8);
   }
   tthRaceLapHint(st, r);
@@ -286,7 +287,7 @@ function tthRaceRun(st, r, p, dt) {
     if (r.fallT <= 0) {
       const g = r.fallGap;
       r.x = g.x1 + 10; r.y = 0; r.v = K.fall.v; r.vy = K.fall.pop; r.g = K.g; r.air = true; r.airT = 0.2; r.jumped = true; r.flo = false; r.stun = 0.15; r.fallGap = null;
-      for (let n = 0; n < 6; n++) tthRacePart(ph, k, r.x, K.gy, -80 + tthRaceVR() * 160, -160 - tthRaceVR() * 120, 0.5, '#ffffff', 3, 900);
+      for (let n = 0; n < 6; n++) tthRacePart(ph, k, r.x, K.gy, -80 + tthRaceVR() * 160, -160 - tthRaceVR() * 120, 0.5, tthRaceDust(r, T), 3, 900);
     }
     return;
   }
@@ -303,8 +304,8 @@ function tthRaceRun(st, r, p, dt) {
   // the dash
   if (act && r.dashCd <= 0 && r.stun <= 0) {
     r.dash = K.dash.t; r.dashCd = K.dash.cd * (hp ? K.help.cd : 1);
-    tthRacePop(ph, k, 'Dash!', '#9fe9ff', 20, 0.7);
-    for (let n = 0; n < 10; n++) tthRacePart(ph, k, r.x - 10, K.gy - r.y - 6 - tthRaceVR() * 30, -160 - tthRaceVR() * 200, -60 + tthRaceVR() * 120, 0.5, n % 2 ? '#9fe9ff' : '#b28dff', 3, 0, 'spark');
+    tthRacePop(ph, k, 'Dash!', '#cfe4e0', 20, 0.7);
+    for (let n = 0; n < 10; n++) tthRacePart(ph, k, r.x - 10, K.gy - r.y - 6 - tthRaceVR() * 30, -160 - tthRaceVR() * 200, -60 + tthRaceVR() * 120, 0.5, n % 2 ? '#cfe4e0' : '#f2dfa4', 3, 0, 'spark');
     Sfx.play('tthRaceDash', k);
   }
   const fast = r.dash > 0 || r.boost > 0;
@@ -325,7 +326,7 @@ function tthRaceRun(st, r, p, dt) {
       else { vt = fast ? top : K.slideMin; a = r.v < vt ? K.dash.acc : K.slideFric; }
     } else if (wind) {
       vt = run ? K.run * K.wind.stand + (fast ? 80 : 0) : 0; a = r.v > vt ? K.wind.brake : K.acc;
-      if (r.v > vt + 30 && r.whoa <= 0) { r.whoa = 1.4; tthRacePop(ph, k, 'Whoa!', '#ffffff', 20); r.clean = 0; Sfx.play('tthRaceGust', k); r.miss.w = (r.miss.w || 0) + 1; if (r.miss.w === 2) tthRaceHint(st, k, 'againw', 'Hold ' + tthKey(k, 'down') + ' all the way through the wind', 3); }
+      if (r.v > vt + 30 && r.whoa <= 0) { r.whoa = 1.4; tthRacePop(ph, k, 'Whoa!', '#f6ecd2', 20); r.clean = 0; Sfx.play('tthRaceGust', k); r.miss.w = (r.miss.w || 0) + 1; if (r.miss.w === 2) tthRaceHint(st, k, 'againw', 'Hold ' + tthKey(k, 'down') + ' all the way through the wind', 3); }
     } else if (r.stun > 0) { vt = run ? top * K.st.k : 0; a = r.v < vt ? K.acc * 0.5 : K.fric; }
     else if (run) { vt = top; a = r.v < vt ? (fast ? K.dash.acc : ice ? K.ice.acc : K.acc) : K.over; }
     else { vt = 0; a = inp.left ? (ice ? K.ice.brake : K.brake) : (ice ? K.ice.fric : K.fric); }
@@ -337,7 +338,7 @@ function tthRaceRun(st, r, p, dt) {
       if (g) { r.air = true; r.airT = 0; r.jumped = false; r.flo = false; r.g = K.g; r.vy = 0; r.low = false; r.lastGap = g; }
       else if ((r.dustT -= dt) <= 0 && r.v > 150) {
         r.dustT = r.low ? 0.03 : 0.09;
-        tthRacePart(ph, k, r.x - 12, K.gy - 2, -r.v * 0.2 - tthRaceVR() * 40, -30 - tthRaceVR() * 60, 0.35, ice ? '#ffffff' : th.ground[2], 2 + tthRaceVR() * 2, 300);
+        tthRacePart(ph, k, r.x - 12, K.gy - 2, -r.v * 0.2 - tthRaceVR() * 40, -30 - tthRaceVR() * 60, 0.35, tthRaceDust(r, T), 2 + tthRaceVR() * 2, 300);
       }
     }
   } else {
@@ -354,7 +355,7 @@ function tthRaceRun(st, r, p, dt) {
       if (g) { r.lastGap = g; if (r.y < -K.fall.depth) tthRaceFall(st, r, g); }
       else if (r.y < -12 && r.lastGap && r.x < r.lastGap.x1 + 20) tthRaceFall(st, r, r.lastGap);   // into the far wall
       else {
-        if (r.airT > 0.2) { Sfx.play('tthRaceLand', k); for (let n = 0; n < 5; n++) tthRacePart(ph, k, r.x - 12 + tthRaceVR() * 24, K.gy - 1, -60 + tthRaceVR() * 120, -50 - tthRaceVR() * 70, 0.4, ice ? '#ffffff' : th.ground[2], 2.5, 400); }
+        if (r.airT > 0.2) { Sfx.play('tthRaceLand', k); for (let n = 0; n < 5; n++) tthRacePart(ph, k, r.x - 12 + tthRaceVR() * 24, K.gy - 1, -60 + tthRaceVR() * 120, -50 - tthRaceVR() * 70, 0.4, tthRaceDust(r, T), 2.5, 400); }
         r.y = 0; r.vy = 0; r.air = false; r.flo = false; r.land = 0.18; r.lowArm = true;
       }
     }
@@ -383,8 +384,8 @@ function tthRaceRun(st, r, p, dt) {
 }
 function tthRaceBoom(st, k, o) {
   const ph = st.ph, K = TTHRACE;
-  for (let n = 0; n < 12; n++) tthRacePart(ph, k, o.x, K.gy - 6, -200 + tthRaceVR() * 400, -120 - tthRaceVR() * 260, 0.7, n % 3 ? '#ff9a4d' : '#6b4a3a', 3 + tthRaceVR() * 3, 1100);
-  FX.boom(o.x - ph.cam[k].x, K.laneY[k] + K.gy - 8, 0.45);
+  for (let n = 0; n < 12; n++) tthRacePart(ph, k, o.x, K.gy - 6, -200 + tthRaceVR() * 400, -120 - tthRaceVR() * 260, 0.7, n % 3 ? '#6b4a3a' : '#e08a3a', 1.8 + tthRaceVR() * 2.2, 1100, 'chip');
+  for (let n = 0; n < 7; n++) tthRacePart(ph, k, o.x + (n - 3) * 7, K.gy - 8, (n - 3) * 46, -70 - tthRaceVR() * 90, 0.6, n % 2 ? 'soot' : 'dust', 5 + tthRaceVR() * 3, 160);
   Sfx.play('tthRaceBoom', k); rumble(k, 0.5, 0.5, 160);
   ph.quake[k] = 0.25;
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.1);
@@ -624,12 +625,12 @@ TTH_PHASES.race = {
       for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
       const was = ph.cardT;
       if (G.introT <= 0) ph.cardT += dt;   // (race 1: the race card waits for the era card to go)
-      if (was < 0.15 && ph.cardT >= 0.15) { tthRaceSay(st, ph.replay ? 'A tie?! Run it again!' : ph.T.say, 1.75, true); st.thief.pose = 'wave'; ph.poseT = 2.2; }
+      if (was < 0.15 && ph.cardT >= 0.15) { ph.cardSay = ph.replay ? 'A tie?! Run it again!' : ph.T.say; Sfx.play('tthTalk'); st.thief.pose = 'wave'; ph.poseT = 2.2; }
       for (const n of [1, 2, 3]) if (was < K.cardT - n && ph.cardT >= K.cardT - n) { Sfx.play('tthRaceBeep'); if (n === 3) { st.thief.pose = 'point'; ph.poseT = 3.8; tthRaceSay(st, 'Ready... set...', 2.4, true); } }
       if (ph.cardT >= K.cardT) {
         ph.state = 'live'; ph.go = 1; Sfx.play('tthRaceGo');
         const th = ph.T.laps[0].th;
-        ph.lapSaid[0] = true; tthNews(st, th.name + (th.when ? ', ' + th.when : '') + '. ' + th.fact, false, 4.6);
+        ph.lapSaid[0] = true; tthNews(st, (th.when ? th.when[0].toUpperCase() + th.when.slice(1) + '. ' : '') + th.fact, false, 4.6);   // (the lap's pill names the place)
         tthRaceSay(st, 'GO! Run, run, run!', 1.4, true);
         for (const k of [0, 1]) { tthRaceHint(st, k, 'go', 'Hold ' + tthKey(k, 'right') + ' to run!', 3); tthRaceLapHint(st, ph.R[k]); }
       }
@@ -642,7 +643,7 @@ TTH_PHASES.race = {
         tthRaceRun(st, r, G.players[r.k], dt);
         if (was == null && r.x >= ph.T.len) {
           r.fin = ph.t - dt + clamp(r.x > x0 ? (ph.T.len - x0) / (r.x - x0) : 1, 0, 1) * dt; crossed.push(r);
-          for (let n = 0; n < 14; n++) tthRacePart(ph, r.k, ph.T.len, K.gy - 10 - tthRaceVR() * 90, -120 + tthRaceVR() * 300, -200 + tthRaceVR() * 200, 0.8, n % 2 ? C.gold : '#ffffff', 3, 300, 'spark');
+          for (let n = 0; n < 14; n++) tthRacePart(ph, r.k, ph.T.len, K.gy - 10 - tthRaceVR() * 90, -120 + tthRaceVR() * 300, -200 + tthRaceVR() * 200, 0.8, n % 2 ? '#e6bd5c' : '#f6ecd2', 3, 300, 'spark');
         }
       }
       if (live) {
@@ -676,14 +677,13 @@ TTH_PHASES.race = {
 };
 
 /* the pictures of this era are in art-race.js */
-// where the Thief's speech bubble points: under the race card while it shows, else just over his booth
+// where the Thief's speech bubble points: just over his booth (what he says about the next race stands on the race card)
 function tthRaceSayAt(st) {
   const ph = st.ph, K = TTHRACE, c = st.thief;
   if (ph.state === 'crown') return null;
-  if (ph.state === 'card' && ph.cardT < K.cardT - 3) { const B = tthRaceCardBox(); return { x: B.x0 + 46, y: B.y0 + B.h + (B.big ? 34 : 26), r: 6 }; }
   return { x: c.x - 10, y: K.laneY[1] - 48, r: 7 };
 }
-function tthRaceCardBox() { const big = tthBig(), w = big ? 620 : 520, h = big ? 252 : 208; return { x0: W / 2 - w / 2, y0: big ? 146 : 158, w, h, big }; }
+function tthRaceCardBox() { const big = tthBig(), w = big ? 700 : 560, h = big ? 290 : 224; return { x0: W / 2 - w / 2, y0: big ? 134 : 150, w, h, big }; }
 
 /* ---------- sounds ---------- */
 Sfx.extra.tthRaceHop = function (p) { this.tone(320 * p, 0.09, 'triangle', 0.035, 600 * p); };

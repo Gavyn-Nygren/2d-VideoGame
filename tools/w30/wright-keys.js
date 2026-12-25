@@ -28,13 +28,16 @@ async function open(browser, opts, errors) {
     navigator.getGamepads = () => [window.__pad.on ? { id: 'Xbox stub (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: window.__pad.axes, buttons: window.__pad.buttons } : null, null, null, null];
   });
   await page.goto(URL);
+  // (each player's controls as the ready card and the pause card write them)
+  await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+  if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   return page;
 }
 const snap = page => page.evaluate(() => {
   const P = window.__pipbo, G = P.G, st = G.mst, ph = st.ph, s = st.stats.wright;
   return { mode: ph.mode, x: Math.round(ph.x), y: Math.round(ph.y), tilt: ph.tilt, spin: ph.spin, bal: ph.bal, eng: ph.eng, bell: ph.bell, pumps: s.pumps, beat: s.bestBeat,
-    hints: st.hints.map(h => (h ? h.text : '')), btns: Array.from(document.querySelectorAll('.tbtn-act')).map(e => e.textContent), legend: (document.querySelector('.legend') || {}).textContent || '' };
+    hints: st.hints.map(h => (h ? h.text : '')), btns: Array.from(document.querySelectorAll('.tbtn-act')).map(e => e.textContent), legend: __leg(0) + ' ' + __leg(1) };
 });
 // start the era; flip: the seats the other way round; (no tricks and no wobble while we test the keys)
 const start = (page, flip, manual) => page.evaluate(({ flip, manual }) => {

@@ -32,6 +32,7 @@
 const TTHDINO_BRAIN = { react: 0.15, tap: 0.25, ahead: 400, takeover: 7, retake: 4.5, again: 14, duck: 0.5, whackNear: 330, tossWait: 0.25, jumpHold: 0.45 };
 
 TTH_BRAINS.dino = {
+  calm: true,
   reset(b) { b.jumpHold = 0; b.jumpRest = 0; b.creepT = 0; b.stall = 0; b.stallSig = ''; b.tookT = -99; b.tookAt = null; b.tossT = 0; b.looseT = 0; b.waitT = 0; },
   back(b) { b.stall = 0; b.tossT = 0; b.looseT = 0; b.waitT = 0; },
   think(b, p, o, dt, info, S) {
@@ -58,14 +59,23 @@ TTH_BRAINS.dino = {
     const walkable = x => {
       if (x < ph.fire.x + 70) return false;
       const d = Math.sign(x - cx);
-      for (let q = cx; d > 0 ? q <= x + hw : q >= x - hw; q += d * 8) if (Math.abs(tthDinoG(ph, q) - feet) > 30) return false;
+      // (looked at from the far end, which stays where it is: from its own feet the answer changed with every step)
+      for (let q = x + d * hw; d > 0 ? q >= cx : q <= cx; q -= d * 8) if (Math.abs(tthDinoG(ph, q) - feet) > 30) return false;
       return true;
     };
+
+    // never walk into a ring, a pit behind it or not: is there one right ahead on the way to x? Then wait until it is over
+    // (measured from the middle, as the way out of a ring is: or it would step in and out)
+    const ringAhead = (d, x) => !rows.some(r => cx > r[0] && cx < r[1]) && rows.some(r => {
+      const near = d > 0 ? r[0] : r[1], gap = (near - cx) * d;
+      return gap >= 0 && gap < hw + 26 && (x - near) * d > 0;
+    });
 
     // ---- walking: jump the pits and ledges on the way when my hands are free, stop at them with the egg ----
     const travel = (x, dead = 4) => {
       const d = Math.sign(x - cx);
       if (!d) return true;
+      if (ringAhead(d, x)) return false;
       const lead = cx + d * hw;
       for (const g of ph.pits) {
         if (g.taut) continue;                                   // a tight bridge is ground
@@ -85,6 +95,14 @@ TTH_BRAINS.dino = {
         if ((cx - far) * d < 6) return false;
         break;
       }
+      // a log, a boulder, a rock or a sleeper between me and where I want to go (I ran on past it): clear it away
+      if (!carry && p.grounded) for (const q of ph.c.obs) {
+        if (q.gone || !tthDinoBlocker(q)) continue;
+        const near = d > 0 ? q.x0 : q.x1, gap = (near - lead) * d;
+        if (gap < -6 || gap > K.hit.reach - 10 || (x - near) * d <= 0 || feet < q.top - 12 || feet > q.base + 40) continue;
+        if (p.face !== d) { out.left = d < 0; out.right = d > 0; } else if (tap('hit')) out.act = 'tap';
+        return false;
+      }
       // a step up right ahead that I want to get over: jump (free hands only; the egg is too heavy)
       if (!carry && p.grounded) {
         for (let q = 6; q <= 40; q += 6) {
@@ -92,8 +110,6 @@ TTH_BRAINS.dino = {
           if (gy < feet - 16) { if (feet - gy <= 100 && (x - (lead + d * q)) * d > 6) { hop(); out.left = d < 0; out.right = d > 0; return false; } break; }
         }
       }
-      // never walk into a ring
-      if (!rows.some(r => cx > r[0] && cx < r[1])) for (const r of rows) if ((d > 0 ? r[0] - lead : lead - r[1]) > -2 && (d > 0 ? r[0] - lead : lead - r[1]) < 26 && (x - (d > 0 ? r[0] : r[1])) * d > 0) return false;
       return cpuSeek(out, p, x - cam.x, dead);
     };
     // stand anywhere in [a, c] (no fiddling about for an exact spot); -> true once there
@@ -106,12 +122,13 @@ TTH_BRAINS.dino = {
     const creep = x => {
       const d = Math.sign(x - cx);
       if (Math.abs(x - cx) < 8) return true;
+      if (ringAhead(d, x)) return false;
       if ((b.creepT = (b.creepT || 0) + dt) % 0.4 < 0.11) { out.left = d < 0; out.right = d > 0; }
       return false;
     };
 
     // in the air over a pit: the jump is under way, see it through
-    if (!p.grounded && tthDinoPitAt(ph, cx, 20) && Math.abs(p.vx) > 40) { out.left = p.vx < 0; out.right = p.vx > 0; return out; }
+    if (!p.grounded && tthDinoPitAt(ph, cx, 20) && Math.abs(p.vx) > 40) { out.left = p.vx < 0; out.right = p.vx > 0; out.hurry = true; return out; }
 
     // ---- out of a ring first ----
     const row = rows.find(r => cx > r[0] && cx < r[1]);
@@ -121,8 +138,10 @@ TTH_BRAINS.dino = {
       const L = row[0] - 8, Rr = row[1] + 8, okL = walkable(L), okR = walkable(Rr), v = (carry ? K.carryV : PHYS.maxRun) * 0.92;
       const inTime = d => rings.every(r => r[1] < row[0] || r[0] > row[1] || (d > 0 ? r[1] < cx || (r[1] - cx) / v < r[2] - 0.05 : r[0] > cx || (cx - r[0]) / v < r[2] - 0.05));
       const tL = okL && inTime(-1), tR = okR && inTime(1);
-      const goR = tR && tL ? Rr - cx <= cx - L + 40 : tR ? true : tL ? false : okR && (!okL || Rr - cx <= cx - L);
-      if (okL || okR) { cpuSteer(out, p, (goR ? Rr : L) - cam.x, 2); return out; }
+      let goR = tR && tL ? Rr - cx <= cx - L + 40 : tR ? true : tL ? false : okR && (!okL || Rr - cx <= cx - L);
+      if (b.rowT > G.time - 0.3 && (b.rowR ? okR : okL)) goR = b.rowR;   // (having made up its mind, it runs)
+      b.rowT = G.time; b.rowR = goR;
+      if (okL || okR) { out.hurry = true; cpuSteer(out, p, (goR ? Rr : L) - cam.x, 2); return out; }
     }
 
     // ---- the Thief's dive ----
@@ -167,7 +186,7 @@ TTH_BRAINS.dino = {
     // (a meteor rock landed between us, or I hopped over a log the carrier can't pass: go back and smash it from my side)
     const behind = !carry && iPast && !oPast && tthDinoBlocker(gate);
     if (behind) mine = gate;
-    const blocker = mine && tthDinoBlocker(mine), sig = mine ? mine.x0 + ':' + mine.hits + ':' + (mine.held ? 1 : 0) + ':' + (oPast ? 1 : 0) : '';
+    const blocker = mine && tthDinoBlocker(mine), sig = mine ? mine.x0 + ':' + mine.hits + ':' + (oPast ? 1 : 0) : '';
     if (sig !== b.stallSig) { b.stallSig = sig; b.stall = 0; }
 
     /* ================= CARRIER ================= */
@@ -180,23 +199,26 @@ TTH_BRAINS.dino = {
         at = park(mine.x0 - 96, mine.x0 - 18); ask = 'Hold the vine at the post!';
       } else {   // a ledge or a pit: toss the egg to the partner on the other side
         if (mine.stone) { travel(mine.x1 + 30, 6); return out; }   // (the gold stepping stone: just walk across)
-        const ledge = mine.kind === 'ledge', dx = ocx - cx, there = past(mine, ocx, ofeet) && o.grounded;
+        const ledge = mine.kind === 'ledge', dx = ocx - cx, under = o.grounded ? ofeet : Math.max(ofeet, tthDinoG(ph, ocx));
+        // (somebody who hops about over there is there as well: after a moment the ground below them counts)
+        b.overT = past(mine, ocx, under) && !tthDinoPitAt(ph, ocx, 4) ? (b.overT || 0) + dt : 0;
+        const there = o.grounded ? past(mine, ocx, ofeet) : b.overT > 0.9;
         const inRange = Math.abs(dx) <= K.toss.range - 8 && Math.abs(ofeet - feet) <= K.toss.up - 6;
         ask = ledge ? 'Jump up first!' : 'Jump across first!';
         if (there && inRange && p.grounded && Math.abs(p.vx) < 60 && o.stun <= 0 && me.lock <= 0) {
-          b.tossT += dt;
+          b.tossT += dt; b.missT = 0;
           if (Math.abs(dx) > 34 && Math.sign(dx) !== p.face) { out.left = dx < 0; out.right = dx > 0; }   // look at them
           else if (b.tossT >= R.tossWait && tap('toss')) out.act = 'tap';
           return out;
         }
-        b.tossT = 0;
+        if ((b.missT = (b.missT || 0) + dt) > 0.7) b.tossT = 0;
         // wait a little back from the edge; step closer when the partner stands too far on the other side
         if (there && !inRange) { at = travel(mine.x0 - (ledge ? 18 : 30), 5); if (solo && at) say('near', 'Come closer, please!', 8); }
         else at = ledge ? park(mine.x0 - 110, mine.x0 - 16) : park(mine.x0 - 86, mine.x0 - 30);
       }
       // the person leaves the clearing to me: ask, then toss them the egg and do it myself
       // (also when the person has jumped over a log / a napping dino / a rock and waits on the far side: toss it over)
-      if (solo && at && (!oPast || blocker) && !mine.held) {
+      if (solo && at && (!oPast || blocker) && !mine.taut) {   // (a vine somebody only tugs at is not held)
         b.stall += dt;
         if (b.stall > 3) say('ask', ask, 9);
         const dx = ocx - cx, inRange = Math.abs(dx) <= K.toss.range - 10 && Math.abs(ofeet - feet) <= 60 && o.grounded && o.stun <= 0;
@@ -215,7 +237,7 @@ TTH_BRAINS.dino = {
     if (iPast && !oPast && !behind) {
       const edge = gate.kind === 'ledge' ? gate.x0 : gate.x1;
       const at = cx >= edge + 12 && cx <= edge + 64;
-      if (cx < edge + 12) travel(edge + 36, 8); else if (!at) creep(edge + 44);   // (back toward the edge: carefully)
+      if (cx < edge + 12) travel(edge + 36, 8); else if (cx > edge + 150) travel(edge + 120, 8); else if (!at) creep(edge + 44);   // (back toward the edge: carefully)
       if (solo && at && Math.abs(ocx - gate.x0) < 120) { b.waitT += dt; if (b.waitT > 2.5) say('toss', gate.kind === 'ledge' ? 'Toss it up to me!' : 'Toss it over to me!', 9); } else b.waitT = 0;
       return out;
     }

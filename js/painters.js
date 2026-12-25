@@ -19,7 +19,7 @@
      4. A level that paints its own skies and land for each of its parts (hook backdrop) asks for the later ones in a hook
         pictures(): it runs once while the list is made. One long adventure in several rooms (def.flowRooms) goes through its
         rooms there, with nextRoom(): each room's pictures are painted while the one before it is played, and what no later
-        room shows is let go.
+        room shows is let go. (allRooms: true in the mode does the same for rooms that have a card between them, 35-1.)
         A versus level with a course of its own for each round does the same with pictureRoom(), which says 0, 1, 2 ...
    A store must ask with everything the picture depends on in its key. What a painter can't know (a door that has been
    opened, a tile that broke) has a key it does not know, and is painted on the page.
@@ -56,7 +56,7 @@ const Painters = {
     if (!want) { this.on = false; if (this.hands.length && now - this._idle > 20000) this.stop(); return; }
     // (the laptop slept, or the page was away: that is not the painters' fault)
     const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
-    this._idle = now; const d = G.level.def, sig = [d.world, d.name, G.lmode && G.lmode.pictures && (d.flowRooms || d.painted) ? 0 : d.roomIndex || 0, canvas.width, canvas.height].join('|');   // (one long adventure in several rooms, whose pictures() names those of all of them, is one job)
+    this._idle = now; const d = G.level.def, sig = [d.world, d.name, G.lmode && G.lmode.pictures && (d.flowRooms || d.painted || G.lmode.allRooms) ? 0 : d.roomIndex || 0, canvas.width, canvas.height].join('|');   // (one long adventure in several rooms, whose pictures() names those of all of them, is one job)
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
     if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 45000)) { this.fail('no answer'); return; } // (one big picture can take a slow computer 15 seconds during play)
     const room = this.room(); if (this._room !== room) this.past(this._room = room); this.spare = this.SPARE; this.take(); this.give();

@@ -33,6 +33,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era with the live loop running (G.manual false: the page polls the devices and steps by itself)
@@ -51,7 +54,7 @@ fs.mkdirSync(out, { recursive: true });
         const br = ph.obs.filter(q => q.kind === 'branch' && !q.sock && !q.got && !q.passed && q.x > hookX - 40).sort((a, b) => a.x - b.x)[0];
         return { phase: st.phase, mode: ph.mode, x: Math.round(ph.x), v: Math.round(ph.v), lane: ph.lane, ly: ph.ly, reach: +ph.reach.toFixed(2), cool: +ph.cool.toFixed(2), spurT: +ph.spurT.toFixed(2), driver: ph.driver, lap: ph.lap,
           got: ph.got, branches: st.stats.olympics.branches, hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st),
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')],
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)],
           br: br ? { d: Math.round(br.x - hookX), lane: br.lane } : null, idle: !!st.idle, errs: [...P.CPU.errs] };
       };
     }, o);
@@ -67,7 +70,7 @@ fs.mkdirSync(out, { recursive: true });
       check(mode, 'era started (Bo drives lap 1)', a.phase === 'olympics' && a.driver === 1 && a.mode === 'start', a.mode);
       check(mode, 'driver hint names Bo\'s own key', /→/.test(a.hints[1]), a.hints[1]);
       check(mode, 'grabber hint names Pip\'s own key', /\bF\b/.test(a.hints[0]), a.hints[0]);
-      check(mode, 'top-bar legend: Pip grabs with F, Bo drives with arrows', /hold, then let go/.test(a.leg[0]) && /grab/.test(a.leg[0]) && /gallop/.test(a.leg[1]) && /lanes/.test(a.leg[1]), a.leg.join(' | '));
+      check(mode, 'controls line: Pip grabs with F, Bo drives with arrows', /hold, let go/.test(a.leg[0]) && /grab/.test(a.leg[0]) && /gallop/.test(a.leg[1]) && /lanes/.test(a.leg[1]), a.leg.join(' | '));
       // real keys, live loop
       await page.keyboard.down('ArrowRight'); await wait(2000);
       let b = await S();
@@ -187,7 +190,7 @@ fs.mkdirSync(out, { recursive: true });
       // the person plays Bo (the driver in lap 1): nothing moves until they gallop
       await start({ solo: 1 }); await wait(2500);
       let d = await S();
-      check(mode, 'person drives: hint names keys, the computer says "I\'ll grab!"', /\bD\b/.test(d.hints[1]) && d.hints[0] === 'I\'ll grab!', d.hints.join(' | '));
+      check(mode, 'person drives: hint names keys, the computer says "I\'ll grab!"', /\bD\b|→/.test(d.hints[1]) && d.hints[0] === 'I\'ll grab!', d.hints.join(' | '));
       check(mode, 'the computer never drives for an idle person', d.v === 0 && d.mode === 'start', `v ${d.v}, ${d.mode}`);
       await page.keyboard.down('KeyD'); await wait(1500); let e = await S(); await page.keyboard.up('KeyD');
       check(mode, 'D gallops (either key set)', e.v > 250, 'v ' + e.v);

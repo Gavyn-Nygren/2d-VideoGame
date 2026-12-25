@@ -6,7 +6,7 @@
    It reads only what a person sees: the Flyer's tilt and height, the gust arrow, the pedal ring, the gauges, the sand
    ahead, the seagulls, the falling sandbag and its red target ring, the Thief's height in the catch.
    - On the launch rail it holds right. The Flyer only rolls while BOTH hold right, so it never takes off alone; in
-     1-player mode it asks ("Hold right with me!").
+     1-player mode it asks ("Hold right with me!"). Set down on the sand it rings the bell for the engineer.
    - WINGS: it leans against the tilt it saw about 0.14 s ago (plus a little of how fast the tilt is moving, the way
      a person lets go early), and into a gust that is blowing. It rings the bell only when a flock is close and the
      Flyer is still at the flock's height (so the engineer gets the first go at steering round it).
@@ -37,6 +37,8 @@ function tthWrightBrainWings(bst, p, out, S) {
     if (ph.y + 30 > f.y0 + K.gulls.slack && ph.y - 30 < f.y1 - K.gulls.slack) ring = true;
   }
   if (tthBrainLate(bst, 'bell', ring, 0.16) && ring && ph.bell <= 0) { out.act = 'tap'; tthBrainSay(bst, p, 'bell', 'Ding ding! Shoo, gulls!', 9); }
+  // set down on the sand: nothing to level, so it rings for the engineer now and then
+  if (ph.down && ph.bell <= 0 && (bst.callT = (bst.callT || 3) - DT) <= 0) { out.act = 'tap'; bst.callT = 5 + Math.random() * 3; }
   // what the engineer (the person) should do
   if (ph.down) tthBrainSay(bst, p, 'out', 'Pedal us up! Tap on the beat.', 7);
   else if (ph.hot > 0) tthBrainSay(bst, p, 'hot', 'Too hot! Ease off the climbing.', 9);

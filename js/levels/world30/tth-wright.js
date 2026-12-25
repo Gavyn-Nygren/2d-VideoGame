@@ -62,7 +62,8 @@
      too-fast taps are just ignored, climbing is 30 % faster and heats less).
    - 2 seagull / sandbag hits in a flight (or 3 in the era): gold arrows show the safe way past, the hit zones shrink
      and the bell reaches further.
-   - TTHWRIGHT.catch.goldT s into the catch: the Thief holds still and the grab zone grows.
+   - TTHWRIGHT.catch.goldT s into the catch: the Thief holds still and the grab zone grows; after goldT2 s he floats
+     at the Flyer's own height and the ring keeps what it has.
    Fairness: 1.6 s of grace after every pop-back and take-off (no gusts, no hits); bumps have the core's safe time;
    after a pop-back the hazards behind the flag come again in the same places.
 
@@ -103,14 +104,11 @@ const TTHWRIGHT = {
   gulls: { v: 40, w: 150, hi0: 120, hi1: 306, loGap: 14, loH: 135, warn: 0.9, slack: 8 },
   bag: { hang: 0.7, vy0: 30, vy1: 150 },
   // the catch: he hangs at px + dx, his machine's bottom at y0 +- amp; the Flyer belongs dy under it (+- win), level
-  catch: { dx: 59, dy: 104, y0: 258, amp: 22, w: 0.8, win: 26, fill: 2.2, drain: 0.2, goldT: 14, goldWin: 40, goldLevel: 0.45, gustT: 3.4, gustK: 0.7 },
+  catch: { dx: 59, dy: 104, y0: 258, amp: 22, w: 0.8, win: 26, fill: 2.2, drain: 0.2, goldT: 14, goldT2: 34, goldWin: 40, goldLevel: 0.45, gustT: 3.4, gustK: 0.7 },
   // gold help: wing / wing2 scrapes since the last flag (or wingAll / wingAll2 in the whole era); sand bumps and
   // engine-outs in a flight (or sandAll in the era); floodings; gull / bag hits in a flight (or hitsAll in the era)
   gold: { wing: 2, wing2: 4, wingAll: 3, wingAll2: 5, sand: 2, sandAll: 3, flood: 2, hits: 2, hitsAll: 3, climbK: 1.3 },
 };
-const TTHWRIGHT_C = { skyTop: '#62b2e8', skyLow: '#d8eef4', sea: '#4c9cc6', seaLt: '#9fd6ea', far: '#efe3bd', mid: '#ecd7a0', sand: '#f4e1a4', sandLow: '#d9bb74', sandInk: '#9a7a3a',
-  grass: '#7c9a52', grassDk: '#4f6e3a', wood: '#b9824a', woodDk: '#7a4f27', cloth: '#fbf3dc', clothDk: '#d9caa2', iron: '#4a4f5c', prop: '#c98a4a',
-  gull: '#ffffff', gullWing: '#c9d3dc', beak: '#ff9a3c', bag: '#c9a26b', bagDk: '#93703f', chute: '#ff6b5a', gust: '#ff8a3d' };
 const TTHWRIGHT_NEWS = [
   '17 December 1903, Kitty Hawk. Hold right together to launch the Flyer!',
   'Flight 2: tall dunes and seagulls! The engine climbs and dives.',
@@ -119,7 +117,7 @@ const TTHWRIGHT_NEWS = [
 ];
 const TTHWRIGHT_FACTS = [
   'Flight 1: 37 m in 12 seconds. Shorter than a jumbo jet\'s wing span!',
-  'Flight 2: 53 m! Orville and Wilbur Wright took turns, just like you.',
+  'Flight 2: 53 m! Wilbur flew this one, his brother Orville the first.',
   'Flight 3: 61 m! The brothers were bicycle makers.',
 ];
 const TTHWRIGHT_TAUNTS = ['Bicycle makers can\'t fly!', 'Twelve seconds? My jet does that in a blink!', 'Wobble, wobble! Ha ha!', 'You call THAT an aeroplane?', 'Mind the sand! Hee hee!'];
@@ -153,6 +151,8 @@ const tthWrightTip = (st, key, id, text, o, again = 4) => {
   if (h[key] != null && st.ph.t - h[key] < again) return false;
   h[key] = st.ph.t; tthHint(st, id, text, o); return true;
 };
+// what a hint asked for is over (off the rail, down on the sand, a wing in it): take the hints down
+const tthWrightHush = (st, what = '') => { for (const k of [0, 1]) if (st.hints[k] && st.hints[k].text.includes(what)) st.hints[k] = null; };
 // a point of the Flyer (local x forward, y down) in world coords
 function tthWrightAt(ph, lx, ly) {
   const a = ph.tilt * TTHWRIGHT.tilt.rad, ca = Math.cos(a), sa = Math.sin(a);
@@ -243,13 +243,13 @@ function tthWrightPump(st) {
   const ph = st.ph, K = TTHWRIGHT.eng, since = ph.since, s = tthStats(st), e = tthWrightAt(ph, 0, -10);
   if (since < K.early && ph.gold.eng) return;   // gold pedals: a too-fast tap is just ignored
   ph.since = 0;
-  if (ph.cough > 0) { puff(e.x, e.y, 3, 'rgba(60,56,70,0.8)'); Sfx.play('tthWrightCough'); return; }   // flooded: wait
+  if (ph.cough > 0) { puff(e.x, e.y, 3, 'rgba(70,60,62,0.8)'); Sfx.play('tthWrightCough'); return; }   // flooded: wait
   if (since < K.early) {
     ph.early++; ph.spin = Math.max(0, ph.spin - K.cough); ph.beat = 0;
-    puff(e.x, e.y, 4, 'rgba(60,56,70,0.8)'); Sfx.play('tthWrightCough');
+    puff(e.x, e.y, 4, 'rgba(70,60,62,0.8)'); Sfx.play('tthWrightCough');
     if (ph.early >= K.floodN) {
       ph.early = 0; ph.cough = K.floodT; ph.miss.flood++;
-      tthPop(st, e.x, e.y - 50, 'Flooded!', '#ffffff', 20);
+      tthPop(st, e.x, e.y - 50, 'Flooded!', '#f6ecd2', 20);
       tthHint(st, ph.eng, 'Too fast! Slow, steady taps', { cpu: 'Oops, too fast!' });
       tthWrightGoldEng(st);
     }
@@ -294,9 +294,9 @@ function tthWrightBell(st) {
 }
 function tthWrightScatter(st, o, word) {
   o.scat = true; o.scatT = 0;
-  if (word) tthPop(st, o.x, (o.y0 + o.y1) / 2 - 30, word, '#ffffff', 20);
+  if (word) tthPop(st, o.x, (o.y0 + o.y1) / 2 - 30, word, '#f6ecd2', 20);
   Sfx.play('tthWrightSquawk');
-  for (let k = 0; k < 6; k++) puff(o.x + (Math.random() - 0.5) * o.w, o.y0 + Math.random() * (o.y1 - o.y0), 1, 'rgba(255,255,255,0.9)');
+  for (let k = 0; k < 6; k++) puff(o.x + (Math.random() - 0.5) * o.w, o.y0 + Math.random() * (o.y1 - o.y0), 1, 'rgba(240,232,212,0.9)');
 }
 
 /* ---------- the Thief's mischief: gusts, seagulls, sandbags ---------- */
@@ -380,7 +380,7 @@ function tthWrightObs(st, dt) {
         if (tthBump(st, { word: 'Squawk!', kind: 'gull', x: ph.x + 60, y: ph.y - 50 })) {
           ph.vy = K.hit.dip * (o.hi ? 1 : -0.6); ph.slow = 1; ph.spin = Math.max(0, ph.spin - 0.1); s.gulls++; ph.miss.hits++; ph.miss.hitsAll++;
           if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
-          FX.hit(ph.x + 80, ph.y - 10, { k: 1.2 }); FX.leaves(ph.x + 80, ph.y - 10, 12, ['#ffffff', '#dbe4f2']);
+          FX.hit(ph.x + 80, ph.y - 10, { k: 1.2 }); FX.leaves(ph.x + 80, ph.y - 10, 12, ['#efe9da', '#a9b2b6']);
           tthWrightGoldDodge(st);
         }
       }
@@ -396,11 +396,11 @@ function tthWrightObs(st, dt) {
       } else if (o.state === 'fall') {
         o.y += o.vy * dt;
         const gy = tthWrightGround(ph, o.x);
-        if (o.y >= gy - 12) { o.y = gy - 12; o.state = 'down'; puff(o.x, gy, 5, 'rgba(244,225,164,0.9)'); }
+        if (o.y >= gy - 12) { o.y = gy - 12; o.state = 'down'; puff(o.x, gy, 5, 'rgba(214,190,148,0.9)'); }
         else if (live && Math.abs(o.x - ph.x - 4) < 100 && o.y + 12 > ph.y - 34 + slack - 8 && o.y - 12 < ph.y + 32 - slack + 8) {
           o.state = 'hit'; o.vx = -70; o.vy = -230;
           if (tthBump(st, { word: 'Bonk!', kind: 'bag', x: o.x, y: o.y - 34 })) {
-            ph.tilt = clamp(ph.tilt + (o.x >= ph.x ? 1 : -1) * K.hit.bagTilt, -1, 1); ph.slow = Math.max(ph.slow, 0.6); s.bags++; ph.miss.hits++; ph.miss.hitsAll++; FX.hit(o.x, o.y, { k: 1.5, col: '#ffe0a0' }); FX.dust(o.x, o.y, -1, 12);
+            ph.tilt = clamp(ph.tilt + (o.x >= ph.x ? 1 : -1) * K.hit.bagTilt, -1, 1); ph.slow = Math.max(ph.slow, 0.6); s.bags++; ph.miss.hits++; ph.miss.hitsAll++; FX.hit(o.x, o.y, { k: 1.5, col: '#e6cf9e' }); FX.dust(o.x, o.y, -1, 12);
             if (!reduceMotion) G.shake = Math.max(G.shake, 0.22);
             tthWrightGoldDodge(st);
           }
@@ -419,7 +419,10 @@ function tthWrightThief(st, dt) {
   if (ph.got) { tx = 800; ty = 216; pose = c.moodT > 0 ? 'shock' : 'sulk'; flame = 0.7; rate = 1.8; }
   else if (ph.catch) {
     const CK = K.catch;
-    if (ph.mode !== 'grab') T.cy = CK.y0 + Math.sin(ph.catch.t * CK.w) * CK.amp * (ph.gold.catch ? 0.15 : 1);
+    if (ph.mode !== 'grab') {
+      if (ph.gold.catch > 1) T.cy = approach(T.cy, clamp(ph.y - CK.dy, CK.y0 - 60, CK.y0 + 34), 45 * dt);   // (out of puff: he sinks to the Flyer's height)
+      else T.cy = CK.y0 + Math.sin(ph.catch.t * CK.w) * CK.amp * (ph.gold.catch ? 0.15 : 1);
+    }
     tx = K.px + CK.dx; ty = T.cy; claw = 1; rate = 2.4; pose = 'dizzy'; flame = 0.25 + (Math.sin(ph.t * 23) > 0.3 ? 0.5 : 0);
   } else if (g) {
     if (g.kind === 'down') { ty = 192; pose = 'point'; flame = g.tel > 0 ? 1.2 : 1.6; }
@@ -457,7 +460,7 @@ function tthWrightSetup(st, L) {
   tthWrightSeats(st, true);
 }
 const tthWrightMode = (ph, mode) => { ph.mode = mode; ph.modeT = 0; };
-const tthWrightSand = (x, y, n) => { if (n > 3) FX.dust(x, y, -1, n); else puff(x, y, n, 'rgba(236,215,160,0.95)'); };
+const tthWrightSand = (x, y, n) => { if (n > 3) FX.dust(x, y, -1, n); else puff(x, y, n, 'rgba(214,190,148,0.95)'); };
 // how many metres of this flight are flown
 function tthWrightMetres(ph) { const F = TTHWRIGHT.flights[ph.flight]; return Math.floor(F.m * clamp(ph.d / ph.L, 0, 1)); }
 
@@ -477,8 +480,8 @@ function tthWrightRail(st, dt) {
   if (ready && !both && ph.modeT > 0.7) for (const p of ps) if (!p.input.right) tthWrightTip(st, 'rail' + p.id, p.id, 'Hold ' + tthKey(p.id, 'right') + ' together to take off!', { cpu: 'Ready for take-off!' }, 4.5);
   if (ph.v > 30 && (ph.dustT -= dt) <= 0) { ph.dustT = 0.07; tthWrightSand(ph.x - 70, K.ground - 4, 1); }
   if (ph.x >= ph.railX + R.len) {
-    tthWrightMode(ph, 'climb'); ph.y0 = ph.y; ph.spin = Math.max(ph.spin, 0.9); ph.free = 2.3; ph.since = 0.2;
-    Sfx.play('tthWrightLift'); tthPop(st, ph.x + 20, ph.y - 70, ph.flight ? 'Up we go!' : 'Lift-off!', '#ffffff', 24);
+    tthWrightMode(ph, 'climb'); tthWrightHush(st, 'take off'); ph.y0 = ph.y; ph.spin = Math.max(ph.spin, 0.9); ph.free = 2.3; ph.since = 0.2;
+    Sfx.play('tthWrightLift'); tthPop(st, ph.x + 20, ph.y - 70, ph.flight ? 'Up we go!' : 'Lift-off!', '#f6ecd2', 24);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
     if (ph.flight > 0) tthNews(st, TTHWRIGHT_NEWS[ph.flight], false, 4.2);
     const e = ph.told[ph.eng], b = ph.told[ph.bal];
@@ -511,12 +514,12 @@ function tthWrightFly(st, dt) {
   // the engineer: climb and dive, heat
   const up = tthUp(eng), dn = eng.input.down && !up;
   const pw = clamp((ph.spin - EK.dead) / (EK.flyMin - EK.dead), 0, 1);
-  if (ph.hot > 0) { if ((ph.hot -= dt) <= 0) ph.heat = HK.after; else if ((ph.steamT -= dt) <= 0) { ph.steamT = 0.08; const e = tthWrightAt(ph, 2, -8); puff(e.x, e.y, 1, 'rgba(255,255,255,0.9)'); } }
+  if (ph.hot > 0) { if ((ph.hot -= dt) <= 0) ph.heat = HK.after; else if ((ph.steamT -= dt) <= 0) { ph.steamT = 0.08; const e = tthWrightAt(ph, 2, -8); puff(e.x, e.y, 1, 'rgba(240,232,212,0.9)'); } }
   else if (up && !ph.down) {
     ph.heat += HK.up * (ph.gold.eng ? HK.goldK : 1) * dt;
     if (ph.heat >= 1) {
       ph.heat = 1; ph.hot = HK.hotT; Sfx.play('tthWrightHot');
-      const e = tthWrightAt(ph, 2, -30); tthPop(st, e.x, e.y - 30, 'Too hot!', '#ffb199', 22);
+      const e = tthWrightAt(ph, 2, -30); tthPop(st, e.x, e.y - 30, 'Too hot!', '#f0a884', 22);
       tthHint(st, ph.eng, 'Engine too hot! Ease off the climbing', { cpu: 'Phew, too hot!' });
     } else if (ph.heat > 0.72 && ph.told[ph.eng].heat < 2 && tthWrightTip(st, 'heat', ph.eng, 'Climbing heats the engine: let go to cool it', { cpu: 'Getting warm...' }, 9)) ph.told[ph.eng].heat++;
   } else ph.heat = Math.max(0, ph.heat - (dn ? HK.down : HK.cool) * dt);
@@ -548,7 +551,7 @@ function tthWrightFly(st, dt) {
     ph.y = gy;
     if (ph.spin < EK.soft) {   // a weak engine sets the Flyer down softly: no bump, it waits to be pedalled up
       ph.down = true; ph.vy = 0; ph.gust = null; s.outs++; ph.miss.sand++; ph.miss.sandAll++;
-      tthPop(st, ph.x + 20, ph.y - 60, 'Engine out!', '#ffffff', 22); Sfx.play('tthWrightLand'); tthWrightSand(ph.x + 30, gy + K.belly, 6);
+      tthPop(st, ph.x + 20, ph.y - 60, 'Engine out!', '#f6ecd2', 22); Sfx.play('tthWrightLand'); tthWrightSand(ph.x + 30, gy + K.belly, 6);
       tthWrightGoldEng(st);
     } else if (hard > EK.hard && ph.grace <= 0 && !calm) {
       ph.vy = -K.hit.bounce; ph.slow = 1; tthWrightSand(ph.x + 40, gy + K.belly, 8); Sfx.play('tthWrightThud');
@@ -588,15 +591,15 @@ function tthWrightFly(st, dt) {
     const f = ph.flags[i];
     if (f.got || ph.x < f.x) continue;
     f.got = true; f.t = ph.t; ph.cp = { x: f.x, i }; ph.cpMiss = 0;
-    tthPop(st, f.x, tthWrightGround(ph, f.x) - 96, f.m + ' m!', C.gold, 20); Sfx.play('tthWrightFlag');
+    tthPop(st, f.x, tthWrightGround(ph, f.x) - 96, f.m + ' m!', '#f2cf6a', 20); Sfx.play('tthWrightFlag');
   }
   const P = ph.photo;
   if (P && !P.done) {
     if (!P.said && P.x - ph.x < F.v * 2.4) { P.said = true; tthNews(st, 'A photographer! Fly past him with level wings!', false, 2.6); }
     if (ph.x >= P.x - 30) {
       P.done = true; P.flash = 0.5; P.ok = at <= TK.level && !ph.down; Sfx.play('tthWrightSnap');
-      if (P.ok) { s.photos++; tthPop(st, ph.x + 30, ph.y - 84, 'Snap! Perfect photo!', C.gold, 24); Sfx.play('tthDing'); }
-      else tthPop(st, ph.x + 30, ph.y - 84, 'Snap! A wobbly photo...', '#ffffff', 20);
+      if (P.ok) { s.photos++; tthPop(st, ph.x + 80, ph.y - 84, 'Snap! Perfect photo!', '#f2cf6a', 24); Sfx.play('tthDing'); }
+      else tthPop(st, ph.x + 80, ph.y - 84, 'Snap! A wobbly photo...', '#f6ecd2', 20);
     }
   }
   if (ph.catch) tthWrightCatch(st, dt);
@@ -604,7 +607,7 @@ function tthWrightFly(st, dt) {
     s.flights = Math.max(s.flights, ph.flight + (ph.flight < K.flights.length - 1 ? 1 : 0)); s.flightT[ph.flight] = Math.round(ph.flightT * 10) / 10;
     ph.gust = null;
     for (const o of ph.obs) if (o.kind === 'gulls' && !o.scat) tthWrightScatter(st, o, '');
-    if (ph.flight < K.flights.length - 1) { tthWrightMode(ph, 'land'); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = ph.down; ph.down = false; Sfx.play('tthWrightFlag'); }
+    if (ph.flight < K.flights.length - 1) { tthWrightMode(ph, 'land'); tthWrightHush(st); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = ph.down; ph.down = false; Sfx.play('tthWrightFlag'); }
     else {
       ph.catch = { t: 0, fill: 0, gustT: K.catch.gustT, inY: false, inTilt: false, near: false }; ph.grace = 1.2;
       tthSay(st, 'Uh-oh... my jet is out of puff!', 2.6);
@@ -623,7 +626,7 @@ function tthWrightHop(st, dt) {
 // the low wing dips into the sand: "Scrape!", then the wind blows the Flyer back to the last flag
 function tthWrightSlipStart(st) {
   const ph = st.ph;
-  tthWrightMode(ph, 'slip'); ph.slipDir = ph.tilt >= 0 ? 1 : -1; ph.y0 = ph.y; ph.overT = 0; ph.gust = null;
+  tthWrightMode(ph, 'slip'); tthWrightHush(st); ph.slipDir = ph.tilt >= 0 ? 1 : -1; ph.y0 = ph.y; ph.overT = 0; ph.gust = null;
   Sfx.play('tthWrightSlip');
 }
 function tthWrightSlip(st, dt) {
@@ -634,8 +637,8 @@ function tthWrightSlip(st, dt) {
   ph.y = ph.y0 + (Math.max(ph.y0, gy) - ph.y0) * u * u; ph.tilt = approach(ph.tilt, ph.slipDir, 2 * dt);
   if (u < 1) return;
   const tip = tthWrightAt(ph, ph.slipDir > 0 ? 90 : -100, 24);
-  if (tthBump(st, { word: 'Scrape!', kind: 'scrape', x: tip.x, y: tip.y - 70 })) s.scrapes++; else tthPop(st, tip.x, tip.y - 70, 'Scrape!', '#ffffff', 24);
-  ph.cpMiss++; ph.miss.wing++; tthWrightSand(tip.x, tip.y, 14); FX.hit(tip.x, tip.y, { k: 1.4, col: '#ffe8b0' }); FX.shards(tip.x, tip.y, 10, ['#fff2d8', '#d8965a', '#e8cfa4'], 260); Sfx.play('tthWrightScrape');
+  if (tthBump(st, { word: 'Scrape!', kind: 'scrape', x: tip.x, y: tip.y - 70 })) s.scrapes++; else tthPop(st, tip.x, tip.y - 70, 'Scrape!', '#f6ecd2', 24);
+  ph.cpMiss++; ph.miss.wing++; tthWrightSand(tip.x, tip.y, 14); FX.hit(tip.x, tip.y, { k: 1.4, col: '#e6cf9e' }); FX.shards(tip.x, tip.y, 10, ['#fff2d8', '#d8965a', '#e8cfa4'], 260); Sfx.play('tthWrightScrape');
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
   tthWrightGoldWing(st);
   tthWrightMode(ph, 'back'); ph.x1 = ph.x; ph.y0 = ph.y; ph.backY = tthWrightSafeY(ph, ph.cp.x); ph.laughT = 1.3;
@@ -669,7 +672,7 @@ function tthWrightLand(st, dt) {
   const s = tthStats(st), F = K.flights[ph.flight];
   tthWrightMode(ph, 'rest'); ph.cheer = 1.4; if (ph.crowd) ph.crowd.t = 2.4;
   tthNews(st, TTHWRIGHT_FACTS[ph.flight] || ('Flight ' + (ph.flight + 1) + ': ' + F.m + ' m!'), false, 4.4);
-  tthPop(st, ph.x, ph.y - 80, F.m + ' m in ' + (s.flightT[ph.flight] || 0).toFixed(1) + ' s!', C.gold, 24);
+  tthPop(st, ph.x, ph.y - 80, F.m + ' m in ' + (s.flightT[ph.flight] || 0).toFixed(1) + ' s!', '#f2cf6a', 24);
   Sfx.play('tthCheer');
 }
 // a breather and the next rail run
@@ -689,11 +692,12 @@ function tthWrightCatch(st, dt) {
   const ph = st.ph, K = TTHWRIGHT, CK = K.catch, c = ph.catch, T = ph.th;
   c.t += dt;
   if (!ph.gold.catch && c.t > CK.goldT) { ph.gold.catch = 1; tthHelp(st, 'Gold help: the Thief holds still, and the catch ring is bigger.'); }
+  else if (ph.gold.catch === 1 && c.t > CK.goldT2) { ph.gold.catch = 2; tthHelp(st, 'Gold help: his jet is out of puff. He floats right over the Flyer, and the ring never fades!'); }
   const win = ph.gold.catch ? CK.goldWin : CK.win, lvl = ph.gold.catch ? CK.goldLevel : K.tilt.level, dy = ph.y - (T.cy + CK.dy);
   c.near = Math.abs(T.x - (K.px + CK.dx)) < 14;
   c.inY = Math.abs(dy) <= win; c.inTilt = Math.abs(ph.tilt) <= lvl;
   const ok = c.near && c.inY && c.inTilt && !ph.down, was = c.fill;
-  c.fill = clamp(c.fill + (ok ? dt / CK.fill : -CK.drain * dt), 0, 1.3);
+  c.fill = clamp(c.fill + (ok ? dt / CK.fill : ph.gold.catch > 1 ? 0 : -CK.drain * dt), 0, 1.3);
   if (ok && Math.floor(c.fill * 5) > Math.floor(was * 5) && c.fill < 1) Sfx.play('tthTick');
   if (was < 1 && c.fill >= 1) { Sfx.play('tthDing'); tthHint(st, ph.eng, 'Grab it! ' + tthKey(ph.eng, 'act'), { cpu: 'Grabbing it!', gold: true, life: 2.4 }); }
   if (!c.near || ph.down) return;
@@ -722,14 +726,14 @@ function tthWrightGrab(st, dt) {
   if (u >= 0.5 && !ph.got) {
     ph.got = true; ph.held = true; st.thief.item = null; s.flights = K.flights.length; s.catchT = Math.round(ph.catch.t * 10) / 10;
     const e = tthWrightAt(ph, K.seat.eng, -40);
-    tthPop(st, e.x, e.y - 40, 'Got it!', C.gold, 30); burst(e.x, e.y, C.gold, 14); for (let k = 0; k < 16; k++) confetti(e.x + (Math.random() - 0.5) * 120, e.y - 20); FX.hit(e.x, e.y - 40, { k: 1.8, col: '#ffe27a' }); FX.ring(e.x, e.y - 40, 160, '#ffe27a', 9, 0.5);
+    tthPop(st, e.x, e.y - 40, 'Got it!', '#f2cf6a', 30); burst(e.x, e.y, '#f2cf6a', 14); for (let k = 0; k < 16; k++) confetti(e.x + (Math.random() - 0.5) * 120, e.y - 20); FX.hit(e.x, e.y - 40, { k: 1.8, col: '#e8c46a' }); FX.ring(e.x, e.y - 40, 160, '#e8c46a', 9, 0.5);
     Sfx.play('tthWrightGrab'); rumble(0, 0.7, 0.5, 220); rumble(1, 0.7, 0.5, 220);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
     tthReact(st, 'shocked', 'My propeller!', 1.5);
   }
   if (u < 1) return;
   ph.jumper = -1; ph.jumpY = 0; ph.cheer = 6;
-  tthWrightMode(ph, 'land'); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = false;
+  tthWrightMode(ph, 'land'); tthWrightHush(st); ph.landX0 = ph.x; ph.v0 = Math.max(120, ph.v); ph.y0 = ph.y; ph.touched = false;
 }
 
 /* ---------- one tick ---------- */

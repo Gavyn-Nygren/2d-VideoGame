@@ -111,13 +111,15 @@ function tthTroyBrainRoll(bst, p, o, dt, info, S) {
     tthBrainSay(bst, p, 'plank', 'Shh... a loose plank.', 9);
     return out;
   }
-  if (ph.k === 2) {
-    const d = h.x - c.goal, stopD = v * v / (2 * K.brake) + v * 0.05;
-    if (d + stopD >= -6) {
-      if (d < K.park[0] + 16 && h.v < 20) out.down = true;       // short of the star: creep on
-      else if (Math.abs(h.v) > 3) out.left = true;
-      return out;
-    }
+  // the gold star: one long pull on the brake, then a creep if it came out short (each until it is done, or the hands tremble)
+  const d = h.x - c.goal, stopD = v * v / (2 * K.brake) + v * 0.05;
+  if (ph.k !== 2 || d < -260) bst.park = '';
+  else if (!bst.park && d + stopD >= -6) bst.park = 'brake';
+  if (bst.park) {
+    if (bst.park === 'creep' && d + stopD >= -14) bst.park = 'brake';
+    if (bst.park === 'brake' && Math.abs(h.v) < 4 && d < K.park[0] + 12) bst.park = 'creep';
+    if (bst.park === 'creep') out.down = true; else if (Math.abs(h.v) > 3) out.left = true;
+    return out;
   }
   out.right = true;
   return out;

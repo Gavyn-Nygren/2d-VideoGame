@@ -4,8 +4,8 @@
 /* The era gives each player a job (S.ph.rower rows, the other is the lookout), so
    the computer plays whichever job its player has right now, at full skill but like a person:
      ROWER    one press per drum beat, aimed at the beat with a small human error (most strokes "Perfect!", some
-              "Good!"); never a second press on the same beat. It does not row a swamped ship (it waits for the
-              bailing) and not during its hop to the bench. STEERING: it reads only what the fog has given up
+              "Good!"); never a second press on the same beat. On a swamped ship it only leans on the oars now and
+              then until the water is out and not during its hop to the bench. STEERING: it reads only what the fog has given up
               (h.seen: close to the bow, or spotted from the mast) and the Thief's jet-wave "!" lane, 0.16 s late
               (TTHVIKB.react), then taps up / down one lane at a time (about 4 taps a second at most) to the open
               lane of the next row of icebergs / the serpent's hoop, and out of a jet wave's lane.
@@ -57,7 +57,7 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
     const m = Math.max(ph.claim + 1, Math.ceil((ph.beatT - 0.14) / ph.P));
     if (bst.m !== m) { bst.m = m; bst.err = (Math.random() + Math.random() - 1) * B.err; }
     if (ph.beatT >= m * ph.P + bst.err && bst.gap <= 0) { out.act = 'tap'; bst.gap = 0.3; }
-  }
+  } else if ((bst.tryT = (bst.tryT || 1.5) - dt) <= 0) { out.act = 'tap'; bst.tryT = 2.6 + Math.random(); }   // (it leans on the oars now and then: no use yet)
   // steering: what it saw 0.16 s ago; one lane per tap
   const want = tthBrainLate(bst, 'lane', ph.state === 'finale' ? ph.lane : tthVikBrainLane(ph), B.react);
   bst.tapT = (bst.tapT || 0) - dt;
@@ -69,9 +69,9 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
     const F = ph.fin;
     if (ph.t < 6) tthBrainSay(bst, p, 'hi', 'I row. You bail!', 60);
     else if (ph.swamped) tthBrainSay(bst, p, 'swamp', 'Too heavy! Bail us out!', 7);
-    else if (ph.water > 0.68 && (L.onMast || Math.abs(L.x - K.bucketX) > K.bucketR)) tthBrainSay(bst, p, 'bail', 'Bail at the bucket, please!', 8);
+    else if (ph.water > 0.68 && !(F && F.gold) && (L.onMast || Math.abs(L.x - K.bucketX) > K.bucketR)) tthBrainSay(bst, p, 'bail', 'Bail at the bucket, please!', 8);
     else if (F && F.wave && !F.wave.got && tthVikAtTop(ph) && F.reach) tthBrainSay(bst, p, 'grab', 'Grab it now!', 4);
-    else if (F && F.wave && !F.wave.got && !tthVikAtTop(ph) && ph.water < 0.7) tthBrainSay(bst, p, 'top', 'Up to the mast top!', 7);
+    else if (F && F.wave && !F.wave.got && !tthVikAtTop(ph) && (ph.water < 0.7 || F.gold)) tthBrainSay(bst, p, 'top', 'Up to the mast top!', 7);
     else if (ph.state === 'sail' && ph.k > 0 && ph.caw && ph.cawT > 1.2 && !L.onMast && ph.water < 0.5) tthBrainSay(bst, p, 'mast', 'Up the mast! I can\'t see!', 9);
     else if (ph.spotT > 0.3) tthBrainSay(bst, p, 'ty', 'I see it! Thanks!', 14);
   }
@@ -84,8 +84,9 @@ function tthVikBrainLook(bst, p, o, dt, info, S, out) {
   if (F) {
     const wv = F.wave, front = wv ? wv.sx - K.fin.plat / 2 - K.fin.ramp : 9999;
     const coming = wv && !wv.got && !wv.broke && front < bow + 540;
-    if (ph.swamped || w > 0.8) mode = 'bail';
+    if (ph.swamped || w > 0.8 && !F.gold) mode = 'bail';
     else if (coming) mode = 'watch';
+    else if (F.gold) mode = 'watch';   // (golden waves: no more water comes in)
     else mode = w > 0.25 || mode === 'bail' && w > 0.04 ? 'bail' : 'watch';   // between waves: bail, or wait up there
   } else if (ph.k === 0) mode = 'bail';
   else {

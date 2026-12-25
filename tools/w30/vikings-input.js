@@ -34,6 +34,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era with the live loop running (G.manual false: the page polls the devices and steps by itself)
@@ -54,7 +57,7 @@ fs.mkdirSync(out, { recursive: true });
           lx: Math.round(ph.L.x), lh: Math.round(ph.L.h), mast: ph.L.onMast, strokes: S.strokes, fine: S.perfect + S.good, weak: S.weak, scoops: S.scoops, grabs: S.grabs,
           reach: !!(ph.fin && ph.fin.reach), wave: ph.fin && ph.fin.wave ? Math.round(ph.fin.wave.sx) : null,
           hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), news: st.news ? st.news.text : '',
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], idle: !!st.idle, errs: [...P.CPU.errs] };
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)], idle: !!st.idle, errs: [...P.CPU.errs] };
       };
     }, o);
     const S = () => page.evaluate(() => window.__vik());
@@ -68,9 +71,9 @@ fs.mkdirSync(out, { recursive: true });
       await start(); await wait(500);
       let a = await S();
       check(mode, 'era started (Pip rows first, Bo is the lookout)', a.phase === 'vikings' && a.rower === 0 && a.state === 'sail', a.state);
-      check(mode, 'rower hint names Pip\'s own keys (F, W S)', /\bF\b/.test(a.hints[0]) && /W S/.test(a.hints[0]), a.hints[0]);
+      check(mode, 'rower hint names Pip\'s own keys (F, W S)', /\bF\b/.test(a.hints[0]) && /W \/ S/.test(a.hints[0]), a.hints[0]);
       check(mode, 'lookout hint names Bo\'s own key (/)', /\//.test(a.hints[1]), a.hints[1]);
-      check(mode, 'top-bar legend: Pip steers and rows, Bo walks, climbs and bails', /steer/.test(a.leg[0]) && /row/.test(a.leg[0]) && /mast/.test(a.leg[1]) && /bail/.test(a.leg[1]), a.leg.join(' | '));
+      check(mode, 'controls line: Pip steers and rows, Bo walks, climbs and bails', /steer/.test(a.leg[0]) && /row/.test(a.leg[0]) && /mast/.test(a.leg[1]) && /bail/.test(a.leg[1]), a.leg.join(' | '));
       // real keys, live loop
       await tapKey('KeyF', 60, 200); await tapKey('KeyF', 60, 700); await tapKey('KeyF', 60, 200);
       let b = await S();
@@ -173,7 +176,7 @@ fs.mkdirSync(out, { recursive: true });
       let a = await S();
       check(mode, 'both touch pads and round buttons are on screen', sizes.every(s => parseInt(s, 10) >= 40), sizes.join(' '));
       check(mode, 'the round buttons say row / bail', a.btn.join() === 'row,bail', a.btn.join());
-      check(mode, 'hints name the touch buttons (the round button, ▲ ▼)', /round button/.test(a.hints[0]) && /▲ ▼/.test(a.hints[0]) && /round button/.test(a.hints[1]), a.hints.join(' | '));
+      check(mode, 'hints name the touch buttons (the round button, ▲ ▼)', /round button/.test(a.hints[0]) && /▲ \/ ▼/.test(a.hints[0]) && /round button/.test(a.hints[1]), a.hints.join(' | '));
       await tap('#padPip .tbtn-act', 60, 200); await tap('#padPip .tbtn-act', 60, 600); await tap('#padPip .tbtn-act', 60, 200); let b = await S();
       check(mode, 'Pip\'s round button rows', b.strokes >= 3 && b.dist > a.dist, `strokes ${b.strokes}, dist ${b.dist}`);
       await tap('#padPip [data-k="down"]'); let c = await S();

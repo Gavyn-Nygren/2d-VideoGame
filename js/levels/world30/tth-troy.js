@@ -79,8 +79,8 @@
    the plain, and the computer roller waits for the lookout's first peek).
    DRAWING: art-troy.js (one night: the shore at dusk, the lit streets, a full moon over the temple square).
    The Thief (on screen all era, hovering top right): taunts, tips off the patrol, rings bells, hooks the horse.
-   History (news line and taunts): the story of the wooden horse comes from ancient Greek poems, about 3,200 years
-   ago; nobody knows if it really happened.
+   History (news line and taunts): the story of the wooden horse is set about 3,200 years ago; Greek poets told it
+   about 2,700 years ago; nobody knows if it really happened.
    Stats (st.stats.troy): stretchT [s], caught, moved, seen, scrapes, clonks, quiet (silent planks), rollbacks,
    unhooks, peeks. Every top-level name starts with tthTroy / TTHTROY (Sfx.extra.tthTroy*). State: st.ph. */
 const TTHTROY = {
@@ -122,8 +122,7 @@ const TTHTROY_STRETCHES = [
 ];
 const TTHTROY_LINES = ['I\'m taking the WHOLE horse!', 'Nobody knows if this horse was real...', '...so nobody will miss it! Ha!', 'Tick, tock, slowpokes!',
   'A horse on wheels? MINE!', 'Shhh! Hee hee hee.'];
-const TTHTROY_FACTS = ['The story of the wooden horse comes from Greek poems about 3,200 years old.', 'Nobody knows if the wooden horse really happened. What a prank, though!'];
-const tthTroySolo = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
+const TTHTROY_FACTS = ['Greek poets told the story of the wooden horse about 2,700 years ago.', 'Nobody knows if the wooden horse really happened. What a prank, though!'];
 
 /* ---------- the course: stretches -> guards, ramps, planks, gates, patrols, claws, bells, safe spots ---------- */
 function tthTroyCompile() {
@@ -284,10 +283,10 @@ function tthTroyRamps(st, dt) {
     ph.kick = Math.min(h.x, r.x0 - K.wheel - 24); ph.kickV = K.rollBackV; h.v = 0;
     tthPop(st, h.x, h.y - 290, 'Rolling back!', '#ffffff', 20); Sfx.play('tthTroyNope');
     const rl = ph.roller, lk = 1 - rl;
-    tthHint(st, rl, 'Take a run-up: hold ' + tthKey(rl, 'right') + ' all the way!', { life: 3.2, cpu: 'A run-up, all the way up!' });
+    if (r.miss === K.goldMiss) { r.gold = true; tthHelp(st, 'Gold help: a gentler ramp! No run-up needed.'); }
+    tthHint(st, rl, (r.gold ? 'Just roll up it: hold ' : 'Take a run-up: hold ') + tthKey(rl, 'right') + (r.gold ? '!' : ' all the way!'), { life: 3.2, cpu: 'A run-up, all the way up!' });
     tthHint(st, lk, 'Keep peeking up the ramp!', { life: 3.2, cpu: 'I\'ll keep the light on!' });
     ph.hintT = 3.2;
-    if (r.miss === K.goldMiss) { r.gold = true; tthHelp(st, 'Gold help: a gentler ramp! No run-up needed.'); }
     return;
   }
 }
@@ -548,7 +547,7 @@ function tthTroyBellStep(st, dt) {
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.2);
     const g = b.g;
     if (g && g.state === 'asleep') { g.state = 'rest'; g.t = 1.6; g.asleep = false; st.pops.push({ x: g.x, y: g.py - 78, text: 'Huh?!', col: '#ffffff', size: 18, t: -0.5 }); }
-    tthNews(st, 'The Thief woke a guard with the bell!', false, 2.8);
+    tthNews(st, 'The Thief woke a guard with the gong!', false, 2.8);
     ph.laughT = 1.4;
   }
   if (bl.t >= K.bellTele + 1.2) ph.bell = null;
@@ -688,7 +687,13 @@ function tthTroyHints(st, dt, calm) {
       ph.hintT = 3.4; return;
     }
   }
+  // nobody looks out, or the way is clear and nobody rolls: whose turn it is, with the key
+  const lamp = ph.lit && ph.lit1 > K.head[0] - 46 && ph.lit0 < K.head[1] + 46;
+  ph.darkT = ph.light < K.rollLight && !lamp ? (ph.darkT || 0) + dt : 0;
+  ph.stillT = ph.light > 0.6 && !ph.lit && Math.abs(h.v) < 4 && !c.guards.some(q => q.state === 'look') ? (ph.stillT || 0) + dt : 0;
   if (ph.hintT > 0) return;
+  if (ph.t > 6 && ph.darkT > 3) { ph.darkT = -3; ph.hintT = 2.6; tthHint(st, lk, 'Dark! Hold ' + tthKey(lk, 'act') + ' to peek!', { cpu: 'I\'ll peek out!' }); return; }
+  if (ph.t > 6 && ph.stillT > 5) { ph.stillT = -3; ph.hintT = 2.6; tthHint(st, rl, 'Hold ' + tthKey(rl, 'right') + ' to roll in the gaps', { cpu: 'I roll when it\'s clear!' }); return; }
   // the start: what each job does
   if (ph.t < 12 && (!ph.peeked || !ph.rolled)) {
     if (!ph.peeked) tthHint(st, lk, 'Hold ' + tthKey(lk, 'act') + ' to peek!', { life: 2.6, cpu: 'I\'ll peek out!' });
