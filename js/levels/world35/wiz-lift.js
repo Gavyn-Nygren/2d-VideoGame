@@ -215,8 +215,9 @@ function wizLiftStep(st, dt) {
     if (k === 1 && p.grounded && p.ground && !p.ground.slab && p.y + p.h > wizLiftBase(ph.floor) + 260) { ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); continue; }
     // a rider on a ledge of the floor below, deeper than the slab can sink: nobody could ever fetch them there
     if (k === 1) {
-      const a = wizLiftActive(ph), low = p.grounded && p.ground && !p.ground.slab && !ph.open[ph.floor] && p.y + p.h > Math.max(wizLiftLo(ph, a.i), a.y) + 60;
-      if (!low) ph.lowT = 0; else if ((ph.lowT = (ph.lowT || 0) + dt) > 2.5) { ph.lowT = 0; ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); wizHint(st, p.id, 'Up again: the slab waits up here!', { cpu: 'Oops, too low!', life: 2.4 }); continue; }
+      const a = wizLiftActive(ph), low = !ph.open[ph.floor] && p.y + p.h > Math.max(wizLiftLo(ph, a.i), a.y) + 60, here = p.grounded && p.ground && !p.ground.slab;
+      // (somebody who jumps up at the slab again and again is down there all the same: only firm ground higher up ends it)
+      if (p.grounded && !(low && here)) ph.lowT = 0; else if (low && (ph.lowT = (ph.lowT || 0) + dt) > 2.5 && here) { ph.lowT = 0; ph.fromSlab = null; ph.safe[1] = { x: 0, y: 0, slab: true }; wizLiftFell(st, p, 1); wizHint(st, p.id, 'Up again: the slab waits up here!', { cpu: 'Oops, too low!', life: 2.4 }); continue; }
     }
     const ref = ph.safe[k].slab ? ph.stand[k] : Math.min(ph.stand[k], ph.safe[k].y);
     if (!p.grounded && p.y + p.h > ref + K.fallBy) wizLiftFell(st, p, k);
@@ -438,16 +439,19 @@ function wizLiftHints(st) {
   if (ph.t < 2.5 && !ph.hinted) { ph.hinted = true; wizHint(st, ph.lift, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' }); wizHint(st, ph.ride, 'Grab books: ' + wizKey(ph.ride, 'act'), { life: 4, cpu: 'I\'ll ride!' }); }
   if (lf.ground && lf.ground.slab) { if ((ph.offT = (ph.offT || 0) + DT) > 3 && !st.hints[ph.lift]) { ph.offT = 0; wizHint(st, ph.lift, 'Step off the slab, then lift it!', { life: 2.5, cpu: 'Hopping off!' }); } } else ph.offT = 0;
   // whoever has forgotten his key is told again: the rider beside a book or the woken switch, the lifter while the partner waits on the slab
-  const k = ph.floor, cx = rd.x + rd.w / 2, cy = rd.y + rd.h / 2, f = WIZLIFT_FLOORS[k], P = wizLiftPlan(st)[ph.lift], full = ph.got[k] >= WIZLIFT.need;
+  const k = ph.floor, cx = rd.x + rd.w / 2, cy = rd.y + rd.h / 2, f = WIZLIFT_FLOORS[k], plan = wizLiftPlan(st), P = plan[ph.lift], full = ph.got[k] >= WIZLIFT.need;
   const sw = f && !ph.open[k] && full && Math.abs(cx - f.sw[0]) < 40 && Math.abs(rd.y + rd.h - wizLiftBase(k) + f.sw[1]) < 40;
   // (a book over their head, from a ledge or the slab: in reach at the top of a hop)
   const near = ph.books.some(b => !b.got && b.floor === k && Math.hypot(b.x - cx, b.y - cy) < WIZLIFT.grab), high = !sw && !(near && rd.grounded) && ph.books.some(b => !b.got && b.floor === k && Math.abs(b.x - cx) < 36 && cy > b.y && cy - b.y < 118);
   wizNudge(st, ph.ride, sw || near || high, 1.5, sw ? 'Press the switch: ' + wizKey(ph.ride, 'act') : high ? 'Hop up and grab: ' + wizKey(ph.ride, 'jump') + ' then ' + wizKey(ph.ride, 'act') : 'Grab books: ' + wizKey(ph.ride, 'act'), { cpu: 'Got it!' });
-  wizNudge(st, ph.lift, !ph.held && !ph.tired && P && P.hold === 'act' && !(lf.ground && lf.ground.slab), 4, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' });
-  if (P && P.why === 'lift' && wizLiftDown(ph, wizLiftActive(ph), wizLiftPlan(st)[ph.ride])) {   // (floor 4, too few books: down to the first slab again)
-    const s = wizLiftActive(ph), low = s.y > P.y - 14 && s.x < P.x + 9;
-    wizNudge(st, low ? ph.ride : ph.lift, true, 2.5, low ? 'Hop back down onto the other slab!' : s.x < P.x + 9 ? 'Let go: the slab has to come down!' : 'Slide the slab to the left!', { life: 3, cpu: low ? 'Books down there! Hop!' : 'Down we go again!' });
-  }
+  // (up: the slab has to rise or slide, not sink; the same limits as the computer's when it lifts)
+  const s = wizLiftActive(ph), lift = P && P.why === 'lift', dy = P ? s.y - P.y : 0, dx = P ? Math.abs(P.x - s.x) : 0, up = P && P.hold === 'act' && (!lift || dy > 3 || (dx > 14 && (dy > -40 || dx > 30))), h = st.hints[ph.lift];
+  wizNudge(st, ph.lift, !ph.held && !ph.tired && up && !(lf.ground && lf.ground.slab), 4, 'Hold ' + wizKey(ph.lift, 'act') + ' to lift the slab', { life: 4, cpu: 'I\'ll lift!' });
+  // (said again to somebody who had let go: it stays up while they hold, or they let go with the hint every time and the slab never gets there)
+  if (h && ph.t > 8 && ph.held && h.t < 14 && h.text.startsWith('Hold ')) { if (up) h.life = Math.max(h.life, h.t + 0.6); else h.life = Math.min(h.life, h.t + 0.2); }
+  const over = lift && !!wizLiftDown(ph, s, plan[ph.ride]), slide = over && s.x >= P.x + 9, low = over && !slide && s.y > P.y - 14;   // (floor 4, too few books: down to the first slab again)
+  wizNudge(st, ph.lift, slide || (ph.held && lift && !up && dy < -50), slide ? 2.5 : 1.2, slide ? 'Slide the slab to the left!' : 'Let go: the slab has to come down!', { slot: 'down', life: 2, cpu: 'Down we go again!' });
+  wizNudge(st, ph.ride, low, 2.5, 'Hop back down onto the other slab!', { slot: 'hop', life: 3, cpu: 'Books down there! Hop!' });
   if (ph.tired && !st.hints[ph.lift]) wizHint(st, ph.lift, 'Out of puff! Rest a moment...', { life: 1.5, cpu: 'Catching my breath!' });
 }
 function wizLiftCam(st, dt) {

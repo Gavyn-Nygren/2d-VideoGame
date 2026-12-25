@@ -614,10 +614,11 @@ function wizHint(st, id, text, o = {}) {
 // and it is not asked for any more, it goes in the same moment: "Cast it!" left up after the cast made people cast a second time.
 const wizFree = (st, id) => !st.hints[id] || st.hints[id].live;
 // a reminder for somebody who has had one thing to do for T seconds and has not done it (call it in every step; on: it is still to do)
-function wizNudge(st, id, on, T, text, o) {
-  const N = st.nudge || (st.nudge = [0, 0]);
-  N[id] = on ? N[id] + DT : 0; if (N[id] < T || st.hints[id]) return;
-  N[id] = 0; wizHint(st, id, text, o);
+// (o.slot: a clock of its own for each thing, when a class reminds the same person of more than one)
+function wizNudge(st, id, on, T, text, o = {}) {
+  const N = st.nudge || (st.nudge = {}), k = id + (o.slot || '');
+  N[k] = on ? (N[k] || 0) + DT : 0; if (N[k] < T || st.hints[id]) return;
+  N[k] = 0; wizHint(st, id, text, o);
 }
 function wizPop(st, x, y, text, col = C.paper, size = 22) { const q = { x, y, text, col, size, vx: 0, t: 0 }; st.pops.push(q); return q; }   // (vx: it travels along with somebody fast)
 function wizWarn(st, id, s = 0.8) { st.warn[id] = Math.max(st.warn[id], s); }

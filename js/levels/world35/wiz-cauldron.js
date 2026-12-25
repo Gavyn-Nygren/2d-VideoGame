@@ -512,7 +512,10 @@ function wizCaulSolids(st, p) {
 function wizCaulHints(st) {
   const ph = st.ph, K = WIZCAUL, rn = G.players[ph.run], near = Math.hypot(rn.x + rn.w / 2 - ph.cx, rn.y + rn.h / 2 - wizCaulRim(ph)) < K.toss - 20;
   // the first bubbles, and again whenever three went by without a stir: the key, just before the bubble fills its ring
-  if ((ph.mode === 'roll' || ph.mode === 'drop') && !st.hints[ph.stir] && ph.next - ph.lastGood > (ph.streak || ph.lastGood > 0 ? 3 : 1)) { const l = wizCaulMarkT(ph, ph.next) - ph.bt; if (l > 0.35 && l < 0.6) wizHint(st, ph.stir, 'Stir when the bubble fills the ring: ' + wizKey(ph.stir, 'act'), { cpu: 'I\'ll stir!', life: 1.8 }); }
+  // (a run-up of the Great Drop has three bubbles at most: there it is said at every one until the potion glows, and once the beat doesn't matter any more, all the way)
+  const leap = ph.mode === 'drop' && !ph.fly && !ph.last && !(ph.charge > 0);
+  if (leap && ph.short >= 4) wizHint(st, ph.stir, 'Stir now! ' + wizKey(ph.stir, 'act'), { live: true, cpu: 'I\'ll stir!', life: 1.8 });
+  else if ((ph.mode === 'roll' || leap) && !st.hints[ph.stir] && ph.next - ph.lastGood > (leap ? 0 : ph.streak || ph.lastGood > 0 ? 3 : 1)) { const l = wizCaulMarkT(ph, ph.next) - ph.bt; if (l > 0.35 && l < 0.6) wizHint(st, ph.stir, 'Stir when the bubble fills the ring: ' + wizKey(ph.stir, 'act'), { cpu: 'I\'ll stir!', life: 1.8 }); }
   wizNudge(st, ph.run, ph.carry && near, 3, 'Toss it in! ' + wizKey(ph.run, 'act'), { cpu: 'Tossing!', life: 1.4 });
   if (ph.mode === 'drop' && !ph.salted && ph.saltT <= 0 && wizCaulInZone(ph)) wizHint(st, ph.run, 'Salt! ' + wizKey(ph.run, 'act'), { cpu: 'Salt!', life: 0.7 });
   if (ph.mode !== 'roll') return;
