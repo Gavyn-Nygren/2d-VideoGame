@@ -127,6 +127,12 @@ function wizLiftBuild(ph) {
   for (const r of ph.archWall) S.push(r);
   ph.solids = S;
 }
+// a jump up from the stairs right under a balcony's railing: aside, in through the balcony (its floor lets everybody through,
+// the railing would be bumped against every time)
+function wizLiftPastRail(ph, p, dt) {
+  if (!p.alive || p.vy >= 0) return;
+  for (const r of ph.solids) if (r.kind === 'railing' && p.y > r.y1 - 2 && p.y < r.y1 + 76 && p.x + p.w > r.x0 && p.x + p.w / 2 < r.x1 + 6) { p.x = Math.max(r.x0 - p.w - 0.5, p.x - 300 * dt); return; }
+}
 const wizLiftActive = ph => {
   // the slab the lifter's wand works: the one the rider stands on, else the one nearest the rider
   const rd = G.players[ph.ride];
@@ -186,6 +192,7 @@ function wizLiftStep(st, dt) {
   for (const sl of ph.slabs) { const r = K.slab.rail; rails.push({ x0: sl.x - 2, x1: sl.x + 4, y0: sl.y - r, y1: sl.y + 1, dx: sl.dx, dy: sl.dy, src: sl, rail: true }, { x0: sl.x + K.slab.w - 4, x1: sl.x + K.slab.w + 2, y0: sl.y - r, y1: sl.y + 1, dx: sl.dx, dy: sl.dy, src: sl, rail: true }); }
   const rdSolids = rd.grounded && rd.ground && rd.ground.slab ? solids.concat(rails) : solids;
   const duck = !!rd.input.down && rd.grounded;
+  for (const p of [lf, rd]) wizLiftPastRail(ph, p, dt);
   wizBody(lf, dt, solids, { ctl: (p, d) => { const real = p.input; if (real.act && p.grounded) p.input = NO_INPUT; try { control(p, d); } finally { p.input = real; } } });
   wizBody(rd, dt, rdSolids, { ctl: (p, d) => { const real = p.input; if (duck) p.input = Object.assign({}, real, { left: false, right: false, jump: false }); try { control(p, d); } finally { p.input = real; } } });
   if (duck) { rd.sx = 1.25; rd.sy = 0.55; }

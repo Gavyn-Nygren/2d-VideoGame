@@ -15,7 +15,7 @@ function wizLiftBrainLifter(bst, p, out, S, P) {
   if (P.why === 'climb') {
     // the stairs: the lowest step above our feet, then the balcony
     const feet = p.y + p.h, k = ph.floor;
-    const steps = ph.stairs.filter(r => r.floor === k && !r.off).concat([{ x0: 0, x1: 150, y0: wizLiftBase(k + 1) }]);
+    const steps = ph.stairs.filter(r => r.floor === k && !r.off).concat([{ x0: 0, x1: 136, y0: wizLiftBase(k + 1) }]);   // (short of the railing)
     // (chosen on the ground and kept in the air, or a jump past one step turns round for the next)
     if (p.grounded || !bst.climb) bst.climb = steps.filter(r => r.y0 < feet - 4).sort((a, b) => b.y0 - a.y0)[0];
     const next = bst.climb;
