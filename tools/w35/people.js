@@ -11,8 +11,8 @@
 //   far     turns round and goes back a long way, 4 to 14 s, over whatever is there
 //   hints   goes where a player would, but presses the wand key only while a hint on the screen names it
 //   tap     waits for a hint, then does once and shortly what it says (0.3 to 0.6 s after it comes up; again after 2 s if it is still there)
-//   hammer  knows where to go, but hammers the action key six times a second for 8 to 20 s at a time
-//   react   does everything 0.2 s late, all the time (but knows it: lets go of a key a little before the place it runs to)
+//   hammer  as react, but hammers the action key six times a second for 8 to 20 s at a time
+//   react   does everything 0.2 s late, all the time (but knows it: lets go of a key a little before the place it runs to; as the FINDER in glow it can't land on the narrow steps, that is the stand-in)
 //   mix     another one of these every 8 to 20 s
 //   idle    presses nothing at all: the class must NOT end, and nobody may be hurt (needs no --max: 60 s are enough)
 // Usage: node tools/w35/people.js [class,class | all (each class by itself) | level (from start to finish)] [--styles=lag,slow] [--as=pip,bo]
@@ -51,7 +51,8 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
       const keys = o.left || o.right || o.jump || o.up || o.down || o.act, tap = o.act === 'tap' || o.jump === 'tap'; if (keys && H.idle > 0.3 && !(H.pause > 0) && !H.keep) H.pause = style === 'good' ? 0.15 + R() * 0.15 : lag * (0.7 + R() * 0.8); H.idle = keys ? 0 : (H.idle || 0) + dt;
       if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : o.jump ? 0.28 : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
     }
-    if (style === 'react') { const Q = H.q; Q.push(o); const l = Q.length > 24 ? Q.shift() : {}; if (p.grounded) { H.way = l; return l; } const d = o.left || o.right ? o : H.way || l; return Object.assign({}, l, { left: d.left, right: d.right }); }   // (24 steps: 0.2 s; where a jump of their own goes they know before they jump)
+    if (style === 'react' || style === 'hammer') { const Q = H.q; Q.push(o); const l = Q.length > 24 ? Q.shift() : {}, d = p.grounded || o.left || o.right ? o : H.way || l; if (p.grounded) H.way = l;
+      o = p.grounded ? l : Object.assign({}, l, { left: d.left, right: d.right }); if (style === 'react') return o; }   // (24 steps: 0.2 s; where a jump of their own goes they know before they jump)
     if (style === 'hammer') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 6 + R() * 8 : 8 + R() * 12; } return H.free ? o : Object.assign({}, o, { act: Math.floor(H.t * 12) % 2 === 0 }); }
     if (style === 'tap') {
       const h = st.hints[me], out = Object.assign({}, o, { act: false }); if (!h || !h.text.includes(window.wizKey(me, 'act'))) { H.see = null; return out; } if (H.see !== h.text) { H.see = h.text; H.wait = 0.3 + R() * 0.3; H.press = 0; }
@@ -83,7 +84,8 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
   P.CPU.filter = (p, o, dt) => { if (p.id === me) return kb(person(p, o, dt)); if (!two) return o; swap(); const r = kb(person(p, o, dt)); swap(); return r; }; P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear(); G.manual = true; G.cpuOn = [true, true];
   // the computer must take the other one for a person; the school counts as in 1-player mode (Thimblewick waits when this person is away)
   const B = P.CPU.brains.wizschool, O = window.__orig || (window.__orig = { think: B.think, say: window.cpuSay }), think = O.think; B.think = function (s, p, o, dt, info) {
-    if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; const run = () => think.call(this, s, p, o, dt, p.id === me && !two ? info : Object.assign({}, info, { partnerCpu: false })); if (p.id !== me || style !== 'react') return run();
+    if (two && p.id !== me) { swap(); try { return B.think.call(this, s, p, o, dt, info); } finally { swap(); } }
+    if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; const run = () => think.call(this, s, p, o, dt, p.id === me && !two ? info : Object.assign({}, info, { partnerCpu: false })); if (p.id !== me || style !== 'react' && style !== 'hammer') return run();
     H.stop = Math.abs(p.vx) > 20 ? 0 : (H.stop || 0) + dt; if (s.sub && H.stop < 0.4) s.sub._hopT = 0; const x = p.x; if (p.grounded) p.x += p.vx * 0.2; try { return run(); } finally { p.x = x; }
   }; window.wizHumanIds = () => (two ? [0, 1] : [me]);
   if (window.wizDuEase) { const ease = O.ease || (O.ease = window.wizDuEase); window.wizDuEase = (sk, ph, id) => (id === me || two ? Object.assign({ pause: 0 }, sk) : ease(sk, ph, id)); }   // (a person doesn't ease off when he leads)
@@ -106,7 +108,7 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
     if (leaps) G.players.forEach((p, i) => { const X = p.x + st.cam.x, Y = p.y + st.cam.y, q = W.at && W.at[i]; if (q && Math.hypot(X - q[0], Y - q[1]) > 40 && L.leaps.length < 40) L.leaps.push(`${st.phase}: ${i === me ? 'person' : 'computer'} ${Math.round(q[0])},${Math.round(q[1])} -> ${Math.round(X)},${Math.round(Y)} at ${(now() - W.t0).toFixed(1)} s, words: ${(st.pops || []).filter(w => w.t < 0.1).map(w => w.text).join(' / ')}`); (W.at || (W.at = []))[i] = [X, Y]; });
     const V = Cam.view(), hid = st.hid || [0, 0]; G.players.forEach((p, i) => { const off = !hid[i] && (p.x + p.w < V.x - 4 || p.x > V.x + V.w + 4 || p.y + p.h < V.y - 30 || p.y > V.y + V.h + 20); W.off[i] = off ? W.off[i] + DT : 0; if (W.off[i] > 4) { bug('out of sight', `${i === me ? 'person' : 'computer'} at ${place(p)}, picture ${Math.round(V.x + st.cam.x)}..${Math.round(V.x + V.w + st.cam.x)}, ${Math.round(V.y + st.cam.y)}..${Math.round(V.y + V.h + st.cam.y)}`); W.off[i] = -20; } });
     if (n % 30 === 0) { const f = pre() + (T.WIZ_PHASES[st.phase].hudText ? T.WIZ_PHASES[st.phase].hudText(st) : ''), x = Math.round(Math.max(st.cam.x, -st.cam.y) / 150); if (f !== W.key || x > (W.cam || 0)) { W.key = f; W.cam = Math.max(x, W.cam || 0); W.keyT = now(); } else if (now() - W.keyT > (['good', 'lag', 'slow'].includes(name) ? 60 : 180) && name !== 'idle' && st.phase !== 'duel') { bug('not getting on', `${f}, person ${place(G.players[me])}, computer ${place(C())}, ${style}`); W.keyT = now(); } }
-    const c = C(), k = P.CPU.last[c.id] || {}, d = k.left ? -1 : k.right ? 1 : 0; if (d && c.grounded) { if (W.dir && d !== W.dir && now() - W.dirT < 0.25) { W.turns.push([now(), c.x]); while (W.turns[0][0] < now() - 3) W.turns.shift(); if (W.turns.length > 8 && Math.max(...W.turns.map(q => q[1])) - Math.min(...W.turns.map(q => q[1])) < 60) { bug('trembles', `computer at ${place(c)}, person ${place(G.players[me])}`); W.turns = []; } } W.dir = d; W.dirT = now(); }
+    const c = C(), k = P.CPU.last[c.id] || {}, d = two ? 0 : k.left ? -1 : k.right ? 1 : 0; if (d && c.grounded) { if (W.dir && d !== W.dir && now() - W.dirT < 0.25) { W.turns.push([now(), c.x]); while (W.turns[0][0] < now() - 3) W.turns.shift(); if (W.turns.length > 8 && Math.max(...W.turns.map(q => q[1])) - Math.min(...W.turns.map(q => q[1])) < 60) { bug('trembles', `computer at ${place(c)}, person ${place(G.players[me])}`); W.turns = []; } } W.dir = d; W.dirT = now(); }
     const x = c.x + st.cam.x, y = c.y + st.cam.y; if (Math.hypot(x - W.ax, y - W.ay) > 26) { if (W.still > 12) L.notes.push(`${st.phase} ${(now() - W.t0 - W.still).toFixed(0)}-${(now() - W.t0).toFixed(0)} s: computer stood at ${Math.round(W.ax)},${Math.round(W.ay + c.h)}, person ${place(G.players[me])} (${style}) ${pre()}`); W.ax = x; W.ay = y; W.still = 0; } else W.still += DT;
   };
   // (--toss: set down on a spot of this picture where the same hero stood before)
