@@ -90,7 +90,7 @@ const TTHKH = (() => {
     const all = sheet(SL + J), g = all.getContext('2d'); g.setTransform(k, 0, 0, k, 0, SU * k); Slope.paint(g, Slope.make({ id: 'wrFlat', look: DPEN.lookOf('ttDune'), depth: SD, f: () => 0, x0: -1e6, x1: 1e6 }), 0, SL + J, -SU, SD);
     // it goes on past its end into its own beginning: there the one fades into the other
     const fade = sheet(J), b = fade.getContext('2d'); b.drawImage(all, 0, 0); b.globalCompositeOperation = 'destination-in'; const q = b.createLinearGradient(0, 0, J * k, 0); q.addColorStop(0, 'rgba(0,0,0,0)'); q.addColorStop(1, '#000'); b.fillStyle = q; b.fillRect(0, 0, fade.width, h);
-    const lay = (from, x, w, to) => c.drawImage(from, x * k, 0, w * k, h, (to + 2) * k, 0, w * k, h); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); lay(all, J, SL - J, J); lay(all, SL, J, 0); lay(fade, 0, J, 0); lay(all, SL - 2, 2, -2); lay(all, SL, 2, SL); c.restore();
+    const lay = (from, x, w, to) => c.drawImage(from, x * k, 0, w * k, h, (to + 2) * k, 0, w * k, h); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); lay(all, J - 1, SL - J + 3, J - 1); lay(all, SL - 2, J + 2, -2); lay(fade, 0, J, 0); c.restore();   // (laid over each other by a little, or a hair-thin line shows at each joint)
   }, 1.14);
   // what lies about on it: 0 oats, 12 a shell, 13 two, 15 driftwood, 18 a crab, 20 footprints, 22 a plank, 24 weed, 26 a bottle, 29 a starfish
   const HOW = { 0: 16, 12: 2, 13: 2, 15: 3, 18: 2, 20: 1, 22: 1, 24: 2, 26: 1, 29: 1 }, kindOf = h => { let s = h % 47; if ((s === 18 || s === 26 || s === 29 || s === 22) && (h >>> 7) % 5 > 1) s = h % 10; return s < 10 ? 0 : s === 16 ? 15 : HOW[s] ? s : -1; }, LIES = {};

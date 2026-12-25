@@ -92,20 +92,25 @@ const TTHV = (() => {
 
   /* ---------- the water ---------- */
   const TILE = 960, STRIP = 190;
-  // one strip of waves; its first and last 2 px are there twice, so that it joins on to itself
+  // one strip of waves; its first and last 2 px are there twice, so that it joins on to itself. fine: its pixels for one of the game's
+  const fine = s => _spriteScale * s.k;
   const strip = i => sp('vSea' + i, TILE + 4, STRIP, 2, 12, c => {
     S.strip(c, TILE, STRIP - 12, SEAS[i], i * 3 + 2, { rows: [[12, 58, 4], [27, 74, 7], [47, 96, 9], [74, 124, 12], [108, 158, 15], [146, 196, 18]], foam: i === 2 ? 0.34 : 0.6, lace: i === 2 ? 0.7 : 1 });
-    const cv = c.canvas, k = cv.width / (TILE + 4), n = Math.ceil(2 * k); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.beginPath(); c.rect(0, 0, n, cv.height); c.clip(); c.drawImage(cv, Math.round(TILE * k), 0, n, cv.height, 0, 0, n, cv.height); c.restore(); c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; c.beginPath(); c.rect(Math.floor((TILE + 2) * k), 0, n + 2, cv.height); c.clip(); c.drawImage(cv, Math.round(2 * k), 0, n + 2, cv.height, Math.floor((TILE + 2) * k), 0, n + 2, cv.height); c.restore();
+    // (its own first column lies on a whole pixel, its end hardly ever does: that last, half covered column is painted full before the
+    // beginning is laid over it, or a hair-thin line runs down the sea at every joint)
+    const cv = c.canvas, k = c.getTransform().a, h = cv.height, x0 = Math.round(c.getTransform().e), x1 = x0 + TILE * k, e = Math.floor(x1), only = (x, w, fn) => { c.save(); c.beginPath(); c.rect(x, 0, w, h); c.clip(); fn(); c.restore(); };
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'copy'; if (e < x1) only(e, 1, () => c.drawImage(cv, e - 1, 0, 1, h, e, 0, 1, h));
+    only(Math.ceil(x1), cv.width, () => c.drawImage(cv, x0, 0, cv.width - e, h, x1, 0, cv.width - e, h)); only(0, x0, () => c.drawImage(cv, x1 - x0 - 1, 0, x0 + 2, h, -1, 0, x0 + 2, h)); c.restore();
   }, 1.4);
-  // strip i along lane l from x0 to x1: laid in slices, each leaning the way the water does there. off(x): so much lower
-  function lay(ph, l, i, x0, x1, off) {
-    const s = strip(i); if (none(s)) { const y = tthVikLaneY(l); ctx.fillStyle = SEAS[i].deep; ctx.fillRect(x0, y + 6, x1 - x0, H - y); return; }
-    const k = s.width / (TILE + 4), d = mod(ph.dist + l * 331, TILE), at = x => tthVikSurf(ph, l, x) + (off ? off(x) : 0) - 6; let x = x0, ya = at(x);
-    while (x < x1 - 0.1) { const u = mod(x + d, TILE), n = Math.max(0.5, Math.min(22, TILE - u, x1 - x)), yb = at(x + n), e = Math.min(n + 0.8, TILE + 1.8 - u); ctx.save(); ctx.transform(1, (yb - ya) / n, 0, 1, x, ya); ctx.drawImage(s, (u + 2) * k, 0, e * k, s.height, 0, -12, e, STRIP); ctx.restore(); x += n; ya = yb; }
+  // the water along lane l from x0 to x1: strips laid in slices, each leaning the way the water does there. off(x): so much lower.
+  // While one sea turns into the next, both are laid slice by slice (one after the other would show every overlap as a thin line)
+  function water(ph, l, x0 = -14, x1 = W + 14, off) {
+    const m = ph._m || { a: 0, b: 0, f: 1 }, a = ctx.globalAlpha, on = []; for (const [i, al] of m.f < 1 ? [[m.a, 1], [m.b, m.f]] : [[m.b, 1]]) { const s = strip(i); if (!none(s)) on.push([s, fine(s), al]); else if (!on.length) { const y = tthVikLaneY(l); ctx.fillStyle = SEAS[i].deep; ctx.fillRect(x0, y + 6, x1 - x0, H - y); } }
+    if (!on.length) return; const d = mod(ph.dist + l * 331, TILE), at = x => tthVikSurf(ph, l, x) + (off ? off(x) : 0) - 6; let x = x0, ya = at(x);
+    while (x < x1 - 0.1) { const u = mod(x + d, TILE), n = Math.max(0.5, Math.min(22, TILE - u, x1 - x)), yb = at(x + n), e = Math.min(n + 0.8, TILE + 1.8 - u); ctx.save(); ctx.transform(1, (yb - ya) / n, 0, 1, x, ya); for (const [s, k, al] of on) { ctx.globalAlpha = a * al; ctx.drawImage(s, s.px + u * k, 0, e * k, s.height, 0, -12, e, STRIP); } ctx.restore(); x += n; ya = yb; }
   }
-  function water(ph, l, x0 = -14, x1 = W + 14, off) { const m = ph._m || { a: 0, b: 0, f: 1 }, a = ctx.globalAlpha; if (m.f < 1) { lay(ph, l, m.a, x0, x1, off); ctx.globalAlpha = a * m.f; } lay(ph, l, m.b, x0, x1, off); ctx.globalAlpha = a; }
   // low swell between the horizon and the first lane, on its own slow way
-  function offing(ph) { const m = ph._m || { a: 0, b: 0, f: 1 }, a = ctx.globalAlpha; for (const [i, al] of m.f < 1 ? [[m.a, 1], [m.b, m.f]] : [[m.b, 1]]) { const s = strip(i); if (none(s)) continue; const k = s.width / (TILE + 4); ctx.globalAlpha = a * al; for (const [y, z, v] of [[276, 0.42, 0.16], [300, 0.62, 0.34]]) { const w = TILE * z, x0 = -mod(ph.dist * v + y * 3, w), dy = y + Math.sin(ph.t * 0.9 + y) * 1.6 - 6; for (let x = x0; x < W + 14; x += w) ctx.drawImage(s, 2 * k, 0, TILE * k, s.height * 0.55, x - 14, dy - 12 * z, w + 0.7, STRIP * 0.55 * z); } } ctx.globalAlpha = a; }
+  function offing(ph) { const m = ph._m || { a: 0, b: 0, f: 1 }, a = ctx.globalAlpha; for (const [i, al] of m.f < 1 ? [[m.a, 1], [m.b, m.f]] : [[m.b, 1]]) { const s = strip(i); if (none(s)) continue; const k = fine(s); ctx.globalAlpha = a * al; for (const [y, z, v] of [[276, 0.42, 0.16], [300, 0.62, 0.34]]) { const w = TILE * z, x0 = -mod(ph.dist * v + y * 3, w), dy = y + Math.sin(ph.t * 0.9 + y) * 1.6 - 6; for (let x = x0; x < W + 14; x += w) ctx.drawImage(s, s.px, 0, TILE * k, s.height * 0.55, x - 14, dy - 12 * z, w + 0.7, STRIP * 0.55 * z); } } ctx.globalAlpha = a; }
   const foam = (x, y, r, i, m, a = 1, turn = 0) => QWater.foam(x, y, r, i, K[m], a, turn);
   // the claw of a breaking wave that runs to the left
   const claw = m => sp('vClaw' + m, 224, 132, 116, 106, c => {
@@ -279,7 +284,7 @@ const TTHV = (() => {
       blitSprite(hull(), 0, 0); put(steer(), 3, -24, 0.12 + (ph.laneK < 1 ? (ph.lane - ph.laneFrom) * 0.14 * Math.sin(ph.laneK * Math.PI) : 0));
     });
     // the sea laps over the keel
-    const x0 = C1.sternX - 58, x1 = C1.sternX + C1.len + 40, us = x => cl((x - x0) / (x1 - x0), 0, 1), off = x => 9 * Math.pow(Math.sin(us(x) * Math.PI), 0.6); ctx.save(); ctx.beginPath(); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, tthVikSurf(ph, lp, x) + off(x) - 9); for (let x = x1; x >= x0; x -= 12) ctx.lineTo(x, tthVikSurf(ph, lp, x) + 2 + 40 * Math.sin(us(x) * Math.PI)); ctx.closePath(); ctx.clip(); lay(ph, lp, m, x0, x1, off); ctx.restore();
+    const x0 = C1.sternX - 58, x1 = C1.sternX + C1.len + 40, us = x => cl((x - x0) / (x1 - x0), 0, 1), off = x => 9 * Math.pow(Math.sin(us(x) * Math.PI), 0.6); ctx.save(); ctx.beginPath(); for (let x = x0; x <= x1; x += 12) ctx.lineTo(x, tthVikSurf(ph, lp, x) + off(x) - 9); for (let x = x1; x >= x0; x -= 12) ctx.lineTo(x, tthVikSurf(ph, lp, x) + 2 + 40 * Math.sin(us(x) * Math.PI)); ctx.closePath(); ctx.clip(); water(ph, lp, x0, x1, off); ctx.restore();
     // white water at the bow, along her side and in her wake
     const v = cl(ph.v / 260, 0, 1), sy = x => tthVikSurf(ph, lp, x) + 9; for (let i = 0; i < 9; i++) { const x = C1.sternX + 6 + i * 28 - mod(ph.dist * 0.9, 28); foam(x, sy(x) + 3, 4 + 4 * v + (i & 1) * 2, i, m, 0.5 + 0.4 * v); }
     if (v > 0.06) { const bx = tthVikPt(ph, 252, 8); for (let i = 0; i < 7; i++) { const q = mod(t * 1.7 + i / 7, 1); foam(bx.x + 12 - q * 58 * (i & 1 ? 1 : 0.5) + (i & 1 ? 0 : q * 30), bx.y - Math.sin(q * Math.PI) * (12 + (i & 3) * 5) * v, (8 + 9 * v) * (1 - q * 0.5), i, m, Math.min(1, (1 - q) * 2.4)); } for (let i = 0; i < 6; i++) { const q = mod(t * 0.9 + i / 6, 1), x = C1.sternX - 6 - q * 96 * (0.4 + v); foam(x, sy(x) + 1 + (i & 1) * 4, (13 - q * 7) * (0.5 + 0.5 * v), i, m, (1 - q) * 0.95); } }
@@ -330,7 +335,7 @@ const TTHV = (() => {
     lamps(t) { for (const [x, y] of [[4, -97], [240, -58]]) put(lampPic(), x, y, Math.sin(t * 2.4 + x) * 0.12); },
     oars(t) { for (const x of [82, 184]) oar(x, (t * 0.9) % 1, 1); },
     // waves of sea m, their crests near y, from x 0 to w; d: how far they have run
-    sea(m, d, y, w, t) { const s = strip(m), k = s.width / (TILE + 4); if (none(s)) return; for (let x = -mod(d, TILE); x < w; x += TILE) for (let u = 0; u < TILE; u += 24) if (x + u > -24 && x + u < w) ctx.drawImage(s, (u + 2) * k, 0, 24.8 * k, s.height, x + u, y - 12 + Math.sin((x + u + d) * 0.021 + t * 1.6) * 5, 24.8, STRIP); },
+    sea(m, d, y, w, t) { const s = strip(m), k = fine(s); if (none(s)) return; for (let x = -mod(d, TILE); x < w; x += TILE) for (let u = 0; u < TILE; u += 24) if (x + u > -24 && x + u < w) ctx.drawImage(s, s.px + u * k, 0, 24.8 * k, s.height, x + u, y - 12 + Math.sin((x + u + d) * 0.021 + t * 1.6) * 5, 24.8, STRIP); },
     spray(x, y, r, i, a) { foam(x, y, r, i, 1, a); },
   };
   function jets(ph, l) { const m = main(ph), t = ph.t; for (const h of ph.humps) if (h.kind === 'jet' && h.lane === l && h.sx > -130 && h.sx < W + 130) { const y = tthVikLaneY(l), k = h.hit ? 0.7 : 1; put(claw(m), h.sx, y + 2 + Math.sin(t * 9) * 1.5, 0, 1.02, 1.02 * k); for (let i = 0; i < 9; i++) foam(h.sx - 86 + i * 22, y + 21 + Math.sin(t * 6 + i * 2) * 2, 12 - i * 0.7, i + 3, m, 0.95); for (let i = 0; i < 6; i++) { const q = mod(t * 1.6 + i / 6, 1); foam(h.sx - 78 - q * 26 + (i & 1) * 9, y + 6 - Math.sin(q * 3) * 16, 13 * (1 - q * 0.5), i, m, 1 - q); } } }
