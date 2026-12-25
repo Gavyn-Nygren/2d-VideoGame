@@ -130,7 +130,7 @@ MODES.paint = {
     st.peak = G.players.map(p => p.y); st.safeT = [0, 0]; st.lead = [0, 0]; st.lastLead = -1; st.leadT = -99;
     st.bucket = null; st.bucketDone = false; st.bucketGot = -1;
     st.K = Object.assign({}, PAINT, st.floor.own ? { ownSpeed: st.floor.own } : {});
-    st.portLock = [null, null]; st.rolls = []; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
+    st.portLock = [null, null]; st.eyes = null; st.rolls = []; st.rollAt = st.rollSpots.length ? PAINT.rollFirst : Infinity;
     st.rollHeld = [0, 0]; st.rollLast = -1; st.roundT = 0; st.cover = [0, 0]; st.flick = [0, 0];
     st.blobs = []; st.jets = []; st.rings = []; st.marks = []; st.sweep = -1; st.counted = [0, 0];
     st.wash = st.floor.wash ? { t: PAINT.wash.first, phase: 'wait', x: 0, xa: 0, dir: 1, hit: [false, false], n: 0 } : null;
@@ -140,7 +140,7 @@ MODES.paint = {
     for (const q of st.tubes) { q.cool = 0; q.sq = 0; }
     if (st.bell) Object.assign(st.bell, { cool: 0, swing: 0, v: 0, k: -1 });
     st.fx = []; st.tinkT = [0, 0]; st.sparkT = [0, 0]; st.trailT = [0, 0]; st.blk = false; st.lastDigit = 0;
-    if (!G.manual) ptfOpen(st); st.openAt = n > 1 ? G.clock : null;
+    st.again = null; st.log = []; st.S = null; /* (the first look at the place opens its pictures, js/levels/world4/paint-the-floor-shows.js) */ st.openAt = n > 1 ? G.clock : null;
     Cam.show(0, 0, st.cols * T, st.rows * T, 2.4); // the whole place first, then it leans in on the two of them
   },
   // ----- painting -----
@@ -265,7 +265,7 @@ MODES.paint = {
     this.splash(cx, ty, half, p.id, K.rowTol); this.fling(cx, o.y + 6, p.id, 7, 300);
     st.stats.headSplats[p.id]++; st.stats.splats[p.id]++;
     st.dive[p.id] = 0; st.cool[p.id] = this.coolFor(p.id); st.dive[o.id] = 0; o.sx = 1.5; o.sy = 0.45;
-    ptfSplash(st, cx, ty * T, half, p.id, 2, false); FX.word('SPLAT!', cx, o.y - 16, PCOL[p.id], 30);
+    ptfSplash(st, cx, ty * T, half, p.id, 2, false); W4.word('SPLAT!', cx, o.y - 16, PCOL[p.id], 30);
     Sfx.play('paintHeadSplat', p.id); hitStop(0.09); Cam.punch(0.1);
     rumble(o.id, 0.9, 0.5, 220);
   },
@@ -308,7 +308,7 @@ MODES.paint = {
   },
   ring(p, b) {
     const st = G.mst, K = st.K; b.cool = K.bellCool; b.k = p.id; b.v = (p.vx || p.face) > 0 ? 7 : -7; st.stats.toys[p.id]++;
-    st.rings.push({ x: b.x, y: b.y, r: 0, k: p.id }); Sfx.play('paintBell', p.id); FX.word('DONG!', b.x, b.y - 46, C.gold, 30); Cam.punch(0.06); rumble(p.id, 0.5, 0.6, 260);
+    st.rings.push({ x: b.x, y: b.y, r: 0, k: p.id }); Sfx.play('paintBell', p.id); W4.word('DONG!', b.x, b.y - 46, C.gold, 30); Cam.punch(0.06); rumble(p.id, 0.5, 0.6, 260);
     if (p.vy < 0) p.vy *= 0.3;
   },
   stepRings(dt) {
@@ -380,7 +380,7 @@ MODES.paint = {
     this.splash(b.x, Math.floor(b.y / T), K.megaR, k, K.megaRows); this.fling(b.x, b.y, k, 16, 520);
     st.stats.buckets[k]++; st.bucketGot = k; st.bucket = null;
     st.fx.push({ kind: 'tip', x: b.x, y: b.y, k, t0: G.time });
-    ptfMega(st, b.x, b.y, K.megaR, k); FX.word('MEGA SPLASH!', b.x, b.y - 60, C.gold, 34);
+    ptfMega(st, b.x, b.y, K.megaR, k); W4.word('MEGA SPLASH!', b.x, b.y - 60, C.gold, 34);
     Sfx.play('paintMega', k);
     rumble(k, 0.6, 0.8, 300);
   },
@@ -405,13 +405,14 @@ MODES.paint = {
         st.stats.comebacks[k]++;
         // the chime, buzz and gold word: once a round (later switch-ons only glow and sparkle)
         if (!st.cbShown[k]) {
-          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120); FX.word('SUPER PAINT!', p.x + p.w / 2, p.y - 34, C.gold, 24);
+          st.cbShown[k] = true; Sfx.play('paintSuper', k); rumble(k, 0.1, 0.4, 120); W4.word('SUPER PAINT!', p.x + p.w / 2, p.y - 34, C.gold, 24);
           // never splatted yet? Super Paint only comes from splats, so show how right now (uses one of the 2 hints)
           if (m && !st.pressed[k] && st.hintSplat[k] < K.hints && paintTips(k)) { st.hintSplat[k]++; st.hintRd[k] = m.round; st.tip = { k, t0: G.time, life: 2.8, text: 'Splat!' }; }
         }
       }
       st.cb[k] = on;
     }
+    W4.look(dt);
     // 2. the fast lane (your own colour) and the paint roller (40 % faster)
     st.roundT += dt;
     for (const p of ord) if (p.alive && p.tileGround && p.stun <= 0) {
@@ -451,7 +452,7 @@ MODES.paint = {
       const ri = st.rolls.findIndex(r => G.time - r.t0 > 0.3 && rectHit(p, r.x - 14, r.y - 30, 28, 30));
       if (ri >= 0) {
         const r = st.rolls[ri]; st.rolls.splice(ri, 1); st.rollHeld[k] = K.rollT; st.rollAt = Math.min(st.rollAt, st.roundT + K.rollGap); st.stats.rollers[k]++;
-        FX.word('PAINT ROLLER!', cx, p.y - 34, PCOL[k], 24); FX.ring(r.x, r.y - 14, 40, '#ffffff', 5, 0.3); FX.splash(r.x, r.y - 14, 0.8, PCOL[k]);
+        W4.word('PAINT ROLLER!', cx, p.y - 34, PCOL[k], 24); FX.ring(r.x, r.y - 14, 40, '#ffffff', 5, 0.3); FX.splash(r.x, r.y - 14, 0.8, PCOL[k]);
         Sfx.play('paintRoller', k);
         rumble(k, 0.2, 0.4, 120);
       }
@@ -504,7 +505,7 @@ MODES.paint = {
   // time is up: everybody stands still, a big gong, and the paint is counted from left to right
   bell() { const st = G.mst; st.sweep = 0; st.night = 0; st.dkWas = false; st.jets = []; st.rings = []; if (st.bell) st.bell.v = 9; Sfx.play('paintGong'); FX.word('TIME!', st.cols * T / 2, 250, C.gold, 64); fxShake(0.2); Cam.show(0, 0, st.cols * T, st.rows * T, 30); return st.K.count; },
   idle(dt) {
-    const st = G.mst, m = G.match;
+    const st = G.mst, m = G.match; W4.hold(dt);
     if (!st.own) return;
     for (const p of G.players) if (p.grounded) st.dive[p.id] = 0; // the bell rang mid-dive: no dive left over in the banner
     if (st.blobs.length) this.stepBlobs(dt);
@@ -546,7 +547,7 @@ MODES.paint = {
   },
   back() { ptfBack(G.mst); },
   draw() { ptfDraw(G.mst); },
-  drawTop() { ptfTop(G.mst); },
+  drawTop() { W4.scout(this, ptfLater); ptfTop(G.mst); },
   hud() { ptfHud(G.mst); },
 };
 Object.assign(Sfx.extra, {

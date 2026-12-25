@@ -33,7 +33,7 @@ const QThings = {
   water() {
     const t = reduceMotion ? 0 : G.clock, V = Cam.view(), own = G.level.def.theme && G.level.def.theme.water;
     for (const q of Pools.list) {
-      if (q.x > V.x + V.w || q.x + q.w < V.x || q.y - 20 > V.y + V.h || q.y + q.h < V.y) continue;
+      if (q.h < 2 || q.x > V.x + V.w || q.x + q.w < V.x || q.y - 20 > V.y + V.h || q.y + q.h < V.y) continue;
       const K = q.kind === 'water' && own ? Object.assign({}, Quill.WATER.water, own) : Quill.WATER[q.kind], X = i => q.x + Math.min(q.w, i * 12), Y = i => q.y + q.H[i] + Math.sin(i * 0.7 + t * 2.2) * 1.5 + Math.sin(i * 0.31 - t * 1.4) * 1.7;
       const i0 = Math.max(0, Math.floor((V.x - q.x) / 12) - 1), i1 = Math.min(q.n - 1, Math.ceil((V.x + V.w - q.x) / 12) + 1), P = []; for (let i = i0; i <= i1; i++) P.push(X(i), Y(i)); const n = P.length;
       const body = d => { ctx.beginPath(); for (let i = 0; i < n; i += 2) ctx.lineTo(P[i], P[i + 1] + d); ctx.lineTo(P[n - 2], q.y + q.h); ctx.lineTo(P[0], q.y + q.h); ctx.closePath(); };
@@ -211,9 +211,9 @@ Object.assign(QThings, {
   },
   // a campfire: x, y = the ground under it. Drawn every frame
   campfire(x, y, s = 1) {
-    const sp = this.pic('logs', 64, 30, 32, 24, c => { QB.shadow(c, 0, 1, 26, 0.35); for (const [i, a] of [[0, -0.42], [1, 0.42], [2, 0.03]]) { c.save(); c.translate(0, i === 2 ? -3 : -6); c.rotate(a); QB.beam(c, -21, 0, 21, 0, 8, i === 2 ? '#6b4a34' : '#7d573c', i + 2); c.restore(); } for (let i = 0; i < 9; i++) QB.rock(c, -26 + i * 6.5, 3.4, 8, { mid: '#8b857a' }, i); });
+    const sp = this.pic('logs', 68, 36, 34, 24, c => { QB.shadow(c, 0, 1, 26, 0.35); for (const [i, a] of [[0, -0.42], [1, 0.42], [2, 0.03]]) { c.save(); c.translate(0, i === 2 ? -3 : -6); c.rotate(a); QB.beam(c, -21, 0, 21, 0, 8, i === 2 ? '#6b4a34' : '#7d573c', i + 2); c.restore(); } for (let i = 0; i < 9; i++) QB.rock(c, -26 + i * 6.5, 3.4, 8, { mid: '#8b857a' }, i); });
     const t = reduceMotion ? 0 : G.clock, lick = (w, h, dx, col, i) => { const b = Math.sin(t * 7.3 + x + i * 2) * 5, k = Math.sin(t * 5.1 + i * 3) * 3.4, f = 0.9 + 0.1 * Math.sin(t * 11 + i); ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(dx - w * 0.45, -5); ctx.bezierCurveTo(dx - w * 1.2, -h * 0.34, dx - w * 0.3 + k, -h * 0.55, dx + b, -h * f); ctx.bezierCurveTo(dx + w * 0.45 + k, -h * 0.55, dx + w * 1.2, -h * 0.3, dx + w * 0.45, -5); ctx.closePath(); ctx.fill(); };
-    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.drawImage(sp, -32, -24, 64, 30); lick(15, 52, 0, '#4a1c12', 0); lick(8.4, 34, -10, '#4a1c12', 1); lick(8, 30, 11, '#4a1c12', 2); lick(13.4, 48.6, 0, '#c9572a', 0); lick(7, 30.6, -10, '#c9572a', 1); lick(6.6, 26.6, 11, '#c9572a', 2); lick(9.4, 35, 0.6, '#e6963c', 0); lick(4.4, 19, -9, '#e6963c', 1); lick(5.6, 21, 0.4, '#fbe7b0', 0);
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s); ctx.drawImage(sp, -34, -24, 68, 36); lick(15, 52, 0, '#4a1c12', 0); lick(8.4, 34, -10, '#4a1c12', 1); lick(8, 30, 11, '#4a1c12', 2); lick(13.4, 48.6, 0, '#c9572a', 0); lick(7, 30.6, -10, '#c9572a', 1); lick(6.6, 26.6, 11, '#c9572a', 2); lick(9.4, 35, 0.6, '#e6963c', 0); lick(4.4, 19, -9, '#e6963c', 1); lick(5.6, 21, 0.4, '#fbe7b0', 0);
     for (let i = 0; i < 7; i++) { const u = (t * 0.55 + i * 0.149 + x * 0.01) % 1; ctx.fillStyle = `rgba(240,174,72,${0.9 * (1 - u)})`; ctx.beginPath(); ctx.arc(Math.sin(u * 6 + i * 2.4) * 11, -28 - u * 52, 1.4 - u * 0.6, 0, 6.3); ctx.fill(); } ctx.restore();
   },
   // an iron grille with spikes: w wide, h high, its foot at 0

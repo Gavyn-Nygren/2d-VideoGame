@@ -3,80 +3,39 @@
 
    The land is a cut through the hill with a strip of its top showing behind the ball (the "lip"), so greens and bunkers
    read as places, not lines. It is painted once in pieces of LK_CH px and kept.
-   A material (C.mats[name]): { lite, mid, dark } the body from top to bottom, seam: colour of its layers, blocks: 0..1 how
-   blocky, soil: colour under the turf or null, turf: { lite, mid, dark, green, greenLite, sand, sandLite, edge }, lip: px of top seen,
-   paint(c, L, x0, y0, S)  extra painting inside the body, over(c, L, ...) after the turf. */
+   A material is C.mats[name] = { lip: px of top seen, pen: what it is drawn as (js/levels/world3/links-drawn.js),
+   over(c, L, a, b): extra painting after the top }. */
 'use strict';
 
-const LK_CH = 480, LKV = { map: new Map(), n: 0, scale: 0, lv: null };
+const LK_CH = 480, LKV = { map: new Map(), n: 0, scale: 0, lv: null, most: 30 }; // (most: pieces kept at once)
 const lkHash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
-const lkNoise = (x, s = 0) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f), a = lkHash(i, s), b = lkHash(i + 1, s); return a + (b - a) * u; };
-// the top line of a land between two x's, moved down by d
-function lkLine(c, L, a, b, d, go = 'lineTo') { a = Math.max(a, L.x0); b = Math.min(b, L.x1); for (let x = a; ; x += 10) { const X = Math.min(x, b); c[go](X, L.f(X) + (typeof d === 'function' ? d(X) : d)); go = 'lineTo'; if (X >= b) break; } }
-function lkBody(c, L) {
-  const S = L.x1 - L.x0; c.beginPath(); lkLine(c, L, L.x0, L.x1, 0, 'moveTo'); const bot = x => (L.un ? L.un(x) : L.bot), y1 = L.f(L.x1), b1 = bot(L.x1), y0 = L.f(L.x0), b0 = bot(L.x0), r = L.rough === undefined ? 7 : L.rough;
-  for (let y = y1 + 14; y < b1; y += 16) c.lineTo(L.x1 + (lkNoise(y / 26, L.id + 3) - 0.75) * r * 2, y);
-  if (L.un) for (let x = L.x1; x > L.x0; x -= 14) c.lineTo(x, L.un(x) + (lkNoise(x / 22, L.id + 5) - 0.4) * r * 2.4); else { c.lineTo(L.x1, b1); c.lineTo(L.x0, b0); }
-  for (let y = b0; y > y0 + 14; y -= 16) c.lineTo(L.x0 - (lkNoise(y / 26, L.id + 9) - 0.75) * r * 2, y); c.closePath(); return S;
-}
+// how much of the ground's top is seen behind the ball: less on a slope and towards an end
 const lkLip = (L, M, x) => { const s = Math.abs(L.f(x + 6) - L.f(x - 6)) / 12, e = Math.min(x - L.x0, L.x1 - x); return (M.lip === undefined ? 15 : M.lip) * clamp(1.25 - s * 1.1, 0, 1) * clamp(e / 26 + 0.15, 0, 1); };
-function lkPaintLand(c, C, L, x0, y0, S) {
-  const M = C.mats[L.mat], B = Brush, F = M.turf, a = Math.max(L.x0, x0 - 30), b = Math.min(L.x1, x0 + S + 30); if (b <= a) return; let top = 1e9, low = -1e9; for (let x = a; x <= b; x += 20) { const y = L.f(x); top = Math.min(top, y); low = Math.max(low, y); } if (top - 60 > y0 + S || (L.un ? L.un((a + b) / 2) + 80 : L.bot) < y0 && low < y0) { let q = -1e9; if (L.un) for (let x = a; x <= b; x += 30) q = Math.max(q, L.un(x)); if (top - 60 > y0 + S || q + 40 < y0) return; }
-  c.save(); lkBody(c, L); c.save(); c.clip();
-  let t0 = 1e9; for (let x = L.x0; x <= L.x1; x += 40) t0 = Math.min(t0, L.f(x)); const t1 = L.un ? L.botY || (L.botY = Math.max(...L.top.map(p => L.un(p[0])))) : Math.min(L.bot, t0 + 900);
-  const g = c.createLinearGradient(0, t0, 0, t1); g.addColorStop(0, M.lite); g.addColorStop(0.4, M.mid); g.addColorStop(1, M.dark); c.fillStyle = g; c.fillRect(x0 - 2, y0 - 2, S + 4, S + 4);
-  // blocks of stone: a lit face, a shaded foot
-  if (M.blocks) { const gw = M.bw || 74, gh = M.bh || 40; for (let j = Math.floor(y0 / gh) - 1; j <= (y0 + S) / gh; j++) for (let i = Math.floor(x0 / gw) - 1; i <= (x0 + S) / gw; i++) {
-    const h = lkHash(i + L.id * 7, j), u = lkHash(i * 3, j * 5 + L.id), v = lkHash(i * 7 + 1, j * 11), x = (i + (j & 1) * 0.5 + (u - 0.5) * 0.4) * gw, y = (j + (v - 0.5) * 0.35) * gh, w = gw * (0.7 + 0.55 * h), q = gh * (0.72 + 0.4 * u);
-    c.fillStyle = h < 0.5 ? B.a(M.lite, 0.34 * M.blocks * (0.4 + v)) : B.a(M.dark, 0.3 * M.blocks * (0.4 + v)); c.beginPath(); c.moveTo(x + 6 * u, y + 5); c.quadraticCurveTo(x + w * 0.5, y - 5 * v, x + w - 5, y + 4); c.lineTo(x + w, y + q * 0.7); c.quadraticCurveTo(x + w * 0.6, y + q + 5, x + 4, y + q - 3); c.closePath(); c.fill();
-    c.strokeStyle = B.a(M.dark, 0.34 * M.blocks); c.lineWidth = 1.5; c.beginPath(); c.moveTo(x + 2, y + q * 0.6); c.lineTo(x + 4, y + q - 3); c.quadraticCurveTo(x + w * 0.6, y + q + 5, x + w, y + q * 0.7); c.stroke(); c.strokeStyle = 'rgba(255,248,226,' + 0.3 * M.blocks + ')'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x + 8 * u + 3, y + 5.6); c.quadraticCurveTo(x + w * 0.5, y - 5 * v + 1.4, x + w - 9, y + 4.6); c.stroke();
-  } }
-  // layers, lying level
-  if (M.seam) { c.lineCap = 'round'; for (let k = Math.floor((y0 - 40) / 46); k * 46 < y0 + S + 40; k++) { const h = lkHash(k, 77 + L.id), yy = k * 46 + h * 20; c.strokeStyle = h < 0.5 ? B.a(M.seam, 0.2 + 0.16 * h) : 'rgba(255,246,220,' + (0.1 + 0.12 * h) + ')'; c.lineWidth = 2 + h * 7; c.beginPath(); for (let x = x0 - 20; x <= x0 + S + 20; x += 20) c.lineTo(x, yy + (lkNoise(x / 120, k) - 0.5) * 26); c.stroke(); } }
-  if (M.paint) M.paint(c, L, x0, y0, S);
-  // darker the deeper it goes, and at its two ends
-  for (const [d, al] of [[60, 0.1], [130, 0.1], [240, 0.12], [380, 0.12]]) { c.fillStyle = B.a(M.deep || M.dark, al); c.beginPath(); lkLine(c, L, a, b, x => d + (lkNoise(x / 60, d) - 0.5) * 34, 'moveTo'); c.lineTo(b, y0 + S + 40 + 1e4); c.lineTo(a, y0 + S + 40 + 1e4); c.closePath(); c.fill(); }
-  if (L.x1 < x0 + S + 40) { const q = c.createLinearGradient(L.x1 - 44, 0, L.x1, 0); q.addColorStop(0, 'rgba(255,240,206,0)'); q.addColorStop(1, 'rgba(255,240,206,' + (M.edge === undefined ? 0.4 : M.edge) + ')'); c.fillStyle = q; c.fillRect(L.x1 - 44, y0, 50, S); } if (L.x0 > x0 - 40) { const q = c.createLinearGradient(L.x0, 0, L.x0 + 70, 0); q.addColorStop(0, B.a(M.deep || M.dark, 0.5)); q.addColorStop(1, B.a(M.deep || M.dark, 0)); c.fillStyle = q; c.fillRect(L.x0 - 8, y0, 80, S); }
-  // earth under the turf
-  if (M.soil && F) { c.fillStyle = M.soil; c.beginPath(); lkLine(c, L, a, b, 0, 'moveTo'); for (let x = Math.ceil(b / 9) * 9; x >= a - 9; x -= 9) c.lineTo(x, L.f(x) + 25 + 11 * lkNoise(x / 17, 4) + 6 * lkNoise(x / 5, 8)); c.closePath(); c.fill(); for (let x = Math.ceil(a / 13) * 13; x < b; x += 13) { const h = lkHash(x, 5), y = L.f(x) + 16 + h * 14; c.fillStyle = h < 0.4 ? B.a(M.lite, 0.8) : B.a(M.dark, 0.5); c.beginPath(); c.ellipse(x + h * 9, y, 2 + h * 3.4, 1.6 + h * 2, h, 0, 6.3); c.fill(); } }
-  c.restore();
-  c.strokeStyle = B.a(M.deep || M.dark, 0.85); c.lineWidth = 2.4; c.lineJoin = 'round'; lkBody(c, L); c.stroke();
-  if (F) lkTurf(c, C, L, M, a, b); if (M.over) M.over(c, L, a, b); c.restore();
+function lkPiece(C, i, j) {   // (drawn by hand: links-drawn.js)
+  const S = LK_CH, k = Math.min(Pictures.finest, Math.max(1, canvas.width / W * 1.13)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S;
+  c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); LKD.piece(c, C, x0, y0, S); return cv;
 }
-function lkTurf(c, C, L, M, a, b) {
-  const F = M.turf, B = Brush, K = { fair: [F.mid, F.lite, F.dark], rough: [F.dark, F.mid, B.dark(F.dark, 0.18)], green: [F.green, F.greenLite, B.dark(F.green, 0.2)], tee: [F.green, F.greenLite, F.dark], sand: [F.sand, F.sandLite, B.dark(F.sand, 0.16)] }, lipAt = x => lkLip(L, M, x);
-  const runs = []; let s = a, k = L.kind(a); for (let x = a; x <= b + 5; x += 5) { const q = x >= b ? null : L.kind(x); if (q !== k) { runs.push([s, Math.min(x, b), k]); s = x; k = q; } }
-  for (const [p, q, kind] of runs) {
-    const P = K[kind]; if (!P) continue; const sand = kind === 'sand', deep = sand ? 24 : kind === 'green' || kind === 'tee' ? 13 : 15;
-    // the top of the ground, going away from us
-    c.fillStyle = P[1]; c.beginPath(); lkLine(c, L, p, q, 1, 'moveTo'); for (let x = q; x >= p; x -= 8) c.lineTo(x, L.f(x) - lipAt(x)); c.lineTo(p, L.f(p) - lipAt(p)); c.closePath(); c.fill();
-    c.save(); c.clip(); // mown stripes, rake lines
-    if (!sand) for (let x = Math.floor(p / 52) * 52; x < q; x += 52) { if (Math.floor(x / 52) & 1) continue; const y = L.f(x); c.fillStyle = B.a(P[0], 0.5); c.beginPath(); c.moveTo(x - 8, y + 40); c.lineTo(x + 44, L.f(x + 52) + 40); c.lineTo(x + 60, L.f(x + 52) - 30); c.lineTo(x + 8, y - 30); c.closePath(); c.fill(); } else for (const d of [-4, -8, -12]) { c.strokeStyle = B.a(P[2], 0.55); c.lineWidth = 1.2; c.beginPath(); lkLine(c, L, p, q, x => d + Math.sin(x / 9) * 1.1, 'moveTo'); c.stroke(); }
-    c.fillStyle = B.a(P[2], 0.34); c.beginPath(); lkLine(c, L, p, q, x => -lipAt(x) + 3, 'moveTo'); for (let x = q; x >= p; x -= 8) c.lineTo(x, L.f(x) - lipAt(x) - 3); c.closePath(); c.fill(); c.restore();
-    // its front edge
-    const under = x => deep + (sand ? 4 * Math.sin(x / 23) : 5 * lkNoise(x / 9, 1) + 4 * lkNoise(x / 4, 2)); c.fillStyle = P[2]; c.beginPath(); lkLine(c, L, p, q, 0, 'moveTo'); for (let x = q; x >= p; x -= 4) c.lineTo(x, L.f(x) + under(x)); c.lineTo(p, L.f(p) + under(p)); c.closePath(); c.fill();
-    c.fillStyle = P[0]; c.beginPath(); lkLine(c, L, p, q, 0, 'moveTo'); for (let x = q; x >= p; x -= 4) c.lineTo(x, L.f(x) + under(x) * 0.62); c.lineTo(p, L.f(p) + under(p) * 0.6); c.closePath(); c.fill();
-    c.strokeStyle = B.lite(P[1], 0.4); c.lineWidth = 1.8; c.beginPath(); lkLine(c, L, p, q, 0.6, 'moveTo'); c.stroke();
-    if (sand) { for (let x = Math.ceil(p / 5) * 5; x < q; x += 5) { const h = lkHash(x, 9); c.fillStyle = h < 0.5 ? B.a(P[2], 0.9) : 'rgba(255,255,255,0.7)'; c.fillRect(x, L.f(x) + 3 + h * 16, 1.6, 1.6); } }
-    else { // blades: hanging over the front, standing along the back
-      c.lineCap = 'round'; const tall = kind === 'rough' ? 1.7 : kind === 'fair' ? 0.8 : 0.35; for (let x = Math.ceil(p / 4) * 4; x < q; x += 4) { const h = lkHash(x, 21), y = L.f(x); if (kind !== 'green' && kind !== 'tee' || h < 0.4) { c.strokeStyle = h < 0.45 ? P[1] : P[0]; c.lineWidth = 1.5; c.beginPath(); c.moveTo(x, y + 3); c.quadraticCurveTo(x + (h - 0.5) * 4, y - 2 * tall, x + (h - 0.35) * 8, y - (2 + h * 5) * tall); c.stroke(); }
-        const l = lipAt(x); if (l > 5) { c.strokeStyle = h < 0.5 ? P[0] : P[2]; c.lineWidth = 1.4; c.beginPath(); c.moveTo(x, y - l + 1); c.quadraticCurveTo(x + (h - 0.5) * 4, y - l - 3 * tall, x + (h - 0.4) * 9, y - l - (3 + h * 7) * (0.4 + tall)); c.stroke(); } }
-      if (kind === 'rough' && F.flowers) B.flowers(c, p + 6, q - 6, x => L.f(x) - lipAt(x) * 0.6, F.flowers, Math.round(p), 46, 0.9);
-    }
-  }
+// (size 1: the ground on the screen comes before everything else.) later: only for the next pieces, which nobody sees yet. null: a painter in the background has it (js/painters.js)
+function lkGet(C, i, j, later) {
+  const id = i * 1000 + j, S = LK_CH, pen = Quill.on(); let p = LKV.map.get(id);
+  if (!p) {
+    if (pen && !LKD.any(C, i * S, j * S, S)) p = { none: true };
+    if (!p && pen && !Quill._whole) { p = Painters.ask(['lk', i, j, canvas.width].join('|'), () => lkPiece(C, i, j), null, later, 1); if (p === true || !p && Quill.later()) return null; }
+    if (!p) p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > LKV.most) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); }
+  } p.used = ++LKV.n; return p;
 }
-function lkPiece(C, i, j) {
-  const S = LK_CH, k = Math.min(Pictures.room > 1 ? 4 : 2.4, Math.max(1.2, canvas.width / W * 1.2)), cv = document.createElement('canvas'); cv.width = cv.height = Math.ceil(S * k); const c = cv.getContext('2d'), x0 = i * S, y0 = j * S; c.scale(cv.width / S, cv.height / S); c.translate(-x0, -y0); let any = false;
-  for (const L of C.lands) if (L.x1 > x0 - 40 && L.x0 < x0 + S + 40) { any = true; lkPaintLand(c, C, L, x0, y0, S); } if (!any) return { none: true };
-  for (const h of C.holes) if (h.cup > x0 - 40 && h.cup < x0 + S + 40) { c.fillStyle = 'rgba(20,40,20,0.35)'; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup + 5, 7.5, 0, 0, 6.3); c.fill(); const g = c.createLinearGradient(0, h.cy - 8, 0, h.cy + 26); g.addColorStop(0, '#1b2b22'); g.addColorStop(1, '#0d1512'); c.fillStyle = g; c.beginPath(); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.quadraticCurveTo(h.cup, h.cy + 30, h.cup - LK.cup, h.cy + 24); c.closePath(); c.fill(); c.strokeStyle = '#f7f3e4'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(h.cup - LK.cup, h.cy + 24); c.lineTo(h.cup - LK.cup, h.cy - 2); c.ellipse(h.cup, h.cy - 2, LK.cup, 5.6, 0, Math.PI, 0); c.lineTo(h.cup + LK.cup, h.cy + 24); c.stroke(); }
-  return Pictures.still(cv);
-}
-function lkGet(C, i, j) { const id = i * 1000 + j; let p = LKV.map.get(id); if (!p) { p = lkPiece(C, i, j); LKV.map.set(id, p); if (LKV.map.size > 30) { let old = null; for (const [q, v] of LKV.map) if (!old || v.used < old[1].used) old = [q, v]; if (old[0] !== id) LKV.map.delete(old[0]); } } p.used = ++LKV.n; return p; }
 function lkLands(st) {
   const C = st.C, v = Cam.view(), S = LK_CH; if (LKV.scale !== canvas.width || LKV.lv !== G.level) { LKV.map.clear(); LKV.scale = canvas.width; LKV.lv = G.level; }
-  const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (!p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
+  const i0 = Math.floor((v.x - 8) / S), i1 = Math.floor((v.x + v.w + 8) / S), j0 = Math.floor((v.y - 8) / S), j1 = Math.floor((v.y + v.h + 8) / S); ctx.imageSmoothingEnabled = true; let made = 0; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { if (!LKV.map.has(i * 1000 + j)) made++; const p = lkGet(C, i, j); if (p && !p.none) ctx.drawImage(p, i * S, j * S, S + 0.5, S + 0.5); }
   // while nobody is looking there yet: the next pieces of this hole, one a frame
-  if (!made && LKV.map.size < 28) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d); return; } }
+  if (!made && LKV.map.size < 28 && !st.card) { const H = st.H, y = Math.floor(H.cy / S); for (let x = Math.floor(H.tee / S); x <= Math.floor((H.cup + 200) / S); x++) for (const d of [0, -1, 1]) if (!LKV.map.has(x * 1000 + y + d)) { lkGet(C, x, y + d, true); return; } }
+}
+
+// A sky over the whole screen. Until a painter in the background has it, its bare colours are there: without anything the last
+// frame would show through, and light added on top of it would grow brighter with every frame.
+function lkSky(sp, stops) {
+  if (sp !== Quill.none) { blitSprite(sp, 0, 0); return; }
+  const g = ctx.createLinearGradient(0, 0, 0, H); for (const [k, col] of stops) g.addColorStop(k, Quill.tone(col)); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
 }
 
 /* ---------- props: painted once, set along the course ---------- */
@@ -113,6 +72,11 @@ function lkDots(st) {
   const P = lkPredict(st), put = (pts, a, col, max) => { const n = pts.length / 2; let d = 0; for (let i = 1; i < n; i++) { const x = pts[i * 2], y = pts[i * 2 + 1]; d += Math.hypot(x - pts[i * 2 - 2], y - pts[i * 2 - 1]); if (d < 24) continue; d = 0; const u = i / n, r = 4.4 - 2.2 * u; ctx.globalAlpha = a * (1 - u * 0.55); ctx.fillStyle = 'rgba(24,30,50,0.55)'; circle(x, y + 1, r + 1.8); ctx.fill(); ctx.fillStyle = col; circle(x, y, r); ctx.fill(); } ctx.globalAlpha = 1; };
   if (G.introT > 0.8 || st.look && st.look.t < st.look.dur - 0.5) return; if (P.now) { put(P.now.pts, 1, '#ffffff'); const r = P.now.r; if (r.k !== 'air' || true) { const bad = r.k === 'water' || r.k === 'out', q = 1 + 0.12 * Math.sin(G.clock * 9); ctx.save(); ctx.translate(r.x, r.y + LK.r - 1); ctx.scale(1, 0.36); ctx.strokeStyle = bad ? '#ff6a55' : LK_GOLD; ctx.lineWidth = 5; circle(0, 0, 19 * q); ctx.stroke(); ctx.restore(); } } else put(P.far.pts, st.putt ? 0.75 : 0.5, '#ffffff');
 }
+// their shadow stays on the ground while they are up in the air: px above it, for a hero at (x, y). True when they are
+function lkUnder(st, x, y) {
+  const g = st.C.topAt(x, y - 6), up = g - y; if (up < 1.5 || up > 400) return false; const q = clamp(1 - up / 170, 0.3, 1);
+  ctx.fillStyle = 'rgba(30,20,26,' + 0.4 * q + ')'; ctx.beginPath(); ctx.ellipse(x, g + 0.5, 21 * (0.55 + 0.45 * q), 4.2, 0, 0, 6.3); ctx.fill(); return true;
+}
 // the golfer, with the club: a = how far it is swung back (+) or through (-), in radians
 function lkGolfer(st) {
   const g = st.golfer, id = st.C.golfer, p = G.players[id], d = g.face, k = LK.scale, ph = st.phase; let a = 0, mood, lean = 0, show = true;
@@ -121,7 +85,8 @@ function lkGolfer(st) {
   const looks = ph === 'fly' || ph === 'miss', gx = looks ? clamp((st.b.x - g.x) / 200, -1, 1) : ph === 'aim' ? d * 0.8 : 0, gy = looks ? clamp((st.b.y - g.y) / 200, -1, 1) : 0.3, face = looks && Math.abs(st.b.x - g.x) > 20 && !show ? Math.sign(st.b.x - g.x) : d;
   const piv = [0, -14], turn = (x, y) => { const c = Math.cos(a), s = Math.sin(a); return [d * (x * c - y * s), piv[1] + (x * s + y * c)]; }, hand = turn(8, 6), head = turn(20.5, 15), grip = turn(6, 3.6);
   const o = Object.assign({}, p, { x: -11, y: -26, w: 22, h: 26, vx: 0, vy: g.air ? -60 : 0, grounded: !g.air, alive: true, face, gaze: [gx, gy], stun: 0, sx: 1, sy: 1, mood: ph === 'sunk' ? 'happy' : ph === 'miss' ? 'scared' : mood, pose: ph === 'sunk' && st.pt > 0.3 ? 'cheer' : undefined, _poseT: undefined, hands: show ? [[hand[0] - d, hand[1] + HERO_LIMB], [hand[0] + d * 0.6, hand[1] + HERO_LIMB - 1]] : looks && st.w.on ? [null, [face * 12, -18]] : null });
-  ctx.save(); ctx.translate(g.x, g.y); ctx.scale(k, k); if (ph === 'sunk' && st.pt > 0.3) ctx.translate(0, -Math.abs(Math.sin(st.pt * 7)) * 9); ctx.save(); ctx.rotate(lean * d); heroDraw(o);
+  const hop = ph === 'sunk' && st.pt > 0.3 ? Math.abs(Math.sin(st.pt * 7)) * 9 : 0; o.noShade = lkUnder(st, g.x, g.y - hop * k);
+  ctx.save(); ctx.translate(g.x, g.y - hop * k); ctx.scale(k, k); ctx.save(); ctx.rotate(lean * d); heroDraw(o);
   if (show) { ctx.lineCap = 'round'; ctx.strokeStyle = '#2b2f3c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...grip); ctx.lineTo(...head); ctx.stroke(); ctx.strokeStyle = '#d9dfea'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(...grip); ctx.lineTo(...head); ctx.stroke(); ctx.strokeStyle = '#3a2f2a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(...grip); ctx.lineTo(...hand); ctx.stroke(); const q = Math.atan2(head[1] - hand[1], head[0] - hand[0]); ctx.translate(...head); ctx.rotate(q); ctx.fillStyle = '#2b2f3c'; rr(-2.4, d > 0 ? -7 : -2, 6.4, 9, 2.4); ctx.fill(); ctx.fillStyle = st.putt ? '#c9d2e0' : '#b98a4a'; rr(-1.4, d > 0 ? -6 : -1, 4.4, 7, 1.8); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.5)'; ctx.fillRect(-0.6, d > 0 ? -5 : 0, 1.2, 5);
     if (ph === 'fly' && st.hitT < 0.16) { ctx.rotate(-q); ctx.translate(-head[0], -head[1]); ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 7; ctx.beginPath(); ctx.arc(0, piv[1], 27, d > 0 ? -0.4 : Math.PI - 0.9, d > 0 ? 0.9 : Math.PI + 0.4); ctx.stroke(); } }
   ctx.restore(); if (looks && !show && st.C.remote) st.C.remote(st, face); ctx.restore();
@@ -147,7 +112,7 @@ function lkBallArt(id) {
 }
 function lkBallDraw(st, o = {}) {
   const b = st.b, id = 1 - st.C.golfer, p = G.players[id], S = HERO_SKIN[id], ph = st.phase, r = LK.r, t = G.clock; if (b.tubeT > 0 || ph === 'miss' && st.pt < 1.05) return;
-  if (ph === 'sunk' && st.up || ph === 'end') { const u = clamp((st.pt - 0.95) / 0.45, 0, 1), H = st.H, q = lkBoard(st, H), x = H.cup + 34 * u + (lkParked(H) - 19 - H.cup - 34) * q, y = H.cy - Math.sin(Math.PI * u) * 62 - (u >= 1 ? Math.abs(Math.sin(st.pt * 7 + 1)) * 11 * (1 - q) : 0) - Math.sin(Math.PI * q) * 60 - 18 * q; ctx.save(); ctx.translate(x, y); ctx.scale(LK.scale, LK.scale); heroDraw(Object.assign({}, p, { x: -11, y: -26, w: 22, h: 26, vx: 0, vy: -100, grounded: false, alive: true, face: -1, sx: 1, sy: 1, stun: 0, mood: 'happy', pose: 'cheer', _poseT: undefined })); ctx.restore(); return; }
+  if (ph === 'sunk' && st.up || ph === 'end') { const u = clamp((st.pt - 0.95) / 0.45, 0, 1), H = st.H, q = lkBoard(st, H), x = H.cup + 34 * u + (lkParked(H) - 19 - H.cup - 34) * q, y = H.cy - Math.sin(Math.PI * u) * 62 - (u >= 1 ? Math.abs(Math.sin(st.pt * 7 + 1)) * 11 * (1 - q) : 0) - Math.sin(Math.PI * q) * 60 - 18 * q, noShade = lkUnder(st, x, y); ctx.save(); ctx.translate(x, y); ctx.scale(LK.scale, LK.scale); heroDraw(Object.assign({}, p, { noShade, x: -11, y: -26, w: 22, h: 26, vx: 0, vy: -100, grounded: false, alive: true, face: -1, sx: 1, sy: 1, stun: 0, mood: 'happy', pose: 'cheer', _poseT: undefined })); ctx.restore(); return; }
   if (ph === 'sunk') { ctx.save(); ctx.beginPath(); ctx.rect(b.x - 40, b.y - 90, 80, 86); ctx.clip(); }
   const tr = st.trail; if (tr.length > 2 && ph === 'fly') { ctx.lineCap = 'round'; for (let i = 1; i < tr.length; i++) { const u = i / tr.length; ctx.strokeStyle = st.perfect ? 'rgba(255,226,120,' + 0.6 * u + ')' : 'rgba(255,255,255,' + 0.5 * u + ')'; ctx.lineWidth = 17 * u * (st.perfect ? 1.15 : 1); ctx.beginPath(); ctx.moveTo(tr[i - 1][0], tr[i - 1][1]); ctx.lineTo(tr[i][0], tr[i][1]); ctx.stroke(); } }
   // its shadow on the ground below, to judge where it will land
@@ -204,6 +169,8 @@ function lkHud(st) {
   if (!live) return; const M = C.mach, tr = C.trick;
   // the golfer's machine, at the bottom, while the ball is in the air
   if (M && M.tank && (ph === 'fly' && !st.putt) && st.H.i >= (M.from || 0)) { const w = 128 * big, h = 32 * big, x = 12 + w / 2, y = H_ - 12 - h; pill(x, y, w, h, 'center'); ctx.save(); ctx.translate(x - w / 2 + 19 * big, y + h / 2); ctx.scale(big, big); M.icon(ctx, st.w.on); ctx.restore(); const X = x - w / 2 + 38 * big, bw = w - 52 * big; ctx.fillStyle = 'rgba(255,255,255,0.16)'; rr(X, y + h / 2 - 5 * big, bw, 10 * big, 5 * big); ctx.fill(); if (st.w.tank > 0.03) { ctx.fillStyle = st.w.dry ? '#ff7a5c' : M.col; rr(X, y + h / 2 - 5 * big, bw * st.w.tank, 10 * big, 5 * big); ctx.fill(); } }
+  // the computer swings, and waits for a sign of life from the person who is the ball
+  if (ph === 'aim' && typeof CPU !== 'undefined' && cpuSolo() && cpuOn(g) && cpuPartnerAway(bl)) { HUD.prompt(bl, 'act', 'Ready? Press to play on', { at: [b.x, b.y - 40] }); return; }
   if (G.introT > 0.9) return; const at = { at: [b.x, b.y - 34] }, go = { at: [st.golfer.x - lkDir(st) * 10, st.golfer.y - 46] };
   if (ph === 'aim' && !st.look) { if (st.hole === 0 && !st.turned && st.strokes[0] < 1) HUD.prompt(g, ['left', 'right'], 'Aim', go); else if (!st.charging && (st.hole === 0 && st.strokes[0] < 2 || st.pt > 6)) HUD.prompt(g, 'act', 'Hold', go); else if (st.charging && st.hole === 0 && st.power > 0.3) HUD.prompt(g, 'act', 'Let go!', go); if (st.hole >= (C.spinFrom === undefined ? 1 : C.spinFrom) && !st.leaned && !st.charging && !st.putt) HUD.prompt(bl, ['left', 'right'], 'Lean for spin', { at: [b.x, b.y - 78] }); else if (st.lean && !st.charging && st.pt < 40 && !st.putt) HUD.prompt(bl, st.lean * lkDir(st) > 0 ? 'right' : 'left', st.lean > 0 ? 'Runs on' : 'Stops', { at: [b.x, b.y - 78] }); }
   if ((ph === 'swing' || st.charging && st.power > 0.25) && st.perfects < 2) HUD.prompt(bl, 'act', 'At the hit!', { at: [b.x + lkDir(st) * 60, b.y - 50] });

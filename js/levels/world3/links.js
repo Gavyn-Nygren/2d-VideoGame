@@ -109,7 +109,7 @@ function lkWorld(C, w, dt, press) {
 }
 
 /* ---------- the ball ---------- */
-const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
+const lkNewBall = (x, y) => ({ x, y, vx: 0, vy: 0, dir: 1, top: 0, fuel: 1, fly: 0, rest: 0, ground: false, surf: null, skips: 0, open: 0, rot: 0, tube: -1, tubeT: 0, cd: 0, ring: -1, jet: 0, hold: null, last: 0, hcd: 0, boing: 0, sx: x, sy: y, still: 0, puff: false, nx: 0, ny: -1, up: 1 }); // (up: -1 where things fall upwards)
 const LK_IDLE = { ax: 0, ay: 0, trick: false };
 let lkWork = 0;                       // sub-steps run so far (the computer players keep their thinking inside a budget)
 // the ball meets a line with a round edge; (u0x, u0y) and (u1x, u1y): how fast its two ends move
@@ -167,8 +167,10 @@ function lkBall(C, w, b, dt, c, ev) {
   if (b.ground) { const f = b.surf.roll * (b.top > 0 ? 0.6 : b.top < 0 ? 1.7 : 1) * dt, v = b.vx * -b.ny + b.vy * b.nx, k = Math.abs(v) <= f ? 0 : 1 - f / Math.abs(v); b.vx *= k; b.vy *= k; }
   b.rot += b.vx * dt / LK.r;
   if (b.ground && Math.hypot(b.vx, b.vy) < 26) b.rest += dt; else b.rest = 0;
-  if (b.fly > LK.flyMax) return b.ground ? 'rest' : 'out';
-  return b.rest > LK.rest ? 'rest' : null;
+  // (wedged between two things it touches no ground, but it lies still all the same)
+  if (Math.abs(b.x - b.sx) + Math.abs(b.y - b.sy) > 7 || b.jet) { b.sx = b.x; b.sy = b.y; b.still = 0; } else b.still += dt;
+  if (b.fly > LK.flyMax) return b.ground || b.still > 0.3 ? 'rest' : 'out';
+  return b.rest > LK.rest || b.still > 1 ? 'rest' : null;
 }
 // play a shot out on a copy of the world. pts: collects the path. plan(b, w, t) -> wishes with .mach (else nobody helps)
 function lkSim(C, w0, b0, o = {}) {
@@ -191,7 +193,9 @@ const lkNorm = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI)
 
 /* ---------- a round ---------- */
 const lkParked = H => H.cart ? H.cart + H.cup : H.cup + 128;   // the cart waits just past each green
-function lkAt(st, x, y) { const b = st.b; Object.assign(b, lkNewBall(x, y)); b.surf = null; }
+// a ball starts afresh for every shot: whatever a course has written on it (a ride through the last doors, rounds in the Well) is gone
+const lkFresh = (b, q) => { for (const k in b) if (!(k in q)) delete b[k]; return Object.assign(b, q, { rot: b.rot }); };
+function lkAt(st, x, y) { lkFresh(st.b, lkNewBall(x, y)); st.b.surf = null; }
 function lkStartHole(st, k) {
   const C = st.C, H = C.holes[k]; st.hole = k; st.w.hole = k; st.H = H; st.strokes[k] = 0; st.miss = 0; st.last = null; lkAt(st, H.tee, H.ty - LK.r); lkReady(st);
   HUD.chapter(H.name, (H.sub ? H.sub + ' · ' : '') + 'Par ' + H.par); if (k || G.introT <= 0) st.look = { t: 0, dur: 2.7 }; else st.look = { t: 0, dur: 3.1, first: true };
@@ -212,7 +216,7 @@ function lkWalk(st) {
   const was = st.golfer; lkReady(st); const to = st.golfer, d = Math.hypot(to.x - was.x, to.y - was.y); if (d < 14) return; st.phase = 'walk'; st.hop = { fx: was.x, fy: was.y, to, t: 0, dur: clamp(d / 1500 + 0.28, 0.35, 0.95), h: Math.min(170, d * 0.2) + 14 }; Sfx.play('lkHop');
 }
 function lkHit(st) {
-  const g = st.C.golfer, bl = 1 - g, shot = lkLaunch(st, st.aim, st.power, st.lean); st.from = { x: st.b.x, y: st.b.y }; Object.assign(st.b, shot, { rot: st.b.rot }); st.strokes[st.hole]++; st.phase = 'fly'; st.pt = 0; st.hitT = 0; st.lastPow = st.power; st.lastAim = st.aim;
+  const g = st.C.golfer, bl = 1 - g, shot = lkLaunch(st, st.aim, st.power, st.lean); st.from = { x: st.b.x, y: st.b.y }; lkFresh(st.b, shot); st.strokes[st.hole]++; st.phase = 'fly'; st.pt = 0; st.hitT = 0; st.lastPow = st.power; st.lastAim = st.aim;
   const ok = Math.abs(st.t - st.tuckT) < LK.sweet; st.perfect = ok; if (ok) { st.b.fuel = 1.5; st.perfects++; }
   const a = Math.atan2(st.b.vy, st.b.vx); Sfx.play(st.putt ? 'lkTap' : 'lkHit', st.power); FX.hit(st.b.x, st.b.y + 4, { k: 0.25 + st.power * 0.7, dir: a, col: ok ? '#fff2a8' : '#ffffff' }); FX.dust(st.b.x, st.b.y + LK.r, -Math.sign(st.b.vx), 5); if (!st.putt && st.power > 0.3) FX.leaves(st.b.x - 4, st.b.y + 10, 5, ['#7cc94e', '#5fae3f', '#c99a5a']);
   if (ok) { FX.word('Perfect!', st.b.x, st.b.y - 40, LK_GOLD, 22); Sfx.play('lkPerfect'); } rumble(g, 0.25 + 0.5 * st.power, 0.5, 110); rumble(bl, 0.4, 0.6, 90);
@@ -261,18 +265,18 @@ function lkStep(st, dt) {
     st.predT -= dt;
   } else if (st.phase === 'swing') { if (st.pt >= LK.swing) { lkHit(st); st.stale = press; } }
   else if (st.phase === 'fly') {
-    const c = st.c; c.ax = (bi.right ? 1 : 0) - (bi.left ? 1 : 0); c.ay = (bi.down ? 1 : 0) - (bi.up || bi.jump ? 1 : 0); c.trick = !!bi.act; const ox = b.x, oy = b.y, f = b.fuel, k = lkBall(C, w, b, dt, c, LK_EV);
+    const c = st.c; c.ax = (bi.right ? 1 : 0) - (bi.left ? 1 : 0); c.ay = (bi.down ? 1 : 0) - (bi.up || bi.jump ? 1 : 0); c.trick = !!bi.act; const ox = b.x, oy = b.y, f = b.fuel; let k = lkBall(C, w, b, dt, c, LK_EV); if (!k && lkGone(st)) k = 'rest';
     if (b.puff && f > 0) { if ((G.tickN % 3) === 0) { const m = Math.hypot(c.ax, c.ay); fxAdd({ kind: 'soft', x: b.x - c.ax / m * 12, y: b.y - c.ay / m * 12, vx: -c.ax / m * 170, vy: -c.ay / m * 170, life: 0.32, col: 'rgba(255,255,255,0.85)', size: 5, grow: 12, grav: 0, drag: 3 }); } if (st.puffT <= 0) { st.puffT = 0.11; Sfx.play('lkPuff'); } } st.puffT -= dt;
     // stars and hoops on the way
     const q = C.bins[Math.floor(b.x / LK.bin)]; if (q) for (const s of q.t) if (!st.got[s.i] && Math.hypot(b.x - s.x, b.y - s.y) < 29) { st.got[s.i] = 1; st.stars++; st.run = st.starT > 0 ? st.run + 1 : 1; st.starT = 1.4; b.fuel = Math.min(1.5, b.fuel + 0.12); Sfx.play('lkStar', st.run); FX.glint(s.x, s.y, '#fff6c8'); FX.sparks(s.x, s.y, 6, '#ffd76a'); }
     for (const r of C.rings) if (st.rung[r.i] !== st.strokes[st.hole] && Math.hypot(b.x - r.x, b.y - r.y) < 34) { st.rung[r.i] = st.strokes[st.hole]; b.fuel = 1.5; b.vx *= 1.12; b.vy = b.vy < 0 ? b.vy * 1.12 : b.vy * 0.8; Sfx.play('ring'); FX.ring(r.x, r.y, 60, '#ffd76a', 6, 0.4); }
     if (Math.hypot(b.x - ox, b.y - oy) > 3.4 && (G.tickN & 1)) st.trail.push([b.x, b.y, st.t]);
     if (st.C.live) st.C.live(st, dt);
-    if (k === 'cup') lkSunk(st); else if (k === 'water' || k === 'out') lkMiss(st, k); else if (k === 'rest') { st.miss = 0; if (st.strokes[st.hole] >= LK.maxS) lkSunk(st, 'pick'); else { const dr = st.strokes[st.hole] > st.H.par && lkFree(st, b.x); if (dr) { lkDrop(st, dr); lkWalk(st); FX.smoke(st.b.x, st.b.y, 7); } else lkWalk(st); } }
+    if (k === 'cup') lkSunk(st); else if (k === 'water' || k === 'out') lkMiss(st, k); else if (k === 'rest') { st.miss = 0; if (st.strokes[st.hole] >= LK.maxS) lkSunk(st, 'pick'); else if (lkGone(st) < 0) { lkAt(st, st.H.tee, st.H.ty - LK.r); FX.word('Wrong way! Back to the tee', st.H.tee, st.H.ty - 60, LK_GOLD, 20); lkWalk(st); FX.smoke(st.b.x, st.b.y, 7); } else { const past = lkPast(st), dr = past || !st.near && st.strokes[st.hole] > st.H.par && lkFree(st, b.x); if (dr) { lkDrop(st, dr, past ? 'Too far! Back to the green' : ''); lkWalk(st); FX.smoke(st.b.x, st.b.y, 7); } else lkWalk(st); } }
   } else if (st.phase === 'walk') {
     const q = st.hop; q.t += dt; const k = Math.min(1, q.t / q.dur), e = k * k * (3 - 2 * k); st.golfer = { x: q.fx + (q.to.x - q.fx) * e, y: q.fy + (q.to.y - q.fy) * e - Math.sin(Math.PI * k) * q.h, face: q.to.x >= q.fx ? 1 : -1, air: 1 }; if (k >= 1) { st.golfer = q.to; st.phase = 'aim'; st.pt = 0; FX.dust(q.to.x, q.to.y, 0, 6); Sfx.play('lkLand'); }
   } else if (st.phase === 'miss') {
-    if (st.pt > 1.05) { const H = st.H, dr = (st.miss >= 3 || st.strokes[st.hole] > H.par + 1) && lkFree(st, st.from.x); if (st.strokes[st.hole] >= LK.maxS + 1) { lkSunk(st, 'pick'); return; } if (dr) lkDrop(st, dr); else lkAt(st, st.from.x, st.from.y); const lean = st.lean, aim = st.aim; lkWalk(st); if (!dr) { st.aim = aim; st.lean = lean; } FX.smoke(st.b.x, st.b.y, 7); }
+    if (st.pt > 1.05) { const H = st.H, dr = lkOver(st) || (st.miss >= 2 || st.strokes[st.hole] > H.par + 1) && lkFree(st, st.from.x); if (st.strokes[st.hole] >= LK.maxS + 1) { lkSunk(st, 'pick'); return; } if (dr) lkDrop(st, dr); else lkAt(st, st.from.x, st.from.y); const lean = st.lean, aim = st.aim; lkWalk(st); if (!dr) { st.aim = aim; st.lean = lean; } FX.smoke(st.b.x, st.b.y, 7); }
   } else if (st.phase === 'sunk') {
     // the golfer comes running, they cheer, and both hop into the cart
     if (st.pt > 0.25 && !st.joy) { st.joy = { x: st.golfer.x, y: st.golfer.y, d: clamp(Math.abs(st.golfer.x - st.H.cup) / 1500 + 0.3, 0.3, 0.8) }; } if (st.joy) { const J = st.joy, k = clamp((st.pt - 0.25) / J.d, 0, 1), x1 = st.H.cup - 44, y1 = C.topAt(x1, st.H.cy - 60); if (st.pt < 2.1 || !C.holes[st.hole + 1]) st.golfer = { x: J.x + (x1 - J.x) * k, y: J.y + (y1 - J.y) * k - Math.sin(Math.PI * k) * 60, face: k < 1 ? Math.sign(x1 - J.x) || 1 : 1, air: k < 1 }; else { const u = clamp((st.pt - 2.1) / 0.38, 0, 1), X = lkParked(st.H); st.golfer = { x: x1 + (X + 4 - x1) * u, y: y1 + (st.H.cy - 18 - y1) * u - Math.sin(Math.PI * u) * 60, face: 1, air: 1 }; } }
@@ -289,8 +293,16 @@ function lkPredict(st) {
   st.pred = { now: st.charging || st.phase === 'swing' ? run(st.power) : null, far: st.predFar && st.predKey === st.aim + '|' + st.lean ? st.predFar : run(st.putt ? 0.6 : 1) }; st.predFar = st.pred.far; st.predKey = st.aim + '|' + st.lean; return st.pred;
 }
 // stuck in front of the hard spot of a hole (three misses there, or more hits than par): the ball is put down behind it
-function lkFree(st, x) { return st.H.drop.find(d => d > x + 40 && d < st.H.cup); }
-function lkDrop(st, x) { const y = st.C.topAt(x); st.miss = 0; lkAt(st, x, y - LK.r); FX.word('A free drop!', x, y - 60, LK_GOLD, 20); }
+// the next free drop on the way: behind the hole's hard spots, and in the end on the near edge of the green
+function lkFree(st, x) { return st.H.drop.find(d => d > x + 40 && d < st.H.cup) || (lkEdge(st, -1) > x + 40 ? lkEdge(st, -1) : undefined); }
+// a ball that is lost farther on than the next such spot has earned it (golfers call it: where it crossed the water)
+function lkOver(st) { const x = st.b.x, D = st.H.drop.filter(d => d > st.from.x + 40 && d < Math.min(x, st.H.cup) + 30); return st.missKind === 'water' && D.length ? D[D.length - 1] : 0; }
+const lkEdge = (st, side) => { const H = st.H, g = H.land.surf.find(([a, b, k]) => k === 'green' && H.cup > a && H.cup < b); return !g ? H.cup + side * 120 : side < 0 ? Math.max(g[0] + 24, H.cup - 190) : Math.min(g[1] - 24, H.cup + 190); };
+// a ball that has run past the green into the next hole, or that can't get back from over there, is brought back to the green
+function lkPast(st) { const C = st.C, H = st.H, N = C.holes[st.hole + 1], x = st.b.x, end = H.end || (N ? N.tee - 60 : C.w); return x > end || x > H.cup + 420 && st.strokes[st.hole] > H.par ? lkEdge(st, 1) : 0; }
+// ... and one that is flying off into the next hole (1), or back into the last one (-1), needn't come down there first
+function lkGone(st) { if (st.b.leg) return 0; /* (3-4's last shot goes through all the worlds) */ const C = st.C, H = st.H, N = C.holes[st.hole + 1], P = C.holes[st.hole - 1], x = st.b.x; return N && x > (H.end || N.tee - 60) + 400 ? 1 : P && x < (H.start || P.cup) ? -1 : 0; }
+function lkDrop(st, x, word) { const y = st.C.topAt(x, st.H.drop.includes(x) ? -1e9 : st.H.cy - 40); st.miss = 0; lkAt(st, x, y - LK.r); FX.word(word || 'A free drop!', x, y - 60, LK_GOLD, 20); }
 function lkCam(st, dt) {
   const C = st.C, b = st.b, H = st.H, t = st.camAt || (st.camAt = { x: H.cup, y: H.cy - 90, z: 0.95 }); let x, y, z, r = 4;
   if (st.look && (st.phase === 'aim')) { // a look at the flag first, then back along the hole
@@ -306,6 +318,9 @@ function lkCam(st, dt) {
 }
 const H_ = H; // (H is a hole in here)
 
+// the courses' pictures are small on the screen but slow to paint (a stall, a view through a door), so all of them are left to
+// the painters in the background, also those that js/painters.js would have the page paint at once
+function lkHands(fn) { const was = Painters.SMALL; Painters.SMALL = 0; try { return fn(G.mst); } finally { Painters.SMALL = was; } }
 MODES.links = {
   medals: { bronze: 'Reach the last flag', goals: [] },
   medalValues() { const s = G.mst; return { strokes: lkTotal(s), stars: s.stars }; },
@@ -314,9 +329,10 @@ MODES.links = {
       splashes: 0, perfects: 0, skipsBest: 0, skipsAll: 0, golfer: { x: 0, y: 0, face: 1 }, camAt: null, look: null });
     for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity, vx: 0, vy: 0 }); G.spawnPts = []; lkStartHole(st, 0); if (C.setup) C.setup(st);
   },
+  opening(st) { lkCam(st, 1); },
   step(dt) { lkStep(G.mst, dt); },
   stats() { const s = G.mst; return s.C ? [['Strokes', lkTotal(s) + ' (par ' + s.C.holes.reduce((a, h) => a + h.par, 0) + ')'], ['Stars', s.stars + ' of ' + s.C.starsAt.length], ['Perfect hits', s.perfects], ...(s.C.sea ? [['Longest skip', s.skipsBest]] : [])] : []; },
-  backdrop() { return lkBackdrop(G.mst); }, back() { lkBack(G.mst); }, draw() { lkDraw(G.mst); }, drawTop() { lkTop(G.mst); }, hud() { lkHud(G.mst); },
+  backdrop() { return lkHands(lkBackdrop); }, back() { lkHands(lkBack); }, draw() { lkHands(lkDraw); }, drawTop() { lkHands(lkTop); }, hud() { lkHud(G.mst); },
 };
 const lkTotal = s => s.strokes.reduce((a, v) => a + v, 0);
 Object.assign(Sfx.extra, {

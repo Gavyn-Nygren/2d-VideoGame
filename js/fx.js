@@ -13,6 +13,7 @@
      hitStop(secs)                        the game holds its breath (0.04 .. 0.12). Live play only: never in bot tests
      G.slow = 0.4                         slow motion while set (set it back to 1)
    puff(), burst() and confetti() are the old names and still work; they now look like this too.
+   A mode with softOf(q, u) draws the soft puffs of its level itself (q: the particle, u: 1 to 0), in its own style (10-1).
    A particle: { x, y, vx, vy, life, max, col, size, grav, kind, drag, rot, vr, grow }. kinds: dot conf soft spark shard
    ring star word leaf drop flash bub. */
 'use strict';
@@ -38,11 +39,11 @@ const FX = {
     for (let i = 0; i < n; i++) { const s = dir || (i & 1 ? 1 : -1); fxAdd({ kind: 'soft', x: x + _fxR(-3, 3), y: y - _fxR(1, 4), vx: s * _fxR(22, 96), vy: -_fxR(6, 42), life: _fxR(0.28, 0.55), col: c, size: _fxR(3, 6), grow: 7, grav: -10, drag: 4.5 }); }
     for (let i = 0; i < n / 2; i++) fxAdd({ kind: 'dot', x, y: y - 2, vx: (dir || _fxR(-1, 1)) * _fxR(40, 120), vy: -_fxR(60, 150), life: _fxR(0.25, 0.45), col: t.col, size: _fxR(1, 2), grav: 700 });
   },
-  sparks(x, y, n, col = '#ffd76a', ang = null, spread = 0.7, speed = 330) { for (let i = 0; i < n; i++) { const a = ang === null ? _fxR(0, 6.283) : ang + _fxR(-spread, spread), s = speed * _fxR(0.3, 1.1); fxAdd({ kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.18, 0.5), col, size: _fxR(1.2, 2.6), grav: 520, drag: 1.8 }); } },
+  sparks(x, y, n, col = '#ffd76a', ang = null, spread = 0.7, speed = 330) { for (let i = 0; i < n; i++) { const a = ang === null ? _fxR(0, 6.283) : ang + _fxR(-spread, spread), s = speed * _fxR(0.3, 1.1); fxAdd({ kind: 'spark', x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.18, 0.5), col: Array.isArray(col) ? col[i % col.length] : col, size: _fxR(1.2, 2.6), grav: 520, drag: 1.8 }); } },
   shards(x, y, n, cols, speed = 260) { cols = Array.isArray(cols) ? cols : [cols]; for (let i = 0; i < n; i++) { const a = _fxR(-3.1, 0), s = speed * _fxR(0.35, 1.15); fxAdd({ kind: 'shard', x: x + _fxR(-6, 6), y: y + _fxR(-6, 6), vx: Math.cos(a) * s, vy: Math.sin(a) * s - 60, life: _fxR(0.5, 1), col: cols[i % cols.length], size: _fxR(2.5, 6.5), grav: 950, rot: _fxR(0, 6), vr: _fxR(-14, 14), a: _fxR(0.4, 1), b: _fxR(0.4, 1) }); } },
   ring(x, y, r = 46, col = '#ffffff', width = 5, secs = 0.34) { fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: secs, col, size: r, width, grav: 0 }); },
   flash(x, y, r = 40, col = '#fff6d8', secs = 0.13) { fxAdd({ kind: 'flash', x, y, vx: 0, vy: 0, life: secs, col, size: r, grav: 0 }); },
-  splash(x, y, k = 1, col = '#bfe9ff') { for (let i = 0; i < 16 * k; i++) { const a = -1.5708 + _fxR(-0.75, 0.75), s = _fxR(120, 360) * Math.sqrt(k); fxAdd({ kind: 'drop', x: x + _fxR(-9, 9) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.8), col, size: _fxR(1.6, 3.8), grav: 1100 }); } fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.55, col, size: 34 * k, width: 3, grav: 0, flat: 0.22 }); FX.smoke(x, y - 4, Math.round(4 * k), 'rgba(235,250,255,0.6)', 8 * k); },
+  splash(x, y, k = 1, col = '#bfe9ff') { for (let i = 0; i < 16 * k; i++) { const a = -1.5708 + _fxR(-0.75, 0.75), s = _fxR(120, 360) * Math.sqrt(k); fxAdd({ kind: 'drop', x: x + _fxR(-9, 9) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.8), col, size: _fxR(1.6, 3.8), grav: 1100 }); } fxAdd({ kind: 'ring', x, y, vx: 0, vy: 0, life: 0.55, col, size: 34 * k, width: 3, grav: 0, flat: 0.22 }); const dark = /^#[0-7]/.test(col) && /^#..[0-6]/.test(col); FX.smoke(x, y - 4, Math.round(4 * k), dark ? rgbaOf(col, 0.4) : 'rgba(235,250,255,0.6)', 8 * k); }, // (tar and mud throw no white spray)
   leaves(x, y, n, cols = ['#7cc94e', '#4f9f45', '#b8d957']) { for (let i = 0; i < n; i++) fxAdd({ kind: 'leaf', x: x + _fxR(-10, 10), y: y + _fxR(-6, 6), vx: _fxR(-110, 110), vy: _fxR(-150, -20), life: _fxR(0.9, 1.8), col: cols[i % cols.length], size: _fxR(3, 5.5), grav: 120, drag: 1.6, rot: _fxR(0, 6), vr: _fxR(-5, 5), sway: _fxR(0, 6) }); },
   bubbles(x, y, n) { for (let i = 0; i < n; i++) fxAdd({ kind: 'bub', x: x + _fxR(-8, 8), y: y + _fxR(-6, 6), vx: _fxR(-24, 24), vy: _fxR(-60, -20), life: _fxR(0.6, 1.4), col: '#ffffff', size: _fxR(1.5, 4), grav: -60, drag: 1 }); },
   word(str, x, y, col = '#ffc53d', size = 20) {
@@ -146,7 +147,7 @@ function drawParticles() {
   ctx.save(); ctx.lineCap = 'round';
   for (const q of G.particles) {
     const u = clamp(q.life / q.max, 0, 1), k = q.kind;
-    if (k === 'soft') { if (q.late && q.max - q.life < q.late) continue; ctx.globalAlpha = Math.min(1, u * 1.6); const r = q.size; ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); continue; }
+    if (k === 'soft') { if (q.late && q.max - q.life < q.late) continue; ctx.globalAlpha = Math.min(1, u * 1.6); const r = q.size; if (G.lmode && G.lmode.softOf) { G.lmode.softOf(q, u); continue; } ctx.drawImage(softPuff(q.col), q.x - r, q.y - r, r * 2, r * 2); continue; }
     ctx.globalAlpha = u; ctx.fillStyle = q.col;
     if (k === 'spark') { const v = Math.hypot(q.vx, q.vy) || 1, l = Math.min(15, v * 0.034) * (0.4 + 0.6 * u); ctx.globalAlpha = Math.min(1, u * 2.2); ctx.strokeStyle = q.col; ctx.lineWidth = q.size * (0.4 + 0.6 * u); ctx.beginPath(); ctx.moveTo(q.x, q.y); ctx.lineTo(q.x - q.vx / v * l, q.y - q.vy / v * l); ctx.stroke(); ctx.fillStyle = 'rgba(255,255,255,0.85)'; circle(q.x, q.y, q.size * 0.42 * u + 0.2); ctx.fill(); }
     else if (k === 'ring') { const e = 1 - u * u * u; ctx.globalAlpha = u * 0.9; ctx.strokeStyle = q.col; ctx.lineWidth = Math.max(0.4, q.width * u); ctx.beginPath(); ctx.ellipse(q.x, q.y, q.size * e, q.size * e * (q.flat || 1), 0, 0, Math.PI * 2); ctx.stroke(); }

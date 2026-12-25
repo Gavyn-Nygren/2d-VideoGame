@@ -12,6 +12,7 @@ const SNOW_LOOK = { // the snow of each field: lit, shaded, deep shade; what the
   castle: { n: 4, lit: '#eaf4ff', mid: '#a9c8f4', dim: '#5f8cd4', brick: ['#bfe2ff', '#7cb4ee', '#4a7cc8'], ice: true },
 };
 function snowGroundArt(name) {
+  if (Quill.on()) return SnowField.ground(name);
   return artSprite('snowGround' + name, 46 * T, 24 * T - SNOW_GY + 2, 0, 0, c => {
     c.translate(0, -SNOW_GY); const B = Brush, L = SNOW_LOOK[name], F = SNOW_FIELDS[name], q = SNOW_SKIES[L.n], R = B.rng(L.n + 21), wide = 46 * T, X = tx => (SNOW_X + tx) * T, Y = ty => (SNOW_Y + ty) * T;
     const solid = (x, y) => (y >= 15 ? true : y < 0 ? false : x < 0 || x >= SNOW_W ? y >= 11 : F.map[y][x] === '%'), runs = []; for (let y = 0; y < 16; y++) for (let x = -SNOW_X; x < 46 - SNOW_X; x++) if (solid(x, y)) { let e = x; while (e < 46 - SNOW_X && solid(e, y)) e++; runs.push([x, e, y]); x = e; }
@@ -86,7 +87,7 @@ function snowCamp(c, name, k, L, q) {
 }
 // the snow lying on the ground, as deep as it is right now
 // (`front`: the low edge of it on our side, over their feet)
-function snowDrawDeep(st, L, front) {
+function snowDrawDeep(st, L, front) { if (Quill.on()) return SnowLive.deep(st, front);
   const V = Cam.view(), s = SNOW_DEEP.step; for (const S of st.deep) {
     if (S.x1 < V.x || S.x0 > V.x + V.w) continue; const a = Math.max(0, Math.floor((V.x - S.x0) / s) - 1), b = Math.min(S.d.length - 1, Math.ceil((V.x + V.w - S.x0) / s) + 1), X = i => S.x0 + i * s, path = d => { ctx.beginPath(); ctx.moveTo(X(a), S.y + 1.5); for (let i = a; i <= b; i++) ctx.lineTo(X(i), S.y - Math.max(0, S.d[i] - d)); ctx.lineTo(X(b), S.y + 1.5); ctx.closePath(); };
     if (front) { ctx.beginPath(); ctx.moveTo(X(a), S.y + 1.5); for (let i = a; i <= b; i++) ctx.lineTo(X(i), S.y - Math.min(S.d[i], 1.2 + S.d[i] * 0.22 + Math.sin(X(i) * 0.21) * 0.5)); ctx.lineTo(X(b), S.y + 1.5); ctx.closePath(); ctx.fillStyle = L.lit; ctx.fill(); continue; }

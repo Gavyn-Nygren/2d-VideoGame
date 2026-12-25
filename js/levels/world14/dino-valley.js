@@ -87,6 +87,16 @@ Object.assign(DINO, {
   // a long neck seen far away, painted once: s = her height at the back
   farBronto(c, x, y, s, col, flip, down) { c.save(); c.translate(x, y); c.scale(flip ? -s / 100 : s / 100, s / 100); const f = Brush.lite(col, 0.16); for (const lx of [-26, 40]) this.tube(c, [[lx, -56, 17], [lx, -6, 13]], Brush.dark(col, 0.16), { n: 6, line: 0 }); this.tube(c, [[-196, -26, 2], [-104, -56, 12], [-66, -72, 24], [-26, -74, 36], [14, -74, 37]].concat(down ? [[62, -60, 22], [104, -30, 13], [136, -10, 10], [152, -6, 13], [170, -2, 8]] : [[50, -96, 21], [82, -140, 14], [104, -196, 10], [120, -222, 13], [140, -216, 8]]), col, { n: 44, line: 0, soft: 0.6, belly: f }); for (const lx of [-40, 24]) this.tube(c, [[lx, -56, 17], [lx, -6, 14]], col, { n: 6, line: 0, soft: 0.4 }); c.restore(); },
   // ----- from one backdrop to the next
+  // The background painters (js/painters.js) only see how a level starts. In its hook pictures() a level names the rest: the skies
+  // that come later, and moments: see(what is different in G.mst then, x, y, zoom) looks at the place round x, y as it is then
+  scout(M, scenes, moments) {
+    const st = G.mst, was = this.erupt; for (const n of scenes) { const S = Backdrop.get(n).S; if (S.liveSky) { ctx.save(); S.liveSky(0); ctx.restore(); } if (S.live) for (this.erupt of [0, 1]) (S.layers || []).forEach((L, k) => { ctx.save(); S.live(0, k, (x, y) => ({ x, y, s: 1, on: true })); ctx.restore(); }); }
+    this.erupt = was; for (const k of DPEN.PUFFS) for (let i = 0; i < 6; i++) QWater.foam(0, 0, 9, i, DPEN[k], 1);
+    moments((o, x, y, z = Cam.cfg.min) => {
+      const was = Object.assign({}, st), w = W / z, h = H / z; Object.assign(st, typeof o === 'function' ? o(st) : o); Cam.z = z; Cam.x = clamp(x - w / 2, 0, Math.max(0, Cam.mapW() - w)); Cam.y = clamp(y - h / 2, 0, Math.max(0, Cam.mapH() - h));
+      for (const k of ['back', 'draw', 'drawTop']) try { ctx.save(); M[k](); ctx.restore(); } catch (e) { console.warn('painter: ' + k + ': ' + e.message); } for (const k in st) if (!(k in was)) delete st[k]; Object.assign(st, was);
+    });
+  },
   _fade: null,
   toScene(name) { if (C.scene === name || !SCENES[name]) return; this._fade = { name, a: 1, cv: null }; },
   fade(secs = 1.3) {

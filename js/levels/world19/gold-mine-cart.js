@@ -28,7 +28,8 @@ function gmCourse() {
   const raw = x => { const i = at(x), A = N[i], B = N[i + 1], u = clamp((x - A[0]) / (B[0] - A[0]), 0, 1), d = B[1] - A[1]; if (B[2] === 'lip') return A[1] + d * u * u; if (B[2] === 'land') return A[1] + d * u; if (A[2] === 'land') return A[1] + d * (1 - (1 - u) * (1 - u)); return A[1] + d * (1 - Math.cos(u * Math.PI)) / 2; };
   const D = GM.D, R = GM.R, T = [], Q = { N, raw, T, gold: [], things: [], stamps: [], bats: [], folk: [] }, S = u => u * u * (3 - 2 * u);
   Q.y = (t, x) => raw(x) + D * (t.link ? t.f + (t.t - t.f) * S(clamp((x - t.a) / (t.b - t.a), 0, 1)) : t.k);
-  Q.slope = (t, x) => Math.atan2(Q.y(t, x + 5) - Q.y(t, x - 5), 10);
+  // (at the lift shaft the way drops 1780 px within two: there only the side away from the drop counts, or the cart stands on its nose)
+  Q.slope = (t, x) => { const y = Q.y(t, x), a = Q.y(t, x + 5) - y, b = y - Q.y(t, x - 5); return Math.atan2(Math.abs(a) > 60 ? b * 2 : Math.abs(b) > 60 ? a * 2 : a + b, 10); };
   const lane = (k, a, b, end = '') => T.push({ k, a, b, end, i: T.length }), link = (x, f, t, r = R) => T.push({ link: true, f, t, a: x, b: x + r, i: T.length });
   Q.on = (k, x) => T.find(t => !t.link && t.k === k && x >= t.a - 1 && x <= t.b + 1);
   // level 0, then the ways up and down from it
@@ -81,16 +82,16 @@ const GMW = () => _gmw || (_gmw = gmCourse());
   const LV = LEVELS.find(l => l.name === 'Gold Mine Cart');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'legend', 'tip', 'roomWord', 'howTo']) delete LV[k];
   Object.assign(LV, {
-    mode: 'minecart', outfit: 'goldminers', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Gold Mine Cart 2', cam: { zoom: 0.98, min: 0.6, leash: false }, act: { label: 'pick', labels: ['pick', 'brake'] },
+    mode: 'minecart', outfit: 'goldminers', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, drawn: true, loadScene: 'w19gold', recordName: 'Gold Mine Cart 2', cam: { zoom: 0.98, min: 0.6, leash: false }, act: { label: 'pick', labels: ['pick', 'brake'] },
     get map() { const r = '.'.repeat(1600), L = Array(176).fill(r); L[39] = '..12' + '.'.repeat(1596); return L; },
     legend: { pip: '<kbd>W</kbd> hop <kbd>S</kbd> duck <kbd>F</kbd> swing the pick', bo: '<kbd>↑</kbd> take the upper track <kbd>↓</kbd> take the lower track <kbd>/</kbd> hold to brake' },
     howTo: ['Bo picks the track: gold up there? Go up!', 'Pip hops gaps, ducks beams and smashes rocks.', 'Brake for the big hammers.'],
     tip: 'Look ahead and call it out. A red lamp means the track ends.',
   });
 })();
-// a digger's hat with a light on it: Pip's is old felt with a candle, Bo's is tin with a lamp
+// a digger's hat with a light on it: Pip's is straw with a candle, Bo's is tin with a lamp
 defineOutfitPart('gmhat', { layer: 'head', lift: 8, draw(c, o) { const g = c.g, f = c.face >= 0 ? 1 : -1, t = c.t || 0, k = Math.sin(t * 17) * 0.7; g.save(); g.translate(0, 0.4); g.rotate(f * 0.05); g.fillStyle = '#1c1a36'; g.beginPath(); g.ellipse(0, -24.6, o.tin ? 13.4 : 16, 3.4, 0, 0, 6.3); g.fill(); g.fillStyle = o.col; g.beginPath(); g.ellipse(0, -25, o.tin ? 12.2 : 14.8, 2.3, 0, 0, 6.3); g.fill(); g.beginPath(); if (o.tin) { g.moveTo(-9.4, -25); g.bezierCurveTo(-9.6, -35, 9.6, -35, 9.4, -25); } else { g.moveTo(-9, -25); g.quadraticCurveTo(-9.4, -34, -4, -33.4); g.quadraticCurveTo(0, -30.4, 4, -33.6); g.quadraticCurveTo(9.6, -34, 9, -25); } g.closePath(); ofFillStroke(g, o.col, '#1c1a36', 1.3); g.fillStyle = o.band; g.fillRect(-9, -27.6, 18, 2.4); g.fillStyle = 'rgba(255,255,255,0.35)'; g.beginPath(); g.ellipse(f * 3, -30.6, 2.6, 1.2, -0.3 * f, 0, 6.3); g.fill(); const x = f * 9.4; const l = g.createRadialGradient(x, -31, 0.5, x, -31, 10); l.addColorStop(0, 'rgba(255,230,150,0.75)'); l.addColorStop(1, 'rgba(255,210,120,0)'); g.fillStyle = l; g.fillRect(x - 10, -41, 20, 20); if (o.tin) { ofCircle(g, x - f, -29, 3.4); ofFillStroke(g, '#d8a84a', '#1c1a36', 1.1); ofCircle(g, x - f * 0.4, -29, 2); g.fillStyle = '#fff4c0'; g.fill(); } else { g.fillStyle = '#fff4dc'; g.fillRect(x - 1.7, -31, 3.4, 6); g.fillStyle = '#ffb02e'; g.beginPath(); g.moveTo(x - 1.8, -31); g.quadraticCurveTo(x - 1.2, -35, x + k, -37); g.quadraticCurveTo(x + 1.6, -34, x + 1.8, -31); g.fill(); g.fillStyle = '#fff6b8'; ofCircle(g, x, -31.8, 1); g.fill(); } g.restore(); } });
-defineOutfit('goldminers', { pip: [['gmhat', { col: '#8a5a34', band: '#4a2a1a' }], ['overalls', { col: '#5a4632' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]], bo: [['gmhat', { col: '#c2c8d4', band: '#5a6070', tin: true }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]] });
+defineOutfit('goldminers', { pip: [['gmhat', { col: '#d8c08a', band: '#9c4236' }], ['overalls', { col: '#46606c' }], ['neckerchief', { col: '#b8483c', dots: '#f4e6cc' }]], bo: [['gmhat', { col: '#c2c8d4', band: '#5a6070', tin: true }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]] });
 Object.assign(Sfx.extra, {
   gmClack() { this.noise(0.035, { f: 1500, to: 600, vol: 0.02 }); this.noise(0.035, { f: 1300, to: 500, vol: 0.016, at: 0.07 }); },
   gmPick() { this.noise(0.07, { f: 1500, to: 3400, vol: 0.035 }); },
@@ -158,7 +159,7 @@ MODES.minecart = {
   step(dt) {
     const st = G.mst, Q = GMW(), c = st.car, ps = G.players, a = st.who[0], b = st.who[1]; st.t += dt; st.pt += dt; if (st.slowT > 0) { st.slowT -= dt; if (st.slowT <= 0) G.slow = 1; } st.dingT -= dt; st.wet = Math.max(0, st.wet - dt); st.aimT -= dt;
     let jump = false, pick = false, crank = false; const free = st.phase === 'ride' || st.phase === 'shaft' || st.phase === 'lode';
-    for (const p of ps) { const w = st.who[p.id], act = p.pendingAct, j = p.pendingJump; p.pendingAct = p.pendingJump = false; w.stun = Math.max(0, w.stun - dt); w.moodT -= dt; if (w.moodT <= 0) w.mood = ''; w.cool -= dt; w.pull = Math.max(0, w.pull - dt * 4); if (!free || w.stun > 0) continue; if (p.id === 0) { if (j) st.buf = 0.13; if (act) pick = true; } else { if (act) crank = true; if (p.input.up || j) { st.aim = -1; st.aimT = 0.55; } else if (p.input.down) { st.aim = 1; st.aimT = 0.55; } } }
+    for (const p of ps) { const w = st.who[p.id], act = p.pendingAct, j = p.pendingJump; p.pendingAct = p.pendingJump = false; w.stun = Math.max(0, w.stun - dt); w.moodT -= dt; if (w.moodT <= 0) w.mood = ''; w.cool -= dt; w.pull = Math.max(0, w.pull - dt * 4); if (!free || w.stun > 0) continue; if (p.id === 0) { if (j) st.buf = 0.13; if (act) pick = true; } else { if (act) crank = true; if (p.input.up || p.input.jump || j) { st.aim = -1; st.aimT = 0.55; } else if (p.input.down) { st.aim = 1; st.aimT = 0.55; } } }
     if (st.aimT <= 0) st.aim = 0; if (st.aim !== st.aim0) { st.aim0 = st.aim; b.pull = 1; if (st.phase === 'ride') Sfx.play('gmPoints'); }
     st.buf = Math.max(0, (st.buf || 0) - dt); jump = st.buf > 0; const I = ps[0].input, J = ps[1].input; a.duck = approach(a.duck, st.phase === 'ride' && I.down && a.stun <= 0 ? 1 : 0, dt * 9); b.br = approach(b.br, st.phase === 'ride' && J.act && b.stun <= 0 ? 1 : 0, dt * (J.act ? 7 : 9));
     if (a.swing > 0) a.swing = Math.max(0, a.swing - dt); if (pick && a.swing <= 0 && a.cool <= 0 && a.duck < 0.6) { a.swing = GM.swing; a.cool = GM.swing + 0.05; a.hit = false; Sfx.play('gmPick'); }
@@ -212,7 +213,7 @@ MODES.minecart = {
 
   // down the shaft: Bo works the rope, Pip digs on both sides
   shaft(st, dt, q) {
-    const Q = GMW(), s = st.sh, c = st.car, J = G.players[1].input, a = st.who[0]; let want = J.down ? 340 : J.up ? -170 : 0; if (s.d >= GM_SHAFT.d - 90) want = Math.min(want, 150); if (st.pt < 0.5) want = 0; s.v = approach(s.v, want, dt * 1300); let d = s.d + s.v * dt; if (s.jam > 0 && d > Q.jam) { if (s.v > 60) { s.bump = 1; Sfx.play('gmBonk'); fxShake(0.1); FX.dust(c.x, c.y + 14, 0, 8); } d = Q.jam; s.v = 0; } d = Math.max(0.01, d); s.bump *= Math.exp(-dt * 6); s.rope = (s.rope || 0) + Math.abs(s.v) * dt; if (s.rope > 46) { s.rope = 0; Sfx.play('gmRope'); }
+    const Q = GMW(), s = st.sh, c = st.car, J = G.players[1].input, a = st.who[0]; let want = J.down ? 340 : J.up || J.jump ? -170 : 0; if (s.d >= GM_SHAFT.d - 90) want = Math.min(want, 150); if (st.pt < 0.5) want = 0; s.v = approach(s.v, want, dt * 1300); let d = s.d + s.v * dt; if (s.jam > 0 && d > Q.jam) { if (s.v > 60) { s.bump = 1; Sfx.play('gmBonk'); fxShake(0.1); FX.dust(c.x, c.y + 14, 0, 8); } d = Q.jam; s.v = 0; } d = Math.max(0.01, d); s.bump *= Math.exp(-dt * 6); s.rope = (s.rope || 0) + Math.abs(s.v) * dt; if (s.rope > 46) { s.rope = 0; Sfx.play('gmRope'); }
     s.d = d; c.y = Q.raw(GM_X.shaft - 10) + d; const near = Q.veins.reduce((b, v, i) => (st.sh.veins[i] < 2 && Math.abs(v.d - d) < (b ? Math.abs(b.d - d) : 90) ? v : b), null), jam = s.jam > 0 && d > Q.jam - 30; a.face = near && !jam ? near.s : 1; st.near = near;
     if (a.swing > 0 && a.swing < GM.swing * 0.62 && !a.hit) { if (jam) { a.hit = true; s.jam--; Sfx.play('gmSmash'); FX.shards(c.x + 30, c.y + 16, 16, ['#8a5a3c', '#c88a54', '#5a3426'], 300); fxShake(0.14); hitStop(0.04); if (!s.jam) FX.word('CRASH!', c.x + 20, c.y - 90, '#ffffff', 28); } else if (near) { const i = Q.veins.indexOf(near), x = c.x + (near.s > 0 ? GM_SHAFT.r - 12 : GM_SHAFT.l + 12), y = Q.raw(GM_X.shaft - 10) + near.d - 60; a.hit = true; st.sh.veins[i]++; Sfx.play('gmVein'); FX.hit(x, y, { k: 0.7, col: '#ffe08a' }); FX.shards(x, y, 8, ['#ffd447', '#c98a28', '#8a5a3c'], 260); this.take(st, st.sh.veins[i] < 2 ? 3 : 2, x, y); hitStop(0.03); } }
     if (d >= GM_SHAFT.d) { s.d = GM_SHAFT.d; c.x = GM_X.shaft + 4; c.tr = Q.on(0, c.x); c.y = Q.raw(c.x); c.v = 120; this.lay(st, c.x, c.x - 1); for (const p of st.trail) { p.y = c.y; p.r = 0; } this.go(st, 'ride'); Sfx.play('gmLand'); fxShake(0.12); FX.dust(c.x, c.y + 10, 0, 14); }
@@ -258,6 +259,7 @@ MODES.minecart = {
     if (st.pt > 1.2 && Math.random() < dt * 4) st.fire.push({ x: c.x + _fxR(-520, 520), y: c.y - _fxR(330, 520), t: 0, col: ['#ff7a5a', '#5fe0c8', '#ffd447', '#ff8fd0', '#8fb8ff'][Math.floor(Math.random() * 5)], s: Math.random() }); for (const f of st.fire) { f.t += dt; if (f.t - dt < 0.45 && f.t >= 0.45) Sfx.play('ktBang'); } st.fire = st.fire.filter(f => f.t < 2); if (st.pt > 5.4) levelClear();
   },
 
+  opening(st) { this.camera(st, 0, true); },
   camera(st, dt, snap) {
     const c = st.car, Q = GMW(), x = c.x, S = (a, b) => clamp((x - a) / (b - a), 0, 1), hall = (a, b, k) => Math.min(S(a - 500, a + 300), 1 - S(b - 500, b + 300)) * k; let z = 0.98 - 0.05 * S(2200, 3000) - hall(4100, 8300, 0.05) - hall(10700, 14700, 0.06) - hall(16200, 22700, 0.13) - hall(24200, 27600, 0.05), look = 250 + c.v * 0.18, up = 0.2, k = 0, rate = 3.2;
     // with other levels near, the picture settles between them

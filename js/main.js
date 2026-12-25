@@ -99,7 +99,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
   Lens.free = false; Lens.cut();
   hook('setup', G.mst, L);
   if (G.match) startMatchRound(true);
-  Cam.reset();
+  Cam.reset(); hook('opening', G.mst);   // (a mode that steers the picture itself puts it where play begins: the ready card and the painters look there)
   cpuReset();
   if (mode === 'play') { if (opts.ready) showReadyCard(); else hideOverlay(); }
 }

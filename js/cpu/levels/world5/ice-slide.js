@@ -365,7 +365,7 @@
   }
 
   cpuBrain('ice', {
-    reset(st) { st.act = null; st.stillT = 0; st.sayT = 0; },
+    reset(st) { st.act = null; st.stillT = 0; st.sayT = 0; st.low = Infinity; st.seen = {}; st.spot = null; },
     think(st, p, o, dt, info) {
       const out = {};
       if (G.mst.mode === 'ride') { st.act = null; const N = iceMap(); if (N) { if (!N.nodes.size) iceNode(N, N.room.sp.flatMap(q => [Math.floor((q.x + PW / 2) / T), Math.round(q.y + PH)]).concat(N.room.cube || [])); iceGrow(N, ICE_K.budget); } return rideThink(st, p, o, dt, info); }
@@ -384,13 +384,17 @@
         return out;
       }
       if (info.intro && G.introT > 0.5) return out;
-      if (!iceStill(p) || !iceStill(o)) { st.stillT = 0; return out; }
+      if (!iceStill(p) || !iceStill(o)) { st.stillT = 0; st.spot = null; return out; }
       st.stillT += dt;
       if (!done) return out; // still thinking
       const n = iceNode(M, icePosOf(G.players));
       if (st.pred) { if (st.pred === n.key) M.hit++; else if (M.miss.length < 20) M.miss.push(st.pred + ' -> ' + n.key); st.pred = null; } // (tests: did the move end where the map said?)
       if (!n.edges) return out; // a new spot: it is added to the map next steps
       if (n.goal) return out;
+      // both of you moving at the same moment can lead round in a circle: at a spot you have come back to, a person gets more and
+      // more time to go first
+      if (st.room !== M.room || n.d < st.low) { st.room = M.room; st.low = n.d; st.seen = {}; st.spot = null; }
+      if (st.spot !== n.key) { st.spot = n.key; st.seen[n.key] = (st.seen[n.key] || 0) + 1; }
       const best = k => {
         const es = n.edges.filter(e => e.k === k && e.to.d < Infinity);
         if (!es.length) return [];
@@ -401,6 +405,7 @@
       };
       const mine = best(p.id), theirs = best(o.id);
       const react = ICE_K.react + (1 - info.skill) * 0.35; // (quick enough to get a turn with a partner who keeps sliding about)
+      const grace = info.partnerCpu || !theirs.length ? 0 : Math.min(3.6, 0.9 * Math.max(0, st.seen[n.key] - 2));
       let go = null;
       if (mine.length && !theirs.length) go = mine[0];
       else if (mine.length && theirs.length) {
@@ -412,7 +417,7 @@
         } else if (!info.partnerCpu && st.stillT >= ICE_K.ownAfter) go = mine[0]; // (the person's move is better, but they wait for me)
       }
       if (go) {
-        if (st.stillT < react) return out;
+        if (st.stillT < react + grace) return out;
         const c0 = n.pos[p.id * 2], c1 = go.to.pos[p.id * 2]; // (broken ice on the way: wait until it is whole again)
         if (G.mst.thin.some(q => (q.broken || q.on) && q.x >= Math.min(c0, c1) - 1 && q.x <= Math.max(c0, c1) + 1)) return out;
         const snow = G.mst.ps[p.id].mode === 'free';

@@ -1,0 +1,81 @@
+/* Pip & Bo - The sky of 2-2 Sky Tower as a pen and a brush draw it (js/quill.js; Dec 2026). The tower goes from the street up to
+   the stars, so this is no Backdrop.scene: SkyTowerDrawn.draw(up, o) with up = how many px the camera has climbed and
+   o = { eve: 0..1 the night has come over the town, storm: 0..1 }.
+   Morning haze over the builders' town, clear air at noon, gold over a sea of cloud, thunder, dusk, and then the stars: the
+   skies are whole pictures that fade into each other, and town, balloons and clouds go down past them.
+   Everything in it is a kept picture (artSprite); all() asks for every one of them while the level opens. */
+'use strict';
+
+const SkyTowerDrawn = {
+  // [from this height on, stops, what else]
+  skies: [
+    [0, [[0, '#7299ad'], [0.32, '#a4bfc1'], [0.6, '#e0d9bd'], [0.8, '#f2d5a4'], [1, '#e9bd8c']], { sun: [772, 134, 30, '#f8d78f'], seed: 5 }],
+    [300, [[0, '#5a8aa6'], [0.4, '#8db5bf'], [0.75, '#c9d8c8'], [1, '#ece0ba']], { sun: [772, 176, 30, '#f9e3a4'], seed: 6 }],
+    [640, [[0, '#5b6f92'], [0.3, '#a98d8c'], [0.55, '#e0a878'], [0.78, '#f2cc8a'], [1, '#f4dca6']], { sun: [716, 268, 38, '#ffe0a0'], seed: 12 }],
+    [900, [[0, '#2f3a55'], [0.4, '#5c5a74'], [0.7, '#a07276'], [1, '#d09a7c']], { seed: 14 }],
+    [1130, [[0, '#141b30'], [0.45, '#27324f'], [0.8, '#48506e'], [1, '#6f6a80']], { stars: 150, seed: 9 }],
+    [1420, [[0, '#0b0f1d'], [0.5, '#161f36'], [1, '#2c3754']], { stars: 260, seed: 21 }],
+  ],
+  W1: 1440, W2: 1600,
+  // two rows of the town, by day or by night, in pieces of 480 px (x0: where the piece begins): in one go such a row kept a
+  // painter busy for so long on a slow computer that the game thought the painter was gone
+  town(c, near, night, x0) {
+    const w = near ? this.W2 : this.W1, h = near ? 470 : 390, R = Brush.rng(near ? 9 : 3), hz = night ? '#1f2842' : near ? '#d3d2bb' : '#cfd6cd', k0 = night ? (near ? 0.62 : 0.74) : near ? 0.24 : 0.5, p = (x, pad, fn) => { for (const X of [x, x - w, x + w]) if (X > x0 - pad && X < x0 + 480 + pad) fn(X); }, mix = q => qMix(q, hz, k0), lit = night ? 0.5 : 0.04, L = []; c.translate(-x0, 0);
+    if (!near) { for (let i = 0; i < 40; i++) L.push([(i + R(0, 0.8)) / 40 * w, R(28, 50), R(60, 196), R.pick(['hip', 'steps', 'flat', 'mansard', 'dome', 'flat', 'clock']), i]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i] of L) p(x, 70, X => TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, fh: 15, box: 0, pipe: 0 }, i + 3)); for (const [u, hh, d] of [[0.2, 270, 1], [0.7, 296, -1]]) p(u * w, 380, X => TownKit.crane(c, X, h, hh, mix('#b08a4a'), d, 4, { hz: mix, lit: night })); }
+    else { for (const [u, hh, d, q] of [[0.14, 372, 1, '#b8863c'], [0.56, 340, -1, '#a55a3e']]) p(u * w, 480, X => TownKit.crane(c, X, h, hh, mix(q), d, 7, { hz: mix, lit: night })); for (let i = 0; i < 17; i++) L.push([(i + R(0.1, 0.7)) / 17 * w, R(74, 116), R(120, 262), ['flat', 'steps', 'garden', 'mansard', 'works', 'dome', 'flat', 'hip', 'skeleton', 'clock', 'saw'][i % 11], i, i % 3 ? null : R.pick(['#4f7a72', '#a8503f', '#b58a3e'])]); L.sort((a, b) => b[2] - a[2]); for (const [x, ww, hh, rf, i, shop] of L) p(x, 130, X => (rf === 'works' ? TownKit.works(c, X, h, ww, hh * 0.8, { hz: mix, fh: 27 }, i) : rf === 'skeleton' ? TownKit.skeleton(c, X, h, ww * 1.2, hh * 0.8, { hz: mix }, i) : TownKit.building(c, X, h, ww, hh, { roof: rf, haze: hz, k: k0, lit, shop }, i + 40))); }
+    DrawnKit.mist(c, w, h * 0.5, h, night ? '#2c3654' : '#e6dcbc', near ? 0.55 : 0.85);
+  },
+  balloon(c, i) {
+    const [a, b, d] = [['#b9553f', '#efe2c2', '#8a3a30'], ['#dcae58', '#7a4a34', '#a87c30'], ['#5f7f7c', '#e6d3a6', '#3f5a5c']][i], ink = '#33241f', E = Quill.path(g => { g.moveTo(-13, 0); g.bezierCurveTo(-22, -16, -42, -34, -42, -62); g.bezierCurveTo(-42, -92, -20, -104, 0, -104); g.bezierCurveTo(20, -104, 42, -92, 42, -62); g.bezierCurveTo(42, -34, 22, -16, 13, 0); g.closePath(); }); Quill.fill(c, E, a); let s = Quill.cut(c, E);
+    for (const [k0, k1, q] of [[-1.05, -0.72, b], [-0.36, 0, b], [0.36, 0.72, b]]) { s.fillStyle = q; s.beginPath(); s.moveTo(k0 * 13, 0); s.bezierCurveTo(k0 * 22, -16, k0 * 42, -34, k0 * 42, -62); s.bezierCurveTo(k0 * 42, -92, k0 * 20, -104, 0, -104); s.bezierCurveTo(k1 * 20, -104, k1 * 42, -92, k1 * 42, -62); s.bezierCurveTo(k1 * 42, -34, k1 * 22, -16, k1 * 13, 0); s.closePath(); s.fill(); } s.fillStyle = d; s.fillRect(-44, -52, 88, 9); s.fillStyle = rgbaOf('#fff4d8', 0.5); s.fillRect(-44, -52, 88, 1.4); s.fillRect(-44, -44.6, 88, 1.4); Quill.dabs(s, [-42, -104, 84, 104], [qMix(a, '#ffe9bd', 0.4), qMix(a, '#2a1c28', 0.4)], 26, { size: [10, 34], ang: 1.4, turn: 0.3, a: 0.32, seed: 3 }); const g = s.createLinearGradient(-42, -20, 40, -90); g.addColorStop(0, 'rgba(34,20,34,0.55)'); g.addColorStop(0.5, 'rgba(34,20,34,0)'); g.addColorStop(1, 'rgba(255,240,200,0.4)'); s.fillStyle = g; s.fillRect(-44, -106, 88, 108); Quill.glue(s);
+    Quill.lines(c, [-0.72, -0.36, 0, 0.36, 0.72].map(k => [k * 13, 0, k * 30, -24, k * 42, -62, k * 26, -94, 0, -104]), 0.8, rgbaOf(ink, 0.7), { smooth: true, seed: 2 }); Quill.ink(c, E, 1.5, ink, { seed: 3, wob: 0.4 }); Quill.lines(c, [[-12, 0, -8, 18], [12, 0, 8, 18], [-4, 0, -3, 18], [4, 0, 3, 18]], 0.9, ink, { a: 0, b: 0 }); c.fillStyle = '#f6c06a'; c.beginPath(); c.moveTo(-2, 6); c.quadraticCurveTo(0, -4, 2, 6); c.fill();
+    const B = Quill.path(g2 => { g2.moveTo(-10, 18); g2.lineTo(10, 18); g2.lineTo(8, 31); g2.lineTo(-8, 31); g2.closePath(); }); Quill.fill(c, B, '#a87c48'); const Wv = []; for (let y = 21; y < 31; y += 2.6) Wv.push([-9.4, y, 9.4, y]); for (let x = -7; x < 9; x += 2.8) Wv.push([x, 18, x * 0.84, 31]); Quill.lines(c, Wv, 0.6, 'rgba(74,44,24,0.8)', { a: 0, b: 0 }); Quill.ink(c, B, 1.2, ink, {}); QB.beam(c, -11, 18, 11, 18, 2.6, '#7a5236', 2); for (const [x, q] of [[-4, '#4f6660'], [3.4, '#9c5a4a']]) { QB.ball(c, x, 13.4, 2.6, '#e2c69c', 1); c.fillStyle = q; c.fillRect(x - 3, 15.4, 6, 2.6); } for (const s2 of [-1, 1]) { Quill.fill(c, Quill.path(g3 => g3.ellipse(s2 * 10.6, 25, 2.4, 4, 0, 0, 6.3)), '#cbb48a'); Quill.ink(c, Quill.path(g3 => g3.ellipse(s2 * 10.6, 25, 2.4, 4, 0, 0, 6.3)), 0.8, ink, {}); }
+  },
+  moon(c) { QB.orb(c, 0, 0, 78, '#cfd2cc', true); { const g = c.createRadialGradient(0, 0, 90, 0, 0, 232); g.addColorStop(0, '#000'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.globalCompositeOperation = 'destination-in'; c.fillStyle = g; c.fillRect(-235, -235, 470, 470); c.globalCompositeOperation = 'source-over'; } const P = Quill.path(g => g.arc(0, 0, 76, 0, 6.3)), R = Brush.rng(5); c.save(); P.on(c); c.clip(); for (const [x, y, w, h] of [[-24, -22, 60, 40], [22, 2, 52, 34], [-8, 34, 64, 26]]) Quill.dabs(c, [x - w / 2, y - h / 2, w, h], ['#a8a498', '#b7b2a4'], 12, { size: [w * 0.3, w * 0.7], a: 0.3, seed: w }); // the dark seas
+    const all = []; for (let i = 0; i < 90 && all.length < 22; i++) { // craters, side by side, flatter towards the edge as on a ball
+      const a = R(0, 6.28), q = Math.sqrt(R(0, 1)) * 70, x = Math.cos(a) * q, y = Math.sin(a) * q, r = all.length < 4 ? R(11, 16) : all.length < 11 ? R(6, 9) : R(2.4, 5), k = Math.max(0.35, Math.sqrt(1 - (q / 78) ** 2)); if (all.some(o => Math.hypot(o[0] - x, o[1] - y) < o[2] + r + 2)) continue; all.push([x, y, r]);
+      const el = (g, s) => g.ellipse(x, y, r * k * s, r * s, a, 0, 6.3), E = Quill.path(g => el(g, 1)); Quill.fill(c, E, 'rgba(150,146,140,0.42)'); c.save(); E.on(c); c.clip(); c.lineWidth = Math.max(1.6, r * 0.3); c.strokeStyle = 'rgba(86,84,92,0.4)'; c.beginPath(); c.ellipse(x - 0.9, y + 0.9, r * k, r, a, 0, 6.3); c.stroke(); c.restore(); c.strokeStyle = 'rgba(255,252,238,0.8)'; c.lineWidth = 1.2; c.beginPath(); c.arc(x, y, r * 1.04, 1.4, 3.4); if (k > 0.8) c.stroke(); }
+    c.restore(); },
+  planet(c) {
+    const ink = '#1b1a2a', ring = (a0, a1) => { for (const [a, b, w, q] of [[80, 17, 7, '#d8bf94'], [66, 13.4, 4, '#a98a72'], [92, 20, 2.4, '#8f8a8c']]) { c.strokeStyle = q; c.lineWidth = w; c.beginPath(); c.ellipse(0, 0, a, b, -0.28, a0, a1); c.stroke(); } c.strokeStyle = rgbaOf(ink, 0.7); c.lineWidth = 0.9; for (const [a, b] of [[84, 18], [75.6, 15.8], [63.6, 12.8], [94, 20.6]]) { c.beginPath(); c.ellipse(0, 0, a, b, -0.28, a0, a1); c.stroke(); } };
+    ring(3.14, 6.28); const P = Quill.path(g => g.arc(0, 0, 40, 0, 6.3)); Quill.fill(c, P, '#c08a62'); let s = Quill.cut(c, P); for (const [y, h, q] of [[-34, 8, '#d9b084'], [-18, 7, '#a56a4c'], [-6, 9, '#dcbd90'], [10, 6, '#8f5844'], [22, 8, '#cf9c70']]) { s.fillStyle = q; s.beginPath(); s.moveTo(-44, y + 9); s.quadraticCurveTo(0, y + 6, 44, y - 7); s.lineTo(44, y + h - 7); s.quadraticCurveTo(0, y + h + 6, -44, y + h + 9); s.fill(); } Quill.dabs(s, [-40, -40, 80, 80], ['#efd9ac', '#6b4040'], 26, { size: [14, 40], ang: -0.18, turn: 0.1, a: 0.36, seed: 4 }); const g = s.createRadialGradient(16, -18, 8, 4, -4, 50); g.addColorStop(0, 'rgba(255,240,210,0.4)'); g.addColorStop(0.5, 'rgba(20,16,36,0)'); g.addColorStop(1, 'rgba(20,16,36,0.72)'); s.fillStyle = g; s.fillRect(-44, -44, 88, 88); Quill.glue(s); Quill.shade(c, P, ink, { gap: 2.6, a: 0.4 }); Quill.ink(c, P, 1.3, ink, { seed: 4 }); ring(0, 3.14);
+  },
+  // curtains of northern light: strokes that hang down from a wandering line
+  aurora(c) { const R = Brush.rng(14), L = [[], [], []]; for (let b = 0; b < 2; b++) for (let i = 0; i < 260; i++) { const x = i / 260 * 1000 - 20, y = 60 + b * 74 + Math.sin(i * 0.05 + b * 2) * 30 + Math.sin(i * 0.017 + b) * 26, l = 60 + 60 * Math.abs(Math.sin(i * 0.08 + b)) + R(-14, 20), g = c.createLinearGradient(0, y - l, 0, y + 12), q = b ? '126,170,190' : '132,196,160', a = 0.2 + 0.12 * Math.sin(i * 0.21 + b); g.addColorStop(0, `rgba(${q},0)`); g.addColorStop(0.75, `rgba(${q},${a.toFixed(3)})`); g.addColorStop(1, `rgba(${q},0)`); c.fillStyle = g; c.fillRect(x, y - l, R(2.6, 6), l + 12); } },
+  sp(k, w, h, ox, oy, fn, air = 0) { return artSprite('skt' + k, w, h, ox, oy, c => DrawnKit.at(air, () => fn.call(this, Quill.raw(c)))()); },
+  row0(near, night, i) { const w = near ? this.W2 : this.W1; return this.sp('town' + near + night + i, Math.min(480, w - i * 480), near ? 470 : 390, 0, 0, c => this.town(c, near, night, i * 480), near ? 0.26 : 0.46); },
+  cloud(set, i, w) { return DrawnKit.cloudPic('skt' + set + i, w, { day: { lite: '#fffaea', mid: '#e5e4d8', dark: '#a9b5ba' }, gold: { lite: '#ffe8c4', mid: '#e3b792', dark: '#a07f86' }, sea: { lite: '#fff1d6', mid: '#dcc0b0', dark: '#8f8094' }, storm: { lite: '#7d8294', mid: '#4d5266', dark: '#2a2e40' }, night: { lite: '#8f98b0', mid: '#565f7c', dark: '#2c3450' } }[set], i + 3); },
+  // every picture of the sky, one height after the other (part 0 to 3), so the painters have each ready before anybody gets there
+  all(part) {
+    const sky = (...n) => n.forEach(i => DrawnKit.skyIn('skt' + i, 1, this.skies[i][1], this.skies[i][2])), set = (k, n, w, d) => { for (let i = 0; i < n; i++) this.cloud(k, i, w + i * d); }, town = e => { for (const n of [0, 1]) for (let i = 0; i * 480 < (n ? this.W2 : this.W1); i++) this.row0(n, e, i); };
+    [() => { sky(0, 1); town(0); for (let i = 0; i < 3; i++) this.bal(i); set('day', 6, 170, 36); }, () => { sky(2); set('gold', 6, 170, 36); set('sea', 6, 330, 34); }, () => set('storm', 5, 380, 40), () => { sky(...this.skies.keys()); set('night', 6, 330, 34); this.big(); town(1); }][part]();
+  },
+  bal(i) { return this.sp('bal' + i, 100, 150, 50, 112, c => this.balloon(c, i), 0.18); },
+  big() { return [this.sp('moon', 470, 470, 235, 235, this.moon, 0.1), this.sp('planet', 210, 110, 105, 55, this.planet, 0.2), this.sp('aur', 1000, 330, 0, 110, this.aurora)]; },
+
+  draw(up, o = {}) {
+    if (Quill.scouting) return this.all(0);   // (the rest: scout() in sky-tower.js)
+    const c = Quill.raw(ctx), t = reduceMotion ? 0 : G.clock, cam = G.camX || 0, eve = o.eve || 0, storm = o.storm || 0, u = up + eve * Math.max(0, 1500 - up), mod = (a, m) => ((a % m) + m) % m, K = this.skies; c.save(); const put = (sp, x, y, a = 1) => { if (a <= 0.01) return; c.globalAlpha = Math.min(1, a); blitSprite(sp, x, y); };
+    // the sky of this height, and the next one coming through
+    let i = 0; while (i < K.length - 1 && u >= K[i + 1][0]) i++; c.globalAlpha = 1; const next = i < K.length - 1 ? clamp((u - (K[i + 1][0] - 210)) / 210, 0, 1) : 0; DrawnKit.skyIn('skt' + i, 1, K[i][1], K[i][2]); if (next > 0) DrawnKit.skyIn('skt' + (i + 1), next, K[i + 1][1], K[i + 1][2]);
+    const n = clamp((u - 1000) / 260, 0, 1), far = clamp((u - 1230) / 300, 0, 1); if (n > 0) {
+      const [moon, planet, aur] = this.big(); if (far > 0) { put(aur, Math.sin(t * 0.05) * 14 - 14, 26, far * (0.75 + 0.25 * Math.sin(t * 0.5))); put(planet, 178, 178 - far * 56, far); } put(moon, 770, 330 - n * 200, n);
+      // some of the stars twinkle: a small cross of light
+      c.lineCap = 'round'; c.strokeStyle = '#f4ecd0'; c.lineWidth = 0.9; for (let q = 0; q < 26; q++) { const a = n * (Math.sin(t * (0.7 + q % 5 * 0.3) + q * 2.4) - 0.35) * 1.3; if (a <= 0) continue; const x = (q * 397) % W, y = (q * 211) % 360, r = 1.6 + q % 3 + a * 2; c.globalAlpha = Math.min(1, a); c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.moveTo(x, y - r); c.lineTo(x, y + r); c.stroke(); }
+      const m = t % 7.4; if (m < 0.8 && far > 0.4 && t) { const x = 160 + (Math.floor(t / 7.4) * 317) % 560 + m * 380, y = 40 + m * 170, g = c.createLinearGradient(x, y, x - 84, y - 38); g.addColorStop(0, 'rgba(255,250,228,0.95)'); g.addColorStop(1, 'rgba(255,250,228,0)'); c.globalAlpha = Math.sin(m / 0.8 * 3.14); c.strokeStyle = g; c.lineWidth = 2; c.beginPath(); c.moveTo(x, y); c.lineTo(x - 84, y - 38); c.stroke(); }
+    }
+    // clouds that pass, by day
+    for (let q = 0; q < 6; q++) put(this.cloud(u > 600 ? 'gold' : 'day', q, 170 + q * 36), mod(t * (4 + q % 3 * 2) + q * 263 - cam * 0.08, W + 520) - 260, 84 + (q * 97) % 190 + up * 0.2 - (q & 1 ? 190 : 0), (1 - eve) * (1 - n) * 0.96);
+    // the town, going down
+    const row = (near, night, par, y, a) => { const w = near ? this.W2 : this.W1; if (a <= 0.01 || y > H) return; for (let x = -mod(cam * par + 200, w); x < W; x += w) for (let i = 0; i * 480 < w; i++) if (x + i * 480 < W && x + i * 480 + 480 > 0) put(this.row0(near, night, i), x + i * 480, y, a); }, day = 1 - eve;
+    row(0, 0, 0.12, H - 392 + up * 0.26, 1); if (eve > 0) row(0, 1, 0.12, H - 392 + up * 0.26, eve);
+    for (let q = 0; q < 3; q++) put(this.bal(q), 150 + q * 320 + Math.sin(t * 0.22 + q * 2) * 26, 330 - q * 200 + Math.sin(t * 0.6 + q) * 8 + up * 0.52, day);
+    row(1, 0, 0.3, H - 452 + up * 0.52, 1); if (eve > 0) row(1, 1, 0.3, H - 452 + up * 0.52, eve);
+    if (up < 700 && up > 60 && eve < 0.5) { c.globalAlpha = 1; BackLife.birds(t, 7, 190 + up * 0.1, 9, 'rgba(56,50,56,0.55)'); }
+    // the sea of clouds: it comes down past you, then lies below you, and in the night it is blue
+    if (up > 330) { const y0 = Math.min(-420 + (up - 420) * 1.35, 336 + Math.max(0, up - 980) * 0.2), dusk = Math.max(eve, clamp((up - 900) / 260, 0, 1)); for (let r = 0; r < 3; r++) { for (let q = 0; q < 6; q++) { const w = 330 + ((q * 2 + r) % 6) * 34, k = (q * 2 + r) % 6, x = mod(q * 268 + r * 131 + t * (3 + r * 2.4) - cam * (0.14 + r * 0.1), 1608) - 330, y = y0 + 74 + r * 66 + (q * 37 % 34); if (y < -40 || y > H + 220) continue; if (dusk < 1) put(this.cloud('sea', k, w), x, y, 1); if (dusk > 0) put(this.cloud('night', k, w), x, y, dusk); } } const low = y0 + 210, thick = clamp((y0 + 80) / 260, 0, 1); if (low < H && thick > 0) { const g = c.createLinearGradient(0, low - 70, 0, low + 60), q = tMix('#d9bfb0', '#3a4362', dusk); c.globalAlpha = thick; g.addColorStop(0, rgbaOf(q, 0)); g.addColorStop(1, rgbaOf(q, 0.96)); c.fillStyle = g; c.fillRect(0, low - 70, W, H - low + 71); } }
+    // thunder: a dark wash, and a ceiling of heavy cloud that rolls over
+    if (storm > 0) { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(24,28,44,0.82)'); g.addColorStop(0.6, 'rgba(38,42,62,0.5)'); g.addColorStop(1, 'rgba(60,58,80,0.3)'); c.globalAlpha = storm; c.fillStyle = g; c.fillRect(0, 0, W, H); for (let q = 0; q < 7; q++) { const k = q % 5; put(this.cloud('storm', k, 380 + k * 40), mod(q * 236 + t * (12 + q % 3 * 4), W + 760) - 380, 92 + (q * 53) % 80 - (1 - storm) * 190, storm); } }
+    c.restore();
+  },
+};

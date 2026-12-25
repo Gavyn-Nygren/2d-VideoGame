@@ -21,7 +21,7 @@
     mine.forEach((v, i) => { const h = hy(c, v), d = front ? h - other : other - h, er = Math.abs(d - want) + (i === st.lv ? -3 : 0) + (i ? 5 : 0); if (er < be) { be = er; b = i; } }); st.lv = b; return b;
   }
   cpuBrain('eggrescue', {
-    reset(st) { st.lv = 0; st.back = 0; st.hopT = 0; st.tossT = 0; st.rel = 0; },
+    reset(st) { st.lv = 0; st.back = 0; st.hopT = 0; st.tossT = 0; st.rel = 0; st.bar = undefined; st.toss0 = 0; },
     think(st, p, o, dt, info) {
       const m = info.mst, out = {}; if (!m || !m.H || info.intro || m.reset || m.phase === 'nest' || m.lock > 0) return out;
       const E = EGGR, c = m.H[p.id], q = m.H[o.id], e = m.egg, front = p.id === 0, person = !info.partnerCpu, slow = 0.05 + (1 - info.skill) * 0.12, held = CPU.last[p.id] || {}, dist = Math.abs(c.x - q.x), onLeaf = e.m === 'leaf', wild = onLeaf && Math.abs(e.s) > 34;
@@ -29,8 +29,10 @@
       // ---- together: toss, duck
       const bar = m.bars.find(b => e.x < b.x && b.x0 - e.x < 200 && b.x0 - e.x > -40), gap = bar ? bar.x0 - e.x : 999, th = m.th, haz = m.herd.haz, sn = haz.find(h => h.k === 's' && !h.ok && !h.hit && h.x > m.mid - 40 && h.x - m.mid < 215);
       const leap = th && (th.m === 'crouch' && th.t > 0.5 || th.m === 'leap' && th.t < 0.2) || sn && sn.t > 0.02, wantToss = onLeaf && (gap < 62 && gap > -30 || leap);
+      if (bar !== st.bar) { st.bar = bar; st.toss0 = m.tosses; } const stays = person && bar && m.tosses - st.toss0 > 2 && Math.abs(q.vx) < 8; if (stays) say(st, p, 'Toss, then walk on!', 4); // (a friend who only stands there and tosses)
       const duck = onLeaf && (m.swoops.some(s => !s.gone && s.x - m.mid < 210) || haz.some(h => h.k === 'b' && !h.ok && !h.hit && h.x - m.mid > -30 && h.x - m.mid < 190 + slow * 300)), quiet = bar && gap < 130 || th && (th.m === 'crouch' || th.m === 'run') || sn;
-      if (wantToss) { if (person) { if (q.flick > 0.02) { if (!held.act) out.act = true; } else say(st, p, 'Lift with me: toss!', 4); } else if (!held.act && st.tossT <= 0) { out.act = true; st.tossT = 0.24; } }
+      if (wantToss) { if (person) { if (q.flick > 0.02) { if (!held.act) out.act = true; } else { if (!stays) say(st, p, 'Lift with me: toss!', 4); st.askT = (st.askT || 0) + dt; if (st.askT > 2.4 && !held.act && !leap) { out.act = true; st.askT = 1; } } } // (a person who waits for a start gets one)
+      else if (!held.act && st.tossT <= 0) { out.act = true; st.tossT = 0.24; } }
       else if (duck) out.down = true;
       else if (onLeaf && !quiet) { const l = level(st, m, c, q); if (l === 1) out.act = true; if (l === 2) out.down = true; if (person && Math.abs(e.s) > 30) { const low = e.s > 0 ? 0 : 1; if (low === o.id && q.lift < 0.3) say(st, p, 'Lift your end!', 9); } }
       if (person && q.flick > 0 && (bar && gap < 90 || leap) && onLeaf && !held.act) out.act = true;
@@ -46,7 +48,8 @@
       else if (e.m === 'terry') go = m.phase === 'rex' ? 1 : 0;
       else if (e.m === 'air' && !(m.phase === 'rex')) { const d = e.x + (e.vx - m.mvx - m.bvx) * 0.12 - m.mid; go = d > 6 ? 1 : d < -14 ? -1 : c.vx > 60 ? 1 : 0; if (m.bars.some(b => e.x < b.x1 + 24 && b.x0 - e.x < 40)) go = 1; }
       else if (th && (th.m === 'run' || th.m === 'crouch' || th.m === 'leap') && e.m === 'leaf') go = 0;
-      else if (wild && !(m.phase === 'rex')) go = 0;
+      else if (wild && !(m.phase === 'rex') && cpuFor(st, 'wild', true, dt) < 2.2) go = 0; // (on a slope it never comes to rest: walk on to level ground)
+      if (!wild) cpuFor(st, 'wild', false, dt);
       // stand still on Grandpa's head and let him work
       if (c.on && c.on.k === 'gramps') { if (m.gramps.up < 0.985 && !(front && c.x < 4590) && !(!front && c.x < 4465)) go = 0; if (front && c.x > 4600 && m.gramps.up < 0.985) go = 0; }
       if (person && !front && dist < E.dMin + 6 && c.on && Math.abs(q.vx) < 8 && go > 0) say(st, p, 'Lead the way!', 12); if (person && front && dist > E.dMax - 4 && Math.abs(q.vx) < 8 && go > 0) say(st, p, 'Walk with me!', 9);

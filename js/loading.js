@@ -15,18 +15,21 @@
    Loading.on        the screen is up (frame(), js/main.js hands its time to Loading.tick)
    Loading.unseen    a piece of the unseen run is going on right now
    Loading.hold(fn)  somebody who paints in the background: the screen stays while fn() is true (not longer than MAX)
-   Loading.off       true: never show it */
+   Loading.off       true: never show it
+   A hand-drawn level (drawn: true) is not played unseen: painters in the background do its pictures (js/painters.js), its scenery
+   first, and the screen stays until the opening view is there and the scenery has been up for a second (SEEN). After MAX it only
+   waits for what is in the picture itself, not for what is just outside it, and never longer than LONG. */
 'use strict';
 
 const Loading = {
-  on: false, unseen: false, off: false, MIN: 1700, MAX: 5200, _holds: [], _for: '',
+  on: false, unseen: false, off: false, MIN: 1700, MAX: 5200, LONG: 14000, SEEN: 1100, _holds: [], _for: '',
   hold(fn) { this._holds.push(fn); },
   key(i) { return i + '|' + canvas.width; },
 
   open(i) {
     if (this.on) return;
     if (this.off || G.manual || (this._for === this.key(i) && _keptFor === i)) { startLevel(i); return; }
-    Object.assign(this, { on: true, i, step: 0, n: 0, t0: performance.now(), made: 0, newAt: 0, runT: 0, bar: 0, note: '' }); Backdrop.last = null;
+    Object.assign(this, { on: true, i, step: 0, n: 0, t0: performance.now(), made: 0, newAt: 0, runT: 0, bar: 0, note: '', scene: '', sceneAt: 0 }); Backdrop.last = null;
     G.mode = 'loading';
     try { this.show(i); } catch (e) { console.warn('The loading screen:', e); }
   },
@@ -54,7 +57,7 @@ const Loading = {
   step2(age) {
     if (++this.n === 1) { this.hide(() => this.dress()); return; }
     if (this.painters()) {   // (a hand-drawn level is painted by workers in the background, js/painters.js: only keep asking for its pictures)
-      this.hide(() => { G.manual = false; G.mode = 'ready'; this.draw(1 / 60); });
+      this.hide(() => { G.manual = false; G.mode = 'ready'; if (this.scene) this.hang(); this.draw(1 / 60); });
       if (this.n > 6 && !this.held() || age > this.MAX) this.open3(); return;
     }
     const end = performance.now() + 60; let go = true;
@@ -62,7 +65,7 @@ const Loading = {
     if (!go) this.open3();
   },
   painters() { return Painters.can && !Painters.broken && !!LEVELS[this.i].drawn; },
-  held() { return Painters.busy(true) || this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
+  held() { return !!this.scene || Painters.busy(true) || this._holds.some(f => { try { return f(); } catch (e) { return false; } }); },
   // an eighth of a second of the level, and a look at it. False: nothing more to find
   run() {
     for (let k = 0; k < 15 && G.mode === 'play'; k++) { G.freeze = Math.max(0, G.freeze - DT); step(DT); G.clock += DT; this.runT += DT; }
@@ -81,7 +84,8 @@ const Loading = {
     const def = G.level.def, wait3d = def.view3d && K3D.state !== 'ready' && K3D.state !== 'failed';
     if (wait3d) { this.n = 0; if (age > 20000) this.close(); return; }
     if (++this.n < (def.view3d ? 8 : 4)) return;
-    if (age < this.MIN || (age < this.MAX && (Quill.opens || this.held()))) return;
+    if (age < this.MIN || (age < this.MAX && (Quill.opens || this.held() || performance.now() - this.sceneAt < this.SEEN))) return;
+    if (age < this.LONG && this.painters() && Painters.busy()) return;   // (a slow computer: rather a longer run than a hill that isn't there yet)
     this.close();
   },
   close() {
@@ -154,17 +158,28 @@ const Loading = {
     each(o => { for (const [x, q, s, b] of items) if (q >= 0.62) { const y = f(x) + 14 + (q - 0.62) * 190; c.fillStyle = tMix(ink, rim, 0.17 - (q - 0.62) * 0.3); c.beginPath(); c.ellipse(o + x, y, 5.5 * s, 3 * s, b, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,0.06)'; c.beginPath(); c.ellipse(o + x - s, y - s, 3.4 * s, 1.2 * s, b, 0, 7); c.fill(); } });
     cv.style.width = w + 'px'; cv.style.height = h + 'px'; return cv;
   },
-  // the level's own backdrop goes up behind them as soon as it is painted (a level that paints its own way gets hills in its colours)
+  // the level's own scenery goes up behind them: what its definition says (loadScene: 'name'), or the scene it has just drawn, or the one
+  // of its world (SCENE), or hills in its colours
+  scenery(l) {
+    const set = this.SCENE[l.world + 1]; if (set === 'w33farm') ALLEY.scenes();
+    return [l.loadScene, Backdrop.last, set].find(n => n && SCENES[n]) || 'hills';
+  },
   dress() {
-    const far = this.el && this.el.querySelector('.ld-far'); if (!far) return;
-    const l = LEVELS[this.i], set = this.SCENE[l.world + 1]; if (set === 'w33farm') ALLEY.scenes();
-    const name = [Backdrop.last, set].find(n => n && SCENES[n]) || 'hills', b = Backdrop.get(name), put = (cv, x, y, w, h, move, secs) => {
-      const d = document.createElement('div'); d.className = 'ld-lay'; d.style.cssText = `left:${x}px;top:${y}px;--go:${-move}px;animation-duration:${secs}s;transition-delay:${far.children.length * 70}ms`; cv.style.cssText = `width:${w}px;height:${h}px`; d.append(cv); far.append(d); };
-    const copy = (cv, w) => { const o = document.createElement('canvas'), k = Math.min(1, this.res * w / cv.width); o.width = Math.ceil(cv.width * k); o.height = Math.ceil(cv.height * k); o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height); return o; };
-    put(copy(b.sky, W), 0, 0, W, H, 0, 20);
-    for (const q of b.clouds.slice(0, 5)) put(copy(q.cv, q.w), q.x % W - q.w / 2, q.y - q.h * 0.94, q.w, q.h, 60 + q.w * 0.4, 20);
-    for (const q of b.layers) { const up = q.L.tall || 0, room = Math.max(0, q.w - W), v = this.RUN * Math.min(1, q.L.par); put(copy(q.cv, q.w), 0, -up, q.w, H + up, Math.min(room, v * 12), 12); }
-    requestAnimationFrame(() => requestAnimationFrame(() => far.classList.add('up')));
+    if (this.el) { this.scene = this.scenery(LEVELS[this.i]); this.hung = new Set(); this.hang(); }
+  },
+  // every part of it goes up as soon as it is painted (in a hand-drawn level they come from the painters, one by one)
+  hang() {
+    const far = this.el.querySelector('.ld-far'), b = Backdrop.get(this.scene); let left = 0, n = 0;
+    const put = (at, cv, x, y, w, h, move, secs) => {
+      if (this.hung.has(at)) return; if (cv === Quill.none) { left++; return; }
+      const d = document.createElement('div'), o = document.createElement('canvas'), k = Math.min(1, this.res * w / cv.width); o.width = Math.ceil(cv.width * k); o.height = Math.ceil(cv.height * k); o.getContext('2d').drawImage(cv, 0, 0, o.width, o.height);
+      d.className = 'ld-lay'; d.dataset.at = at; d.style.cssText = `left:${x}px;top:${y}px;--go:${-move}px;animation-duration:${secs}s;transition-delay:${n++ * 70}ms`; o.style.cssText = `width:${w}px;height:${h}px`;
+      d.append(o); far.insertBefore(d, [...far.children].find(e => +e.dataset.at > at) || null); this.hung.add(at); requestAnimationFrame(() => requestAnimationFrame(() => d.classList.add('up')));
+    };
+    put(0, b.sky, 0, 0, W, H, 0, 20);
+    b.clouds.slice(0, 5).forEach((q, i) => put(1 + i, q.cv, q.x % W - q.w / 2, q.y - q.h * 0.94, q.w, q.h, 60 + q.w * 0.4, 20));
+    b.layers.forEach((q, i) => { const up = q.L.tall || 0, room = Math.max(0, q.w - W), v = this.RUN * Math.min(1, q.L.par); put(10 + i, q.cv, 0, -up, q.w, H + up, Math.min(room, v * 12), 12); });
+    if (!left) { this.scene = ''; this.sceneAt = performance.now(); }
   },
   progress(age) {
     if (!this.fill) return;

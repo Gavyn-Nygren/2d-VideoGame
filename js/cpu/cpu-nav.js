@@ -25,6 +25,11 @@
        works again: every move into the cell ends in the twin, and no move may pass through one). 4-4 uses both.
      rows / r0 / r1: a tall map (5-4's towers): the grid has `rows` rows (default ROWS) and the map is built only for
      the cells in rows r0..r1 (a window round the players); the key includes the window.
+     brake: 1 = let go of the keys early enough to stop on a take-off point (without it the computer runs a few px past
+     it at full speed and back, two or three times, before it jumps). More than 1 where players go faster than their
+     speed says (4-4's own paint: 1.12).
+     flow: true (5-4): jumps from where it stands and runs if that lands just as well, instead of going back to the
+     middle of the cell first, and stops steering in the air once it will land anyway.
    cpuNavCell(p) -> { tx, ty } the cell the player stands in (or null in the air).
    cpuNavReach(p, x, feetY, opts) -> seconds the way takes from the player's cell, or Infinity.
    While walking, a partner standing right in the way is hopped over (opts.noHop turns that off). */
@@ -133,6 +138,24 @@ function navTry(opts, p, a, b, kind) {
   return 0;
 }
 
+// opts.flow (5-4, Dec 2026): would the move land just as well from where p stands and runs right now? Then a hero needn't
+// shuffle back to the middle of the cell first. In the air (coast): would it land there with no more steering at all? Then
+// they let go of the keys instead of pushing left and right to come down on the very middle. Tried from a few px either
+// side too, so it isn't a lucky one.
+function navFlow(opts, p, e, b, coast) {
+  for (const off of [0, -3, 3]) {
+    const s = { x: p.x + off, y: p.y, vx: p.vx, vy: coast ? p.vy : -PHYS.jumpV * (opts.jump || 1), g: false, jumping: true, dropT: 0 };
+    let ok = false;
+    for (let t = 0; t < NAV.maxT && !ok; t += 1 / 60) {
+      navSim(opts, p, s, coast ? 0 : navSteer(e.kind, s, b.tx, true), true, 1 / 60);
+      if (s.y > navRows(opts) * T + 20 || navSpike(s.x, s.y, PW, PH)) return false;
+      if (s.g) { if (Math.floor((s.x + PW / 2) / T) !== b.tx || Math.floor((s.y + PH - 1) / T) !== b.ty) return false; ok = true; }
+    }
+    if (!ok) return false;
+  }
+  return true;
+}
+
 // A big level (def.big) is mapped a window at a time, round the player: 44 columns and 26 rows. The window stays put until
 // the player (on the ground) comes near its edge, so a run-up or a jump never happens between two maps. Goals in such a
 // level should be waypoints at most ~14 columns away.
@@ -228,6 +251,12 @@ function cpuNavCell(p) {
   if (!p.grounded) return null;
   return { tx: Math.floor(cpuCx(p) / T), ty: Math.floor((cpuFeet(p) - 1) / T) };
 }
+// cpuSteer to a take-off point, or with opts.brake a stop on it
+function navStopOn(out, p, x, dead, opts) {
+  const ok = cpuSteer(out, p, x, dead), d = x - cpuCx(p);
+  if (opts.brake && !ok && d * p.vx > 0 && p.vx * p.vx * opts.brake / (2 * PHYS.fricG) >= Math.abs(d) - dead * 0.5) out.left = out.right = false;
+  return ok;
+}
 // the map cell for a point: the standable cell nearest to it (feet height counts double)
 function navGoal(g, x, feetY) {
   let best = null, bd = Infinity;
@@ -276,10 +305,14 @@ function cpuNav(st, p, x, feetY, opts = {}) {
     if (b && e.kind !== 'walk') {
       const m = navSteer(e.kind, { x: p.x, vy: p.vy }, b.tx, true); out.left = m < 0; out.right = m > 0;
       out.jump = p.vy < 0 && (e.kind === 'jump' || e.kind === 'high' || e.kind === 'run');
+      if (opts.flow && e.via == null && e.kind !== 'pad') {
+        N.coastT = (N.coastT || 0) - dt; if (N.coastT <= 0) { N.coastT = 0.05; N.coast = navFlow(opts, p, e, b, true); }
+        if (N.coast) out.left = out.right = false;
+      }
     } else { cpuSteer(out, p, x, tol); out.jump = p.vy < 0 && N.hop; } // a hop over the partner (or a stuck hop) is a full jump
     return out;
   }
-  N.hop = false;
+  N.hop = N.coast = false; N.coastT = 0;
   const here = navFrom(g, p);
   const gk = goal ? goal.i + ':' + g.key : '';
   // just landed: did the move work?
@@ -322,14 +355,22 @@ function cpuNav(st, p, x, feetY, opts = {}) {
   }
   if (e.kind === 'pad') { cpuSteer(out, p, ax, 2); return out; } // (standing on a pad that hasn't thrown yet)
   if (e.kind === 'drop') {
-    if (N.phase !== 'go' && !cpuSteer(out, p, ax, 3)) return out;
+    if (N.phase !== 'go' && !navStopOn(out, p, ax, 3, opts)) return out;
     N.phase = 'go'; out.left = out.right = false; out.down = true; return out;
+  }
+  // on the go: jump from here if that lands too (looked at 20 times a second)
+  if (opts.flow && e.via == null && !CPU.last[p.id].jump) {
+    N.flowT = (N.flowT || 0) - dt;
+    if (N.flowT <= 0) {
+      N.flowT = 0.05;
+      if (navFlow(opts, p, e, b)) { N.flowT = 0; N.blockT = 0; out.jump = true; const m = navSteer(e.kind, { x: p.x, vy: -PHYS.jumpV * (opts.jump || 1) }, b.tx, true); out.left = m < 0; out.right = m > 0; return out; }
+    }
   }
   if (e.kind === 'run') {
     const bx = ax - dir * T;
     if (N.phase !== 'go') {
       // back up one tile, then run at the take-off point
-      if (!cpuSteer(out, p, bx, 3) || Math.abs(p.vx) > 30) return out;
+      if (!navStopOn(out, p, bx, 3, opts) || Math.abs(p.vx) > 30) return out;
       N.phase = 'go';
     }
     out.left = dir < 0; out.right = dir > 0;
@@ -337,7 +378,7 @@ function cpuNav(st, p, x, feetY, opts = {}) {
     return out;
   }
   // jump / high: stand still on the take-off point, then jump
-  if (!cpuSteer(out, p, ax, 2.5) || Math.abs(p.vx) > 25) {
+  if (!(opts.flow ? cpuSeek(out, p, ax, 2.5) : navStopOn(out, p, ax, 2.5, opts)) || Math.abs(p.vx) > 25) {
     if (Math.abs(cx - ax) <= 2.5) out.left = out.right = false;
     // the partner stands on the take-off point (both want the same jump): after a moment, jump from here instead of
     // pushing against each other for good

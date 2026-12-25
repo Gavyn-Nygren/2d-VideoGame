@@ -1,13 +1,18 @@
 /* Pip & Bo - Computer partner: 18-1 Runaway Ship (js/levels/world18/runaway-ship.js). It listens for the next call (all to
-   the back, all to the front, run from the breaking stern), and in between it looks after its own cannon (Pip the back one,
-   Bo the front one), hammers the nearest hole its partner isn't already at, hops what rolls and sweeps along the deck, and
+   the back, all to the front, run from the breaking stern), and in between it looks after a cannon (Pip the back one, Bo the
+   front one, or the other one when that is where its partner has settled), hammers the nearest hole its partner isn't already at, hops what rolls and sweeps along the deck, and
    steps out from under what falls. */
 'use strict';
 
 cpuBrain('runship', {
   think(st, p, o, dt, info) {
     const M = G.mst, X = MODES.runship.test, q = M.q[p.id], b = M.q[1 - p.id], out = {}; if (M.done || !X.on(q) || q.stun > 0 || q.flat > 0) return out;
-    const lag = 0.03 + (1 - info.skill) * 0.16, last = CPU.last[p.id], s = M.s, cn = M.cn[p.id], kr = M.kr; let want = cn.u, act = false, urgent = false, busy = false;
+    const lag = 0.03 + (1 - info.skill) * 0.16, last = CPU.last[p.id], s = M.s, kr = M.kr;
+    // which cannon: when the other has been standing at mine for a moment and theirs is empty, I take theirs
+    if (st.ci === undefined) st.ci = p.id; const near = (h, i, r) => Math.abs(h.u - M.cn[i].u) < r;
+    // (every time a little less in a hurry, and not both alike: two who make way for each other in step never get anywhere)
+    if (cpuFor(st, 'swap', M.guns && near(b, st.ci, 60) && !near(b, 1 - st.ci, 120), dt) > (near(q, st.ci, 40) ? 1.2 : 0.6) * (1 + Math.min(5, st.swaps || 0) * (0.25 + 0.45 * p.id))) { st.ci = 1 - st.ci; st._for_swap = 0; st.swaps = (st.swaps || 0) + 1; }
+    const ci = st.ci, cn = M.cn[ci], cn2 = M.cn[1 - ci]; let want = cn.u, act = false, urgent = false, busy = false;
     // where to be
     if (M.sky) want = p.id ? 90 : -60;
     else if (M.beach) { want = Math.max(M.edge + 150, M.crack ? M.crack.u + 90 : -80) + p.id * 45; urgent = true; }
@@ -15,7 +20,7 @@ cpuBrain('runship', {
     else if (M.gw && M.gw.on) { want = 165 + p.id * 62; urgent = true; }
     else {
       const h = M.holes.filter(h => !(Math.abs(b.u - h.u) < 60 && Math.abs(q.u - h.u) > 60)).sort((x, y) => Math.abs(x.u - q.u) - Math.abs(y.u - q.u))[0], gun = M.guns && (kr ? kr.s === 'fight' || kr.s === 'gulp' : M.C.T.some(t => !M.tg[t.seed].hit && X.far(M, t.x) - s.x - cn.u > -40 && X.far(M, t.x) - s.x - cn.u < 150));
-      if (kr && kr.grab && (kr.grab.i === p.id || Math.abs(b.u - M.cn[kr.grab.i].u) > 150)) want = M.cn[kr.grab.i].u - 34 * (q.u < M.cn[kr.grab.i].u ? 1 : -1);
+      if (kr && kr.grab && (kr.grab.i === ci || Math.abs(b.u - M.cn[kr.grab.i].u) > 150)) want = M.cn[kr.grab.i].u - 34 * (q.u < M.cn[kr.grab.i].u ? 1 : -1);
       else if (h && !(gun && Math.abs(h.u - q.u) > 170) && !(kr && kr.s === 'gulp')) { want = h.u; busy = true; }
       else if (!M.guns) { const c = M.loot.filter(c => c.t > 0.4).sort((x, y) => Math.abs(x.u - q.u) - Math.abs(y.u - q.u))[0]; want = c && Math.abs(c.u - q.u) < 220 ? c.u : p.id ? 100 : -90; }
     }
@@ -35,7 +40,7 @@ cpuBrain('runship', {
     if (M.wash && M.wash.t > 0.55 + lag && M.wash.t < 2.5) return { down: true }; if (kr && kr.s === 'gulp' && Math.abs(d) < 10) out.down = true;
     // hammer, fire
     const hole = kr && kr.s === 'gulp' ? null : M.holes.find(h => Math.abs(h.u - q.u) < 28); if (hole && busy && q.cd <= 0) act = true;
-    if (M.guns && !hole && Math.abs(q.u - cn.u) < 32 && cn.hot <= 0 && !cn.fuse) { if (kr) { if (kr.s === 'fight' && Math.abs(kr.x - cn.u) < 78) act = true; if (kr.s === 'gulp' && kr.t > 0.8 && (!cpuOn(1 - p.id) ? M.cn[1 - p.id].fuse || M.cn[1 - p.id].hot > 0.9 || (kr.t % 3 > 2.8) : Math.abs(b.u - M.cn[1 - p.id].u) < 32 && kr.t % 1.6 < 0.06 + lag)) act = true; } else if (M.C.T.some(t => !M.tg[t.seed].hit && Math.abs(X.far(M, t.x) - s.x - cn.u) < 48 - lag * 60)) act = true; }
+    if (M.guns && !hole && Math.abs(q.u - cn.u) < 32 && cn.hot <= 0 && !cn.fuse) { if (kr) { if (kr.s === 'fight' && Math.abs(kr.x - cn.u) < 78) act = true; if (kr.s === 'gulp' && kr.t > 0.8 && (!cpuOn(1 - p.id) ? cn2.fuse || cn2.hot > 0.9 || (kr.t % 3 > 2.8) : Math.abs(b.u - cn2.u) < 32 && kr.t % 1.6 < 0.06 + lag)) act = true; } else if (M.C.T.some(t => !M.tg[t.seed].hit && Math.abs(X.far(M, t.x) - s.x - cn.u) < 48 - lag * 60)) act = true; }
     if (act && !last.act) out.act = true; return out;
   },
 });

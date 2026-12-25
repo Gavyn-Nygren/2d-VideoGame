@@ -5,6 +5,7 @@
      terrain: { body: 'rock', cut: 'masonry' }   the work of old builders: courses of cut stone, worn round, some carved, some
                                                  gone, moss in the joints
      terrain: { body: 'earth' }                  dark mould under the turf, loam with roots, a line of stones, clay, then the rock
+                                                 (rock: the name of another painter here for that, such as World 14's 'dino')
 
    As in js/quill-land.js everything is placed by the hash of its spot in the level, never by the piece it is painted in, so
    the pieces join; and the painters are generators that `yield` between steps, so no single frame has to do it all. */
@@ -21,7 +22,7 @@ const QRock = {
     c.fillStyle = hexOf(qMix(t.deep, t.col2, 0.35)); c.fillRect(x0, y0, x1 - x0, y1 - y0); const k0 = Math.floor(y0 / B) - 2, k1 = Math.ceil(y1 / B) + 1, poly = P => { c.beginPath(); for (let i = 0; i < P.length; i += 2) c.lineTo(P[i], P[i + 1]); c.closePath(); }, V = Quill.sight(c);
     for (let k = k0; k <= k1; k++) {
       // a slaty bed: thin layers lying on each other, set back under the bed above
-      const thin = h(k, s, 7) < 0.3, th = B * (0.16 + 0.14 * h(k, s, 9)), top = X => this.bedY(k, X, B, s), bot = X => this.bedY(k + 1, X, B, s), tone = qMix(base, warm[Math.floor(h(k, s, 21) * 5)], 0.16 + 0.22 * h(k, s, 23));
+      const thin = h(k, s, 7) < 0.3, th = B * (0.16 + 0.14 * h(k, s, 9)), top = X => this.bedY(k, X, B, s), bot = X => this.bedY(k + 1, X, B, s), tone = qMix(base, warm[Math.min(4, Math.floor(h(k, s, 21) * 5))], 0.16 + 0.22 * h(k, s, 23));
       if (thin) { const m = qMix(tone, t.col2, 0.45); c.beginPath(); for (let X = x0 - 20; X <= x1 + 20; X += 12) c.lineTo(X, top(X) - 1); for (let X = x1 + 20; X >= x0 - 20; X -= 12) c.lineTo(X, top(X) + th + 1); c.closePath(); c.fillStyle = m; c.fill(); for (let i = 0; i < 4; i++) for (let X = Math.floor(x0 / 34) * 34 - 34; X < x1 + 34; X += 34) { const q = h(X, k * 9 + i, 3); if (q < 0.3) continue; const l = 16 + q * 30, y = v => top(v) + th * (i + 0.6) / 4.4 + n1(k + i, v * 0.05) * 1.6; (i & 1 ? LA : LL).push([X, y(X), X + l * 0.5, y(X + l * 0.5), X + l, y(X + l)]); } }
       const up = X => top(X) + (thin ? th : 0), jx = j => (j + (h(j, k, s + 40) - 0.5) * 0.72) * W2 + (k & 1) * W2 * 0.5;
       for (let j = Math.floor(x0 / W2) - 3; j * W2 < x1 + W2 * 2; j++) {
@@ -115,7 +116,7 @@ const QRock = {
     const mix = [[qMix(mould, '#000', 0.25), qMix(mould, loam, 0.5), qMix(mould, '#6d5a3c', 0.4)], [qMix(loam, '#f6dfb4', 0.26), hexOf(t.col2), qMix(loam, t.deep, 0.35), qMix(loam, '#a06a3e', 0.5)], [qMix(clay, '#f6dfb4', 0.3), qMix(clay, t.col2, 0.55), qMix(clay, '#b4653a', 0.4)], [qMix(rub, '#f0e4c8', 0.25), qMix(rub, t.deep, 0.4), clay]];
     const B = Quill.brush(c); each(1.5, 1, (x, y, h) => { const R = Brush.rng(h & 0xfffff); for (let i = 0; i < 6; i++) { const X = x + R(0, 45), Y = y + R(0, 30), k = at(X, Y); if (k < 0 || k > 3) continue; const l = [R(12, 30), R(18, 58), R(34, 84), R(14, 40)][k], v = R(-0.2, 0.2) * (k === 2 ? 0.4 : 1.6), al = R(0.26, 0.58), col = hexOf(R.pick(mix[k])); B.dab(X, Y, v, l, 0.3, col, R.int(1, 4), al); } }); B.done(); yield;
     // rock at the bottom of it
-    if (deep && deep[3] > deep[1] + 2) { const k = Object.assign({}, t, { col: hexOf(qMix(t.stone, t.col, 0.34)), col2: hexOf(qMix(t.stone, t.deep, 0.42)), stone: hexOf(qMix(t.stone, '#fff', 0.08)) }); c.save(); c.clip(under); yield* this.cliff(c, k, Math.max(x0, deep[0]), Math.max(y0, deep[1]), Math.min(x1, deep[2]), Math.min(y1, deep[3]), { B: 66, W: 54, seed: 3 }); c.restore(); }
+    if (deep && deep[3] > deep[1] + 2) { const k = Object.assign({}, t, { col: hexOf(qMix(t.stone, t.col, 0.34)), col2: hexOf(qMix(t.stone, t.deep, 0.42)), stone: hexOf(qMix(t.stone, '#fff', 0.08)) }); c.save(); c.clip(under); yield* (QRock[t.rock] || this.cliff).call(this, c, k, Math.max(x0, deep[0]), Math.max(y0, deep[1]), Math.min(x1, deep[2]), Math.min(y1, deep[3]), { B: 66, W: 54, seed: 3 }); c.restore(); }
     // clay settled in bands, with fine cracks; crumbs in the loam; a line where one layer ends
     const B1 = [], C1 = [], E1 = [], lite = [], dark = [], F = [], H1 = []; for (const [x, u, y, z] of cols) { const X = x * T, on = Y => Y > y * T - 9 && Y < (z + 1) * T + 9; for (let j = 1; j < 6; j++) { const q = hash(x, u * 31 + j); if (q % 5 < 2) continue; const v = j / 6, P = []; for (let k = 0; k <= 3; k++) { const Z = X + (q >>> 4) % 14 + k * (5 + (q >>> 9) % 6), A = L.line(Math.min(Z, X + 29.9), u, 1), B = L.line(Math.min(Z, X + 29.9), u, 2); P.push(Z, A + (B - A) * v + n1(j + 70, Z * 0.05) * 2.4); } if (on(P[1])) (q % 3 ? B1 : E1).push(P); if (q % 7 === 0 && on(P[1])) C1.push([P[2], P[3], P[2] + 3, P[3] + 5, P[2] + 1, P[3] + 10, P[2] + 5, P[3] + 15]); }
       for (const i of [0, 3]) { const q = hash(x + 9, u * 7 + i), P = []; if (q % 4 === 0) continue; for (let k = 0; k <= 4; k++) P.push(X + k * 7, L.line(Math.min(X + k * 7, X + 29.9), u, i)); if (on(P[1])) (i ? E1 : B1).push(P); if (i === 0 && on(P[1])) for (let k = 0; k < 4; k++) H1.push([X + 2 + k * 7, P[1] + 6 + (q >>> k) % 5, X + 5 + k * 7, P[1] - 2]); } }

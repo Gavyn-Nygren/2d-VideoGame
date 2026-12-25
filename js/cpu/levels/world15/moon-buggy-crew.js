@@ -23,7 +23,7 @@
     if (st.ride && b.x > C.sea.x0 - 20 && b.x < C.sea.x1) { const R = st.ride; if (R.end === 2) { return out; } const d = R.x - 400 - b.x, v = b.vx - (R.go ? R.v : 0); if (d > 30 && v < 170) out.right = true; else if (d < -30 && v > -120 || v > 200) out.left = true; else if (R.v > 60) out.right = v < 0; return out; }
     // a canyon with a hook: a good run, and off the edge as high as it goes
     for (const n of ['canA', 'canB', 'crane']) {
-      const e = C.at[n].x, d = e - b.x; if (d < -10 || d > 560) continue; if (n === 'crane') { const h = st.hooks[st.hooks.length - 1], w = h.h.w, t = Math.max(0, d) / 370 + 0.62, a = (st.T + t) * w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)), dirv = Math.sin(a); S.ok = x < e + 330 && dirv > -0.1; if (!S.ok && d > 250 && d < 420) { to(e - 330, 40); return out; } if (!S.ok && d < 250 && d > 170 && b.vx < 220) { to(e - 330, 40); return out; } }
+      const e = C.at[n].x, d = e - b.x; if (d < -10 || d > 560) continue; if (n === 'crane') { const h = st.hooks[st.hooks.length - 1], w = h.h.w, t = Math.max(0, d) / 370 + 0.62, a = (st.T + t) * w, x = h.h.gx + h.h.amp * (1 - Math.cos(a)), dirv = Math.sin(a); S.ok = x < e + 330 && dirv > -0.1; if (!S.ok && d < 330 && (d > 150 || d > 60 && b.vx < 220)) { to(e - 205, 26); return out; } } // (past the steam, with room for a run)
       out.right = true; if (d < 46 && b.on) out.jump = !CPU.last[0].jump; else if (b.vy < 0) out.jump = true; return out;
     }
     // the last ramp
@@ -50,7 +50,7 @@
     const go = (x, y, near = 9) => { const dx = x - P.x - k.ox, dy = y - P.y - k.oy; if (dx > near) out.right = true; else if (dx < -near) out.left = true; if (dy > near) out.down = true; else if (dy < -near) out.up = true; return Math.hypot(dx, dy); };
     if (H && M.fixed(H)) {
       out.act = true; if (H.k === 'zip') { const z = st.zip, n = C.teeth.find(([x]) => x > z.x - 130); const L = z.x > C.zip.x1 - 260 ? 90 : n && n[0] - z.x < 420 ? (n[1] > 0 ? 198 : 60) : 130; if (k.L < L - 6) out.down = true; else if (k.L > L + 6) out.up = true; if (z.x > C.zip.x1 - 30 && b.x > C.zip.x1 - 60) out.act = false; }
-      else if (H.k === 'hook') { S.t -= dt; if (k.L > 150) out.up = true; if (S.t <= 0) { S.t = 0.05; S.rel = 0; if (b.vx > 60) { const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.4), nx = st.hooks.find(h => h.x > H.x + 120 && h.x - H.x < 700); if (!r.dead && r.gain > 60 || nx && r.hook && b.vy < 40 && b.x > H.x + 50) S.rel = 1; } } if (S.rel) { out.act = false; S.rel = 0; } }
+      else if (H.k === 'hook') { S.t -= dt; if (k.L > 150) out.up = true; if (S.t <= 0) { S.t = 0.05; S.rel = 0; if (b.vx > 60) { const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.4, { fling: H.x }), nx = st.hooks.find(h => h.x > H.x + 120 && h.x - H.x < 700); if (!r.dead && r.gain > 60 || nx && r.hook && b.vy < 40 && b.x > H.x + 50) S.rel = 1; } } if (S.rel) { out.act = false; S.rel = 0; } }
       return out;
     }
     if (H) { // something loose
@@ -67,10 +67,26 @@
     let g = null, gv = 1e9; for (const q of st.near.gem) if (!q.by && q.x > P.x - 90 && q.x < P.x + 380) { const v = Math.abs(q.x - P.x - 90) + Math.abs(q.y - k.y) * 0.4; if (v < gv) { gv = v; g = q; } } if (g) go(clamp(g.x, P.x - 80, P.x + 165), g.y, 7); else go(P.x + 100, P.y - 84, 16); return out;
   }
 
+  // what the person at the other job should do next, said when it is time to do it
+  function tell(S, st, p, dt) {
+    const M = MODES.buggy, C = st.C, b = st.b, k = st.k, W = st.worm, H = k.hold && M.fixed(k.hold) ? k.hold : null, near = (x, d0, d1) => b.x > x - d0 && b.x < x + d1; S.slow = Math.abs(b.vx) < 30 && !H ? (S.slow || 0) + dt : 0; S.hang = H && H.k === 'hook' ? (S.hang || 0) + dt : 0;
+    if (p.id === 0) { // they have the claw
+      if (H) {
+        if (H.k === 'hook' && b.vx > 70 && (S.look = (S.look || 0) - dt) <= 0) { S.look = 0.1; const r = M.sim(st, { dir: 1, hop: -1, burn: -1 }, 2.6, { fling: H.x }); if (b.x > H.x - 30 && (!r.dead || r.hook)) cpuSay(p, 'Let go!', 0.7); }
+        else if (H.k === 'zip' && st.zip.x > C.zip.x1 - 20 && b.x > C.zip.x1 - 80) cpuSay(p, 'Let go!', 1); return;
+      }
+      if (!st.plug.done && near(st.plug.x, 260, 60)) cpuSay(p, 'Grab the chain!', 1.6); else if (near(C.zip.x0, 260, 40)) cpuSay(p, 'Grab the trolley!', 1.6); else if (st.near.hook.some(h => h.x > b.x + 60 && h.x - b.x < 620)) cpuSay(p, 'Grab the hook!', 1.2);
+      else if (st.rocket && st.rocket.ring && b.x > C.at.ramp.x + 200) cpuSay(p, 'Grab the ring!', 1.4); else if (W.fed < MBUG.FULL && (W.m === 'chase' || W.m === 'pier')) { if (k.hold && k.hold.k === 'cheese') cpuSay(p, W.m === 'pier' ? 'Throw it right!' : 'Throw it back!', 1); else if (st.cheese.concat(W.m === 'pier' ? st.stock : []).some(q => q.on && !q.fly && Math.abs(q.x - b.x) < 260)) cpuSay(p, 'Grab the cheese!', 1.2); } return;
+    }
+    if (H && H.k === 'plug') { if (!(b.vx < -40)) cpuSay(p, 'Got it! Back up!', 1.4); return; } if (H && H.k === 'hook') { if (S.hang > 3) cpuSay(p, 'Swing us!', 1.2); return; } if (H) return;
+    const wall = st.near.solid.find(w => w.k === 'wall' && w.on && w.x > b.x && w.x - b.x < 330); if (wall && S.slow > 0.4) cpuSay(p, 'Boost through it!', 1.4); else if (b.x > C.at.lip.x - 640 && b.x < C.at.lip.x - 60 && b.tank >= 1 && b.burn <= 0 || M.short(st)) cpuSay(p, 'Boost!', 1); else if (!st.plug.done && near(st.plug.x, 900, -130) && S.slow > 1.5 || near(C.zip.x0, 500, -110) && S.slow > 1.5) cpuSay(p, 'A bit closer!', 1.4);
+    else if (b.on && S.slow > 5 && !near(st.plug.x, 160, 60) && !near(C.zip.x0, 130, 40) && !near(C.gey.x, 200, 200) && !(st.ride && b.x > C.sea.x0 - 600 && b.x < C.sea.x1) && W.m !== 'pier') cpuSay(p, 'Drive on, I’m ready!', 1.6);
+  }
+
   cpuBrain('buggy', {
     noIdleStop: true,
-    bubblePos(p) { const st = G.mst; if (!st || !st.b) return null; const q = MODES.buggy.pt(st.b, p.id ? -17 : 17, -64); return { x: q.x, y: q.y }; },
+    bubblePos(p) { const st = G.mst; if (!st || !st.b) return null; const q = MODES.buggy.pt(st.b, p.id ? -17 : 17, -64), x = Cam.sx(q.x), on = HUD.tags.filter(b => x > b.x0 - 80 && x < b.x1 + 80 && b.y1 > Cam.sy(q.y) - 60 && b.y0 < Cam.sy(q.y) + 30), up = on.length ? Math.max(0, Cam.sy(q.y) - Math.min(...on.map(b => b.y0)) + 8) / Cam.z : 0; return { x: q.x, y: q.y - up }; }, // (above the button tags: both sit in one buggy)
     reset(S) { S.t = 0; S.plan = null; S.hold = 0; S.rel = 0; },
-    think(S, p, o, dt, info) { const st = info.mst; if (!st || !st.b || info.frozen || st.phase !== 'run' || st.wipe || st.eaten || st.b.boot > 0) return {}; return p.id ? claw(S, st, dt) : driver(S, st, dt, info); },
+    think(S, p, o, dt, info) { const st = info.mst; if (!st || !st.b || info.frozen || st.phase !== 'run' || st.wipe || st.eaten || st.b.boot > 0) return {}; if (!cpuOn(o.id)) tell(S, st, p, dt); return p.id ? claw(S, st, dt) : driver(S, st, dt, info); },
   });
 })();

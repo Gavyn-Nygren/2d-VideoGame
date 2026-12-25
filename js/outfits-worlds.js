@@ -190,22 +190,7 @@ defineOutfit('javelinriders', { // Javelin Throw: goggles and scarves, for they 
 });
 
 /* ---------- World 12 Winter Games ---------- */
-defineOutfit('curlers', { // Curling
-  pip: [['beanie', { col: '#c8202a', trim: '#fff', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#c8202a', top: -8, stripes: '#fff' }]],
-  bo: [['beanie', { col: '#2b3a8a', trim: '#fff', stripe: '#fff', pom: '#fff' }], ['shirt', { col: '#2b3a8a', top: -8, stripes: '#fff' }]],
-});
-defineOutfit('sledders', { // Bobsled, Ski Jump
-  pip: [['helmet', { col: '#c8202a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }]],
-  bo: [['helmet', { col: '#2b3a8a', stripe: '#fff' }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.6)' }]],
-});
-defineOutfit('skijumpers', { // Ski Jump: Pip on skis, Bo at the fan
-  pip: [['beanie', { col: '#c8202a', trim: '#fff', pom: true }], ['goggles', { ski: true, frame: '#2b2840', lens: 'rgba(255,190,80,0.6)' }], ['shirt', { col: '#fff', top: -7, stripes: '#c8202a' }]],
-  bo: [['earmuffs', { col: '#ffd23f', band: '#fff' }], ['goggles', { up: true, ski: true, frame: '#2b2840', lens: 'rgba(140,220,255,0.8)' }], ['scarf', { col: '#7dffb0', stripe: '#fff' }]],
-});
-defineOutfit('hockey', { // Ice Hockey
-  pip: [['helmet', { col: '#fff', stripe: 'own' }], ['cage', {}], ['shirt', { col: 'own', top: -9, number: 9, numCol: '#fff' }]],
-  bo: [['helmet', { col: '#2b2840', stripe: 'own' }], ['cage', {}], ['shirt', { col: 'own', top: -9, number: 4, numCol: '#fff' }]],
-});
+// (curlers, sledders, skijumpers and hockey are painted by hand: js/levels/world12/winter-outfits.js)
 
 /* ---------- World 13 Spooky Hollow: Halloween costumes ---------- */
 defineOutfit('halloween', {
@@ -244,27 +229,7 @@ defineOutfit('stationcrew', { // Gravity Flip Station: indoors, so a cap and a h
 });
 defineOutfit('space-nohat', { from: 'space', noHats: true }); // Moon Buggy Crew draws its own bubble helmets
 
-/* ---------- World 16 Sugar Rush Factory ---------- */
-defineOutfit('candy', {
-  pip: [['chef', { band: '#ff8fc7' }], ['apron', { col: '#fff', trim: '#ff8fc7', pocket: '#ff8fc7' }]],
-  bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['apron', { col: '#ffe0f0', trim: '#b28dff', stain: '#8a5a32' }]],
-});
-defineOutfitPart('paperhat', { layer: 'head', lift: 6, draw(c, o, k) { // a sweet maker's folded paper hat: flat, so sweets can ride on it
-  const g = c.g, ink = o.ink || OF_INK; g.beginPath(); g.moveTo(-12.4, -22.6); g.lineTo(-10.2, -31.4); g.quadraticCurveTo(0, -29, 10.2, -31.4); g.lineTo(12.4, -22.6); g.quadraticCurveTo(0, -20.4, -12.4, -22.6); g.closePath(); ofFillStroke(g, k(o.col || '#fff8ee', c), ink, 1.4);
-  g.save(); g.clip(); g.fillStyle = k(o.stripe || '#ff8fc7', c); for (let x = -13; x < 13; x += 5.2) g.fillRect(x, -33, 2.4, 13); g.fillStyle = 'rgba(40,10,40,0.16)'; g.fillRect(-13, -24.4, 26, 5); g.restore();
-} });
-defineOutfit('sweetworks', { // Conveyor Belt Chaos
-  pip: [['paperhat', { stripe: '#ff8fc7' }], ['overalls', { col: '#ffe6a0', button: '#d8405f', pocket: true }], ['bowtie', { col: '#d8405f' }]],
-  bo: [['paperhat', { stripe: '#8a5ad0' }], ['overalls', { col: '#fff1dc', button: '#8a5ad0' }], ['bowtie', { col: '#8a5ad0' }]],
-});
-defineOutfit('candyraft', { // Chocolate River Raft
-  from: 'candy', pip: [['chef', { band: '#ff8fc7' }], ['lifevest', { col: '#ff8fc7' }]],
-  bo: [['cap', { col: '#fff', peak: '#ff8fc7', trim: '#ff8fc7' }], ['lifevest', { col: '#ffd23f' }]],
-});
-defineOutfit('sprinkles', { // Sprinkle Catch (versus): the level puts a catching basket on each head, so shop aprons and bow ties only
-  pip: [['apron', { col: '#fff1dc', trim: '#3fae5a', pocket: '#3fae5a' }], ['bowtie', { col: '#3fae5a' }]],
-  bo: [['apron', { col: '#fff1dc', trim: '#c9428a', pocket: '#c9428a' }], ['bowtie', { col: '#c9428a' }]],
-});
+/* ---------- World 16 Sugar Rush Factory: js/levels/world16/candy-outfits.js ---------- */
 
 /* ---------- World 17 Jungle Jamboree ---------- */
 defineOutfit('jungle', {
@@ -303,12 +268,12 @@ defineOutfit('beachpirates', { // Tide Pool Dig: pirates with their sleeves roll
 });
 
 /* ---------- World 19 Tumbleweed Gulch ---------- */
-defineOutfit('cowboys', {
-  pip: [['cowboy', { col: '#b07a44', band: '#5a2e16' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }], ['vest', { col: '#8a5a32', star: true }]],
+defineOutfit('cowboys', { // Train Heist Hop: a white hat and a black hat
+  pip: [['cowboy', { col: '#e6d6b2', band: '#a8362c' }], ['neckerchief', { col: '#c8402f', dots: '#fff' }], ['vest', { col: '#35685f', star: true }]],
   bo: [['cowboy', { col: '#4a3a3a', band: '#c8a050' }], ['neckerchief', { col: '#ffd23f' }], ['belt', { col: '#5a3418', buckle: '#ffd23f' }]],
 });
 defineOutfit('railroaders', { // Handcar Hustle
-  pip: [['captain', { col: '#3a3a4a', band: '#c8202a', peak: '#1c1a36', badge: '#ffd23f' }], ['overalls', { col: '#6a4a2a' }], ['neckerchief', { col: '#e8483a' }]],
+  pip: [['captain', { col: '#2f4f55', band: '#c8402f', peak: '#1c2a30', badge: '#ffd23f' }], ['overalls', { col: '#3f7a78' }], ['neckerchief', { col: '#f0e2c0' }]],
   bo: [['flatcap', { col: '#dfe6f0' }], ['overalls', { col: '#dfe6f0' }], ['neckerchief', { col: '#ffd23f' }]],
 });
 
@@ -543,7 +508,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   'Lawnmower Escape': 'shrunk', 'Ant Hill Heist': 'antscouts', 'Bird Attack Dash': 'flowerheads', 'Snail Race': 'jockeys',
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'crashdrivers', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
-  'Raptor Race': 'none', 'Planet Hop Race': 'none', 'Quick-Draw Showdown': 'none',
+  'Raptor Race': 'none', 'Planet Hop Race': 'space', 'Quick-Draw Showdown': 'none',
   'Paper Plane Race': 'none', 'Dolphin Race': 'none',
 });
 

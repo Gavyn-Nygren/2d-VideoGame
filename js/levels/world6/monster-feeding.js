@@ -29,10 +29,11 @@ const FEED_BUMPS = [[1240, 34, 190], [1640, 40, 210], [2060, 40, 210], [2900, 46
 const feedMix = (a, b, u) => a + (b - a) * u, feedSS = u => { u = clamp(u, 0, 1); return u * u * (3 - 2 * u); }, feedCx = p => p.x + p.w / 2, feedFt = p => p.y + p.h;
 // the road's height, from the garden to the mountain
 function feedRoad(x) {
-  const part = (a, b, y0, y1, amp, n) => { const u = (x - a) / (b - a), s = Math.sin(Math.PI * clamp(u, 0, 1)); return y0 + (y1 - y0) * feedSS(u) + amp * Math.sin(u * n * Math.PI * 2) * s * s; };
-  if (x < 1140) return 720; if (x < 2400) return part(1140, 2400, 720, 750, 46, 2); if (x < 2730) return 750;
+  // (gentle: the wagon's deck stays level, and its wheels have only so much spring)
+  const part = (a, b, y0, y1, amp, n) => { const u = (x - a) / (b - a), s = Math.sin(Math.PI * clamp(u, 0, 1)); return y0 + (y1 - y0) * (feedSS(u) * 0.4 + u * 0.6) + amp * Math.sin(u * n * Math.PI * 2) * s * s; };
+  if (x < 1140) return 720; if (x < 2400) return part(1140, 2400, 720, 750, 21, 2); if (x < 2730) return 750;
   if (x < 3720) return 742 - 26 * Math.abs(Math.sin((x - 2730) / 990 * Math.PI * 4));                         // along a monster's back
-  if (x < 5100) return part(3720, 5100, 750, 510, 26, 2); if (x < 6270) return 510; if (x < 7380) return part(6270, 7380, 510, 660, 24, 2); return 660;
+  if (x < 5100) return part(3720, 5100, 750, 510, 5, 2); if (x < 6270) return 510; if (x < 7380) return part(6270, 7380, 510, 660, 8, 2); return 660;
 }
 const feedLift = x => { for (const [b, h, l] of FEED_BUMPS) { const u = (x - b) / l + 0.5; if (u > 0 && u < 1) return h * 4 * u * (1 - u); } return 0; };
 const FEED_LAND = Land.make(306, 36, m => {
@@ -43,8 +44,8 @@ const FEED_LAND = Land.make(306, 36, m => {
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Monster Feeding'), FEED_LAND, {
-    mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, outfit: 'chefs', tagLift: 18,
-    cam: { zoom: 1.15, min: 0.66, look: 40, pad: [200, 90], y: 0.74 }, act: { label: 'throw / feed' }, scenes: ['feedgarden', 'feedpond', 'feedpass', 'feednight', 'feeddawn'],
+    drawn: true, loadScene: 'feedgarden', mode: 'monster', big: true, respawn: 'safe', recordName: 'Monster Feeding 2', switches: {}, signs: [], noFalls: true, passPartners: true, outfit: 'chefs', tagLift: 18,
+    cam: { zoom: 1.15, min: 0.66, look: 40, pad: [200, 90], y: 0.74 }, act: { label: 'throw / feed' },
     theme: { scene: 'feedgarden', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.3, bloom: 0.4 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> action:' },
     tip: 'One cooks on the wagon, one runs with the tray. Fill the monsters up before they get grumpy!',
@@ -94,10 +95,10 @@ MODES.monster = {
     });
     for (const f of FEED_STOPS.slice(0, k0)) { const m = st.mon[FEED_STOPS.indexOf(f)]; m.full = true; m.eaten = m.need; st.friends.push(m.kind); }
     Movers.add({ kind: 'box', x: 716, y: 660, w: 68, h: 12 }); st.spoon = Movers.add({ kind: 'spoon', x: FEED.spoon - 62, y: 648, w: 124, h: 12 }); st.plate = Movers.add({ kind: 'plate', x: FEED.plate - 44, y: 576, w: 88, h: 12 }); st.pond = Pools.add({ x: 2730, y: 768, w: 990, h: 170, kind: 'water' });
-    const L = (n, x0, y0, x1, y1, up) => Pickups.line('cookie', n, x0, y0, x1, y1, up || 0);
+    const L = (n, x0, y0, x1, y1, up) => Pickups.line(feedThief(x0), n, x0, y0, x1, y1, up || 0);
     // cookies: on the way of the tray, and over the road of the three rides (h: how high over the deck)
-    L(3, 700, 630, 800, 630, 22); for (const x of [2822, 3070, 3318, 3570]) Pickups.add('cookie', x, 690); L(3, 5690, 440, 5770, 440, 18); L(3, 7860, 560, 7940, 560, 20);
-    const over = (x, h) => Pickups.add('cookie', x, feedRoad(x) - FEED.deck - feedLift(x) - h); for (const x of [860, 1420, 1840, 3560, 3860, 4300, 4420, 4860, 6240, 7050]) for (let i = 0; i < 3; i++) over(x + i * 46, 78 + (i === 1 ? 16 : 0));
+    L(3, 700, 630, 800, 630, 22); for (const x of [2822, 3070, 3318, 3570]) Pickups.add(feedThief(x), x, 690); L(3, 5690, 440, 5770, 440, 18); L(3, 7860, 560, 7940, 560, 20);
+    const over = (x, h) => Pickups.add(feedThief(x), x, feedRoad(x) - FEED.deck - feedLift(x) - h); for (const x of [860, 1420, 1840, 3560, 3860, 4300, 4420, 4860, 6240, 7050]) for (let i = 0; i < 3; i++) over(x + i * 46, 78 + (i === 1 ? 16 : 0));
     for (const [x, h] of FEED_BUMPS) if (h < 60) over(x + 96, 158); for (let i = 0; i < 5; i++) over(6640 + i * 60, 70 + Math.sin(i / 4 * Math.PI) * 34);
     G.players.forEach((p, k) => { p.x = k ? S.x + 450 : S.x + 120; p.y = (k ? S.y : S.y - FEED.deck) - PH; p.vx = p.vy = 0; p.face = 1; if (k && k0 === 1) { p.x = 2822 - 11; p.y = 752 - PH; } G.spawnPts[k] = { x: p.x, y: p.y }; });
     if (k0) this.enter(st); else HUD.chapter('The Garden Gate', 'Munch is in the way, and hungry');
@@ -120,8 +121,8 @@ MODES.monster = {
       for (const p of ps) if (p.alive) { if (p.onMover !== m) p.x += w.v * dt; p.x = clamp(p.x, x + 4, x + FEED.w - p.w - 4); if (p.onMover !== m && feedFt(p) > m.y + 4 && p.vy >= 0) { p.y = m.y - p.h - 1; p.vy = 0; } }
       if (x >= to.x - 0.5) { st.stop++; st.phase = 'feed'; st.t = 0; w.v = 0; this.enter(st); }
     } else if (st.phase !== 'fly') w.v = 0;
-    // lily pads sink under a hero and come up again
-    if (st.stop === 1) for (const q of st.pads) { const on = q.m.on[0] || q.m.on[1]; q.d = clamp(q.d + (on ? 10 : -40) * dt, 0, 36); Movers.to(q.m, q.m.x, 752 + q.d + Math.sin(st.clock * 1.6 + q.i) * 1.6 + (q.wave || 0)); q.wave = approach(q.wave || 0, 0, dt * 40); if (on && !q.was) { q.d += 3; Pools.wave(q.x, 60); } q.was = on; }
+    // lily pads sink slowly under a hero (about 6 s until the water closes over them) and come up again
+    if (st.stop === 1) for (const q of st.pads) { const on = q.m.on[0] || q.m.on[1]; q.d = clamp(q.d + (on ? 5 : -40) * dt, 0, 36); Movers.to(q.m, q.m.x, 752 + q.d + Math.sin(st.clock * 1.6 + q.i) * 1.6 + (q.wave || 0)); q.wave = approach(q.wave || 0, 0, dt * 40); if (on && !q.was) { q.d += 2; Pools.wave(q.x, 60); } q.was = on; }
     if (st.fin) this.finPre(st, dt);
     // the heroes stay at their stop
     if (st.phase !== 'ride' && st.phase !== 'fly') { const S = FEED_STOPS[st.stop], x1 = st.phase === 'feed' ? S.x1 : S.x1 + 40; for (const p of ps) { if (p.x < S.x0) { p.x = S.x0; if (p.vx < 0) p.vx = 0; } if (p.x + p.w > x1 && !(st.fin && st.fin.free)) { p.x = x1 - p.w; if (p.vx > 0) p.vx = 0; } } }
@@ -129,7 +130,7 @@ MODES.monster = {
   // the wagon has come to a new stop
   enter(st) {
     const i = st.stop, S = FEED_STOPS[i]; st.foods.length = 0; st.phase = 'feed'; st.t = 0; for (const h of st.hero) { h.hand = null; h.reload = 0.5; h.charge = 0; h.hold = false; } G.players.forEach((p, k) => { G.safe[k] = { x: S.x + 90 + k * 60, y: S.y - FEED.deck - PH }; G.spawnPts[k] = { x: S.x + 90 + k * 60, y: S.y - FEED.deck - PH }; });
-    if (i === 1) { HUD.chapter('The Lily Pond', 'Slurp is picky: watch the bubble'); this.pop(st, st.mon[1], 0); Cam.show(2560, 380, 1200, 675, 2); }
+    if (i === 1) { HUD.chapter('The Lily Pond', 'Slurp is picky: watch the bubble'); this.pop(st, st.mon[1], 0); Cam.show(2560, 256, 1200, 675, 2); }
     if (i === 2) { HUD.chapter('The Cold Pass', 'Cinder needs something hot'); Cam.show(5380, 150, 960, 540, 1.8); }
     if (i === 3) { st.fin = { state: 'wake', t: 0, dish: 0, pile: [], fly: null, blow: 6, stomp: 4, wake: 0 }; Cam.show(8090, 170, 1000, 562, 3.4); }
   },
@@ -241,14 +242,14 @@ MODES.monster = {
     st.crows = st.crows.filter(c => c.s !== 'off' || c.t < 2.4);
   },
   fireStep(st, dt) {
-    const w = st.wag.m; for (const b of st.balls) {
+    const w = st.wag.m, m = st.mon[2]; for (const b of st.balls) {
       b.t += dt; const f = feedFloor(st, b.x); b.vy += 900 * dt; b.x += b.vx * dt; b.y += b.vy * dt; if (b.y > f.y - 13) { b.y = f.y - 13; b.vy = -170; b.hop = (b.hop || 0) + 1; }
-      for (const p of G.players) if (p.alive && !(p.stun > 0) && !b.dead && st.hero[p.id].place === 'field' && Math.abs(feedCx(p) - b.x) < 21 && feedFt(p) > b.y - 11 && p.y < b.y + 11) { b.dead = true; p.stun = 0.6; p.vy = -360; p.vx = -120; p.sx = 0.8; p.sy = 1.25; this.spill(st, st.hero[p.id], 2); feedFx('singe', p); }
-      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; st.fires.push({ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
+      for (const p of G.players) if (p.alive && !(p.stun > 0) && !b.dead && st.hero[p.id].place === 'field' && Math.abs(feedCx(p) - b.x) < 21 && feedFt(p) > b.y - 11 && p.y < b.y + 11) { b.dead = true; p.stun = 0.6; p.vy = -360; p.vx = -120; p.sx = 0.8; p.sy = 1.25; this.spill(st, st.hero[p.id], Math.min(2, st.hero[p.id].tray.length - 1)); feedFx('singe', p); }
+      if (b.x < w.x + FEED.w + 6 && !b.dead) { b.dead = true; for (const f of [{ x: w.x + FEED.w - 40, t: 0 }, { x: w.x + 60 + hash(st.n.throws, 11) % 90, t: -0.35 }].slice(0, m.eaten < 5 ? 1 : 2)) if (st.fires.length < 3 && !st.fires.some(q => Math.abs(q.x - f.x) < 44)) st.fires.push(f); feedFx('alight', { x: w.x + FEED.w - 20, y: w.y }); }
     }
     st.balls = st.balls.filter(b => !b.dead); for (const f of st.fires) f.t += dt;
     // jump on a fire to put it out; whoever walks into one hops
-    for (const p of G.players) if (p.alive && !(p.stun > 0)) for (const f of st.fires) if (!f.dead && f.t > 0.2 && Math.abs(feedCx(p) - f.x) < 27 && Math.abs(feedFt(p) - w.y) < 10) { const h = st.hero[p.id]; if ((h.fall || 0) > 60 && p.vy >= -5) { f.dead = true; feedFx('out', f); } else if (!(p.hot > st.clock)) { p.hot = st.clock + 0.35; p.vy = -470; p.vx *= 0.2; p.onMover = null; p.grounded = false; p.offT = 0.06; feedFx('hot', p); } }
+    for (const p of G.players) if (p.alive && !(p.stun > 0)) for (const f of st.fires) if (!f.dead && f.t > 0.2 && Math.abs(feedCx(p) - f.x) < 32 && Math.abs(feedFt(p) - w.y) < 10) { const h = st.hero[p.id]; if ((h.fall || 0) > 60 && p.vy >= -5) { f.dead = true; feedFx('out', f); } else if (!(p.hot > st.clock)) { p.hot = st.clock + 0.35; p.vy = -470; p.vx *= 0.2; p.onMover = null; p.grounded = false; p.offT = 0.06; feedFx('hot', p); } }
     for (const p of G.players) st.hero[p.id].fall = p.grounded ? 0 : p.vy; st.fires = st.fires.filter(f => !f.dead);
   },
   drop(st, n) { const p = G.players.find((p, k) => st.hero[k].place === 'field') || G.players[1]; for (let i = 0; i < n; i++) st.rocks.push({ x: clamp(feedCx(p) + (i - (n - 1) / 2) * 120 + (hash(st.n.throws + i, 9) % 50 - 25), 7760, 8400), y: 60 - i * 60, vy: 0, t: -i * 0.16, r: 15 + hash(i, st.n.throws) % 7 }); },
@@ -280,10 +281,10 @@ MODES.monster = {
     }
     st.wind = approach(st.wind, 0, dt * 3); m.blow = 0;
     if (q.state === 'fly1') { const u = Math.min(1, q.t / 1.5), f = q.from; q.fly = { x: f.x + (FEED.face[0] - 30 - f.x) * u, y: f.y + (560 - f.y) * u - Math.sin(u * Math.PI) * 330, rot: u * 6.28, u }; if (q.ate) q.fly = null; m.open = q.t < 1.5 ? 1 : m.open; Cam.show(feedMix(7900, 8180, feedSS(u)), 180, 1000, 562, 0.4); if (q.t >= 1.5 && !q.ate) { q.ate = 1; q.fly = null; m.chew = 1.5; m.happy = 2.4; m.eaten++; m.grump = 15; q.pile = []; feedFx('gulp', m); } if (q.t > 3.1) { q.ate = 0; q.t = 0; q.dish++; if (q.dish < 2) { q.state = 'dish'; q.blow = 4; HUD.chapter('MORE!', 'Now a cake. Mind his breath'); } else { q.state = 'empty'; feedFx('empty', m); HUD.chapter('No food left!', 'And he is STILL hungry'); } } return; }
-    if (q.state === 'empty') { if (at(1)) { m.open = 1; feedFx('roar', m); } if (q.t > 1 && q.t < 1.9) m.open = 1; if (at(1.6)) st.cheer = st.clock; if (q.t > 2.8) { q.state = 'push'; q.t = 0; HUD.chapter('Then the whole wagon!', 'Push it onto the catapult'); } return; }
+    if (q.state === 'empty') { if (at(1)) { m.open = 1; feedFx('roar', { low: 1 }); /* (beside his mouth: the title stands over his brow) */ } if (q.t > 1 && q.t < 1.9) m.open = 1; if (at(1.6)) st.cheer = st.clock; if (q.t > 2.8) { q.state = 'push'; q.t = 0; HUD.chapter('Then the whole wagon!', 'Push it onto the catapult'); } return; }
     if (q.state === 'aboard') { m.open = 0.9; const on = ps.map(p => p.alive && p.onMover === w); q.on = on[0] && on[1] ? (q.on || 0) + dt : 0; if (q.on > 0.3 && !q.leap) { q.leap = 0.001; feedFx('leap', w); } if (q.leap) { q.leap += dt; if (q.leap > 0.75) { q.state = 'fly'; q.t = 0; q.gone = 1; q.from = { x: w.x, y: w.y }; st.phase = 'fly'; feedFx('launch', st.spoon); feedFx('munchland', { x: FEED.plate, y: 660 }); } } return; }
     if (q.state === 'fly') { m.open = 1; Cam.show(clamp(w.x - 330, 7900, 8240), 190, 960, 540, 0.4); if (q.t > 1.55) { q.state = 'belly'; q.t = 0; m.chew = 1; feedFx('gulp', m); ps.forEach(p => { p.hide = true; }); w.off = true; } return; }
-    if (q.state === 'belly') { ps.forEach((p, k) => { p.hide = true; p.x = 8720 + k * 30; p.y = 500; p.vy = 0; p.vx = 0; }); if (at(0.7)) q.dawn = 1; if (at(1.3) || at(2.1)) Sfx.play('feedGrowl', 0.7); if (q.t > 2.9) { q.state = 'burp'; q.t = 0; q.free = 1; } return; }
+    if (q.state === 'belly') { ps.forEach((p, k) => { p.hide = true; p.x = 8720 + k * 30; p.y = 500; p.vy = 0; p.vx = 0; }); if (at(0.7)) { q.dawn = 1; Pickups.list = Pickups.list.filter(c => c.x < 7300); /* (what is left over would hang before Munch's face) */ } if (at(1.3) || at(2.1)) Sfx.play('feedGrowl', 0.7); if (q.t > 2.9) { q.state = 'burp'; q.t = 0; q.free = 1; } return; }
     if (q.state === 'burp') { Cam.show(7820, 170, 1060, 596, 0.4); m.happy = 9; if (at(0.75)) { m.eaten = 3; feedFx('burp', m); m.burp = 1; q.out = { x: FEED.face[0] - 60, y: 560, t: 0 }; ps.forEach((p, k) => { p.hide = false; p.stun = 0; p.x = FEED.face[0] - 40 - k * 40; p.y = 530; p.vx = -640 + k * 90; p.vy = -780; p.grounded = false; p.offT = 0.2; }); } if (q.t > 0.75) { m.open = q.t < 1.7 ? 1 : 0.35; ps.forEach((p, k) => { if (!p.grounded) p.vx = -560 + k * 90; }); } if (q.t > 1.6 && ps.every(p => p.grounded) || q.t > 4.5) { q.state = 'end'; q.t = 0; feedFx('win', ps[0]); } }
     if (q.state === 'end') { Cam.show(7820 - q.t * 14, 170, 1060, 596, 0.4); m.happy = 9; m.open = 0.35; if (q.t > 2.3) levelClear(); }
   },

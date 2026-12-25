@@ -167,19 +167,33 @@ MODES.twocolors = {
   },
 
   // ---------- the bells
+  pit2(what) { TC.g2.forEach(([a, b], k) => { for (const [y, low] of [[21, 0], [24, 1]]) for (let x = a; x <= b; x++) this.set(x, y, what(k, low)); }); },
   swap(x0, x1) { const g = G.level.grid; for (let y = 20; y < 26; y++) for (let x = x0; x <= x1; x++) if (g[y][x] === 'o' || g[y][x] === 'u') { g[y][x] = g[y][x] === 'o' ? 'u' : 'o'; FX.ring((x + 0.5) * T, y * T + 12, 20, TC_COL[g[y][x] === 'u' ? 1 : 0][0], 2.5, 0.3); } },
   bellStep(st, dt) {
     if (st.swapT > 0) { st.swapT -= dt; if (st.swapT <= 0) this.swap(...TC.pit1); }
     TC.bells.forEach((b, i) => { st.bellCd[i] -= dt; st.bellSw[i] = Math.max(0, st.bellSw[i] - dt * 0.7); if (st.bellCd[i] > 0) return; const p = G.players.find(p => p.alive && Math.abs(this.mid(p) - b.x) < 30 && p.y < b.y + 18 && p.y + p.h > b.y - 20); if (!p) return; st.bellCd[i] = 0.55; st.bellSw[i] = 1; st.bellDir = Math.sign(p.vx) || 1; if (p.vy < 0) p.vy *= 0.4; Sfx.play('tcBell', i ? 1.12 : 1); FX.ring(b.x, b.y, 70, '#ffe9b0', 5, 0.5); FX.ring(b.x, b.y, 120, '#ffffff', 2, 0.7); FX.word('DING!', b.x, b.y - 40, '#ffe49a', 20); st.swapT = 0.13; });
-    // the great bell keeps its own time
-    const g = st.great, near = G.players.some(p => p.alive && this.mid(p) > 107 * T && this.mid(p) < 134 * T); g.on = near; g.t += dt; if (!near && g.t < g.next - 0.6) return; if (g.t >= g.next) { g.t = 0; g.hit = 1; this.swap(...TC.pit2); if (near) { Sfx.play('tcBong'); FX.ring(TC.great.x, TC.great.y, 190, '#ffe9b0', 7, 0.6); fxShake(0.08); FX.word('BONG', TC.great.x + 80, TC.great.y - 10, '#ffe49a', 26); } } g.hit = Math.max(0, (g.hit || 0) - dt * 0.6);
+    // the great bell waits for both: whoever runs ahead alone finds only their friend's stones, so nobody is left behind
+    const g = st.great, over = G.players.filter(p => p.alive && this.mid(p) > 107.6 * T);
+    if (!st.both) {
+      if (over.length < 2 || !over.some(p => p.grounded)) { if (over.length && st.lone !== over[0].id) { st.lone = over[0].id; this.pit2(() => 'uo'[st.lone]); } g.on = false; g.hit = Math.max(0, (g.hit || 0) - dt * 0.6); return; }
+      st.both = true; this.pit2((k, low) => 'ou'[(k + low) & 1]); g.t = g.next - 0.9;
+    }
+    // then it keeps its own time
+    const near = G.players.some(p => p.alive && this.mid(p) > 107 * T && this.mid(p) < 134 * T); g.on = near; g.t += dt; if (!near && g.t < g.next - 0.6) return; if (g.t >= g.next) { g.t = 0; g.hit = 1; this.swap(...TC.pit2); if (near) { Sfx.play('tcBong'); FX.ring(TC.great.x, TC.great.y, 190, '#ffe9b0', 7, 0.6); fxShake(0.08); FX.word('BONG', TC.great.x + 80, TC.great.y - 10, '#ffe49a', 26); } } g.hit = Math.max(0, (g.hit || 0) - dt * 0.6);
   },
 
   // ---------- the guardian
   giantStep(st, dt) {
     const g = st.g, ps = G.players, L = G.level, X = TC.giant, live = ps.filter(p => p.alive), was = g.t; g.t += dt; g.shake = Math.max(0, g.shake - dt); g.jaw = Math.max(0, g.jaw - dt * 0.9);
     const eyeOn = g.mode === 'sleep' ? 0 : 1; g.eye = approach(g.eye, eyeOn, dt * 1.3); const q = live[Math.floor(G.time / 2.4) % 2] || live[0]; if (q) { g.lx += (clamp((this.mid(q) - X) / 260, -1, 1) - g.lx) * Math.min(1, dt * 4); g.ly += (clamp((q.y - 15 * T) / 200, -1, 1) - g.ly) * Math.min(1, dt * 4); }
-    if (g.mode === 'sleep') { if (live.length === 2 && live.every(p => this.mid(p) > 137.4 * T && this.feet(p) > 20 * T)) { g.mode = 'wake'; g.t = 0; Sfx.play('tcCrumble'); Cam.show(135 * T, 7 * T, 32 * T, 18 * T, 3); for (let y = 17; y < 22; y++) this.set(133, y, '%'); for (const p of ps) G.safe[p.id] = { x: (138 + p.id * 2) * T, y: TC.top - PH }; } return; }
+    if (g.mode === 'sleep') { if (live.length === 2 && live.every(p => this.mid(p) > 137.4 * T && this.feet(p) > 20 * T)) { g.mode = 'wake'; g.t = 0; Sfx.play('tcCrumble'); Cam.show(135 * T, 7 * T, 32 * T, 18 * T, 3); g.wall = true; for (let y = 17; y < 22; y++) this.set(133, y, '%'); for (const p of ps) G.safe[p.id] = { x: (138 + p.id * 2) * T, y: TC.top - PH }; } return; }
+    // somebody hopped out over the wall: it gives way for them, and stands again once both are inside
+    const wall = g.wall ? !live.some(p => p.grounded && this.mid(p) < 133 * T) : live.length === 2 && live.every(p => this.mid(p) > 136 * T);
+    g.wallU = approach(g.wallU || 0, g.wall ? 1 : 0, dt * 1.6);
+    if (wall !== g.wall) {
+      g.wall = wall; Sfx.play('tcCrumble'); fxShake(0.12);
+      for (let y = 17; y < 22; y++) { this.set(133, y, wall ? '%' : '.'); FX.shards(133.5 * T, (y + 0.5) * T, 4, ['#98a0ac', '#5d9a6c', '#5c6478'], 120); }
+    }
     if (g.mode === 'wake') {
       if (Math.random() < dt * 40) FX.shards(X + (Math.random() - 0.5) * 330, (12.4 + Math.random() * 3) * T, 1, ['#98a0ac', '#5d9a6c', '#5c6478'], 90); fxShake(0.06);
       if (was < 1.1 && g.t >= 1.1) { g.jaw = 1.2; Sfx.play('tcRoar'); fxShake(0.5); FX.ring(X, 17 * T, 260, '#ffffff', 6, 0.7); HUD.chapter('The Guardian', 'Dodge your own color, then climb on'); }
@@ -198,8 +212,8 @@ MODES.twocolors = {
     if (g.mode === 'calm' || g.mode === 'lift') {
       g.soft = Math.min(1, g.soft + dt * 0.8); const up = g.mode === 'lift' ? clamp((g.t - 0.4) / 3.4, 0, 1) : 0, e = up * up * (3 - 2 * up);
       for (const h of g.hands) { h.t += dt; const tx = X + h.s * 104 - 66, ty = TC.top - 26 - e * (17 * T - 22); h.open = Math.min(1, h.open + dt * 1.6); if (h.open > 0.7) { h.m.only = -1; } h.m.w = 132; const spd = g.mode === 'lift' ? 1 : Math.min(1, dt * 3.2); Movers.to(h.m, h.m.x + (tx - h.m.x) * spd, h.m.y + (ty - h.m.y) * spd); }
-      const on = p => p.onMover && p.onMover.kind === 'hand'; g.miss = g.mode === 'lift' && live.some(p => p.grounded && !on(p) && !st.landed[p.id] && this.feet(p) > 21 * T) ? (g.miss || 0) + dt : 0;
-      if (g.miss > 0.7) { g.mode = 'calm'; g.t = 0; g.miss = 0; } // (someone hopped off: the hands come back for them)
+      const on = p => p.onMover && p.onMover.kind === 'hand'; g.miss = g.mode === 'lift' && live.some(p => !on(p) && !st.sl[p.id] && !st.landed[p.id] && this.feet(p) > 17.6 * T) ? (g.miss || 0) + dt : 0; // (whoever hops about down there counts, too)
+      if (g.miss > 0.9) { g.mode = 'calm'; g.t = 0; g.miss = 0; } // (someone hopped off: the hands come back for them)
       if (g.mode === 'calm' && g.t > 1.6 && live.length === 2 && live.some(on) && live.every(p => on(p) || this.feet(p) < 8 * T || st.sl[p.id] || st.landed[p.id])) { g.mode = 'lift'; g.t = 0; Sfx.play('tcRise', 0.6); st.part = 5; }
       if (g.mode === 'lift') { if (up >= 1 && !st.bowOn) { st.bowOn = true; Sfx.play('tcLight'); HUD.chapter('The Rainbow', 'Jump on and slide home'); Cam.show(158 * T, 0, 40 * T, 22.5 * T, 1.6); } }
     }
@@ -257,6 +271,14 @@ MODES.twocolors = {
       ctx.fillStyle = Brush.a(TC_COL[id][0], 0.12 + 0.04 * Math.sin(t * 2 + x)); ctx.beginPath(); ctx.ellipse(x * T + 15, y * T + 30, 24, 12, 0, 0, 6.3); ctx.fill(); put(id, e, x * T + dx, y * T + dy); if (soon && x >= 115 && x <= 131) { const k = Math.sin(t * 40) > 0 ? 0.6 : 0.15; put(1 - id, e, x * T, y * T, k); } if (e & 1) Lumen.lamp((x + 1) * T, y * T + 12, 80, TC_COL[id][0], 0.24); }
     for (const q of st.pops) if (q.t > 0) { const u = q.t / 0.32, id = q.ch === 'u' ? 1 : 0; put(id, 0, q.x * T, q.y * T + (1 - u) * (1 - u) * 70, u); }
   },
+  // the way back in the giant's fight: five blocks of the ruin come down one on the other, and tumble out of the way again
+  heap(g) {
+    for (let k = 0; k < 5; k++) {
+      const s = this.sp('fallen' + k % 3, 52, 50, 26, 28, c => TCart.fallen(c, k % 3)), u = clamp((g.wallU || 0) * 2.2 - k * 0.3, 0, 1); if (!u) continue;
+      const x = 133.5 * T + Math.sin(k * 2.4 + 1) * 3.5, y = TC.top - 14.5 - k * 29.6, a = Math.sin(k * 1.9 + 0.6) * 0.07; ctx.save(); ctx.globalAlpha = Math.min(1, u * 3);
+      if (g.wall) this.put(s, x, y - (1 - u) * (1 - u) * 230, a); else this.put(s, x - (1 - u) * (30 + k * 12), y + (1 - u) * k * 26, a - (1 - u) * 1.4); ctx.restore();
+    }
+  },
   river(id, t) { Quill.bare(() => this.ribbon(id, t)); },
   // the bed of a river: at(y, off) = the spot off px beside its middle at y. (Asked for thousands of times a frame, so its
   // course, its slope and its bend are noted once, every 3 px, and read in between)
@@ -277,6 +299,7 @@ MODES.twocolors = {
     const g = st.g; if (Cam.see(TC.giant, 16 * T, 420)) this.drawGiant(st, t);
     Props.draw('mid');
     if (st.bridge !== 'gone' && Cam.see(18 * T, 68 * T, 300)) { const s = sp('bridge', 400, 200, 20, 20, c => art.bridge(c)); if (st.bridge === 'fall') { for (const [k, r] of [[0, -0.5], [1, 0.4]]) { ctx.save(); ctx.translate((14.5 + k * 6.5) * T, TC.gy + 15 + st.by); ctx.rotate(r * Math.min(1, st.bt)); ctx.beginPath(); ctx.rect(k ? -70 : -90, -40, k ? 170 : 170, 200); ctx.clip(); blitSprite(s, k ? -250 : -75, -15); ctx.restore(); } } else put(s, 12 * T + (st.bridge === 'shake' ? Math.sin(t * 70) * 2 : 0), TC.gy); }
+    if (Cam.see(133.5 * T, 19 * T, 200)) this.heap(st.g);
     this.river(0, t); this.river(1, t); drawSigns(G.level, true); for (const r of st.rocks) if (Cam.see(r.x, r.y, 50)) put(sp('rock', 48, 48, 24, 24, c => art.rock(c)), r.x, r.y, r.a);
     this.slabs(st);
     // bells
@@ -364,7 +387,7 @@ MODES.twocolors = {
   },
   hud() {
     const st = G.mst, ps = G.players, g = st.g; HUD.count(0, c => { c.save(); c.scale(0.8, 0.8); c.translate(-4, 0); PICKUP_ART.sunstone(c, 0); c.translate(9, 2); PICKUP_ART.moonstone(c, 0); c.restore(); }, Pickups.got, Pickups.total);
-    if (st.part === 3) { const across = q => this.mid(q) > 107.6 * T, [p, o] = ps; if (p.alive && o.alive && across(p) !== across(o)) { const w = across(p) ? o : p, r = other(w); if (w.x > 91 * T || Math.abs(this.mid(w) - 90 * T) < 60) { const b = TC.bells[across(r) ? 1 : 0]; HUD.point(b.x, b.y - 34, { id: r.id }); } } }
+    if (st.part === 3) { const across = q => this.mid(q) > 107.6 * T, [p, o] = ps; if (p.alive && o.alive && across(p) !== across(o)) { const w = across(p) ? o : p, r = other(w); if (w.x > 91 * T || Math.abs(this.mid(w) - 90 * T) < 60) { const b = TC.bells[across(r) ? 1 : 0]; HUD.point(b.x, b.y - 34, { id: r.id, text: `Ring for ${NAMES[w.id]}!` }); } } }
     if (g.mode === 'fight') for (const h of g.hands) { const p = ps[h.id]; if (!p.alive) continue; if (h.st === 'rest' && !h.m.on[h.id]) HUD.point(h.m.x + 54, h.m.y - 4, { id: h.id }); else if (h.st === 'high' || (h.st === 'lift' && h.t > 0.8)) { const [x, y] = this.gem(h.id, Math.min(1, g.lit[h.id])); HUD.point(x, y - 26, { id: h.id }); } }
     if (g.mode === 'calm' && g.t > 1.6) for (const h of g.hands) if (!h.m.on[0] && !h.m.on[1]) HUD.point(h.m.x + 66, h.m.y - 6);
   },

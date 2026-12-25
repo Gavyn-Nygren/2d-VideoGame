@@ -74,7 +74,7 @@ const QB = {
     const R = Brush.rng(o.seed || 5), n = o.n || 7, pk = [], col = this.T(o.col), haze = this.T(o.haze || o.col), lite = this.T(o.lite || qMix(o.col, '#ffffff', 0.22)), dark = this.T(o.dark || qMix(o.col, '#1a1636', 0.2)), snow = o.snow && qMix(this.T(o.snow), '#fff6e4', 0.4), line = qMix(dark, '#2c3440', 0.5);
     for (let i = 0; i < n; i++) pk.push([(i + R(0.15, 0.85)) * w / n, o.base - o.amp * R(0.45, 1), w / n * R(0.75, 1.2)]); pk.sort((a, b) => a[1] - b[1]);
     for (const [px, py, hw] of pk) Brush.wrap(w, px, hw * 1.7, X => this.peak(c, X, o.base + o.amp * 0.12, hw * 2.1, o.base + o.amp * 0.12 - py, Math.round(px * 7 + py), { col, dark, lite, snow, haze, line, snowTo: o.snowTo }));
-    if (o.fill !== false) { c.fillStyle = haze; c.fillRect(0, o.base + o.amp * 0.11, w, h); Quill.dabs(c, [0, o.base + o.amp * 0.05, w, o.amp * 0.3], [haze, qMix(haze, '#ffffff', 0.2)], Math.round(w / 24), { size: [120, 300], a: 0.5, turn: 0.04 }); }
+    if (o.fill !== false) { c.fillStyle = haze; c.fillRect(0, o.base + o.amp * 0.11, w, h); for (const X of [-w, 0, w]) { c.save(); c.translate(X, 0); Quill.dabs(c, [0, o.base + o.amp * 0.05, w, o.amp * 0.3], [haze, qMix(haze, '#ffffff', 0.2)], Math.round(w / 24), { size: [120, 300], a: 0.5, turn: 0.04 }); c.restore(); } }
   },
   // one mountain: a broken ridge, a shaded side, ribs and gullies drawn with the pen the way the rock falls
   peak(c, x, base, w, hh, seed, q) {
@@ -144,10 +144,11 @@ const QB = {
   },
   // leaves on the clumps B = [[x, y, r, z], ...] (z: nearer ones higher), painted as one mass that the light falls on from the
   // upper right: bright where it comes in, deep under every clump, the sky between them. o: { l: length of a leaf, seed,
-  // hang: 0 leaves point away from the middle of their clump .. 1 down, fat, flat, back: 0..1 how far behind it lies, bloom: a colour }
+  // hang: 0 leaves point away from the middle of their clump .. 1 down, fat, flat, back: 0..1 how far behind it lies, bloom: a colour,
+  // res: 2..3 for big leaves seen close, so that the rim of the mass under them stays sharp }
   leaves(c, B, P, o) {
     const l = o.l, R = Brush.rng((o.seed || 1) + 71), air = Quill.air, back = o.back || 0, hang = o.hang || 0, fat = o.fat || 0.36, ink = hexOf(this.ink(P.deep)); let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9, mean = 0; for (const [x, y, r] of B) { x0 = Math.min(x0, x - r); x1 = Math.max(x1, x + r); y0 = Math.min(y0, y - r * 1.6); y1 = Math.max(y1, y + r * 1.6); mean += r / B.length; } x0 -= l * 2; y0 -= l * 2; x1 += l * 2; y1 += l * 2;
-    const H = QForm.heap(B, [x0, y0, x1 - x0, y1 - y0], clamp(1.6 / l * 1.6, 0.3, 1.6), { mean, flat: o.flat, big: 0.5, dim: 0.62, deep: o.deep === undefined ? 0.3 : o.deep, fine: 0.22, wide: 1.2, warp: [mean * 0.28, mean * 1.1] }), low = qMix(P.deep, '#141a22', 0.3), all = [low, P.deep, qMix(P.deep, P.dark, 0.6), P.dark, qMix(P.dark, P.mid, 0.55), P.mid, qMix(P.mid, P.lite, 0.55), P.lite, P.hi].map(q => qMix(q, P.deep, back * 0.55)), last = all.length - 1;
+    const H = QForm.heap(B, [x0, y0, x1 - x0, y1 - y0], clamp(1.6 / l * 1.6 * (o.res || 1), 0.3, 1.6), { mean, flat: o.flat, big: 0.5, dim: 0.62, deep: o.deep === undefined ? 0.3 : o.deep, fine: 0.22, wide: 1.2, warp: [mean * 0.28, mean * 1.1] }), low = qMix(P.deep, '#141a22', 0.3), all = [low, P.deep, qMix(P.deep, P.dark, 0.6), P.dark, qMix(P.dark, P.mid, 0.55), P.mid, qMix(P.mid, P.lite, 0.55), P.lite, P.hi].map(q => qMix(q, P.deep, back * 0.55)), last = all.length - 1;
     QForm.wash(c, H, all.slice(0, 7), { seed: o.seed, grain: clamp(0.9 / l, 0.05, 0.4), rag: 1.3, soft: 0.25 });
     // every leaf where it hangs, in the tone of its place, dark ones first
     const G = all.map(() => []), st = l * (o.step || 0.62) * (1 + air * 0.5), fr = 0.22 / l; for (let y = y0; y < y1; y += st) for (let x = x0; x < x1; x += st) {
@@ -293,6 +294,7 @@ const QB = {
     }
     const lw = clamp(rh * 0.052, 0.55, 1.2); Quill.ink(c, blocks, lw, rgbaOf(ink, 0.82), { seed, wob: 0.25, over: 0 }); Quill.lines(c, chips, lw * 0.85, rgbaOf(ink, 0.7), { seed, wob: 0.4 }); Quill.lines(c, joints, 0.6, rgbaOf(ink, 0.4), { seed: seed + 2 }); Quill.lines(c, lites, 0.8, 'rgba(255,244,214,0.5)', { seed: seed + 4 });
     if (o.moss !== 0) for (let i = 0; i < w * h / 4600 * (o.moss || 1); i++) { const mx = x + R(0, w), my = y + h - R(0, h) * R(0.2, 1); for (const [cl, n] of [[moss.dark, 18], [moss.mid, 18], [moss.lite, 9]]) { c.fillStyle = rgbaOf(hexOf(cl), 0.72); c.beginPath(); for (let q = 0; q < n; q++) { const X = mx + R(-13, 13), a = R(0.6, 2.5); this.leafTo(c, X, my + R(-4, 4) - Math.abs(X - mx) * 0.15, R(2, 4.6), a, 0.55); } c.fill(); } }
+    if (o.flat) { c.restore(); return; } // (a wall that repeats has no darker side)
     // the shade it stands in: hatching over the left side (and round a tower)
     const k = o.round ? 0.62 : 0.3; Quill.hatch(c, [x, y, w * k, h], { ang: -0.95, gap: 4.4, len: 17, w: 1, col: ink, a: 0.5, dens: (X) => clamp((1 - (X - x) / (w * k)) * (o.round ? 1.1 : 0.75), 0, 0.9), seed }); if (o.round) Quill.hatch(c, [x, y, w * 0.3, h], { ang: 0.35, gap: 5.2, len: 13, w: 0.9, col: ink, a: 0.45, dens: (X) => clamp(1 - (X - x) / (w * 0.3), 0, 0.9), seed: seed + 1 });
     const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, `rgba(38,26,38,${o.round ? 0.5 : 0.26})`); g.addColorStop(o.round ? 0.6 : 0.7, 'rgba(38,26,38,0)'); g.addColorStop(o.round ? 0.78 : 0.95, 'rgba(255,232,184,0.16)'); g.addColorStop(1, `rgba(38,26,38,${o.round ? 0.22 : 0.05})`); c.fillStyle = g; c.fillRect(x, y, w, h); c.restore();

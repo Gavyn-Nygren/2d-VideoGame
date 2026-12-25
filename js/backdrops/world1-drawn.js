@@ -83,7 +83,7 @@ DrawnKit.sheep = (t, x, y, s, k) => { const g = Math.sin(t * 0.5 + k) > 0 ? 1 : 
 // ---------- pieces the next three scenes share
 Object.assign(DrawnKit, {
   // a whole painted sky as one picture, for the skies that fade in while a level goes on. a = how strong
-  skyIn(key, a, stops, o) { if (a <= 0) return; const sp = artSprite('qsky' + key, W, H, 0, 0, c => DrawnKit.pure(() => QB.sky(Quill.raw(c), W, H, stops, o))()), g = ctx.globalAlpha; ctx.globalAlpha = g * Math.min(1, a); ctx.drawImage(sp, 0, 0, W, H); ctx.globalAlpha = g; },
+  skyIn(key, a, stops, o) { if (a <= 0) return; const sp = artSprite('qsky' + key, W, H, 0, 0, c => DrawnKit.pure(() => QB.sky(Quill.raw(c), W, H, stops, o))()), g = ctx.globalAlpha; ctx.globalAlpha = g * Math.min(1, a); if (sp !== Quill.none) ctx.drawImage(sp, 0, 0, W, H); else if (!Quill.scouting) { const q = ctx.createLinearGradient(0, 0, 0, H); for (const [k, col] of stops) q.addColorStop(k, col); ctx.fillStyle = q; ctx.fillRect(0, 0, W, H); } /* (still being painted: its colours, not the last picture on the screen) */ ctx.globalAlpha = g; },
   cloudPic(key, w, pal, seed) { return artSprite('qcl' + key, w * 1.3, w * 0.7, w * 0.65, w * 0.62, c => DrawnKit.pure(() => QB.cloud(Quill.raw(c), 0, 0, w, pal, seed))()); },
   // an old barn: gable end to the front, its long roof going off to the left. s = about its height
   barn(c, x, y, s, wall = '#9a4a38', roof = '#6f5a4c') {
@@ -145,9 +145,9 @@ Backdrop.scene('orchard*', {
 // ---------- old stonework: arches, temples, waterfalls
 Object.assign(DrawnKit, {
   // the wedge stones of an arch round (x, y), from radius r0 to r1 and from angle a0 to a1
-  voussoirs(c, x, y, r0, r1, a0, a1, n, col, seed = 1) {
+  voussoirs(c, x, y, r0, r1, a0, a1, n, col, seed = 1, gap = 0.012) {
     const R = Brush.rng(seed + 20), m = QB.T(col), ink = hexOf(QB.ink(m)), d = (a1 - a0) / n, lw = clamp((r1 - r0) * 0.05, 0.6, 1.5); for (let i = 0; i < n; i++) {
-      const a = a0 + d * i + 0.012, b = a0 + d * (i + 1) - 0.012, q0 = r0 + R(-0.8, 0.8), q1 = r1 + R(-1.4, 1.4), at = (t, r) => [x + Math.cos(t) * r, y + Math.sin(t) * r], P = Quill.path(g => { g.moveTo(...at(a, q0)); g.lineTo(...at(a, q1)); g._add(...at((a + b) / 2, q1 + 0.6), 0); g.lineTo(...at(b, q1)); g.lineTo(...at(b, q0)); g._add(...at((a + b) / 2, q0), 0); g.closePath(); }), t = (a + b) / 2, on = Math.cos(t) * 0.53 - Math.sin(t) * 0.85, base = qMix(on > 0 ? qMix(m, '#fff0cf', on * 0.2) : qMix(m, '#2b2230', -on * 0.3), R() < 0.5 ? '#8f98a4' : '#94836a', R(0, 0.24));
+      const a = a0 + d * i + gap, b = a0 + d * (i + 1) - gap, q0 = r0 + R(-0.8, 0.8), q1 = r1 + R(-1.4, 1.4), at = (t, r) => [x + Math.cos(t) * r, y + Math.sin(t) * r], P = Quill.path(g => { g.moveTo(...at(a, q0)); g.lineTo(...at(a, q1)); g._add(...at((a + b) / 2, q1 + 0.6), 0); g.lineTo(...at(b, q1)); g.lineTo(...at(b, q0)); g._add(...at((a + b) / 2, q0), 0); g.closePath(); }), t = (a + b) / 2, on = Math.cos(t) * 0.53 - Math.sin(t) * 0.85, base = qMix(on > 0 ? qMix(m, '#fff0cf', on * 0.2) : qMix(m, '#2b2230', -on * 0.3), R() < 0.5 ? '#8f98a4' : '#94836a', R(0, 0.24));
       Quill.fill(c, P, base); c.save(); P.on(c); c.clip(); const [mx, my] = at(t, (r0 + r1) / 2), l = r1 - r0; Quill.dabs(c, [mx - l * 0.6, my - l * 0.6, l * 1.2, l * 1.2], [qMix(base, '#fff0cf', 0.35), qMix(base, '#2b2230', 0.35)], 7, { size: [l * 0.3, l * 0.9], a: 0.36, turn: 1.4, seed: seed + i }); c.strokeStyle = rgbaOf('#fff0cf', 0.35); c.lineWidth = 1.6; c.beginPath(); c.arc(x, y, q1 - 1.4, a, b); c.stroke(); c.strokeStyle = rgbaOf(ink, 0.3); c.lineWidth = l * 0.22; c.beginPath(); c.arc(x, y, q0 + l * 0.08, a, b); c.stroke(); c.restore(); if (l > 12) Quill.shade(c, P, ink, { seed: seed + i, a: 0.45, k: 0.5, cross: false }); Quill.ink(c, P, lw, ink, { seed: seed + i, wob: 0.25 });
     }
   },

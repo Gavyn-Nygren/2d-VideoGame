@@ -14,15 +14,19 @@ linksCourse('Tee for Two', {
   mach: { word: 'water', tank: 2.8, fill: 2, col: '#6fd0ff', icon(c, on) { c.fillStyle = on ? '#8fe0ff' : '#5fb8ea'; c.beginPath(); c.moveTo(0, -9); c.quadraticCurveTo(8, 1, 0, 8); c.quadraticCurveTo(-8, 1, 0, -9); c.fill(); c.fillStyle = 'rgba(255,255,255,0.7)'; c.beginPath(); c.ellipse(-2, 2, 1.5, 2.6, 0.4, 0, 6.3); c.fill(); } },
   trick: { word: 'parasol' },
   mats: {
-    land: { lite: '#f3dcb2', mid: '#dcae7c', dark: '#a56e58', deep: '#6b4152', seam: '#9a6450', blocks: 0.9, soil: '#8d5f40', lip: 17, turf: { lite: '#a9dd62', mid: '#83c94c', dark: '#4f9a3f', green: '#6fd06a', greenLite: '#a4ec8b', sand: '#efd591', sandLite: '#fbeab8', flowers: ['#ffffff', '#ffe25a', '#ff9fc2', '#c9a6ff'] } },
-    quay: { lite: '#c9c3bb', mid: '#a49c9b', dark: '#6f6877', deep: '#3f3a54', seam: '#6a6272', blocks: 1, bw: 54, bh: 30, soil: null, lip: 17, turf: { lite: '#d9b27a', mid: '#c0925c', dark: '#8a6040', green: '#d9b27a', greenLite: '#ecca94', sand: '#efd591', sandLite: '#fbeab8' } },
-    cave: { lite: '#8d86b4', mid: '#5f5a8e', dark: '#38345f', deep: '#1f1c40', seam: '#4b4678', blocks: 0.9, bw: 62, bh: 36, soil: null, edge: 0.12, lip: 17, turf: { lite: '#a79fca', mid: '#7f78ab', dark: '#4f4a7c', green: '#5fc49a', greenLite: '#93e6bd', sand: '#d9c79a', sandLite: '#f0e2b8' } },
-    beach: { lite: '#f3dfa8', mid: '#e2bf82', dark: '#b98a62', deep: '#80564c', seam: '#b88c5e', blocks: 0.35, soil: '#e6c88c', lip: 17, turf: { lite: '#c6dd7c', mid: '#a4c95c', dark: '#74a046', green: '#6fd06a', greenLite: '#a4ec8b', sand: '#efd591', sandLite: '#fbeab8', flowers: ['#ffffff', '#ff9fc2'] } },
+    land: { lip: 17,
+      pen: { kind: 'earth', col: '#98714a', col2: '#7a573d', deep: '#3a2a2d', stone: '#bda686', layers: [[0.42, 0.36], [1.3, 1], [2, 1.6], [2.6, 2.1]], hang: 'roots', tops: { rough: { flowers: ['#efe7d2', '#d9b04a', '#c98a9c', '#9a86b8'] } } } },
+    quay: { lip: 17,
+      pen: { kind: 'masonry', col: '#8d887c', col2: '#6f6b66', deep: '#2f2c36', stone: '#aaa496', cut: { row: 27, plain: true, weeds: 0.2 }, tops: { wood: { w: 24 } } } },
+    cave: { lip: 17,
+      pen: { kind: 'cliff', col: '#5f6272', col2: '#4a4b5c', deep: '#1f1e2b', stone: '#868a98', cut: { B: 60, W: 42, tufts: 0.15, lichen: true }, sink: 0.6, tops: { stone: { col: '#757887', dark: '#33344a', w: 46, thick: 9, moss: '#6f8a62' }, green: { leaf: '#6f9470', dark: '#3c5c50', h: 2.8, stripe: 0.2 }, sand: { col: '#b3a88f', lite: '#d3c8ac', dark: '#6f665f' } } } },
+    beach: { lip: 17,
+      pen: { kind: 'earth', col: '#c4a272', col2: '#a98459', deep: '#5a4238', stone: '#c9b698', layers: [[0.3, 0.3], [2.2, 1.8], [3.4, 2.8], [4.4, 3.6]], sink: 0.7, tops: { fair: { leaf: '#a3a05a', dark: '#66683a', h: 5 }, rough: { leaf: '#a8a262', dark: '#696a3e', h: 14, flowers: ['#efe7d2', '#c98a9c'] } } } },
   },
   build(C) {
     C.land({ mat: 'land', pts: [[0, 985], [90, 1052], [180, 1060], [350, 1060], [500, 1098], [690, 1128], [860, 1090], [960, 1094], [1040, 1110], [1130, 1094], [1210, 1100], [1450, 1100], [1540, 1150], [1640, 1250], [1700, 1296]],
       surf: [[195, 330, 'tee'], [600, 760, 'rough'], [975, 1110, 'sand'], [1190, 1470, 'green']] });
-    C.land({ mat: 'quay', base: 'wood', pts: [[1700, 1300], [1920, 1300]], side: 'stone', rough: 1 });
+    C.land({ mat: 'quay', base: 'wood', pts: [[1700, 1300], [1995, 1300]], side: 'stone', rough: 1 });
     C.land({ mat: 'beach', pts: [[2395, 1452], [2425, 1404], [2470, 1390], [2520, 1396], [2560, 1452]], base: 'sand' });
     C.land({ mat: 'beach', pts: [[2900, 1520], [2985, 1430], [3080, 1378], [3180, 1352], [3420, 1350], [3480, 1338], [3640, 1334], [3760, 1336]], surf: [[2900, 3150, 'sand'], [3150, 3440, 'green'], [3510, 3610, 'tee'], [3690, 3760, 'sand']] });
     // the glow-worm cave: a floor with two pools, and the whole headland for a roof
@@ -30,14 +34,14 @@ linksCourse('Tee for Two', {
     C.land({ mat: 'cave', base: 'stone', pts: [[4360, 1366], [4460, 1322], [4590, 1288], [4720, 1290], [4790, 1306]] });
     C.land({ mat: 'cave', base: 'stone', pts: [[4980, 1370], [5060, 1350], [5330, 1350], [5420, 1340]], surf: [[5060, 5340, 'green'], [5380, 5420, 'sand']] });
     C.land({ mat: 'land', roof: true, pts: [[3800, 930], [3900, 850], [4080, 820], [4300, 836], [4600, 800], [4900, 822], [5150, 846], [5300, 890], [5400, 960]], under: [[3800, 1090], [3880, 1120], [4010, 1064], [4130, 1086], [4220, 1040], [4390, 1050], [4470, 1010], [4640, 990], [4760, 1046], [4860, 1020], [5000, 1090], [5130, 1062], [5260, 1096], [5340, 1150], [5400, 1130]] });
-    C.stars(3870, 1240, 4080, 1230, 4, 30); C.stars(4170, 1398, 4350, 1398, 3); C.stars(4560, 1210, 4720, 1200, 3, 20); C.stars(4800, 1240, 5000, 1260, 4, 40); C.jet(4590, 200); C.jet(3990, 210);
+    C.stars(3870, 1240, 4080, 1230, 4, 30); C.stars(4170, 1398, 4350, 1398, 3); C.stars(4560, 1210, 4720, 1200, 3, 20); C.stars(4800, 1240, 5000, 1260, 4, 40); for (const [x, h] of [[4590, 200], [3990, 210]]) C.jet(x, h, C.topAt(x, 1200)); // (in the cave, not on the hill above it)
     C.dx = TEE.dx; C.land({ mat: 'beach', pts: [[3620, 1340], [3700, 1334], [3895, 1330]], surf: [[3620, 3700, 'tee'], [3700, 3895, 'rough']] });
     C.land({ mat: 'land', pts: [[3895, 1132], [4060, 1130], [4235, 1124]], surf: [[3895, 3960, 'rough'], [4120, 4235, 'rough']] });
     C.land({ mat: 'land', pts: [[4235, 902], [4400, 898], [4565, 894]], surf: [[4235, 4290, 'rough'], [4300, 4420, 'sand']] });
     C.land({ mat: 'land', pts: [[4565, 690], [4700, 684], [4800, 700], [4890, 704], [5140, 704], [5260, 684], [5460, 684], [5600, 690]], surf: [[4565, 4640, 'rough'], [4740, 4850, 'sand'], [4880, 5150, 'green'], [5330, 5460, 'tee']] });
     C.land({ mat: 'land', pts: [[6120, 800], [6200, 792], [6330, 792], [6400, 802]], surf: [[6120, 6170, 'rough']] });
     C.land({ mat: 'land', pts: [[6840, 672], [6930, 664], [7010, 670], [7270, 670], [7360, 652], [7480, 652], [7560, 660]], surf: [[6840, 6900, 'rough'], [6980, 7290, 'green'], [7350, 7470, 'tee']] });
-    C.land({ mat: 'beach', pts: [[7900, 1520], [7980, 1420], [8060, 1370], [8150, 1330], [8230, 1336], [8320, 1290], [8390, 1190], [8440, 1158], [8560, 1156], [8860, 1156], [8980, 1130], [9080, 1060], [9150, 1000]], surf: [[7900, 8140, 'sand'], [8170, 8270, 'sand'], [8270, 8400, 'rough'], [8540, 8890, 'green'], [8890, 9150, 'rough']] });
+    C.land({ mat: 'beach', pts: [[7900, 1520], [7980, 1420], [8060, 1370], [8150, 1330], [8230, 1336], [8296, 1328], [8326, 1246], [8346, 1190], [8370, 1160], [8440, 1157], [8560, 1156], [8860, 1156], [8980, 1130], [9080, 1060], [9150, 1000]], surf: [[7900, 8140, 'sand'], [8170, 8270, 'sand'], [8270, 8400, 'rough'], [8540, 8890, 'green'], [8890, 9150, 'rough']] });
     C.dx = 0; C.hole({ name: 'Morning Meadow', par: 3, tee: 262, cup: 1330, y: 1080 });
     C.hole({ name: 'Harbour Hop', sub: 'A flat ball skips', par: 3, tee: 1800, cup: 3300, y: 1300, cy: 1350, drop: [2470, 3040] });
     C.hole({ name: 'Glow-worm Cave', sub: 'Keep it low', par: 3, tee: 3560, cup: 5210, y: 1334, cy: 1350, drop: [4500, 5070], lean: 1 });
@@ -48,7 +52,7 @@ linksCourse('Tee for Two', {
     C.dx = TEE.dx; C.stars(3790, 1180, 3790, 960, 4); C.stars(4130, 1010, 4130, 780, 4); C.stars(4480, 780, 4480, 570, 4); C.stars(4640, 560, 4900, 600, 4, 40);
     C.stars(5680, 520, 6200, 560, 7, 60); C.stars(6420, 600, 6900, 520, 7, 60); C.star(6240, 730); C.star(6290, 730);
     C.stars(7560, 450, 8260, 470, 9, 170); C.stars(8060, 1260, 8300, 1200, 4, 20);
-    for (const [x, h] of [[3790, 440], [4130, 430], [4480, 420], [8130, 400], [8330, 380]]) C.jet(x, h); C.dx = 0; for (const [x, h] of [[640, 300], [900, 300], [2478, 330]]) C.jet(x, h); C.dx = TEE.dx;
+    for (const [x, h] of [[3790, 440], [4130, 430], [4480, 420], [8130, 400], [8286, 390]]) C.jet(x, h); C.dx = 0; for (const [x, h] of [[640, 300], [900, 300], [2478, 330]]) C.jet(x, h); C.dx = TEE.dx;
     C.wind({ x0: 5560, x1: 6960, y0: 120, y1: 1330, ax: 240, gust: teeGust }); C.wind({ x0: 6020, x1: 6130, y0: 560, y1: 1380, ay: -1150 }); C.wind({ x0: 6730, x1: 6850, y0: 430, y1: 1380, ay: -1250 });
     // the lighthouse: in at the top, round and round the stairs, out at the door and across the green
     C.tube({ x: 8450, y: 560, r: 58, dur: 2.3, out: [8520, 1140, 255, -20] });
@@ -84,7 +88,7 @@ Object.assign(Sfx.extra, {
 {
   const LV = LEVELS.find(l => l.name === 'Tee for Two');
   Object.assign(LV, {
-    mode: 'links', ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.6, leash: false }, recordName: 'Tee for Two 2', map: lkMap(TEE.w, TEE.h),
+    mode: 'links', drawn: true, ownStep: true, big: true, switches: {}, signs: [], cam: { zoom: 1.2, min: 0.6, leash: false }, recordName: 'Tee for Two 2', map: lkMap(TEE.w, TEE.h),
     act: { label: 'swing', labels: ['swing, water', 'parasol'] }, tip: 'Pip swings the club, Bo is the ball. Six flags along the bay, all the way to the lighthouse.',
     jobs: {
       golfer: { title: 'Golfer', act: 'swing, water', legend: '<kbd>A</kbd><kbd>D</kbd> aim <kbd>F</kbd> hold, let go to swing <kbd>S</kbd> stop the swing', howTo: ['While Bo flies, hold the same button for the sprinklers.'] },

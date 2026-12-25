@@ -2,14 +2,14 @@
    It flies like a person with the keys. A few times a second it looks at what the picture shows ahead of its broom and lays a
    path through it: columns 44 px apart, each with a score for every height (how close to a wall, a bell, a bat where it will
    be by then; rings and potions pull). It can only climb and dive as fast as the rules let it. Then it steers for the path.
-   It never reads the other player's keys. Easy sees less far, aims loosely, misses some moving things and casts late. */
+   It never reads the other player's keys. Easy sees less far, aims loosely, misses some moving things, casts late and slows down when it is well in front. */
 'use strict';
 
 (() => {
   const SK = {
-    easy: { react: 0.4, cols: 7, noise: 26, room: 6, miss: 0.35, fast: 0.35, cast: [2.5, 6], ring: 0.6 },
-    normal: { react: 0.24, cols: 10, noise: 13, room: 11, miss: 0.12, fast: 0.7, cast: [0.9, 2.6], ring: 0.9 },
-    hard: { react: 0.1, cols: 14, noise: 2, room: 16, miss: 0, fast: 1, cast: [0.2, 0.8], ring: 1 },
+    easy: { react: 0.4, cols: 7, noise: 26, room: 6, miss: 0.35, fast: 0.35, cast: [2.5, 6], ring: 0.6, wait: 110 },
+    normal: { react: 0.24, cols: 10, noise: 13, room: 11, miss: 0.12, fast: 0.7, cast: [0.9, 2.6], ring: 0.9, wait: 800 },
+    hard: { react: 0.1, cols: 14, noise: 2, room: 16, miss: 0, fast: 1, cast: [0.2, 0.8], ring: 1, wait: 1e9 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard), DX = 44, DY = 18, ROW = 40;
 
@@ -41,7 +41,8 @@
       if (info.frozen) { S.miss = new Map(); S.path = null; S.t = info.skill >= 0.9 ? 0 : 0.2; S.fast = undefined; return out; } if (me.fin !== null) return out;
       if ((S.t = (S.t || 0) - dt) <= 0) { S.t = sk.react * (0.75 + Math.random() * 0.5); plan(S, st, me, sk); if (S.fast === undefined || Math.random() < 0.2) S.fast = Math.random() < sk.fast; S.off = (Math.random() * 2 - 1) * sk.noise; }
       if (S.path && S.path.length) { const u = (me.x - S.px) / DX + 0.9, i = clamp(Math.floor(u), 0, S.path.length - 1), j = Math.min(S.path.length - 1, i + 1), ty = S.path[i] + (S.path[j] - S.path[i]) * clamp(u - i, 0, 1) + S.off, d = ty - me.y, want = clamp(d * 5.5, -340, 340) - (me.wind || 0); if (want < me.vy - 45) out.up = true; else if (want > me.vy + 45) out.down = true; }
-      if (S.fast) out.right = true;
+      // far in front it takes it easy, so that the race stays a race (never on Hard)
+      const lead = me.x - op.x; if (S.fast && lead < sk.wait) out.right = true; else if (lead > sk.wait * 2.2) out.left = true;
       if (me.spell && me.spin <= 0) {
         if (S.at === undefined) S.at = sk.cast[0] + Math.random() * (sk.cast[1] - sk.cast[0]); const k = me.spell; let go = me.held > S.at;
         if (k === 'swap') go = go && op.x - me.x > 170 && op.fin === null; else if (k === 'pumpkin') go = go && op.pump <= 0 && op.ghost <= 0; else if (k === 'ghost') go = go && (me.held > S.at + 4 || st.bolts.some(b => b.to === me.id) || st.c.items.some(it => !it.soft && it.x0 > me.x && it.x0 < me.x + 160)); else go = go && me.pump <= 0;

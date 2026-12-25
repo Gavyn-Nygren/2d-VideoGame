@@ -53,7 +53,7 @@ const RUIN = {
     }
   },
   settle(b) {
-    b.dirty = false; this.weigh(b); if (!b.fly) this.lean(b);
+    b.dirty = false; this.weigh(b); if (!b.fly && !b.hard) this.lean(b);   // (a keep with towers of different heights would count as leaning)
     const seen = new Set(); for (const s of b.stones) if (s.on && s.v <= 0 && !seen.has(s)) {
       const grp = [s]; seen.add(s); for (let i = 0; i < grp.length; i++) for (const q of grp[i].sd.concat(grp[i].dn.map(d => d[0]), grp[i].up.map(d => d[0]))) if (q.on && q.v <= 0 && !seen.has(q)) { seen.add(q); grp.push(q); }
       if (grp.length >= 9) this.chunk(b, grp, 0); else for (const q of grp) this.loose(b, q, 0, 0, 0.02 + this.rnd(5) * 0.3);

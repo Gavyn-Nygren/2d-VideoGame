@@ -12,7 +12,7 @@ cpuBrain('raft', {
     // where to stand
     let want = p.id ? 46 : -52, hurry = false; const lo = C0.O.find(c => c.k === 'low' && b.x > c.x - 260 && b.x < c.x + c.len + 160), rock = C0.O.find(c => c.k === 'rock' && !c.s && c.x - b.x < 700 && c.x > b.x); let danger = [];
     if (rock) { want = p.id ? -104 : -126; hurry = true; }
-    const s = M.shark; if (s && (s.s === 'warn' && s.t > slow * 2 || s.s === 'bite' && s.t < 0.3)) { const w = X.bites[s.n % 5]; want = w.k === 'back' ? (p.id ? 118 : 86) : w.k === 'front' ? (p.id ? -88 : -118) : p.id ? 118 : -118; hurry = true; }
+    const s = M.shark; if (s && (s.s === 'warn' && s.t > slow * 2 || s.s === 'bite' && s.t < 0.3)) { const w = X.bites[s.n % X.bites.length]; want = w.k === 'back' ? (p.id ? 118 : 86) : w.k === 'front' ? (p.id ? -88 : -118) : p.id ? 118 : -118; hurry = true; }
     for (const c of C0.O) if ((c.k === 'cone' && (c.s === 'shake' || c.s === 'fall')) || (c.k === 'ball' && c.s === 'fall')) danger.push([c.lx, c.k === 'ball' ? 56 : 46]);
     for (const [x, r] of danger) if (Math.abs(want - x) < r) { want = x + (want < x ? -r : r); if (Math.abs(want) > L - 18) want = x - Math.sign(want) * r; }
     cpuDeck(out, q, want, hurry ? 5 : 16);

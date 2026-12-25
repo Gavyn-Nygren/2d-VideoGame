@@ -403,7 +403,7 @@ Object.assign(BCart, {
   },
   top(st) {
     const t = G.clock, V = Cam.view(), c = st.chick; Props.draw('front'); Quill.bare(() => {
-      if (c.st === 'ride') { const p = G.players[c.by]; if (p.alive) { ctx.save(); ctx.translate(p.x + 11, p.y - 15 + (p.grounded ? 0 : Math.sin(t * 20) * 1)); this.chick(ctx, t, { fast: !p.grounded, open: !p.grounded }); ctx.restore(); } }
+      if (c.st === 'ride') { const p = G.players[c.by]; if (p.alive) { ctx.save(); const k = clamp(1 - c.t / 0.32, 0, 1); ctx.translate(p.x + 11 + (c.jx || 0) * k, p.y - 15 + (p.grounded ? 0 : Math.sin(t * 20) * 1) + (c.jy || 0) * k - Math.sin(k * 3.14) * 16); /* (it jumps on) */ this.chick(ctx, t, { fast: !p.grounded, open: !p.grounded }); ctx.restore(); } }
       // snow left on a hat
       for (const p of G.players) if (p.alive && p.snow > 0) { const k = Math.min(1, p.snow); for (const [o, col] of [[1.3, '#4c5a6c'], [0, '#fbf9f0']]) { ctx.fillStyle = col; ctx.beginPath(); for (const [x, y, r] of [[-7, -1, 5], [0, -4, 7], [7, -1, 5]]) { ctx.moveTo(p.x + 11 + x + r * k + o, p.y + y - 2); ctx.arc(p.x + 11 + x, p.y + y - 2, r * k + o, 0, 6.3); } ctx.fill(); } }
       if (st.fly && st.fly.st === 'hay' && st.fly.t > 0.7) { const x = BC.hay.x, y = BC.hay.y - 70; for (const [w, k] of [[4, 0], [2.4, 1]]) for (let i = 0; i < 15; i++) { ctx.strokeStyle = k ? ['#d9b25c', '#b8862f', '#efd58c'][i % 3] : '#3a2512'; ctx.lineWidth = w; ctx.beginPath(); const q = x - 58 + i * 8.4; ctx.moveTo(q, y + 14); ctx.lineTo(q + Math.sin(i * 4) * 9, y - 6 - (i * 5 % 9)); ctx.stroke(); } }

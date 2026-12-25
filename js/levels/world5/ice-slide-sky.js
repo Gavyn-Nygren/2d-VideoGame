@@ -5,57 +5,63 @@
 
 /* ---------- painters ---------- */
 // a pine with snow on its branches; x, y = its foot, s = its height
-function icePine(c, x, y, s, seed = 1, o = {}) {
-  const R = Brush.rng(seed * 7 + 3), leaf = o.leaf || '#3f7a78', snow = o.snow || '#f4faff', shade = o.shade || '#a9c4e4', n = Math.max(4, Math.round(s / 16)), lean = R(-0.03, 0.03) * s;
-  c.fillStyle = o.trunk || '#4d3b45'; c.fillRect(x - s * 0.03, y - s * 0.16, s * 0.06, s * 0.18);
-  for (let i = 0; i < n; i++) {
-    const u = i / n, yb = y - s * (0.1 + 0.8 * u), w = s * 0.27 * (1 - u * 0.86), h = s * 0.8 / n * 1.7, X = x + lean * u;
-    const tier = (k, dy) => { c.beginPath(); c.moveTo(X, yb - h + dy); const m = 5; for (let j = 0; j <= m; j++) { const q = j / m; c.lineTo(X + w * k * (1 - 2 * q), yb + dy + (j % 2 ? -h * 0.1 : h * 0.12) - Math.sin(q * 3.1416) * -h * 0.1); } c.closePath(); };
-    c.fillStyle = Brush.dark(leaf, 0.34); tier(1, 0); c.fill(); c.fillStyle = leaf; tier(0.86, -h * 0.07); c.fill();
-    c.fillStyle = shade; c.beginPath(); c.moveTo(X, yb - h); c.quadraticCurveTo(X - w * 0.7, yb - h * 0.42, X - w * 0.94, yb - h * 0.02); c.quadraticCurveTo(X - w * 0.45, yb - h * 0.26, X - w * 0.1, yb - h * 0.12); c.quadraticCurveTo(X + w * 0.4, yb - h * 0.3, X + w * 0.86, yb - h * 0.06); c.quadraticCurveTo(X + w * 0.5, yb - h * 0.52, X, yb - h); c.fill();
-    c.fillStyle = snow; c.beginPath(); c.moveTo(X, yb - h); c.quadraticCurveTo(X - w * 0.66, yb - h * 0.5, X - w * 0.88, yb - h * 0.1); c.quadraticCurveTo(X - w * 0.3, yb - h * 0.42, X + w * 0.05, yb - h * 0.32); c.quadraticCurveTo(X + w * 0.36, yb - h * 0.46, X, yb - h); c.fill();
+function icePine(c, x, y, s, seed = 1, o = {}) { Brush.tree(c, x, y, s, { leaf: o.leaf || '#5d7f63', dark: o.dark || qMix(o.leaf || '#5d7f63', '#1c2a3a', 0.5), trunk: o.trunk || '#5a4438', snow: o.snow || '#fbf4e8' }, seed, 'pine'); }
+// a cluster of crystals that grows from x, y: up, or down from a ceiling (up = -1). The light comes from the right
+function iceCrystals(c0, x, y, s, col, R, n = 5, up = 1) {
+  const c = Quill.raw(c0), T2 = v => Quill.tone(v), q = []; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; q.push([u + R(-0.1, 0.1), R(0.5, 1) * (1 - Math.abs(u) * 0.42), R(0.13, 0.22), R.int(1, 90)]); } q.sort((a, b) => b[1] * (1 - Math.abs(b[0]) * 0.4) - a[1] * (1 - Math.abs(a[0]) * 0.4));
+  const dk = T2(qMix(col, '#1a2440', 0.62)), md = T2(qMix(col, '#2c3c5c', 0.24)), lt = T2(qMix(col, '#fffaf0', 0.5)), ink = T2(qMix(col, '#141828', 0.86)), lw = clamp(s * 0.022, 0.8, 1.9);
+  for (const [u, h, w, sd] of q) {
+    const W2 = w * s * 0.62, L = h * s, f = u * 0.6 * up + (up < 0 ? 3.1416 : 0), side = Math.cos(f) >= 0 ? 1 : -1, tip = W2 * (0.2 + 0.5 * Quill.n1(sd, 1)); c.save(); c.translate(x + u * s * 0.36, y); c.rotate(f); c.scale(side, 1); // (its right side stays in the light)
+    const sh = L * 0.76, m = -W2 * 0.18, P = [[-W2 * 0.86, 6], [-W2, -sh * 0.96], [tip, -L], [W2, -sh * 1.02], [W2 * 0.82, 6]], face = (pts, k) => { c.fillStyle = k; c.beginPath(); pts.forEach((p, i) => (i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1]))); c.closePath(); c.fill(); };
+    face(P, md); face([[-W2 * 0.86, 6], [-W2, -sh * 0.96], [tip, -L], [m, -sh * 0.84], [m, 6]], dk); face([[m, -sh * 0.84], [tip, -L], [W2, -sh * 1.02], [W2 * 0.45, -sh * 0.8]], lt); face([[W2 * 0.45, 6], [W2 * 0.45, -sh * 0.8], [W2, -sh * 1.02], [W2 * 0.82, 6]], lt);
+    const g = c.createLinearGradient(0, 6, 0, -L * 0.5); g.addColorStop(0, Brush.a(dk, 0.75)); g.addColorStop(1, Brush.a(dk, 0)); face(P, g); const H2 = []; for (let i = 0; i < 7; i++) { const Y = -L * (0.06 + 0.09 * i); H2.push([-W2 * 0.92, Y, m - W2 * 0.1, Y - W2 * 0.7]); } Quill.lines(c, H2, lw * 0.6, Brush.a(ink, 0.6), { wob: 0.1, seed: sd, a: 0, b: 0.6 });
+    Quill.lines(c, [[m, 2, m, -sh * 0.84, tip, -L], [m, -sh * 0.84, W2 * 0.45, -sh * 0.8, W2, -sh * 1.02], [W2 * 0.45, 0, W2 * 0.45, -sh * 0.8]], lw * 0.7, Brush.a(ink, 0.75), { wob: 0.2, seed: sd + 1 }); Quill.lines(c, [[m + lw * 1.3, -L * 0.1, m + lw * 1.3, -sh * 0.76], [W2 * 0.45 + lw, -L * 0.2, W2 * 0.45 + lw, -sh * 0.72]], lw * 0.8, 'rgba(255,252,240,0.85)', { wob: 0.2, seed: sd + 2 });
+    Quill.lines(c, [P.flat()], lw * 1.25, ink, { wob: 0.3, seed: sd + 3, a: 0.1, b: 0.1 }); c.restore();
   }
 }
-// a cluster of crystals growing up from x, y
-function iceCrystals(c, x, y, s, col, R, n = 5, up = 1) {
-  const q = []; for (let i = 0; i < n; i++) { const u = n > 1 ? i / (n - 1) * 2 - 1 : 0; q.push([u, R(0.55, 1) * (1 - Math.abs(u) * 0.4), R(0.12, 0.2)]); } q.sort((a, b) => Math.abs(b[0]) - Math.abs(a[0]));
-  for (const [u, h, w] of q) {
-    c.save(); c.translate(x + u * s * 0.34, y); c.rotate(u * 0.62 * up + (up < 0 ? 3.1416 : 0)); const W2 = w * s, L = h * s, g = c.createLinearGradient(0, 0, 0, -L); g.addColorStop(0, Brush.dark(col, 0.5)); g.addColorStop(0.55, col); g.addColorStop(1, Brush.lite(col, 0.55)); c.fillStyle = g; c.beginPath(); c.moveTo(-W2 / 2, 4); c.lineTo(-W2 * 0.56, -L * 0.72); c.lineTo(0, -L); c.lineTo(W2 * 0.56, -L * 0.78); c.lineTo(W2 / 2, 4); c.closePath(); c.fill();
-    c.fillStyle = Brush.a(Brush.dark(col, 0.45), 0.5); c.beginPath(); c.moveTo(W2 * 0.14, 4); c.lineTo(W2 * 0.12, -L * 0.66); c.lineTo(0, -L); c.lineTo(W2 * 0.56, -L * 0.78); c.lineTo(W2 / 2, 4); c.closePath(); c.fill();
-    c.fillStyle = Brush.a('#ffffff', 0.55); c.beginPath(); c.moveTo(-W2 * 0.38, -L * 0.1); c.lineTo(-W2 * 0.42, -L * 0.7); c.lineTo(-W2 * 0.16, -L * 0.82); c.lineTo(-W2 * 0.2, -L * 0.14); c.closePath(); c.fill(); c.strokeStyle = Brush.a('#ffffff', 0.7); c.lineWidth = Math.max(0.7, s * 0.012); c.beginPath(); c.moveTo(-W2 * 0.56, -L * 0.72); c.lineTo(0, -L); c.lineTo(W2 * 0.56, -L * 0.78); c.moveTo(0, -L); c.lineTo(W2 * 0.12, -L * 0.66); c.stroke(); c.restore();
-  }
+const iceFarInk = (P, k = 0.62) => Quill.tone(qMix(P.deep, '#0c1020', k));
+// a wall deep in the ice, hollowed out by old meltwater: cup beside cup, each with a dark lip and light on its lower half.
+// glow: [x, y, r, colour], where daylight or fire shines through
+function iceFacets(c0, w, y0, y1, cell, P, R, glow = []) {
+  const c = Quill.raw(c0), T2 = v => Quill.tone(v), n1 = Quill.n1, h = (i, j) => ICE_INK.h(i, j), ink = iceFarInk(P, 0.5), shine = (x, y) => { let k = 0, col = P.lite; for (const [gx, gy, r, gc] of glow) { const q = 1 - Math.hypot(x - gx, (y - gy) * 0.85) / r; if (q > k) { k = q; col = gc; } } return [k, col]; };
+  const g = c.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, T2(P.deep)); g.addColorStop(0.45, T2(qMix(P.deep, P.mid, 0.72))); g.addColorStop(1, T2(qMix(P.deep, P.mid, 0.3))); c.fillStyle = g; c.fillRect(0, y0, w, y1 - y0);
+  for (const [x, y, r, col] of glow) { const q = c.createRadialGradient(x, y, 0, x, y, r * 1.15); q.addColorStop(0, Brush.a(T2(col), 0.9)); q.addColorStop(0.45, Brush.a(T2(qMix(col, P.mid, 0.4)), 0.55)); q.addColorStop(1, Brush.a(T2(P.mid), 0)); c.fillStyle = q; c.fillRect(0, y0, w, y1 - y0); }
+  const B = Quill.brush(c), lip = [], lit = [], HA = [], cw = cell * 1.5, ch = cell * 0.62; for (let j = -1; j * ch < y1 - y0 + ch; j++) for (let i = -1; i * cw < w + cw; i++) {
+    const u = h(i, j + 700), v = h(i + 300, j), z = h(i + 80, j + 90), x = (i + (j & 1) * 0.5 + (u - 0.5) * 0.4) * cw, y = y0 + (j + (v - 0.5) * 0.5) * ch, [k, gc] = shine(x, y), a = 0.13 * n1(5, x * 0.004 + y * 0.003) + (z - 0.5) * 0.3, W2 = cw * (0.42 + 0.22 * z), H2 = ch * (0.4 + 0.2 * u), base = qMix(P.deep, P.mid, 0.2 + 0.55 * v), lo = k > 0 ? qMix(base, gc, clamp(k * 1.25, 0, 0.9)) : base;
+    for (let q = 0; q < 5; q++) { const t = q / 4 - 0.5; B.dab(x + t * W2 * 0.8, y - H2 * 0.42 + Math.abs(t) * H2 * 0.7, a + t * 0.9, W2 * 0.7, 0.34, T2(qMix(lo, P.deep, 0.42 + 0.2 * z)), 1 + (q + i & 3), 0.4); B.dab(x + t * W2 * 1.1, y + H2 * 0.5 - Math.abs(t) * H2 * 0.5, a - t * 0.8, W2 * 0.7, 0.3, T2(qMix(lo, k > 0.1 ? gc : P.lite, 0.18 + 0.3 * z)), 1 + (q + j & 3), 0.42); }
+    const arc = (dx, dy, s, rise) => { const q = []; for (let m = 0; m <= 8; m++) { const t = m / 8 * 2 - 1; q.push(x + dx + t * W2 * s, y + dy + a * t * W2 - (1 - t * t) * H2 * rise); } return q; }; if (z < 0.82) lip.push(arc(0, -H2 * 0.12, 1, 0.72)); if (u > 0.55) lit.push(arc(2, H2 * 0.95, 0.62, -0.5)); if (v < 0.36 && k < 0.45) for (let m = 0; m < 7; m++) { const t = m / 6 * 1.3 - 0.8, X = x + t * W2 * 0.8, Y = y - (1 - t * t) * H2 * 0.6; HA.push([X, Y, X - 3, Y + 7 + 7 * h(i + m, j)]); }
+  } B.done(); Quill.lines(c, lip, 1.3, Brush.a(ink, 0.42), { wob: 0.5, seed: 3 }); Quill.lines(c, HA, 0.8, Brush.a(ink, 0.3), { wob: 0.2, seed: 4, a: 0, b: 0.7 }); Quill.lines(c, lit, 1.5, Brush.a(T2(P.lite), 0.36), { wob: 0.4, seed: 5 });
+  // long cracks that run up through all of it
+  const C1 = []; for (let i = 0; i < w / 150; i++) { let x = R(0, w), y = R(y0, y1), a = R(-2.2, -0.9); const q = [x, y]; for (let k = 0; k < 11; k++) { a += R(-0.5, 0.5); x += Math.cos(a) * 21; y += Math.sin(a) * 21; q.push(x, y); } C1.push(q); } Quill.lines(c, C1.map(q => q.map((v, i) => v + (i & 1 ? 1.6 : 1.2))), 1.3, Brush.a(T2(P.lite), 0.4), { wob: 0.5, seed: 7, each: true }); Quill.lines(c, C1, 1.2, Brush.a(ink, 0.5), { wob: 0.5, seed: 7, each: true });
 }
-// a wall of ice: hundreds of flat faces, lighter towards `glow` spots [x, y, r, colour]
-function iceFacets(c, w, y0, y1, cell, P, R, glow = [], wrap = true) {
-  const nx = Math.round(w / cell), ny = Math.ceil((y1 - y0) / cell) + 1, cw = w / nx, pts = [], at = (i, j) => { const q = pts[j][((i % nx) + nx) % nx], t = Math.floor(i / nx); return [q[0] + t * w, q[1], q[2]]; };
-  for (let j = 0; j <= ny; j++) { pts.push([]); for (let i = 0; i < nx; i++) pts[j].push([(i + R(-0.38, 0.38)) * cw, y0 + (j + R(-0.38, 0.38)) * cell, R()]); }
-  const tri = (a, b, d) => {
-    const x = (a[0] + b[0] + d[0]) / 3, y = (a[1] + b[1] + d[1]) / 3, v = (y - y0) / (y1 - y0); let k = 0.2 + 0.62 * ((a[2] * 0.5 + b[2] * 0.3 + d[2] * 0.2)) - v * 0.12, col = Brush.mix(P.deep, P.mid, clamp(k * 1.3, 0, 1));
-    for (const [gx, gy, r, gc] of glow) { let dx = Math.abs(x - gx); if (wrap) dx = Math.min(dx, w - dx); const q = 1 - Math.hypot(dx, (y - gy) * 0.8) / r; if (q > 0) col = Brush.mix(col, gc, clamp(q * q * 1.1 + q * (k - 0.4) * 0.7, 0, 0.92)); }
-    c.fillStyle = col; c.strokeStyle = col; c.lineWidth = 0.8; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.closePath(); c.fill(); c.stroke();
-    if (a[2] > 0.82) { c.strokeStyle = Brush.a(P.lite, 0.4); c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); }
-  };
-  for (let j = 0; j < ny; j++) for (let i = -1; i <= nx; i++) { const a = at(i, j), b = at(i + 1, j), d = at(i, j + 1), e = at(i + 1, j + 1); if ((i + j) & 1) { tri(a, b, d); tri(b, e, d); } else { tri(a, b, e); tri(a, e, d); } }
-}
-// a pillar of ice from the roof to the floor
-function icePillar(c, x, y0, y1, w, P, R) {
-  const L = [], Q = [], n = 9, a = R(0, 6); for (let i = 0; i <= n; i++) { const u = i / n, k = 0.42 + 0.58 * Math.pow(Math.abs(u * 2 - 1), 2.2), wob = Math.sin(i * 1.7 + a) * w * 0.05; L.push([x - w * k / 2 + wob, y0 + (y1 - y0) * u]); Q.push([x + w * k / 2 + wob * 0.6, y0 + (y1 - y0) * u]); }
-  const path = () => { c.beginPath(); c.moveTo(L[0][0], L[0][1]); for (let i = 1; i <= n; i++) c.quadraticCurveTo(L[i - 1][0], (L[i - 1][1] + L[i][1]) / 2, L[i][0], L[i][1]); for (let i = n; i >= 0; i--) c.lineTo(Q[i][0], Q[i][1]); c.closePath(); };
-  const g = c.createLinearGradient(x - w / 2, 0, x + w / 2, 0); g.addColorStop(0, P.mid); g.addColorStop(0.28, P.lite); g.addColorStop(0.5, P.mid); g.addColorStop(1, P.deep); path(); c.fillStyle = g; c.fill(); c.save(); c.clip();
-  for (let i = 0; i < 9; i++) { const u = R(-0.45, 0.45); c.strokeStyle = i % 2 ? Brush.a('#ffffff', R(0.1, 0.35)) : Brush.a(P.deep, R(0.15, 0.4)); c.lineWidth = R(1, w * 0.06); c.beginPath(); for (let k = 0; k <= n; k++) { const q = k / n, m = 0.42 + 0.58 * Math.pow(Math.abs(q * 2 - 1), 2.2); c.lineTo(x + w * m * u + Math.sin(k * 1.7 + a) * w * 0.05, y0 + (y1 - y0) * q); } c.stroke(); }
-  c.restore(); c.strokeStyle = Brush.a('#ffffff', 0.6); c.lineWidth = 1.6; c.beginPath(); L.forEach((p, i) => (i ? c.lineTo(p[0] + 1, p[1]) : c.moveTo(p[0] + 1, p[1]))); c.stroke();
+// a pillar of ice from the roof to the floor: it ran down as water, so it is all folds, with drips where it swells
+function icePillar(c0, x, y0, y1, w, P, R, o = {}) {
+  const c = Quill.raw(c0), T2 = v => Quill.tone(v), n = 26, a = R(0, 60), ph = R(0, 6), sd = R.int(1, 90), H2 = y1 - y0, ink = iceFarInk(P), m = u => 0.4 + 0.6 * Math.pow(Math.abs(u * 2 - 1), 2.4) + 0.05 * Quill.n1(sd, u * 9), mid = u => x + Math.sin(u * 5.2 + ph) * w * 0.07 + Quill.n1(sd + 1, u * 6) * w * 0.04, at = (u, s) => [mid(u) + w * m(u) * 0.5 * s * (1 + 0.05 * Quill.n1(sd + 2, u * 22 + s * 3)), y0 + H2 * u];
+  const N = 11, S = []; for (let k = 0; k <= N; k++) { const s = -1 + 2 * k / N + (k && k < N ? R(-0.07, 0.07) : 0); S.push(s); } const strip = (s0, s1) => Quill.path(g => { for (let i = 0; i <= n; i++) { const p = at(i / n, s0); i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1]); } for (let i = n; i >= 0; i--) { const p = at(i / n, s1); g.lineTo(p[0], p[1]); } g.closePath(); });
+  const tone = s => { const k = clamp(0.62 - Math.abs(s - 0.42) * 0.72, 0, 1); return k > 0.36 ? qMix(P.mid, P.lite, (k - 0.36) * 2.4) : qMix(P.deep, P.mid, 0.25 + k * 2); }; Quill.fill(c, strip(-1, 1), T2(P.mid)); for (let k = 0; k < N; k++) Quill.fill(c, strip(S[k], S[k + 1] + 0.012), T2(qMix(tone((S[k] + S[k + 1]) / 2), k & 1 ? P.deep : P.lite, 0.05 + 0.12 * R())));
+  const B = Quill.brush(c); for (let i = 0; i < H2 * w / 900; i++) { const u = R(), s = R(-0.86, 0.86), p = at(u, s), q = at(Math.min(1, u + 0.04), s); B.dab(p[0], p[1], Math.atan2(q[1] - p[1], q[0] - p[0]), R(30, 74), 0.13, T2(qMix(tone(s), R() < 0.5 ? P.lite : P.deep, 0.22)), R.int(1, 4), 0.42); } B.done();
+  const F = [], HL = [], line = (s, a0, b0) => { const q = []; for (let i = Math.round(a0 * n); i <= Math.round(b0 * n); i++) q.push(...at(i / n, s)); return q; }; for (let k = 1; k < N; k++) { const a0 = R(0, 0.3); F.push(line(S[k], a0, R(a0 + 0.2, 1))); if (R() < 0.5) F.push(line(S[k] + 0.05, R(0.5, 0.7), R(0.8, 1))); } for (const s of [0.34, 0.5, 0.62]) { const a0 = R(0, 0.5); HL.push(line(s, a0, a0 + R(0.15, 0.4))); }
+  Quill.lines(c, F.filter(q => q.length > 5), 1, Brush.a(ink, 0.5), { wob: 0.4, seed: sd }); Quill.lines(c, HL, 2.2, Brush.a(T2(qMix(P.lite, '#ffffff', 0.6)), 0.75), { wob: 0.4, seed: sd + 1 });
+  // where it swells it drips, and hatching on its dark side
+  const D = [], HA = []; for (let i = 0; i < 3; i++) { const u = R(0.16, 0.42), q = []; for (let k = 0; k <= 8; k++) { const s = -0.95 + 1.9 * k / 8, p = at(u, s); q.push(p[0], p[1] + (1 - s * s) * 6); } F.length = 0; D.push(q); if (!o.plain) ICE_INK.icicles(c, Math.min(q[0], q[16]) + 2, Math.max(q[0], q[16]) - 2, X => y0 + H2 * u + 4, w * 0.2, { body: T2(P.mid), deep: T2(P.deep), lite: T2(P.lite), cap: T2(qMix(P.lite, '#ffffff', 0.5)), ink }, sd + i); } for (let i = 0; i < 26; i++) { const u = (i + R(0, 0.6)) / 26, p = at(u, -0.95), q = at(u, -0.55 - 0.2 * R()); HA.push([p[0], p[1], q[0], q[1] + 7]); }
+  Quill.lines(c, D, 1.2, Brush.a(ink, 0.55), { wob: 0.4, seed: sd + 2 }); Quill.lines(c, HA, 0.9, Brush.a(ink, 0.4), { wob: 0.2, seed: sd + 3, a: 0, b: 0.7 }); Quill.lines(c, [line(-1, 0, 1), line(1, 0, 1)], o.lw || 1.6, Brush.a(ink, o.a || 0.85), { wob: 0.4, seed: sd + 4, a: 0, b: 0 });
 }
 // a hem of icicles hanging from the line y = f(x)
-function iceFringe(c, x0, x1, f, len, P, R) {
-  for (let x = x0; x < x1;) { const w = R(5, 13) * (len / 40), l = len * R(0.25, 1) * (R() < 0.2 ? 1.5 : 1), y = f(x); const g = c.createLinearGradient(0, y, 0, y + l); g.addColorStop(0, P.mid); g.addColorStop(0.5, P.lite); g.addColorStop(1, '#ffffff'); c.fillStyle = g; c.beginPath(); c.moveTo(x - w * 0.6, y - 3); c.lineTo(x + w * 0.6, y - 3); c.quadraticCurveTo(x + w * 0.16, y + l * 0.5, x, y + l); c.quadraticCurveTo(x - w * 0.24, y + l * 0.4, x - w * 0.6, y - 3); c.fill(); c.strokeStyle = Brush.a('#ffffff', 0.75); c.lineWidth = Math.max(0.6, w * 0.12); c.beginPath(); c.moveTo(x - w * 0.28, y); c.lineTo(x - w * 0.05, y + l * 0.7); c.stroke(); x += w * R(0.8, 2.6); }
+function iceFringe(c0, x0, x1, f, len, P, R) { const T2 = v => Quill.tone(v); ICE_INK.icicles(Quill.raw(c0), x0, x1, f, len, { body: T2(P.mid), deep: T2(P.deep), lite: T2(P.lite), cap: T2(qMix(P.lite, '#ffffff', 0.55)), ink: iceFarInk(P, 0.7) }, 7 + R.int(0, 40)); }
+// the roof (y above f) or the floor (y below f) of a far cave: a body of ice with a painted lip and the pen along its edge
+function iceShore(c0, w, f, P, R, o = {}) {
+  const c = Quill.raw(c0), T2 = v => Quill.tone(v), ink = iceFarInk(P), roof = !!o.roof, end = roof ? -170 : H + 10, d = roof ? -1 : 1, Q = Quill.path(g => { g.moveTo(-4, end); for (let x = -4; x <= w + 8; x += 6) g.lineTo(x, f(x)); g.lineTo(w + 8, end); g.closePath(); }), slope = x => Math.atan2(f(x + 10) - f(x - 10), 20);
+  const top = roof ? 0 : 400, g = c.createLinearGradient(0, roof ? 90 : top + 30, 0, roof ? -40 : end); g.addColorStop(0, T2(roof ? qMix(P.deep, P.mid, 0.45) : qMix(P.mid, P.lite, 0.3))); g.addColorStop(0.35, T2(roof ? P.deep : qMix(P.mid, P.deep, 0.35))); g.addColorStop(1, T2(P.deep)); Quill.fill(c, Q, g);
+  const e = Quill.cut(c, Q), B = Quill.brush(e); for (let i = 0; i < w / 5; i++) { const x = R(0, w), u = R(), D = 4 + 90 * u * u; Brush.wrap(w, x, 60, X => B.dab(X, f(x) + d * D, slope(x) + R(-0.12, 0.12), R(40, 100), 0.2, T2(u < 0.25 ? P.lite : R() < 0.5 ? P.mid : P.deep), 1 + i % 4, roof ? 0.26 : 0.36)); } B.done(); const L = [], HA = []; for (let i = 0; i < w / 46; i++) { const s = R(0, w - 120), D = 8 + 80 * R() * R(), q = []; for (let x = s; x < s + R(50, 120); x += 10) q.push(x, f(x) + d * (D + 3 * Math.sin(x * 0.05 + i))); L.push(q); } for (let i = 0; i < w / 7; i++) { const x = i * 7 + R(0, 5), u = R(); if (Quill.n1(4, x * 0.012) > -0.1) HA.push([x, f(x) + d * 3, x - 6, f(x) + d * (9 + 13 * u)]); }
+  Quill.lines(e, L, 1, Brush.a(ink, 0.42), { wob: 0.4, seed: 4 }); Quill.lines(e, HA, 0.9, Brush.a(ink, 0.36), { wob: 0.2, seed: 6, a: 0, b: 0.7 }); Quill.glue(e); if (!roof) { const S = []; for (let x = -4; x <= w + 8; x += 7) S.push([x, f(x)]); const cap = T2(o.cap || qMix(P.lite, '#ffffff', 0.5)); c.fillStyle = cap; c.beginPath(); S.forEach(p => c.lineTo(p[0], p[1] - 1.5)); S.slice().reverse().forEach(p => c.lineTo(p[0], p[1] + 4.5 + 3 * Quill.n1(8, p[0] * 0.05))); c.fill(); }
+  const q = []; for (let x = -4; x <= w + 8; x += 7) q.push(x, f(x) - (roof ? 0 : 1.5)); Quill.line(c, q, 1.6, Brush.a(ink, 0.85), { a: 0, b: 0, seed: 5, wob: 0.5 });
 }
-
 /* ---------- 1. the top of the mountain at dawn ---------- */
 Backdrop.scene('ice1', {
   sky(c, w, h) { Brush.sky(c, w, h, [[0, '#3c6fbe'], [0.3, '#7fa6dc'], [0.52, '#d9c3dc'], [0.68, '#ffcfa8'], [0.84, '#ffe2b0'], [1, '#fff0cc']], { sun: [716, 268, 30, '#ffc46a'], streaks: 9, seed: 4 }); },
   clouds: { n: 6, y: [80, 240], w: [120, 330], pal: { lite: '#fff4e2', mid: '#ffd9bc', dark: '#b59cc4' }, speed: 4, par: 0.03, seed: 9 },
   layers: [
-    { par: 0.04, w: 1.5, blur: 0.8, below: '#b9c6e2', paint(c, w, h) { Brush.range(c, w, h, { base: 392, amp: 190, n: 7, col: '#8d9fca', lite: '#ffcfae', dark: '#6f84b8', haze: '#d5cbe0', snow: '#ffeede', snowTo: 0.62, seed: 14 }); } },
+    { par: 0.04, w: 1.5, below: '#b9c6e2', paint(c, w, h) { Brush.range(c, w, h, { base: 392, amp: 190, n: 7, col: '#8d9fca', lite: '#ffcfae', dark: '#6f84b8', haze: '#d5cbe0', snow: '#ffeede', snowTo: 0.62, seed: 14 }); } },
     { par: 0.09, w: 1.6, below: '#9db4da', paint(c, w, h, R, p) { // a sea of mist in the valley, the nearer peaks
       Brush.range(c, w, h, { base: 446, amp: 176, n: 6, col: '#6f8bbd', lite: '#ffc8a2', dark: '#4f6ba2', haze: '#a9b9dd', snow: '#fff6ec', snowTo: 0.7, seed: 27 });
       for (let i = 0; i < 26; i++) { const x = R(0, w), y = R(424, 500), r = R(50, 130); p(x, r, X => { const g = c.createRadialGradient(X, y, 0, X, y, r); g.addColorStop(0, 'rgba(255,240,228,0.5)'); g.addColorStop(1, 'rgba(255,240,228,0)'); c.fillStyle = g; c.save(); c.translate(0, y * 0.72); c.scale(1, 0.28); c.beginPath(); c.arc(X, y, r, 0, 6.3); c.fill(); c.restore(); }); }
@@ -84,21 +90,18 @@ Backdrop.scene('ice1', {
 /* ---------- 2, 3 and 4: inside the mountain ---------- */
 function iceCave(name, P, o) {
   Backdrop.scene(name, {
-    sky(c, w, h, R) { iceFacets(c, w, -20, h + 20, 74, P, R, o.glow.map(g => [g[0] * w, g[1], g[2], g[3]]), false); const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, Brush.a(P.deep, 0.75)); g.addColorStop(0.3, Brush.a(P.deep, 0)); g.addColorStop(0.75, Brush.a(P.deep, 0.05)); g.addColorStop(1, Brush.a(P.deep, 0.6)); c.fillStyle = g; c.fillRect(0, 0, w, h); },
+    sky(c, w, h, R) { iceFacets(c, w, -20, h + 20, 74, P, R, o.glow.map(g => [g[0] * w, g[1], g[2], g[3]])); const g = c.createLinearGradient(0, 0, 0, h), D = Quill.tone(P.deep); g.addColorStop(0, Brush.a(D, 0.7)); g.addColorStop(0.3, Brush.a(D, 0)); g.addColorStop(0.75, Brush.a(D, 0.05)); g.addColorStop(1, Brush.a(D, 0.55)); c.fillStyle = g; c.fillRect(0, 0, w, h); },
     layers: [
-      { par: 0.1, w: 1.5, blur: 0.7, below: P.deep, paint(c, w, h, R, p) { // galleries going deeper into the ice
-        const m = { deep: Brush.mix(P.deep, P.mid, 0.3), mid: Brush.mix(P.mid, P.lite, 0.18), lite: P.lite };
-        for (let i = 0; i < 9; i++) { const x = (i + R(0.2, 0.8)) / 9 * w; p(x, 80, X => icePillar(c, X, -10, h + 10, R(46, 110), m, R)); }
-        const f = Brush.ridge(12, w, 74, 34, 5), g = Brush.ridge(19, w, 440, 26, 4); c.fillStyle = m.deep; c.beginPath(); c.moveTo(0, -5); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.lineTo(w, -5); c.fill(); iceFringe(c, 0, w, f, 46, m, R);
-        c.beginPath(); c.moveTo(0, h + 5); for (let x = 0; x <= w; x += 12) c.lineTo(x, g(x)); c.lineTo(w, h + 5); const G2 = c.createLinearGradient(0, 410, 0, h); G2.addColorStop(0, m.lite); G2.addColorStop(0.16, m.mid); G2.addColorStop(1, m.deep); c.fillStyle = G2; c.fill();
-        for (let i = 0; i < 16; i++) { const x = R(0, w), s = R(20, 56); p(x, 40, X => iceCrystals(c, X, g(x) + 5, s, R.pick(o.gems), R, 3 + (i % 3))); }
+      { par: 0.1, w: 1.5, tall: 160, below: Quill.tone(P.deep), paint(c, w, h, R, p) { // galleries going deeper into the ice
+        const m = { deep: qMix(P.deep, P.mid, 0.34), mid: qMix(P.mid, P.lite, 0.2), lite: P.lite }, f = Brush.ridge(12, w, 74, 34, 5), g = Brush.ridge(19, w, 440, 26, 4);
+        for (let i = 0; i < 7; i++) { const x = (i + R(0.2, 0.8)) / 7 * w; p(x, 80, X => icePillar(c, X, -10, h + 10, R(46, 116), m, Brush.rng(i + 31), { plain: true, lw: 1.2, a: 0.6 })); }
+        iceShore(c, w, f, m, R, { roof: true }); iceFringe(c, 0, w, f, 44, m, R); for (let i = 0; i < 12; i++) { const x = R(0, w), s = R(20, 56); p(x, 40, X => iceCrystals(c, X, g(x) + 5, s, qMix(R.pick(o.gems), P.mid, 0.3), Brush.rng(i + 7), 3 + (i % 3))); } iceShore(c, w, g, m, R);
       } },
-      { par: 0.26, w: 1.8, below: P.deep, paint(c, w, h, R, p) {
-        for (let i = 0; i < 5; i++) { const x = (i + R(0.25, 0.75)) / 5 * w; p(x, 120, X => icePillar(c, X, -10, h + 10, R(80, 170), P, R)); }
-        const f = Brush.ridge(32, w, 44, 30, 6), g = Brush.ridge(39, w, 488, 24, 5); c.fillStyle = Brush.dark(P.deep, 0.12); c.beginPath(); c.moveTo(0, -5); for (let x = 0; x <= w; x += 12) c.lineTo(x, f(x)); c.lineTo(w, -5); c.fill(); iceFringe(c, 0, w, f, 78, P, R);
-        for (let i = 0; i < 9; i++) { const x = R(0, w), s = R(60, 120); p(x, 80, X => iceCrystals(c, X, g(x) + 12, s, R.pick(o.gems), R, 4 + (i % 3))); }
-        c.beginPath(); c.moveTo(0, h + 5); for (let x = 0; x <= w; x += 12) c.lineTo(x, g(x)); c.lineTo(w, h + 5); const G2 = c.createLinearGradient(0, 460, 0, h); G2.addColorStop(0, P.lite); G2.addColorStop(0.12, P.mid); G2.addColorStop(1, P.deep); c.fillStyle = G2; c.fill();
-        if (o.more) o.more(c, w, h, R, p, g);
+      { par: 0.26, w: 1.8, tall: 160, below: Quill.tone(P.deep), paint(c, w, h, R, p) {
+        const f = Brush.ridge(32, w, 44, 30, 6), g = Brush.ridge(39, w, 488, 24, 5); for (let i = 0; i < 4; i++) { const x = (i + R(0.25, 0.75)) / 4 * w; p(x, 120, X => icePillar(c, X, -10, h + 10, R(90, 170), P, Brush.rng(i + 71))); }
+        iceShore(c, w, f, { deep: qMix(P.deep, '#0a0f1e', 0.2), mid: qMix(P.deep, P.mid, 0.6), lite: P.mid }, R, { roof: true }); iceFringe(c, 0, w, f, 70, P, R);
+        for (let i = 0; i < 9; i++) { const x = R(0, w), s = R(50, 104); p(x, 80, X => iceCrystals(c, X, g(x) + 12, s, R.pick(o.gems), Brush.rng(i + 3), 4 + (i % 3))); } const more = () => { const q = Quill.wrap(c), was = q.pen; q.pen = 0.7; o.more(q, w, h, R, p, g); q.pen = was; }; if (o.more && o.sunk) more(); iceShore(c, w, g, P, R);
+        if (o.more && !o.sunk) more();
       } },
     ],
     live(t, k, at) {
@@ -111,7 +114,10 @@ function iceCave(name, P, o) {
 iceCave('ice2', { deep: '#0f3f78', mid: '#3a8fcf', lite: '#b4ecff' }, { glow: [[0.3, 90, 330, '#d8f8ff'], [0.86, 250, 250, '#8fd8fa']], gems: ['#7fd0f5', '#5bb4ea', '#a8e8ff', '#66c4e6'], shafts: [[0.12, 90, 0.2], [0.34, 130, 0.24], [0.62, 70, 0.18], [0.84, 110, 0.2]], shaftCol: '#dff6ff' });
 iceCave('ice3', { deep: '#0c4a5e', mid: '#2f9fae', lite: '#b8f7ea' }, { glow: [[0.62, 190, 360, '#fff2c8'], [0.1, 300, 240, '#7fe8dc']], gems: ['#7fe8d8', '#58c8d0', '#c8fff0', '#ffe09a'], shafts: [[0.4, 150, 0.2], [0.7, 90, 0.16]], shaftCol: '#fff0c4' });
 iceCave('ice4', { deep: '#17285e', mid: '#3f63b4', lite: '#bcd8ff' }, { glow: [[0.24, 260, 260, '#5f9fe0'], [0.78, 180, 260, '#6fb0e8']], gems: ['#ff8fa0', '#ffc26a', '#7ff0c8', '#7fd4ff', '#ffe58a', '#ff9f7a'], shaftCol: '#ffffff',
-  live(t, k, at) { if (k !== 1) return; for (let i = 0; i < 7; i++) { const q = at(W * 1.8 * (i + 0.4) / 7, 430 + (i * 53) % 60), a = 0.4 + 0.6 * Math.abs(Math.sin(t * 0.9 + i * 1.9)); if (q.on) { ctx.strokeStyle = 'rgba(255,255,255,' + (a * 0.85).toFixed(2) + ')'; ctx.lineWidth = 1.4; const r = 3 + 6 * a; ctx.beginPath(); ctx.moveTo(q.x - r, q.y); ctx.lineTo(q.x + r, q.y); ctx.moveTo(q.x, q.y - r); ctx.lineTo(q.x, q.y + r); ctx.stroke(); } } } });
+  sunk: true, more(c, w, h, R, p, g) { for (let i = 0; i < 7; i++) { const x = w * (i + 0.4) / 7; p(x, 70, X => iceCrystals(c, X, g(x) + 8, 74 + 9 * (i % 3), R.pick(['#c98a8f', '#d3ab72', '#86bfa8', '#84b4cc', '#cfc08a']), Brush.rng(i + 50), 3)); } },
+  live(t, k, at) { // a glint on the tips of the biggest crystals
+    if (k !== 1) return; const w = W * 1.8, f = Brush.ridge(39, w, 488, 24, 5), c = Quill.raw(ctx); for (let i = 0; i < 7; i++) { const u = w * (i + 0.4) / 7, a = Math.max(0, Math.sin(t * 0.9 + i * 1.9)), q = at(u, f(u) + 8 - (74 + 9 * (i % 3)) * 0.62); if (!q.on || a < 0.2) continue; const r = 8 * a; c.fillStyle = 'rgba(255,253,240,' + (a * 0.9).toFixed(2) + ')'; c.beginPath(); for (let j = 0; j < 8; j++) { const v = j * 0.7854, d = j & 1 ? r * 0.18 : r; c.lineTo(q.x + Math.cos(v) * d, q.y + Math.sin(v) * d); } c.closePath(); c.fill(); }
+  } });
 
 /* ---------- 5. the yeti's den: ice in firelight, and all it has collected ---------- */
 iceCave('ice5', { deep: '#1c2547', mid: '#55699a', lite: '#ffdcae' }, { glow: [[0.3, 430, 330, '#ffb06a'], [0.82, 460, 260, '#f0965a']], gems: ['#8fa8d8', '#ffc890', '#7f96cc'], shaftCol: '#ffd9a0',
@@ -124,15 +130,16 @@ iceCave('ice5', { deep: '#1c2547', mid: '#55699a', lite: '#ffdcae' }, { glow: [[
   live(t, k, at) { if (k !== 1) return; for (const u of [0.24, 0.62, 0.9]) { const q = at(u * W * 1.8, 470); if (!q.on) continue; const f = 0.85 + 0.15 * Math.sin(t * 11 + u * 30) * Math.sin(t * 7.3); ctx.fillStyle = '#4a3040'; ctx.beginPath(); ctx.ellipse(q.x, q.y + 6, 26, 7, 0, 0, 6.3); ctx.fill(); for (const [col, w, h, d] of [['#e8502a', 15, 46, 0], ['#ff9a3a', 11, 34, 1.6], ['#ffe28a', 6, 20, 3]]) { ctx.fillStyle = col; ctx.beginPath(); ctx.moveTo(q.x - w, q.y + 4); ctx.quadraticCurveTo(q.x - w * 1.1, q.y - h * 0.4, q.x + Math.sin(t * 9 + d) * 5, q.y - h * f); ctx.quadraticCurveTo(q.x + w * 1.1, q.y - h * 0.35, q.x + w, q.y + 4); ctx.fill(); } } } });
 
 /* ---------- 6. the fjord under the northern lights ---------- */
+const iceAurora = {};
 Backdrop.scene('ice6', {
   sky(c, w, h) { Brush.sky(c, w, h, [[0, '#08163c'], [0.35, '#15356c'], [0.62, '#2f6a94'], [0.82, '#6fa8b4'], [1, '#a8cfc8']], { stars: 260, moon: [150, 92, 26, '#eef4ff'], streaks: 3, seed: 8 }); },
-  liveSky(t) { // the northern lights: three curtains of thin rays
-    ctx.globalCompositeOperation = 'lighter';
-    [['#4dffb4', 176, 190, 0.34, 0], ['#6fe4ff', 128, 150, 0.2, 2.1], ['#b8ff8a', 222, 120, 0.2, 4.4]].forEach(([col, y0, len, a, ph], j) => { for (let x = -10; x < W + 10; x += 9) { const u = x / W, y = y0 + 34 * Math.sin(u * 5 + t * 0.22 + ph) + 16 * Math.sin(u * 13 - t * 0.31 + ph), k = Math.max(0, 0.55 + 0.45 * Math.sin(u * 21 + t * 0.7 + ph * 3) * Math.sin(u * 8 - t * 0.4)), l = len * (0.7 + 0.5 * k); const g = ctx.createLinearGradient(0, y - l, 0, y + 40); g.addColorStop(0, Brush.a(col, 0)); g.addColorStop(0.6, Brush.a(col, a * (0.25 + 0.75 * k))); g.addColorStop(0.8, Brush.a(col, a * 1.5 * (0.25 + 0.75 * k))); g.addColorStop(1, Brush.a(col, 0)); ctx.fillStyle = g; ctx.fillRect(x, y - l, 9.5, l + 40); } });
-    ctx.globalCompositeOperation = 'source-over';
+  liveSky(t) { // the northern lights: three curtains, on a small sheet laid over the sky in one go (side by side their rays would show seams)
+    const cv = iceAurora.cv || (iceAurora.cv = Object.assign(document.createElement('canvas'), { width: 122, height: 68 })), c = cv.getContext('2d'), k8 = 8, r = Quill.raw(ctx); c.globalCompositeOperation = 'source-over'; c.clearRect(0, 0, 122, 68); c.globalCompositeOperation = 'lighter';
+    for (const [col, y0, len, a, ph] of [['#46c99a', 176, 190, 0.34, 0], ['#5fb4c8', 128, 150, 0.2, 2.1], ['#a8d07c', 222, 120, 0.18, 4.4]]) for (let i = 0; i < 122; i++) { const u = (i * k8 - 8) / W, y = y0 + 34 * Math.sin(u * 5 + t * 0.22 + ph) + 16 * Math.sin(u * 13 - t * 0.31 + ph), k = Math.max(0, 0.55 + 0.45 * Math.sin(u * 21 + t * 0.7 + ph * 3) * Math.sin(u * 8 - t * 0.4)), ray = 0.86 + 0.14 * Math.sin(i * 2.4 + t * 0.5 + ph), l = len * (0.7 + 0.5 * k), q = a * ray * (0.25 + 0.75 * k), g = c.createLinearGradient(0, (y - l) / k8, 0, (y + 40) / k8); g.addColorStop(0, Brush.a(col, 0)); g.addColorStop(0.6, Brush.a(col, q)); g.addColorStop(0.8, Brush.a(col, q * 1.5)); g.addColorStop(1, Brush.a(col, 0)); c.fillStyle = g; c.fillRect(i, (y - l) / k8, 1, (l + 40) / k8); }
+    r.save(); r.globalCompositeOperation = 'lighter'; r.imageSmoothingEnabled = true; r.imageSmoothingQuality = 'high'; r.drawImage(cv, -8, 0, 122 * k8, 68 * k8); r.restore();
   },
   layers: [
-    { par: 0.05, w: 1.5, blur: 0.7, below: '#2f5a80', paint(c, w, h) { Brush.range(c, w, h, { base: 392, amp: 172, n: 7, col: '#3f5f96', lite: '#a8dcd8', dark: '#2a4478', haze: '#5f94ac', snow: '#d5ecf4', snowTo: 0.66, seed: 33 }); } },
+    { par: 0.05, w: 1.5, below: '#2f5a80', paint(c, w, h) { Brush.range(c, w, h, { base: 392, amp: 172, n: 7, col: '#3f5f96', lite: '#a8dcd8', dark: '#2a4478', haze: '#5f94ac', snow: '#d5ecf4', snowTo: 0.66, seed: 33 }); } },
     { par: 0.12, w: 1.6, below: '#1f4468', paint(c, w, h, R, p) { // the fjord with a village on its shore
       Brush.range(c, w, h, { base: 432, amp: 122, n: 6, col: '#2c4a80', lite: '#8fd0d0', dark: '#1d3262', haze: '#3f6f90', snow: '#b9d8ea', snowTo: 0.56, seed: 41, fill: false }); const g = c.createLinearGradient(0, 424, 0, h); g.addColorStop(0, '#5fa8b4'); g.addColorStop(0.25, '#2f6a90'); g.addColorStop(1, '#163a64'); c.fillStyle = g; c.fillRect(0, 424, w, h); for (let i = 0; i < 190; i++) { const u = R(), y = 427 + 110 * u * u; c.fillStyle = Brush.a(i % 3 ? '#a8ffe0' : '#dff4ff', R(0.08, 0.34)); c.fillRect(R(0, w), y, 8 + 36 * u, 0.8 + 1.4 * u); }
       for (const u of [0.18, 0.66]) for (let i = 0; i < 9; i++) { const x = u * w + (i - 4) * 21 + R(-5, 5); p(x, 16, X => { const s = R(13, 21); Brush.house(c, X, 428, s, { roof: '#dfeaf6', wall: R.pick(['#a8483c', '#c08a3c', '#4a7a8a', '#d8d0c4']), trim: '#2a2c48' }, i + 3); if (i % 3 !== 1) { c.fillStyle = '#ffd98a'; c.fillRect(X - s * 0.16, 428 - s * 0.32, s * 0.16, s * 0.16); c.fillStyle = 'rgba(255,217,138,0.4)'; c.fillRect(X - s * 0.14, 431, s * 0.1, 10); } }); }

@@ -124,6 +124,7 @@
       if (st.bad && G.time < st.bad.until && Math.abs(st.bad.cx - sp.cx) < 20 && st.bad.feet === sp.feet) continue;
       const shot = bestShot(mst, pretend(p, sp.cx, sp.feet, Math.sign(dx)), mega, ov, false, 3, mst.pl[p.id].ang, true);
       if (!shot) sc += 3; else sc += shot.cost * 0.3;
+      if (st.spot && sp.cx === st.spot.cx && sp.feet === st.spot.feet) sc -= 0.35; // (the next tile is hardly ever worth the walk)
       if (!best || sc < best.sc) best = { cx: sp.cx, feet: sp.feet, sc };
     }
     return best;
@@ -154,7 +155,7 @@
       if (!M || !mst || !mst.pl) return out;
       const sk = SK(info.skill), s = mst.pl[p.id], K = SN();
       if (M.round !== st.round || M.phase !== 'live') {
-        st.hold = null; st.spot = null; st.spotT = 0; st.dodge = null; st.seen = new WeakMap(); st.waitT = 0; st.megaFor = null;
+        st.hold = null; st.spot = st.there = null; st.spotT = 0; st.dodge = null; st.seen = new WeakMap(); st.waitT = 0; st.megaFor = null;
         st.dawT = 0; st.aimOff = 0; st.plan = null; st.lostT = 0;
         st._lag_o = null; // (what it saw of you last round)
         if (M.phase === 'live') st.round = M.round; else return out;
@@ -163,7 +164,8 @@
       // the person walked away: it keeps playing long enough to finish a match against nobody, then waits
       if (!info.partnerCpu && info.partnerIdle > 90) return out;
       const ov = cpuLag(st, 'o', look(o), sk.lag);
-      const pcx = cpuCx(p), dir = ov.cx >= pcx ? 1 : -1, wind = MODES.snow.wind();
+      const pcx = cpuCx(p), dir = Math.abs(ov.cx - pcx) < 16 && st.side ? st.side : ov.cx >= pcx ? 1 : -1, wind = MODES.snow.wind();
+      st.side = dir; // (right on top of each other it keeps looking the way it looked)
       const solidFloor = p.grounded && p.tileGround && !p.onOneWay && !p.onPartner;
       const hasBall = s.hand > 0 || s.mega;
       // where it thinks you are when it aims (a little off, more on easy)
@@ -217,7 +219,7 @@
         if (st.megaGo && dMe < dO + 60 && !(road && m.y > mst.floorY)) {
           let ty = Math.floor(m.y / T);
           while (ty < 22 && !'%P='.includes(tile(Math.floor(m.x / T), ty + 1))) ty++;
-          goal = { cx: m.x, feet: (ty + 1) * T };
+          goal = { cx: m.x, feet: (ty + 1) * T, mega: true };
         }
       }
       // empty hands and its snowball pile is close: grab one there
@@ -300,13 +302,28 @@
         if (!hasBall && st.packFor !== s.hand + ':' + mst.throws[p.id]) { st.packFor = s.hand + ':' + mst.throws[p.id]; st.packGo = Math.random() < sk.pack; }
         if (!hasBall && st.packGo && solidFloor && !(goal && goal.pile)) out.down = true;
         else if (goal) {
-          const mv = cpuNav(st, p, goal.cx, goal.feet, { tol: goal.pile ? 4 : 8 }) || {};
-          if (st.nav && st.nav.status === 'arrived' && p.grounded && Math.abs(goal.cx - pcx) <= 10) {
-            // standing where it wanted: just face you, ready to throw (its small position fixes turned it back and forth)
+          // standing where it wanted: just face you, ready to throw. Once there it counts as there until it is a good step
+          // off (turning to you moves it a hair: right at the limit it stepped back and turned again, over and over)
+          const key = goal.cx + ',' + goal.feet, off = p.grounded ? Math.abs(goal.cx - pcx) : 99;
+          if (st.there !== key || off > (goal.pile || goal.mega ? 10 : 14) || Math.abs(cpuFeet(p) - goal.feet) > 2) st.there = null;
+          const mv = st.there ? {} : cpuNav(st, p, goal.cx, goal.feet, { tol: goal.pile ? 4 : 8, brake: 1 }) || {};
+          if (!st.there && st.nav && st.nav.status === 'arrived' && off <= 10) st.there = key;
+          if (st.there) {
             if (p.face !== dir && Math.abs(p.vx) < 40) { out.left = dir < 0; out.right = dir > 0; }
           } else { out.left = mv.left; out.right = mv.right; out.jump = mv.jump; out.down = mv.down; }
+          // under a MEGA with no way up any more (the bricks of its step are smashed): jump at it from below, or let it be
+          if (goal.mega && p.grounded && cpuFeet(p) > goal.feet + 20 && Math.abs(goal.cx - pcx) < 14 && Math.abs(p.vx) < 60) { if (p.y - m.y > 125) st.megaGo = false; else { out.jump = !CPU.last[p.id].jump; st.nav.hop = true; } }
         }
       }
+      // landed on your head (you ran in under it): off to one side and stay with that side. Its map has no heads in it, so
+      // it used to steer left and right above you, bounced up again by every hop of yours.
+      const over = Math.abs(ov.cx - pcx) < 30 && o.alive && cpuFeet(p) < o.y + 10 && cpuFeet(p) > o.y - 60 && !p.tileGround;
+      st.offT = over ? 0.25 : Math.max(0, (st.offT || 0) - dt);
+      if (st.offT > 0) {
+        if (!st.offDir) st.offDir = Math.abs(p.vx) > 40 ? Math.sign(p.vx) : pcx > ov.cx ? 1 : pcx < ov.cx ? -1 : dir;
+        if (cpuFor(st, 'offWall', Math.abs(p.vx) < 5, dt) > 0.2) { st.offDir = -st.offDir; st._for_offWall = 0; } // (a wall there: the other side)
+        out.left = st.offDir < 0; out.right = st.offDir > 0; out.jump = out.down = false; act = false; st.hold = st.plan = null;
+      } else st.offDir = 0;
       out.act = act;
       // the person stands still for a while: once a match it says what to do
       if (!info.partnerCpu && cpuFor(st, 'still', info.partnerIdle > 0, dt) > 8 && !st.said) { st.said = true; cpuSay(p, 'Throw at me!'); }

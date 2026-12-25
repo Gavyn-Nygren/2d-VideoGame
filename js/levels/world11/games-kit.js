@@ -17,7 +17,7 @@
      GAMES.vstrip(key, o, paint)          the same for a wall that repeats downwards (long falls): { par, x, w, h }
      GAMES.band(key, y, w, h, x0, x1, paint)   the ground of a long level: one painting repeated between x0 and x1 (in draw())
      GAMES.clouds(pal, n, y0, y1, par, w, a, t, o)   drifting clouds      GAMES.far(x, y, par)   a level spot on a slower layer
-     GAMES.pic(key, w, h, res, paint)     any big painting, kept (the oldest is dropped after 40)
+     GAMES.pic(key, w, h, res, paint)     any big painting, kept (js/painters.js paints it in a hand-drawn level: see at pic)
      GAMES.art(key, w, h, paint) and GAMES.put(sprite, x, y, w, h)   the same for small things that are drawn often
      GAMES.sky(key, stops, o)             a still sky (Brush.sky)
      GAMES.fan(c, x, y, s, R, up, dim)    one spectator; GAMES.stand(...) a whole grandstand; GAMES.crowd(...) a live one
@@ -25,7 +25,7 @@
      GAMES.beam(x, y, ang, len, w, col, a)   a searchlight       GAMES.flood(c, x, y, h) a floodlight mast
      GAMES.city(c, w, base, R, p, o)      a skyline (p = the strip's wrap)     GAMES.hoop(x, y, r, col, half, t, o)  a ring to go through
      GAMES.star5 / GAMES.bunting / GAMES.judge(c, kind, x, y, s, card, t)   small painters
-   Only drawing and small helpers: rules live in the levels. */
+   Only drawing and small helpers: rules live in the levels. The hand-drawn versions (drawn: true) are in games-drawn.js. */
 'use strict';
 
 const GAMES = {
@@ -48,12 +48,26 @@ const GAMES = {
   },
 
   // ----- big paintings
-  pic(key, w, h, res, paint) {
-    const sc = Math.max(1, Math.min(2.5, canvas.width / W)) * res, k = key + '|' + canvas.width; let cv = this._pics.get(k);
-    if (cv) { this._pics.delete(k); this._pics.set(k, cv); return cv; }
-    if (this._pics.size >= 40) this._pics.delete(this._pics.keys().next().value);
-    cv = document.createElement('canvas'); cv.width = Math.ceil(w * sc); cv.height = Math.ceil(h * sc); cv.W = w; cv.H = h;
-    const c = cv.getContext('2d'); c.scale(sc, sc); paint(c, w, h); this._pics.set(k, cv); return cv;
+  // In a hand-drawn level (js/quill.js) they are painted by the painters in the background (js/painters.js). Until one is ready
+  // pic() gives an empty picture of one pixel that has W and H like any other, and  wait: true . paint gets the pen's stand-in
+  // context then, as with artSprite: old painters come out inked, those listed in Quill.pens() get the bare one.
+  // A level paints what later parts of it need ahead of time in a hook  pictures() : call GAMES.pic, sky, strip ... for all of it.
+  // The store lets the oldest go when it holds more than MOST pixels, never one that was on the screen a moment ago
+  MOST: 1.6e8, _px: 0, _seen: 0, _frame: 0, _blanks: new Map(),
+  // first: what the whole view stands on, painted before anything smaller
+  pic(key, w, h, res, paint, first) {
+    const drawn = Quill.on(), P = typeof Pictures === 'undefined' ? null : Pictures, sc = Math.max(1, Math.min(P ? P.finest : 2.5, canvas.width / W)) * res, k = (drawn ? 'Q|' : '') + key + '|' + canvas.width; let cv = this._pics.get(k);
+    if (this._seen !== Quill._until) { this._seen = Quill._until; this._frame++; }
+    if (cv) { this._pics.delete(k); this._pics.set(k, cv); cv.used = this._frame; return cv; }
+    const make = () => { const o = document.createElement('canvas'); o.width = Math.ceil(w * sc); o.height = Math.ceil(h * sc); o.W = w; o.H = h; const c = o.getContext('2d'); c.scale(sc, sc); if (drawn) Quill.whole(() => paint(Quill.wrap(c), w, h)); else paint(c, w, h); return o; };
+    if (drawn && !Quill._whole) { cv = Painters.ask('G|' + k, make, null, Quill.scouting, first ? Painters.SMALL + 1 : w * h * sc * sc); if (cv === true || !cv && Quill.later()) return this.blank(w, h); }
+    if (!cv) cv = make();
+    if (P) P.still(cv); this.keep(k, cv); return cv;
+  },
+  blank(w, h) { const k = w + 'x' + h; let b = this._blanks.get(k); if (!b) { b = document.createElement('canvas'); b.width = b.height = 1; this._blanks.set(k, Object.assign(b, { W: w, H: h, soft: true, wait: true })); } return b; },
+  keep(k, cv) {
+    const P = typeof Pictures === 'undefined' ? null : Pictures, room = () => (P ? P.more(this._px, this.MOST) : this._px < this.MOST); this._px = cv.width * cv.height; for (const q of this._pics.values()) this._px += q.width * q.height; cv.used = this._frame; this._pics.set(k, cv);
+    for (const [k2, q] of this._pics) { if (room() || k2 === k || this._frame - q.used < 6) break; this._pics.delete(k2); this._px -= q.width * q.height; }
   },
   // a small painting for something in the level (a gull, a buoy), kept with the game's other sprites; put() copies it into that box
   art(key, w, h, paint, k = 1.5) { const sp = artSprite(key, w, h, 0, 0, paint, k); sp.W = w; sp.H = h; return sp; },
@@ -61,12 +75,12 @@ const GAMES = {
   sky(key, stops, o) { const cv = this.pic('sky' + key, W, H, 1, c => Brush.sky(c, W, H, stops, o || {})); ctx.drawImage(cv, 0, 0, W, H); },
   spot(par, vy, cy) { const z = Cam.on ? Cam.z : 1, s = 1 + (z - 1) * Math.min(1, par) * 0.7; return { s, x: -(Cam.x + W / z / 2) * par * (par >= 1 ? z / s : 1), y: vy ? ((cy || 0) - (Cam.y + H / z / 2)) * vy : 0 }; },
   strip(key, o, paint) {
-    const w = o.w || 1440, h = o.h || H, blur = o.blur || 0, res = (o.res || 1) * (blur > 1.5 ? 0.5 : 1);
+    const w = o.w || 1440, h = o.h || H, blur = o.blur || 0, res = (o.res || 1) * (blur > 1.5 && !Quill.on() ? 0.5 : 1);   // (drawn by hand: nothing is blurred, what is far away has paler ink)
     const cv = this.pic(key, w, h, res, c => { const R = Brush.rng(o.seed || 7); paint(c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn)); });
-    if (blur && !cv.soft) { const b = Brush.blur(cv, blur * cv.width / w); b.soft = true; b.W = w; b.H = h; this._pics.set(key + '|' + canvas.width, b); return this.strip(key, o, paint); }
+    if (blur && !cv.soft && !Quill.on()) { const b = Brush.blur(cv, blur * cv.width / w); b.soft = true; b.W = w; b.H = h; this.keep(key + '|' + canvas.width, b); return this.strip(key, o, paint); }
     const q = this.spot(o.par, o.vy, o.cy), W2 = w * q.s, y = H / 2 + ((o.y || 0) + q.y - H / 2) * q.s; let x = W / 2 + (q.x + (o.x || 0)) * q.s; x = ((x % W2) + W2) % W2 - W2;
     if (y > H || (y + h * q.s < 0 && !o.below)) return null;
-    for (; x < W; x += W2) if (x + W2 > 0) ctx.drawImage(cv, x, y, W2 + 0.7, h * q.s);
+    if (!cv.wait) for (; x < W; x += W2) if (x + W2 > 0) ctx.drawImage(cv, x, y, W2 + 0.7, h * q.s);
     if (o.below && y + h * q.s < H) { ctx.fillStyle = o.below; ctx.fillRect(0, y + h * q.s - 1, W, H - y - h * q.s + 1); }
     return { y, s: q.s, at: (u, v) => { let X = W / 2 + (q.x + (o.x || 0) + u) * q.s; X = ((X % W2) + W2) % W2; if (X > W + 200) X -= W2; return [X, y + v * q.s]; } };
   },
@@ -80,9 +94,9 @@ const GAMES = {
     for (let i = 0; i < n; i++) { const h = hash(i, o.seed || 3), w = w0 * (0.6 + ((h >>> 17) % 100) / 125), k = (h >>> 3) % 3, sp = W + w * 1.4, x = ((((h % 1000) / 1000 * sp + i * sp / n * 0.4 - Cam.cx * par - t * (o.v || 5) * (0.6 + (h >>> 9) % 10 / 12)) % sp) + sp) % sp - w * 0.7, y = y0 + ((h >>> 7) % 100) / 100 * (y1 - y0) + dy; if (y < -w * 0.4 || y > H + w * 0.4) continue; ctx.globalAlpha = a; this.puff(pal, k, x, y, w); ctx.globalAlpha = 1; }
   },
   // the ground (or any long band) of a level, painted once and repeated every w px between the level's x0 and x1. Draw it in draw()
-  band(key, y, w, h, x0, x1, paint, res = 1.2) { const a = Math.max(x0, Cam.x), b = Math.min(x1, Cam.x + W / Cam.z), cv = this.pic(key, w, h, res, c => { const R = Brush.rng(9); paint(c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn)); }); for (let x = x0 + Math.floor((a - x0) / w) * w; x < b; x += w) { const cut = Math.min(w, x1 - x); if (cut > 0) ctx.drawImage(cv, 0, 0, cv.width * cut / w, cv.height, x, y, cut + 0.7, h); } },
+  band(key, y, w, h, x0, x1, paint, res = 1.2) { const a = Math.max(x0, Cam.x), b = Math.min(x1, Cam.x + W / Cam.z), cv = this.pic(key, w, h, res, c => { const R = Brush.rng(9); paint(c, w, h, R, (x, half, fn) => Brush.wrap(w, x, half, fn)); }); if (cv.wait) return; for (let x = x0 + Math.floor((a - x0) / w) * w; x < b; x += w) { const cut = Math.min(w, x1 - x); if (cut > 0) ctx.drawImage(cv, 0, 0, cv.width * cut / w, cv.height, x, y, cut + 0.7, h); } },
   vstrip(key, o, paint) {
-    const w = o.w, h = o.h || 900, cv = this.pic(key, w, h, o.res || 1, c => { const R = Brush.rng(o.seed || 7); paint(c, w, h, R, (y, half, fn) => Brush.wrap(h, y, half, fn)); });
+    const w = o.w, h = o.h || 900, cv = this.pic(key, w, h, o.res || 1, c => { const R = Brush.rng(o.seed || 7); paint(c, w, h, R, (y, half, fn) => Brush.wrap(h, y, half, fn)); }); if (cv.wait) return;
     const z = Cam.on ? Cam.z : 1, s = 1 + (z - 1) * Math.min(1, o.par) * 0.9, H2 = h * s, cam = (Cam.y + H / z / 2) * o.par * (o.par >= 1 ? z / s : 1); let y = H / 2 - cam * s; y = ((y % H2) + H2) % H2 - H2;
     const x = W / 2 + (o.x - (Cam.x + W / z / 2) * (o.px === undefined ? o.par : o.px)) * s; if (x > W || x + w * s < 0) return;
     ctx.save(); if (o.from !== undefined) { const Y0 = (o.from - Cam.y) * z; if (Y0 > H) { ctx.restore(); return; } ctx.beginPath(); ctx.rect(0, Math.max(0, Y0), W, H); ctx.clip(); }
@@ -122,8 +136,8 @@ const GAMES = {
   // the same stand alive: two paintings (sitting, arms up) and a wave that runs along it. Draw at screen or level coords.
   // cheer 0..1: how many are on their feet; x, y, w, h = the stand's box; paint(c, up) paints it at 0, 0
   crowd(key, x, y, w, h, t, cheer, paint, res = 1) {
-    const A = this.pic(key + 'a', w, h, res, c => paint(c, false)), B = this.pic(key + 'b', w, h, res, c => paint(c, true)), sx = A.width / w;
-    ctx.drawImage(A, x, y, w, h); if (reduceMotion) return;
+    const A = this.pic(key + 'a', w, h, res, c => paint(c, false)), B = this.pic(key + 'b', w, h, res, c => paint(c, true)), sx = B.width / w;
+    if (!A.wait) ctx.drawImage(A, x, y, w, h); if (reduceMotion || B.wait) return;
     const cw = 32, n = Math.ceil(w / cw);
     for (let i = 0; i < n; i++) { const wave = Math.sin(t * 2.1 - i * 0.22) > 0.86, hop = cheer > 0 && Math.sin(t * 9 + i * 2.4 + (i * i) % 7) > 1 - cheer * 1.7; if (!wave && !hop) continue; const ww = Math.min(cw, w - i * cw); ctx.drawImage(B, i * cw * sx, 0, ww * sx, B.height, x + i * cw, y, ww, h); }
     if (cheer > 0.2) for (let i = 0; i < 6; i++) { const h2 = hash(i + Math.floor(t * 9), 77); if (h2 % 100 < cheer * 60) { const fx = x + h2 % Math.floor(w), fy = y + 10 + (h2 >>> 9) % Math.floor(h - 20); ctx.drawImage(softPuff('#ffffff'), fx - 11, fy - 11, 22, 22); } }
@@ -192,3 +206,4 @@ const GAMES = {
   },
 };
 KEPT.push(GAMES._pics);
+if (typeof Pictures !== 'undefined') Pictures.stores.push(() => GAMES._px);

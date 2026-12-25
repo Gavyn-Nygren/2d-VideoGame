@@ -13,13 +13,16 @@
      key       the level's def.mode ('koth', 'pizza'...), or for the older levels without a mode: 'level:<name>' for each
                World 1 level, 'build' (2-1, 2-2), 'golf' (World 3).
      reset(st, p, info)            optional: a level loaded or a new room started (st is a fresh {} for this player)
-     bubblePos(p)                  optional: { x, y } of the top centre of where the level draws this player, for levels
-                                   that draw players somewhere other than p.x / p.y (cars, a floe...)
+     bubblePos(p)                  optional: { x, y, k } of the top centre of where the level draws this player, for levels
+                                   that draw players somewhere other than p.x / p.y (cars, a floe...). In level px. k: how much bigger
+                                   to draw it, for pictures that zoom out (Cam.view().w / W)
      noIdleStop                    optional: true to keep playing when the person has pressed nothing for CPU.idleStop s
+     calm                          optional: true to stand still for a moment instead of stepping left and right many
+                                   times a second beside a person who hops about (cpuCalm)
      idleStop                      optional: a number of seconds to use instead of CPU.idleStop for this level
      bubbleHidden                  optional: true when the level hides the players' bodies (p.alive false all level:
                                    the golf ball, plinko, the car), so bubbles are drawn at bubblePos(p) anyway.
-                                   bubblePos may return null to hide a bubble.
+                                   bubblePos may return null to hide a bubble; { x, y, under: true } hangs it under the hero.
      think(st, p, o, dt, info)     every step while a level is playing (also during intro cards, countdowns and banners,
                                    when presses are ignored anyway). Returns { left, right, jump, down, up, act } (and act2 / act3 in levels with def.act2 / def.act3).
                                    jump / act may be true (held), false, or 'tap' (a fresh press: pressed this step if it
@@ -76,6 +79,7 @@ const cpuBrainFor = def => CPU.brains[cpuBrainKey(def)] || CPU.brains.follow;
                  they react); versus brains should be beatable on easy and a real fight on hard.
      partnerCpu  true when the partner is also the computer (bot tests). Use it only to break ties ("who goes first")
                  the same way every time, so two computers never wait for each other forever.
+     first       true for the one who goes first when a tie has to be broken (Pip; the bot tests may turn it round)
      partnerIdle seconds since the partner (a person) pressed anything; 0 when the partner is the computer
      frozen      true during a match's intro, countdown and round-end banner (presses are ignored)
      intro       true while the level or room intro card shows
@@ -84,7 +88,7 @@ function cpuInfo(p) {
   const o = G.players[1 - p.id];
   return {
     L: G.level, def: G.level.def, mst: G.mst, room: G.room || 0, skill: cpuSkill(p.id),
-    partnerCpu: cpuOn(o.id), partnerIdle: cpuOn(o.id) ? 0 : CPU.idle[o.id],
+    partnerCpu: cpuOn(o.id), first: p.id === 0, partnerIdle: cpuOn(o.id) ? 0 : CPU.idle[o.id],
     frozen: matchFrozen(), intro: G.introT > 0, time: G.time,
   };
 }
@@ -139,6 +143,7 @@ function cpuTick(dt) {
     let out = (brain && cpuCall(brain, 'think', [CPU.st[p.id], p, o, dt, cpuInfo(p)])) || {};
     // the person walked away: the computer waits too (a level can opt out with brain.noIdleStop)
     if (!cpuOn(o.id) && cpuPartnerAway(o.id, brain)) out = {};
+    if (brain && brain.calm && !cpuOn(o.id)) out = cpuCalm(CPU.st[p.id], p, out, dt);
     if (CPU.filter) out = CPU.filter(p, out, dt) || out;
     cpuApply(p, out);
   }
@@ -213,6 +218,38 @@ function cpuLag(st, key, value, delay) {
 function cpuLagReset(st, key) { delete st['_lag_' + key]; }
 // a timer in st that counts up while cond is true and resets to 0 otherwise; returns the seconds
 function cpuFor(st, key, cond, dt) { st['_for_' + key] = cond ? (st['_for_' + key] || 0) + dt : 0; return st['_for_' + key]; }
+// the partner stands in the way of where `out` steers, and has for a moment: over them (two who walk towards each other would
+// push for ever). Brains that steer by themselves use it; cpuNav hops by itself
+function cpuPast(st, p, out, dt) {
+  const d = out.left ? -1 : out.right ? 1 : 0;
+  if (cpuFor(st, 'past', p.grounded && d !== 0 && navPartnerAhead(p, d), dt) > 0.3) out.jump = !CPU.last[p.id].jump;
+  return out;
+}
+// it has pushed sideways for a second and got nowhere (somebody hops about right in front of it): jump. Wraps what cpuNav returns
+function cpuUnjam(st, p, out) {
+  if (!p.grounded) { if (st.unjam) out.jump = p.vy < 0; return out; }
+  const x = cpuCx(p), stuck = (out.left || out.right) && !out.jump && Math.abs(x - st.jamX) < 0.3;
+  st.jamT = stuck ? (st.jamT || 0) + DT : 0; st.jamX = x; st.unjam = st.jamT > 1;
+  if (st.unjam) { st.jamT = 0; out.jump = !CPU.last[p.id].jump; }
+  return out;
+}
+// beside a person who hops about, a brain can change its mind many times a second. No turning round again before a
+// finger could, and after a few turns on the spot: stand still for a moment (brain.calm)
+function cpuCalm(st, p, out, dt) {
+  const d = !!out.left === !!out.right ? 0 : out.left ? -1 : 1;
+  st.calmT = Math.max(0, (st.calmT || 0) - dt); st.turns = Math.max(0, (st.turns || 0) - dt * 3);
+  st.turnT = (st.turnT || 0) + dt;
+  if (d && st.turnD && d !== st.turnD) {
+    if (st.turnT < 0.18) { out.left = out.right = false; return out; }
+    st.turnT = 0;
+    if (p.grounded && ++st.turns > 3) { st.turns = 0; st.calmT = 0.8; }
+  }
+  if (d) st.turnD = d;
+  if (st.calmT > 0 && p.grounded) out.left = out.right = false;
+  return out;
+}
+// the partner stands on the very spot (x) this player wants to wait at: beside them is as good
+const cpuBeside = (p, o, x) => o.alive && o.grounded && p.grounded && Math.abs(cpuFeet(o) - cpuFeet(p)) < 8 && Math.abs(cpuCx(o) - x) < p.w + 3 && Math.abs(cpuCx(p) - cpuCx(o)) < p.w + 4 && Math.abs(cpuCx(p) - x) < p.w * 2;
 // true roughly `perSec` times per second (random), for wobble and mistakes
 const cpuChance = (perSec, dt) => Math.random() < perSec * dt;
 
@@ -326,13 +363,15 @@ function cpuDraw() {
     const big = typeof hudBig === 'function' && hudBig(); // (phones: bigger, like the HUD)
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
     const tw = ctx.measureText(b.text).width, w = tw + (big ? 22 : 16), h = big ? 30 : 22;
-    const V = Cam.view(), px = at.x, x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
-      y = clamp(at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
+    let V = Cam.view(); const px = at.x, k = at.k || 1; if (k !== 1) { ctx.translate(at.x, at.y); ctx.scale(k, k); ctx.translate(-at.x, -at.y); V = { x: at.x + (V.x - at.x) / k, y: at.y + (V.y - at.y) / k, w: V.w / k, h: V.h / k }; }
+    const x = clamp(px - w / 2, V.x + 4, V.x + V.w - w - 4), // (world coordinates: the picture may scroll and zoom)
+      und = !!at.under, y = clamp(und ? at.y + p.h + 12 : at.y - 22 - h, V.y + 4, V.y + V.h - h - 4); // (under: no room above, so it hangs under the hero, its tail up)
     ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = PDARK[p.id]; ctx.lineWidth = 2;
     rr(x, y, w, h, 10); ctx.fill(); ctx.stroke();
     const tx = clamp(px, x + 10, x + w - 10);
-    ctx.beginPath(); ctx.moveTo(tx - 5, y + h - 1); ctx.lineTo(tx + 5, y + h - 1); ctx.lineTo(tx, y + h + 6); ctx.closePath(); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(tx - 5, y + h); ctx.lineTo(tx, y + h + 6); ctx.lineTo(tx + 5, y + h); ctx.stroke();
+    const ty = und ? y : y + h, d = und ? -1 : 1;
+    ctx.beginPath(); ctx.moveTo(tx - 5, ty - d); ctx.lineTo(tx + 5, ty - d); ctx.lineTo(tx, ty + d * 6); ctx.closePath(); ctx.fill();
+    ctx.beginPath(); ctx.moveTo(tx - 5, ty); ctx.lineTo(tx, ty + d * 6); ctx.lineTo(tx + 5, ty); ctx.stroke();
     ctx.fillStyle = C.ink; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(b.text, x + w / 2, y + h / 2 + 0.5);
     ctx.restore();

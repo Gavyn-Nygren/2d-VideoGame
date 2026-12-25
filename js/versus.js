@@ -8,6 +8,8 @@
      resetRound(n, info)   def.match levels: before every round's countdown, round 1 included (right after setup).
                            The framework has already put both players back on their spawns (see matchResetPlayers).
                            info = { first, replay, suddenDeath, wins: [pip, bo] }
+     opening(st)           once per loadLevel, after setup, round 1's reset and the camera's: a mode that steers the camera itself
+                           puts it on the first picture of play here (the ready card shows it, and the painters paint it first)
      go(n)                 the moment round n goes live ("GO!"), before that tick's pre/step
      pre(dt)               every live tick, before the players move
      step(dt)              every live tick, after the players move (or the whole tick, when def.ownStep is true)
@@ -70,6 +72,7 @@ function modeStats() {
     if (typeof x === 'string') return x;
     if (typeof x === 'number') return isFinite(x) ? String(x) : null;
     if (!x || typeof x !== 'object') return null;
+    if (Array.isArray(x)) return { label: String(x[0]), value: statVal(x[1]) }; // (many levels write [name, value])
     const label = x.label == null ? '' : String(x.label);
     if (Array.isArray(x.values)) return { label, values: [statVal(x.values[0]), statVal(x.values[1])] };
     return { label, value: statVal(x.value) };

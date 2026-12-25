@@ -16,7 +16,7 @@ let html = read(path.join(root, 'index.html'));
 
 // 1. stylesheets from this repo go back inline
 html = html.replace(/<link rel="stylesheet" href="((?!https?:)[^"]+)">/g, (m, href) =>
-  '<style>\n' + read(path.join(root, href)) + '</style>');
+  '<style>\n' + read(path.join(root, href)).replace(/url\((fonts\/[^)]+)\)/g, (u, f) => 'url(data:font/woff2;base64,' + fs.readFileSync(path.join(root, path.dirname(href), f)).toString('base64') + ')') + '</style>');
 
 // 2. every script (files and inline blocks), in order, becomes one
 const STRICT = /^(\/\*[\s\S]*?\*\/\n)?'use strict';(\n|$)/; // each script starts with an optional title comment and 'use strict' (a placeholder file may end right after it)

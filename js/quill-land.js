@@ -20,6 +20,13 @@ const QLand = {
     this.depthPic(X0, Y0, S2, t.deep, 0.62, 0.7, 4.8)(c); yield; QLand.dark(c, t, a, e, b, f, at); yield;
     QLand.edges(c, t, a, e, b, f, S); yield; c.globalCompositeOperation = 'source-over';
     QLand.contour(c, t, a, e, b, f, S); this.under(c, t, a, e, b, f, S); yield; this.cover(c, t, a, e, b, f, S);
+    if (t.joint) QLand.joint.call(this, c, X0, Y0, S);
+  },
+  // terrain.joint: true, where one look ends against another (`by`): each piece stops dead at the line wherever the other side
+  // is solid too. (Pieces overlap by the turf's reach; without this the earth next to a wall is painted over the wall's stones)
+  joint(c, X0, Y0, S) {
+    const z = this.look(), cx = X0 / this.CW, P = this.PAD + 2, me = this.zone(z, cx);
+    for (const [n, x, far] of [[cx - 1, X0, X0 - 1], [cx + 1, X0 + this.CW, X0 + this.CW]]) { if (n < 0 || this.zone(z, n) === me) continue; for (let y = Y0 - 1; y <= Y0 + this.CH; y++) if (S(far, y)) c.clearRect(far < X0 ? x * T - P : x * T, y * T, P, T); }
   },
   ink(t) { return Quill.inkOf(hexOf(tMix(t.col, t.deep, 0.5))); },
   each(a, e, b, f, nx, ny, fn) { for (let y = Math.floor(e / ny) * ny - ny; y <= f + ny; y += ny) for (let x = Math.floor(a / nx) * nx - nx; x <= b + nx; x += nx) fn(x * T, y * T, hash(x * 13 + 7, y * 17 + 3), x, y); },
@@ -174,6 +181,7 @@ const QLand = {
     const t = this.look(); if ((t.top !== 'grass' && !t.by) || t.mown) return; const V = Cam.view(), clock = reduceMotion ? 0 : G.clock, x0 = Math.floor(V.x / T), x1 = Math.ceil((V.x + V.w) / T), y0 = Math.max(1, Math.floor(V.y / T)), y1 = Math.min((G.level.rows || ROWS) - 1, Math.ceil((V.y + V.h) / T)), g0 = qMix(t.grass2, '#1f2a24', 0.35), cols = [t.grass2, qMix(t.grass, t.grass2, 0.4), t.grass, qMix(t.grass, '#f0dc8c', 0.4)], P = [[], [], [], [], []];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const h = hash(x * 31 + 5, y * 7 + 2); if (h % 5 || !this.solid(x, y) || tile(x, y - 1) !== '.' || (t.by && this.zone(t, Math.floor(x / this.CW)).top !== 'grass')) continue; const X = x * T + 6 + (h >>> 5) % 18, Y = y * T; let push = 0;
+      if (Pools.list.some(q => q.kind !== 'water' && X > q.x && X < q.x + q.w && q.y < Y && q.y + q.h > Y)) continue; // (nothing grows in lava or wet concrete)
       for (const p of G.players) if (p.alive) { const d = X - (p.x + p.w / 2); if (Math.abs(d) < 20 && Math.abs(p.y + p.h - Y) < 14) push += (d >= 0 ? 1 : -1) * (1 - Math.abs(d) / 20) * 9; }
       const sway = Math.sin(clock * 1.7 + X * 0.03) * 1.8 + Math.sin(clock * 3.1 + X * 0.11) * 0.7 + push; for (let i = 0; i < 7; i++) { const l = 7 + ((h >>> (i * 3)) % 8), dx = (i - 3) * 1.7, lean = (i - 3) * 1.5 + sway * (0.8 + i % 3 * 0.15); P[i % 4].push([X + dx, Y, l, lean, 1.15]); if (i % 3 === 0) P[4].push([X + dx + 0.8, Y, l + 2.4, lean * 1.1, 0.55]); }
     }

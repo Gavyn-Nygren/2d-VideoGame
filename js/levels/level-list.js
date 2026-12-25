@@ -353,16 +353,16 @@ const LEVELS = [
   /* ===== World 5 (Road Trip, teamwork): add the level defs here, in order 5-1 Two-Seat Car, 5-2 Pizza Delivery, 5-3 Ice Slide, 5-4 Rising Lava =====
      { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ... } — see API.md. */
   // 5-1: one steers, one has the pedals, on one long road trip. The rest of the def (map size, camera, jobs, legend) is in world5/two-seat-car.js.
-  { name: 'Two-Seat Car', world: 4, kind: 'team', mode: 'car', ownStep: true, theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
+  { name: 'Two-Seat Car', drawn: true, world: 4, kind: 'team', mode: 'car', ownStep: true, noFalls: true, loadScene: 'hills', theme: { grass: '#8fe3b0', grassDark: '#55ad80' }, switches: {}, signs: [] },
   // 5-2: carry one tray through a hill town, one evening without a cut. The route is in world5/pizza-delivery-map.js, the rules in pizza-delivery.js.
-  { name: 'Pizza Delivery', world: 4, kind: 'team', mode: 'pizza', noFalls: true,
+  { name: 'Pizza Delivery', drawn: true, world: 4, kind: 'team', mode: 'pizza', noFalls: true,
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> raise your end <kbd>S</kbd> lower it',
       bo: '<kbd>←</kbd><kbd>→</kbd> walk <kbd>↑</kbd> raise your end <kbd>↓</kbd> lower it',
     },
     theme: { scene: 'pizza1', skyTop: '#f6b36c', skyBot: '#ffe3b0', stone: '#b98a63', stoneLight: '#cfa27a', stoneEdge: '#7d5638', grass: '#e2d3b4', grassDark: '#b39c78', rope: '#e4572e' }, switches: {}, signs: [], map: ['12'] },
   // 5-3: sliding puzzles in ice caves with fast rides between them. The map is made in world5/ice-slide-map.js, the rules are in ice-slide.js.
-  { name: 'Ice Slide', world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
+  { name: 'Ice Slide', drawn: true, world: 4, kind: 'team', mode: 'ice', ownStep: true, big: true, noTiles: true, recordName: 'Ice Slide 2', ownArt: 'ABCD=ouw~%', loadScene: 'ice1', scenesInTurn: true, scenes: ['ice1', 'ice2', 'ice3', 'ice4', 'ice5', 'ice6'],
     cam: { zoom: 1.1, min: 0.78, look: 0, pad: [190, 130], leash: false, y: 0.56 },
     legend: { down: 'duck, drop, hold to go back', padDown: 'down ducks, drops, hold to go back' }, // no act button: "go back" is hold ▼ for 1 s
     howTo: [
@@ -372,7 +372,7 @@ const LEVELS = [
     ],
     tip: 'Ice is slippery: you slide until you bump into something. Park so your friend stops in just the right spot! Stuck? Hold ▼ to go back.',
     theme: { scene: 'ice1', terrain: { base: 'ice', under: '' }, grass: '#ffffff', grassDark: '#c5e6fa' }, switches: {}, signs: [], map: ['12'] },
-  { name: 'Rising Lava', world: 4, kind: 'team', mode: 'lava',
+  { name: 'Rising Lava', drawn: true, world: 4, kind: 'team', mode: 'lava',
     // 5-4's four tall towers, its rules and tips are filled in by js/levels/world5/rising-lava-map.js (made by tools/w5/lava-towers.js)
   },
   /* ===== World 6 (Backyard Bash, team + versus): add the level defs here, in order 6-1 Monster Feeding, 6-2 Tug of War, 6-3 Train Tracks, 6-4 Sumo Bounce =====
@@ -380,16 +380,16 @@ const LEVELS = [
   { name: 'Monster Feeding', world: 5, kind: 'team', mode: 'monster' },   // (the rest is in js/levels/world6/monster-feeding.js)
   { name: 'Tug of War', world: 5, kind: 'versus', mode: 'tug', act: { label: 'pull' }, stomp: false, switches: {} },
   { name: 'Train Tracks', world: 5, kind: 'team', mode: 'train' },   // (the rest is in js/levels/world6/train-tracks.js)
-  { name: 'Sumo Bounce', world: 5, kind: 'versus', mode: 'sumo', act: { label: 'boing' }, ownStep: true,
-    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> roll <kbd>W</kbd> jump <kbd>S</kbd> squat <kbd>F</kbd> boing (hold to charge)', bo: '<kbd>←</kbd><kbd>→</kbd> roll <kbd>↑</kbd> jump <kbd>↓</kbd> squat <kbd>/</kbd> boing (hold to charge)',
-      pad: 'stick or d-pad roll, <span data-glyph="a"></span> jump, down squats,' },
+  { name: 'Sumo Bounce', world: 5, kind: 'versus', mode: 'sumo', act: { label: 'boing' }, ownStep: true, drawn: true,
+    legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>S</kbd> squat <kbd>F</kbd> boing (hold to charge)', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump <kbd>↓</kbd> squat <kbd>/</kbd> boing (hold to charge)',
+      pad: 'stick or d-pad move, <span data-glyph="a"></span> jump, down squats,' },
     switches: {} },
   /* ===== World 7 (Castle Quest, team + versus finale): add the level defs here, in order 7-1 Cannon Crew, 7-2 Seesaw Climb, 7-3 Laser Vault, 7-4 Bumper Cars =====
      world: 6 — see API.md. */
-  { name: 'Cannon Crew', world: 6, kind: 'team', mode: 'cannon' },   // (the rest is in js/levels/world7/cannon-crew.js)
-  { name: 'Seesaw Climb', world: 6, kind: 'team', mode: 'seesaw' },
-  { name: 'Laser Vault', world: 6, kind: 'team', mode: 'moonvault' },   // (the rest is in js/levels/world7/laser-vault.js)
-  { name: 'Bumper Cars', world: 6, kind: 'versus', mode: 'bumper', ownStep: true,
+  { name: 'Cannon Crew', world: 6, drawn: true, kind: 'team', mode: 'cannon' },   // (the rest is in js/levels/world7/cannon-crew.js)
+  { name: 'Seesaw Climb', world: 6, drawn: true, kind: 'team', mode: 'seesaw' },
+  { name: 'Laser Vault', world: 6, drawn: true, kind: 'team', mode: 'moonvault' },   // (the rest is in js/levels/world7/laser-vault.js)
+  { name: 'Bumper Cars', world: 6, drawn: true, kind: 'versus', mode: 'bumper', ownStep: true,
     match: { bestOf: 7, roundTime: 60 },
     act: { label: 'boost', padGlyph: 'a' },   // padGlyph: the intro card names A on a controller (see the note in mode.js)
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> drive', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> drive',
@@ -430,7 +430,7 @@ const LEVELS = [
   // ----- BEGIN 9-1 Pompeii Escape (mode 'pompeii', js/levels/world9/pompeii-escape.js) -----
   // 9-1 Pompeii Escape (mode 'pompeii', team): boost each other up the walls, then reach down from the edge (help)
   // and pull your partner up; lava creeps in sideways, ash makes you sneeze. Map chars and rules: the top of the file.
-  { name: 'Pompeii Escape', world: 8, kind: 'team', mode: 'pompeii', ownHUD: true, noFalls: true, passPartners: true,
+  { name: 'Pompeii Escape', world: 8, kind: 'team', mode: 'pompeii', drawn: true, ownHUD: true, noFalls: true, passPartners: true,
     act: { label: 'lever' },
     legend: { jump: 'jump, climb', down: 'hold to go back', padJump: 'jump, climb', padDown: 'hold down to go back' },
     tip: 'Pull the lever to hoist your partner up on the crane lift, then they drop the rope ladder for you. Run to the boat!',
@@ -550,7 +550,7 @@ const LEVELS = [
   //   ~ crack with a plank bridge, _ crack with a cable car (top row of a street band, rows 8-9 and 16-17)
   //   h crank: holds the bridge over the crack in the other street right above / below it   x crate on a plank
   //   D drop gate (solid until every crossing is done, then the upper player drops down to the door)
-  { name: 'San Francisco 1906 Quake', world: 8, kind: 'team', mode: 'quake', ownHUD: true,
+  { name: 'San Francisco 1906 Quake', world: 8, kind: 'team', mode: 'quake', drawn: true, ownHUD: true,
     act: { label: 'crank' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move, balance <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move, balance <kbd>↑</kbd> jump',
       pad: 'stick or d-pad move, balance, <span data-glyph="a"></span> jump,' },
@@ -650,7 +650,7 @@ const LEVELS = [
   // ----- END 9-2 San Francisco 1906 Quake -----
 
   // ----- BEGIN 9-3 Ice Age Glacier (mode 'glacier', js/levels/world9/ice-age-glacier.js) -----
-  { name: 'Ice Age Glacier', world: 8, kind: 'team', mode: 'glacier', ownStep: true, ownHUD: true, noFalls: true,
+  { name: 'Ice Age Glacier', world: 8, kind: 'team', mode: 'glacier', drawn: true, ownStep: true, ownHUD: true, noFalls: true,
     // side-on ice-floe run (MODES.glacier): the map is only the two spawns, the mode builds each room from its course
     jobs: {
       steerer: { title: 'Steerer', legend: '<kbd>A</kbd> slow down <kbd>D</kbd> speed up <kbd>W</kbd><kbd>S</kbd> high or low path' },
@@ -732,7 +732,7 @@ const LEVELS = [
   // ----- END 9-3 Ice Age Glacier -----
 
   // ----- BEGIN 9-4 Krakatoa Ash Run (mode 'ash', js/levels/world9/krakatoa-ash-run.js) -----
-  { name: 'Krakatoa Ash Run', world: 8, kind: 'team', mode: 'ash', ownHUD: true,
+  { name: 'Krakatoa Ash Run', world: 8, kind: 'team', mode: 'ash', drawn: true, ownHUD: true,
     act: { label: 'fan' },
     jobs: {
       fanner: { title: 'Fanner', act: 'fan', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> hold to fan <kbd>S</kbd> hold to go back' },
@@ -1020,7 +1020,7 @@ const LEVELS = [
   // Room fields the mode reads: title, tip, thrower (0 Pip / 1 Bo), act, stars [2-star points, 3-star points],
   // guards [[x, y, 'snowman' | 'penguin']], luckyGuards / luckyGuards2 (the guards on the 1st / later gold-help replays), robots [[x, y]],
   // snow [[x0, y0, x1, y1]] (all in px; the house is at 790, 300).
-  { name: 'Curling', world: 11, kind: 'team', mode: 'curling', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
+  { name: 'Curling', world: 11, drawn: true, kind: 'team', mode: 'curling', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
     act: { label: 'throw', labels: ['throw', 'sweep'] },
     jobs: {
       thrower: { title: 'Thrower', act: 'throw', legend: '<kbd>W</kbd><kbd>S</kbd> aim <kbd>A</kbd><kbd>D</kbd> pick the curl <kbd>F</kbd> hold, let go to throw',
@@ -1054,7 +1054,7 @@ const LEVELS = [
   // Room fields the mode reads: title, tip, pilot (0 Pip / 1 Bo), par (s, a clean run; medal by the total), act,
   // course: tokens (sN straight, lN/rN curve, LN/RN big curve, hl/hr hairpin, zlr/zrl S-bend, tN tuck, j jump bump,
   // o<u> ring at lateral u, F finish), see the file header.
-  { name: 'Bobsled', world: 11, kind: 'team', mode: 'bobsled', ownStep: true, ownHUD: true, noFalls: true,
+  { name: 'Bobsled', world: 11, drawn: true, kind: 'team', mode: 'bobsled', ownStep: true, ownHUD: true, noFalls: true,
     act: { label: 'push', labels: ['push', 'push'] },
     jobs: {
       pilot: { title: 'Pilot', act: ['push', 'call'], legend: '<kbd>F</kbd> push, then call curves <kbd>W</kbd> hop in, hop the bumps <kbd>A</kbd><kbd>D</kbd> hold to lean <kbd>S</kbd> tuck',
@@ -1091,7 +1091,7 @@ const LEVELS = [
   // every jump (2 per hill). Room fields the mode reads: title, tip, hill ('normal' | 'large' | 'night' | 'cliff', geometry
   // in the mode file), night, rings [jump 1 [[u, height]], jump 2 [...]] (u = px past the take-off lip, height = px above
   // the snow), stars [2-star points, 3-star points] for the hill's two jumps.
-  { name: 'Ski Jump', world: 11, kind: 'team', mode: 'skijump', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
+  { name: 'Ski Jump', world: 11, drawn: true, kind: 'team', mode: 'skijump', ownStep: true, ownHUD: true, noFalls: true, noTime: true,
     act: { label: 'fan', labels: ['jump', 'fan'] },
     jobs: {
       skier: { title: 'Skier', act: 'jump', legend: '<kbd>W</kbd> jump <kbd>S</kbd> tuck (tap to land) <kbd>A</kbd><kbd>D</kbd> lean in the air',
@@ -1119,7 +1119,7 @@ const LEVELS = [
   // 12-4: top-down one-on-one ice hockey with a goalie robot in each net (MODES.hockey, js/levels/world12/ice-hockey.js).
   // Pip defends the left net, Bo the right. Tap = shot, hold = slapshot; no puck = poke check. First to 3 goals or most
   // at the 60 s bell; a tie at the bell goes to 15 s golden-goal overtime. Rounds 2-5 rotate the twists (see the file).
-  { name: 'Ice Hockey', world: 11, kind: 'versus', mode: 'hockey', ownStep: true,
+  { name: 'Ice Hockey', world: 11, drawn: true, kind: 'versus', mode: 'hockey', ownStep: true,
     match: { bestOf: 5, roundTime: 60 },
     act: { label: 'shoot' },
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> skate', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> skate',
@@ -1134,7 +1134,7 @@ const LEVELS = [
      Gavyn's picks (Nov 2026): 13-1 Pumpkin Patch Roll (team), 13-2 Graveyard Bone Hunt (team), 13-3 Haunted Mansion (team,
      Gavyn's own idea), 13-4 Broomstick Race (versus). Each level's def sits between its own BEGIN/END lines. world: 12 ===== */
   // ----- BEGIN 13-1 Pumpkin Patch Roll (mode 'pumpkin', js/levels/world13/pumpkin-patch-roll.js) -----
-  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
+  { name: 'Pumpkin Patch Roll', world: 12, kind: 'team', mode: 'pumpkin', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Pumpkin Patch Roll 2',
     // one long roll seen from the side (MODES.pumpkin): the map is only the two spawns, the mode holds the whole way
     jobs: {
       pusher: { title: 'Pusher', act: 'spade', legend: '<kbd>A</kbd><kbd>D</kbd> dig in, push <kbd>W</kbd> hop',
@@ -1152,12 +1152,12 @@ const LEVELS = [
   // ----- END 13-1 Pumpkin Patch Roll -----
   //
   // ----- BEGIN 13-2 Graveyard Bone Hunt (mode 'bonehunt'; its map, rules and texts are all in js/levels/world13/graveyard-bone-hunt.js) -----
-  { name: 'Graveyard Bone Hunt', world: 12, kind: 'team', mode: 'bonehunt' },
+  { name: 'Graveyard Bone Hunt', world: 12, kind: 'team', mode: 'bonehunt', drawn: true },
   // ----- END 13-2 Graveyard Bone Hunt -----
   //
   // ----- BEGIN 13-3 Haunted Mansion (mode 'mansion', js/levels/world13/haunted-mansion.js) -----
   // Gavyn's own idea: a flashlight that wakes ghost platforms, a partner who freezes in the light, portraits that swap players, a ghost race.
-  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
+  { name: 'Haunted Mansion', world: 12, kind: 'team', mode: 'mansion', drawn: true, ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Haunted Mansion 2',
     // one night through the whole house (MODES.mansion): the map is only the two spawns, the mode holds the way from the garden to the bell
     jobs: {
       light: { title: 'Light keeper', act: 'light', legend: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump <kbd>F</kbd> light, hold and aim',
@@ -1176,7 +1176,7 @@ const LEVELS = [
   //
   // ----- BEGIN 13-4 Broomstick Race (mode 'broom', js/levels/world13/broomstick-race.js) -----
   // 13-4 Broomstick Race (versus, best of 5, Gavyn's pick): five broom races with spells. The whole def is in the level's file.
-  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', match: { bestOf: 5 } },
+  { name: 'Broomstick Race', world: 12, kind: 'versus', mode: 'broom', drawn: true, match: { bestOf: 5 } },
   // ----- END 13-4 Broomstick Race -----
   //
   // ===== END World 13 =====
@@ -1252,7 +1252,7 @@ const LEVELS = [
   { name: 'Sprinkle Catch', world: 15, kind: 'versus', mode: 'sprinkle', ownStep: true,
     // a different corner of candy land each round (MODES.sprinkle runs its own little platformer): the map is only the two spawns
     match: { bestOf: 5 },
-    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' },   // (paints all its own ground)
+    act: { label: 'bump' }, music: 'sweetshop', theme: { stoneLook: 'none' }, drawn: true,   // (paints all its own ground)
     tagLift: 18,   // name tags clear the basket on each head
     tip: 'Catch falling candy in your basket! Burst the piñata, dodge the gobstoppers, and be ready when the giant jars tip over.',
     switches: {}, signs: [],
@@ -1303,14 +1303,14 @@ const LEVELS = [
   //
   // ----- BEGIN 18-1 Runaway Ship (mode 'runship', js/levels/world18/runaway-ship.js) -----
   // 18-1 Runaway Ship (team, Gavyn's pick): she tears loose with nobody at the wheel. Everything about it is in its own file.
-  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', ownStep: true, map: [] },
+  { name: 'Runaway Ship', world: 17, kind: 'team', mode: 'runship', drawn: true, ownStep: true, map: [] },
   // ----- END 18-1 Runaway Ship -----
   //
   //
   //
   //
   // ----- BEGIN 18-2 Grapple & Zip (mode 'grapple'; the whole entry is in js/levels/world18/grapple-and-zip.js) -----
-  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', ownStep: true, map: [] },
+  { name: 'Grapple & Zip', world: 17, kind: 'team', mode: 'grapple', drawn: true, ownStep: true, map: [] },
   // ----- END 18-2 Grapple & Zip -----
   //
   //
@@ -1318,14 +1318,14 @@ const LEVELS = [
   //
   // ----- BEGIN 18-3 Tide Pool Dig (mode 'tidedig', js/levels/world18/tide-pool-dig.js) -----
   // One long treasure hunt: its map and everything else is in the level's own file.
-  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig' },
+  { name: 'Tide Pool Dig', world: 17, kind: 'team', mode: 'tidedig', drawn: true },
   // ----- END 18-3 Tide Pool Dig -----
   //
   //
   //
   //
   // ----- BEGIN 18-4 Plank Duel (mode 'plankduel', js/levels/world18/plank-duel.js) -----
-  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', ownStep: true, map: [] },
+  { name: 'Plank Duel', world: 17, kind: 'versus', mode: 'plankduel', drawn: true, ownStep: true, map: [] },
   // ----- END 18-4 Plank Duel -----
   //
   //

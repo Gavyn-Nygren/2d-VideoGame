@@ -5,8 +5,10 @@
      const land = Slope.make({ f: x => y, x0, x1, look, depth, id })     once, in setup
          f       the height of the ground at x, in the level's own coordinates (the level's rules read it too)
          x0, x1  where this piece of land begins and ends (its sides are rounded off); leave one out for "goes on for ever"
-         look    a TERRAINS name or { base: 'forest', ...changes }; top 'mud' is a wet, shining cover, 'dust' a bare one
-         depth   how far down to paint (default: 420 px under the lowest spot of the piece)
+         look    a TERRAINS name or { base: 'forest', ...changes }; top 'mud' is a wet, shining cover, 'dust' a bare one.
+                 hill: a painter of QLand for what lies on it in a hand-drawn level (World 14's 'dinoSand')
+         depth   how far down to paint (default: 420 px under the lowest spot of the piece); a function x => px where it is not
+                 the same everywhere (at the edge of a high cliff, say): it is asked once for each 360 px
          id      a name for the kept pictures (default: a number)
          from, to   paint it only between these (its sides stay straight there: it goes on as tile ground, say)
          deco(c, x, y, h)   paint something on the ground every 30 px or so (h is a number to pick with), kept with the land
@@ -34,13 +36,14 @@ const Slope = {
     const full = !p && !Pictures.more(this.map.size, this.max); if (full && Loading.unseen) return this.none; // (the first ones stay: they are needed first)
     const P = this.PAD, X0 = i * this.CW, X1 = X0 + this.CW, f = q.f; let lo = Infinity, hi = -Infinity;
     for (let x = X0 - P; x <= X1 + P; x += 8) { const y = f(clamp(x, q.x0, q.x1)); lo = Math.min(lo, y); hi = Math.max(hi, y); }
-    lo = Math.floor(lo - 46); hi = Math.ceil(hi + q.depth);
+    lo = Math.floor(lo - 46); hi = Math.ceil(hi + (typeof q.depth === 'function' ? q.depth(X0) : q.depth));
     const make = cv => { cv.width = Math.ceil((this.CW + 2) * sharp); cv.height = Math.ceil((hi - lo) * sharp); const c = cv.getContext('2d'); c.setTransform(sharp, 0, 0, sharp, -X0 * sharp, -lo * sharp); this.paint(c, q, X0 - P, X1 + P, lo, hi); return cv; };
     const far = Quill.on() && !Quill._whole && Painters.ask('L|' + id + '|' + sharp, () => make(document.createElement('canvas')), null, later); if (far === true) return null;   // (a painter in the background has it: js/painters.js)
     if (full) this.map.delete(this.map.keys().next().value);
     p = { cv: Pictures.still(far || make(p ? p.cv : document.createElement('canvas'))), q, sharp, x: X0, y: lo }; this.map.set(id, p); return p;
   },
   paint(c, q, a, b, lo, hi) {
+    if (q.paint) { q.paint(c, a, b, lo, hi); return; }   // (a level's own painter: WINTER.land in js/levels/world12/winter-land.js)
     const t = q.t, f = q.f, L = Math.max(a, q.x0, q.from), R = Math.min(b, q.x1, q.to), openL = q.x0 > a, openR = q.x1 < b; if (R <= L) return;
     const edge = (off = 0, s = 6) => { const n = Math.max(1, Math.ceil((R - L) / s)); for (let i = 0; i <= n; i++) { const x = L + (R - L) * i / n; let y = f(x) + off; if (openL && x < q.x0 + 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (x - q.x0)) ** 2)); if (openR && x > q.x1 - 9) y += 9 - Math.sqrt(Math.max(0, 81 - (9 - (q.x1 - x)) ** 2)); c.lineTo(x, y); } };
     c.lineCap = 'round'; c.lineJoin = 'round'; c.save();
@@ -50,7 +53,7 @@ const Slope = {
     if (Quill.on()) QLand.sink(c, f, t, L, R, hi); else for (let x = Math.floor(L / 6) * 6; x < R; x += 6) { const y = f(clamp(x + 3, q.x0, q.x1)), g = c.createLinearGradient(0, y, 0, y + 170); g.addColorStop(0, rgbaOf(hexOf(t.deep), 0)); g.addColorStop(0.14, rgbaOf(hexOf(t.deep), 0.1)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0.74)); c.fillStyle = g; c.fillRect(x, y - 2, 6.3, hi - y + 4); }
     for (const [o, x, s] of [[openL, q.x0, 1], [openR, q.x1, -1]]) if (o) { const g = c.createLinearGradient(x, 0, x + s * 26, 0); g.addColorStop(0, rgbaOf(hexOf(s > 0 ? t.deep : tTint(t.stone, 0.4)), 0.4)); g.addColorStop(1, rgbaOf(hexOf(t.deep), 0)); c.fillStyle = g; c.fillRect(Math.min(x, x + s * 26), lo, 26, hi - lo); }
     c.restore();
-    if (t.top === 'grass' && Quill.on()) QLand.hillGrass(c, f, t, L, R, openL, openR); else if (t.top !== 'none') this.cover(c, q, t, L, R);
+    if (Quill.on() && (t.top === 'grass' || t.hill)) QLand[t.hill || 'hillGrass'](c, f, t, L, R, openL, openR); else if (t.top !== 'none') this.cover(c, q, t, L, R);
     if (q.deco) for (let k = Math.floor(L / 30); k * 30 < R; k++) { const h = hash(k, 611), x = k * 30 + h % 26; if (x > q.x0 + 16 && x < q.x1 - 16) { c.save(); q.deco(c, x, f(x), h); c.restore(); } }
   },
   cover(c, q, t, L, R) {

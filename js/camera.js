@@ -24,6 +24,9 @@
      Cam.shot = { x, y, w, h, t, min }  a director's camera, set every step: this box, for t more seconds (min: how far out it
                                      may go, default zoom 0.5). wide: true lets it pull back past the map's edges, for a level
                                      that paints its world well beyond them (35-1's clock tower)
+     hook opening(st)                a mode that sets the camera itself in every step (cx, cy, _z) puts it on the first picture
+                                     here: it runs right after the camera was cleared for a new level, before the ready card
+     Cam.settle()                    be where it would like to be at once
      Cam.roll = 0.2                  the whole picture leans, in radians (a ship heeling over). HUD.prompt's `at` spots don't lean
    For drawing:
      Cam.on, Cam.x, Cam.y, Cam.z     the picture's top-left corner in the level, and the zoom (0, 0, 1 with no camera)
@@ -46,8 +49,10 @@ const Cam = {
     this.lead = null; this.auto = 0; this.shot = null; this.wide = false; this.box = null; this.roll = 0; G.camX = 0;
     if (!this.on) return;
     G.players.forEach((p, k) => { this.foot[k] = p.y + p.h; });
-    const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place();
+    this.settle();
   },
+  // go where the picture would like to be, at once
+  settle() { const t = this.want(); this.cx = t.cx; this.cy = t.cy; this._z = t.z; this.place(); },
   // how sharp to paint pictures that are kept: the closest zoom so far. (A mode may move cfg.zoom all the time; painting
   // for each value of it would paint everything again every frame.)
   art() { const z = this.cfg.zoom; if (z > this._art + 0.001) this._art = Math.ceil(z * 4) / 4; return this._art; },
@@ -60,7 +65,7 @@ const Cam = {
     let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, n = 0;
     for (const p of G.players) {
       if (!p.alive && !(p.respawnT > 0 && p.respawnT < 0.45)) continue;   // (just before someone comes back, make room for them)
-      const s = p.alive ? p : G.spawnPts[p.id] || p, fy = p.alive ? this.foot[p.id] : s.y + PH;
+      const s = p.alive ? p : G.level.def.respawn === 'safe' && G.safe && G.safe[p.id] || G.spawnPts[p.id] || p, fy = p.alive ? this.foot[p.id] : s.y + PH;
       x0 = Math.min(x0, s.x); x1 = Math.max(x1, s.x + PW); y0 = Math.min(y0, fy - PH); y1 = Math.max(y1, fy); n++;
     }
     if (!n) return { cx: this.cx, cy: this.cy, z: this._z };
@@ -140,7 +145,7 @@ const Cam = {
       ctx.fillStyle = PDARK[p.id]; ctx.save(); ctx.rotate(a); ctx.beginPath(); ctx.moveTo(34, 0); ctx.lineTo(18, -11); ctx.lineTo(18, 11); ctx.closePath(); ctx.fill(); ctx.restore();
       circle(0, 0, 24); ctx.fill(); ctx.fillStyle = mixCol(PCOL[p.id], '#ffffff', 0.72); circle(0, 0, 20.5); ctx.fill();
       ctx.beginPath(); ctx.arc(0, 0, 20.5, 0, Math.PI * 2); ctx.clip();
-      const q = Object.assign({}, p, { x: -PW / 2, y: -PH / 2 + 5, sx: 1, sy: 1, vx: 0, vy: 0, grounded: true, pose: 'none' });
+      const q = Object.assign({}, p, { x: -PW / 2, y: -PH / 2 + 5, sx: 1, sy: 1, vx: 0, vy: 0, hide: false, grounded: true, pose: 'none' });
       ctx.scale(1.15, 1.15); drawPlayer(q);
       ctx.restore();
     }

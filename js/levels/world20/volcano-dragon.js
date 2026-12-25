@@ -11,8 +11,9 @@
      surf    home on the lava, three legs, a race between the two    party   one cake, one wish
    Nobody can lose: fire, rocks and lava cost a bonk and about a second.
 
-   js/levels/world20/: vd-course.js the land, cinder.js the dragon, vd-parts.js what happens where, vd-kit.js painters,
-   vd-draw.js the pictures. `plan(st)` is what a good crew does now (prompts and the computer). testPart = 'tub' (or any
+   js/levels/world20/: vd-course.js the way, vd-parts.js what happens where, vd-draw.js the picture; the painters, all with
+   the pen (js/quill.js): cinder-art.js and cinder.js the dragon, vd-land.js and vd-kit.js rock and ground, vd-lava.js the
+   lava, vd-views.js the backdrops, vd-village.js the village and its people, vd-props.js everything else. `plan(st)` is what a good crew does now (prompts and the computer). testPart = 'tub' (or any
    part above) starts there: tests and pictures only. */
 'use strict';
 
@@ -22,12 +23,13 @@ const VD = { run: 268, jump: 700, g: 2000, h: 34, hw: 13, reach: 74, swing: 0.36
   const LV = LEVELS.find(l => l.name === 'Volcano Dragon');
   for (const k of ['map', 'rooms', 'jobs', 'jobOf', 'jobSwap', 'jobParts', 'legend', 'tip', 'roomWord', 'howTo', 'switches', 'signs']) delete LV[k];
   Object.assign(LV, {
-    mode: 'dragon', outfit: 'dragonknights', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Volcano Dragon 2', cam: { zoom: 1.12, min: 0.55, leash: false }, act: { label: 'shield', labels: ['shield', 'hammer'] },
+    mode: 'dragon', drawn: true, loadScene: 'vdvalley', theme: { skyTop: '#6993ab', skyBot: '#eccfa2', hillNear: '#6f7a4a', hillFar: '#9db09a' }, outfit: 'dragonknights', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, big: true, recordName: 'Volcano Dragon 2', cam: { zoom: 1.12, min: 0.55, leash: false }, act: { label: 'shield', labels: ['shield', 'hammer'] },
     get map() { const r = '.'.repeat(1290), L = Array(288).fill(r); L[150] = '..12' + '.'.repeat(1286); return L; },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> hold up the shield', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> swing the hammer' },
     howTo: ['Stay behind the shield when he breathes in.', 'Bo hits things: rocks, wedges, barrels, even Pip.', 'At the end you race each other home.'],
     tip: 'He took the cake! Pip blocks, Bo hits. Get it back.',
   });
+  WORLDS[LV.world].kits = ['backdrops/world1-drawn.js'];   // the background painters (js/painters.js) need its pens
 })();
 
 Object.assign(Sfx.extra, {
@@ -65,14 +67,15 @@ MODES.dragon = {
   medalValues: () => ({ bonks: G.mst.bonks, candles: G.mst.got / VDW().max }),
 
   setup(st) {
+    VDV.scenes();
     const Q = VDW(), X = VDX, at = { home: 170, slope: 1500, bridge: 3420, lift: 4600, tub: 5480, golf: 7480, den: 10560, surf: 11700, party: X.cake - 300 }, part = this.testPart || 'home', x = at[part];
     Object.assign(st, {
-      t: 0, part, pt: 0, bonks: 0, got: 0, cs: Q.candles.map(() => 0), chain: 0, chT: 0, br: null, rocks: [], balls: [], burns: [], drops: [], bits: [], slowT: 0, seen: {}, blocks: 0, perfect: 0, win: [0, 0], look: '', wave: 0, quake: 0, hush: 0, plats: [], lim: [40, 1e9], say: null,
+      t: 0, part, pt: 0, bonks: 0, got: 0, cs: Q.candles.map(() => 0), chain: 0, chT: 0, br: null, rocks: [], balls: [], burns: [], drops: [], bits: [], pops: [], slowT: 0, seen: {}, blocks: 0, perfect: 0, win: [0, 0], look: '', wave: 0, quake: 0, hush: 0, plats: [], lim: [40, 1e9], say: null,
       h: [0, 1].map(k => this.hero0(k, x + (k ? 0 : 56))), c: Cinder.make({ x: x + 1500, y: Q.f(x) - 900, s: 1.22, face: -1, eye: 'angry' }), goal: null,
       cake: { at: 'cart', x: X.cart, y: Q.f(X.cart) - 58 }, home: { s: 0 }, ret: 0, bridge: { on: false, front: X.bridge[0], cut: 0 }, lift: { y: Q.f(X.lift + 20) - 2, want: 0, v: 0, on: false, ev: 0, still: 0 },
       tub: { k: 0, hp: [4, 5, 3], pil: [0, 0, 0], s: 'sit', t: 0, n: 0, barrel: null, bT: 0, foam: 0 }, tee: { k: 0, on: false, a: 0.6, p: 0, up: 1, ch: false, hitT: 0, bridge: 0, lift: 0, gong: 0, shots: 0, bat: 0 }, den: { hp: 9, open: 0, t: 0, s: '', drop: 0 }, race: { leg: 0, go: 0, lift: [0, 0] }, end: { t: 0, blown: 0 },
     });
-    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); for (const [a, b, y] of Q.lavas) Pools.add({ x: a - 14, y, w: b - a + 28, h: 420, kind: 'lava' });
+    for (const p of G.players) Object.assign(p, { alive: false, respawnT: Infinity }); for (const [a, b, y] of Q.lavas) Pools.add({ x: a - 14, y, w: b - a + 28, h: 420, kind: 'lava' }); Pools.add({ x: X.lip + 2, y: Q.home + 14, w: X.pond[1] - X.lip, h: 232, kind: 'water' });
     this.layout(st); this.jumpTo(st, part); this.camera(st, 0, true); this.mirror(st);
   },
   hero0(k, x) { const y = VDW().f(x); return { k, x, y, vx: 0, vy: 0, face: 1, on: true, plat: null, coy: 0, buf: 0, sh: 0, shT: 9, sw: 0, hit: false, stun: 0, safeT: 0, mood: '', moodT: 0, mode: 'walk', t: 0, safe: [x, y], soot: 0, rot: 0, sq: 0, cheer: 0, slow: 1, trick: 0, spill: 0, boost: 0, tuck: 0, air: false, airT: 0 }; },
@@ -85,26 +88,31 @@ MODES.dragon = {
   // the button to press now, over a hero's head: [who, what, word]. The computer reads the same things in its brain
   tips(st) {
     const X = VDX, L = [], [p, b] = st.h, c = st.c, front = Math.max(p.x, b.x), E = st.tee; if (st.hush) return L;
-    if (st.br && st.br.s === 'aim' && p.mode === 'walk' && (st.blocks < 6 || p.sh < 0.5)) { const d = Cinder.mouth(c).x - p.x; if (d * p.face < -34 && Math.abs(d) > 120) L.push([0, d < 0 ? 'left' : 'right', 'Turn!']); else if (p.sh < 0.5) L.push([0, 'act', 'Shield!']); if (Math.abs(b.x - p.x) > 80 || (b.x - p.x) * p.face > 16) L.push([1, b.x < p.x ? 'right' : 'left', 'Get behind!']); }
-    if (st.part === 'slope' && st.ret < 2) { const r = st.rocks.find(q => !q.back && q.x > b.x && q.x - b.x < 250); if (r) L.push([1, 'act', 'Hit it!']); }
+    if (st.br && st.br.s === 'aim' && p.mode === 'walk' && (st.blocks < 6 || p.sh < 0.5)) { const m = Cinder.mouth(c), d = m.x - p.x, roof = this.steep(m, p); if (d * p.face < -64 && !roof) L.push([0, d < 0 ? 'left' : 'right', 'Turn!']); else if (p.sh < 0.5) L.push([0, 'act', 'Shield!']); if (Math.abs(b.x - p.x) > 80 || !roof && (b.x - p.x) * Math.sign(d) > 16) L.push([1, b.x < p.x ? 'right' : 'left', roof ? 'Get close!' : 'Get behind!']); }
+    if (st.part === 'slope' && st.ret < 2) { const r = st.rocks.find(q => !q.back && q.x > b.x && q.x - b.x < 220); if (r) L.push([1, 'act', 'Hit it!']); }
     if (st.part === 'lift' && st.lift.both && !st.lift.done && st.lift.still > 0.6) L.push([1, 'act', 'Hammer!']);
-    if (st.part === 'tub') { const U = st.tub; if (U.s === 'sit' && U.k < 2 && Math.abs(b.x - VD_PIL[U.k] + VD_WEDGE) < 90 && U.hp[U.k] > 2) L.push([1, 'act', 'Hit the wedge!']); if (U.s === 'suck' && U.barrel && U.barrel.s === 'sit') L.push([1, 'act', 'Pepper!']); if (U.s === 'ah' && p.sh < 0.5) L.push([0, 'act', 'Shield!']); }
+    if (st.part === 'tub') { const U = st.tub; if (U.s === 'sit' && U.k < 2 && Math.abs(b.x - VD_PIL[U.k] + VD_WEDGE) < 90 && U.hp[U.k] > 2) L.push([1, 'act', 'Hit the wedge!']); if (U.s === 'suck' && U.barrel && U.barrel.s === 'sit') L.push([1, 'act', 'Pepper!']); if (U.s === 'ah') { if (p.sh < 0.5) L.push([0, 'act', 'Shield!']); if (Math.abs(b.x - p.x) > 74) L.push([1, b.x < p.x ? 'right' : 'left', 'Get close!']); } }
     if (st.part === 'golf' && E.k < 3) { const t = VDW().tees[E.k]; if (p.mode === 'walk' && p.on) { if (Math.abs(p.x - t.x) < 44) L.push([0, 'act', 'Curl up']); else if (E.k === 0 && !E.bridge && Math.abs(p.x - X.chain) < 50) L.push([0, 'act', 'Pull']); else if (E.k === 1 && !E.lift && Math.abs(p.x - X.winch) < 50 && p.y < 1900) L.push([0, 'act', 'Pull']); } if (b.mode === 'putt' && b.sw <= 0) { L.push([1, E.ch ? 'act' : ['up', 'down'], E.ch ? 'Let go!' : 'Aim']); if (!E.ch) L.push([1, 'act', 'Hold to hit']); } }
-    if (st.part === 'den' && st.den.s === 'trap') { if (Math.abs(b.x - X.tail) < 110) L.push([1, 'act', 'Smash!']); if (p.sh < 0.5) L.push([0, 'act', 'Cover Bo!']); }
-    if (st.part === 'surf') for (const h of st.h) { if (h.mode !== 'surf') continue; const n = VDW().items.find(i => i.k !== 'geyser' && i.x > h.x + 10 && i.x < h.x + h.vx * 0.55); if (n && !h.air && st.race.leg < 2) L.push([h.k, n.k === 'rock' ? 'jump' : 'down', n.k === 'rock' ? 'Hop!' : 'Duck!']); else if (h.air && h.airT > 0.1 && h.airT < 0.5 && st.race.leg === 0 && h.vy < 60) L.push([h.k, 'act', 'Trick!']); } void front; return L;
+    if (st.part === 'den' && st.den.s === 'trap') { if (Math.abs(b.x - X.tail) < 110) L.push([1, 'act', 'Smash!']); const d = b.x - p.x; if (Math.abs(d) > 70) L.push([0, d > 0 ? 'right' : 'left', 'Cover Bo!']); else if (p.sh < 0.5) L.push([0, 'act', 'Shield!']); }
+    if (st.part === 'lift' && st.lift.now === 'S' && st.balls.length) { const d = b.x - p.x; if (Math.abs(d) > 70) { L.push([0, d > 0 ? 'right' : 'left', 'Cover Bo!']); if (p.sh > 0.5) L.push([1, d > 0 ? 'left' : 'right', 'Get close!']); } else if (p.sh < 0.5) L.push([0, 'act', 'Shield!']); }
+    if (st.part === 'surf') for (const h of st.h) { if (h.mode !== 'surf') continue; const n = VDW().items.find(i => (i.k === 'rock' && i.x > h.x + 10 && i.x < h.x + h.vx * 0.66) || (i.k === 'spike' && i.x > h.x - 30 && i.x < h.x + h.vx * 0.8)); /* (stay down till it is behind you) */ if (n && !h.air) L.push([h.k, n.k === 'rock' ? 'jump' : 'down', n.k === 'rock' ? 'Hop!' : 'Duck!']); else if (h.air && h.airT > 0.06 && !h.tricked && h.trick <= 0 && st.race.leg === 0 && this.airLeft(h) > 0.78) L.push([h.k, 'act', 'Trick!']); } void front; return L;
   },
+
+  // how long a surfer still flies (the word 'Trick!' only comes up while there is time for one)
+  airLeft(h) { let y = h.y, v = h.vy, x = h.x, t = 0; while (t < 1.6) { t += 1 / 30; v += 45; y += v / 30; x += h.vx / 30; if (v > 0 && y >= VDW().f(x) && !VDW().ramps.some(r => x > r[0] && x < r[1])) break; } return t; },
 
   /* ----- small things ----- */
   go(st, part) { if (st.part !== part) this.enter(st, part); },
   other: h => G.mst.h[1 - h.k],
   mood(h, m, s = 1) { h.mood = m; h.moodT = s; },
   moods(st, m, s = 1) { for (const h of st.h) this.mood(h, m, s); },
-  word(w, x, y, col = '#ffffff', size = 26) { FX.word(w, x, y, col, size); },
+  word(w, x, y, col = '#ffffff', size = 26, vx = 0) { // all of it in the picture, below the clock. vx: it keeps up with somebody who rides
+    const V = Cam.view(), r = Math.min(V.w / 2 - 10, w.length * size * 0.34 + 14); if (y > V.y - 200 && x > V.x - 300 && x < V.x + V.w + 300) { x = clamp(x, V.x + r, V.x + V.w - r); y = Math.max(y, V.y + 74 / Cam.z + size); } FX.word(w, x, y, col, size); const q = vx && G.particles[G.particles.length - 1]; if (q && q.kind === 'word') { q.vx = vx; q.drag = 0; } },
   shake: s => fxShake(s),
   mid: st => (st.h[0].x + st.h[1].x) / 2,
   slow(st, k, s) { G.slow = k; st.slowT = s; },
-  // where a hero can stand: the land, or something laid over it. The highest one between y0 and y1
-  ground(st, x, y0, y1, h) { let y = VDW().f(x), pl = null; if (y < y0 - 0.5) y = Infinity; for (const p of st.plats) { if (p.off || x < p.x0 || x > p.x1) continue; const q = p.f ? p.f(x) : p.y; if (q >= y0 - 0.5 && q <= y) { y = q; pl = p; } } void h; return y <= y1 ? { y, pl } : null; },
+  // where a hero can stand: the land, or something laid over it. The highest one between y0 and y1 (up onto a fallen pillar from a bit deeper)
+  ground(st, x, y0, y1, h) { let y = VDW().f(x), pl = null; if (y < y0 - 0.5) y = Infinity; for (const p of st.plats) { if (p.off || x < p.x0 || x > p.x1) continue; const q = p.f ? p.f(x) : p.y; if (q >= y0 - (p.k === 'pillar' ? 36 : 0.5) && q <= y) { y = q; pl = p; } } void h; return y <= y1 ? { y, pl } : null; },
   layout(st) {
     const Q = VDW(), X = VDX, B = st.bridge, L = st.lift, T0 = st.tub, E = st.tee, P = st.plats = []; const [a, b] = X.bridge;
     if (B.front < b) P.push({ k: 'bridge', x0: B.lit ? Math.max(a - 14, B.front) : a - 14, x1: b + 8, f: x => 3888 + Math.sin(clamp((x - a) / (b - a), 0, 1) * Math.PI) * 44 });
@@ -119,14 +127,14 @@ MODES.dragon = {
     if (h.mode === 'walk') { h.vx = o.vx || 0; h.vy = o.vy || -260; h.on = false; h.plat = null; } if (h.mode === 'tee') { h.mode = 'walk'; st.tee.on = false; } Sfx.play(o.snd || 'vdBonk'); FX.smoke(h.x, h.y - 20, 6, 'rgba(60,50,60,0.6)', 8); return true;
   },
   hot(st, h, y) { // into the lava, and out of it again like a rocket
-    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); FX.splash(h.x, y, 1.3, '#ffb648'); FX.smoke(h.x, y - 10, 8, 'rgba(90,70,70,0.6)', 10); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
+    if (h.mode === 'hot') return; const s = h.safe; st.bonks++; Object.assign(h, { mode: 'hot', t: 0, x0: h.x, y0: y - 6, x1: s[0], y1: s[1], sh: 0, stun: 0, on: false, plat: null, soot: 2 }); h.arc = Math.max(180, y - s[1] + 120); this.word('HOT FOOT!', h.x, y - 70, '#ffb04a', 30); this.mood(h, 'scared', 1.4); Sfx.play('vdHot'); this.splat(h.x, y, 1.3); this.pop('puff', h.x, y - 14, 0.5, 'smoke'); this.lavaWave(h.x, 380); rumble(h.k, 0.8, 0.5, 200); fxShake(0.12);
   },
   lavaWave(x, k) { Pools.wave(x, k); },
 
   /* ----- one hero on foot ----- */
   walk(st, h, dt, I) {
     const Q = VDW(), up = h.k === 0 && h.sh > 0.3, free = h.stun <= 0 && !st.hush, mv = free ? (I.right ? 1 : 0) - (I.left ? 1 : 0) : 0, o = this.other(h); if (mv) h.face = mv;
-    let max = VD.run * (up ? 0.42 : 1) * (h.on && !h.plat && mv ? clamp(1 + Q.slope(h.x) * mv * 0.55, 0.7, 1.12) : 1); const far = (h.x - o.x) * mv; if (far > 760 && o.mode !== 'ball') max *= clamp(1 - (far - 760) / 160, 0, 1); // (nobody runs out of the picture)
+    let max = VD.run * (up ? 0.42 : 1) * (h.on && !h.plat && mv ? clamp(1 + Q.slope(h.x) * mv * 0.55, 0.7, 1.12) : 1); const far = (h.x - o.x) * mv - (st.part === 'golf' ? 720 : 0); if (far > 760 && o.mode !== 'ball') max *= clamp(1 - (far - 760) / 160, 0, 1); // (nobody runs out of the picture; over the gorge it is wider)
     h.vx = approach(h.vx, mv * max, (h.on ? (mv ? 2300 : 2100) : 1500) * dt); h.vx += (h.push || 0) * dt; h.push = 0; h.coy = h.on ? 0.09 : h.coy - dt; h.buf -= dt;
     if (h.buf > 0 && h.coy > 0 && free) { h.vy = -VD.jump * (up ? 0.6 : 1); h.on = false; h.plat = null; h.coy = 0; h.buf = 0; h.cut = true; h.sq = -0.16; Sfx.play('jump'); FX.dust(h.x, h.y, 0, 3); }
     // sideways: steep rock is a wall
@@ -176,8 +184,8 @@ MODES.dragon = {
     if (st.part === 'slope') return st.sl.s ? { x: m + 210, y: y - 150, z: 0.86 } : { x: m + 200, y: y - 205, z: 0.82 };
     if (st.part === 'bridge') return { x: m + (st.bridge.on && st.bridge.t < 0.9 ? -40 : 170), y: Math.min(y, 3930) - 90, z: fit(a - 330, z0 + 560, 0.92) };
     if (st.part === 'lift') { const L = st.lift, L1 = L.now === 'L' ? -130 : L.now === 'R' ? 60 : -30; return { x: (L.y > 3850 ? (m + X.lift) / 2 : X.lift + 96) + L1, y: L.done ? y - 70 : L.y - 130, z: L.now ? 0.94 : 1.02 }; }
-    if (st.part === 'tub') { const U = st.tub, k = U.k, px = VD_PIL[k], u = clamp((z0 - 5480) / 200, 0, 1); return { x: U.s === 'gone' ? m + 160 : (m * 0.5 + px * 0.5) + 30 * u, y: U.s === 'gone' ? y - 130 : 2424 + 40 * (1 - u), z: U.s === 'gone' ? 0.9 : fit(Math.min(a, px) - 330, Math.max(z0, px) + 330, 0.82, 0.66) }; }
-    if (st.part === 'golf') { const E = st.tee, t = Q.tees[E.k]; if (p.mode === 'ball') return { x: (p.x * 2 + b.x) / 3 + 90, y: Math.min(p.y, y) + 20, z: fit(b.x - 160, p.x + 380, 0.86, 0.6), r: 5 }; if (E.gong && E.gong < 2.6) return { x: X.gong[0] - 150, y: 1640, z: 0.86 }; if (E.on || E.near) { const w = [900, 640, 1240][E.k], h = [130, 330, 190][E.k]; return { x: t.x + w * 0.42, y: Q.f(t.x) - h, z: [0.8, 0.72, 0.68][E.k] }; } const up = E.k === 1 && Math.abs(p.y - b.y) > 300; return { x: m + (up ? 40 : 170), y: y - 110, z: up ? clamp(H / (Math.abs(p.y - b.y) + 330), 0.5, 0.86) : fit(a - 260, z0 + 420, 0.92) }; }
+    if (st.part === 'tub') { const U = st.tub, k = U.k, px = VD_PIL[k], u = clamp((z0 - 5480) / 200, 0, 1); return { x: U.s === 'gone' ? m + 160 : (m * 0.5 + px * 0.5) + 30 * u, y: U.s === 'gone' ? y - 130 : 2372 + 90 * (1 - u), z: U.s === 'gone' ? 0.9 : fit(Math.min(a, px) - 330, Math.max(z0, px) + 330, 0.76, 0.64) }; }
+    if (st.part === 'golf') { const E = st.tee, t = Q.tees[E.k]; if (p.mode === 'ball') return { x: (p.x * 2 + b.x) / 3 + 90, y: Math.min(p.y, y, 2680) + 20, z: fit(b.x - 160, p.x + 380, 0.86, 0.6), r: 5 }; if (E.gong && E.gong < 2.6) return { x: X.gong[0] - 150, y: 1640, z: 0.86 }; if (E.on || E.tee) { const w = [900, 640, 1240][E.k], h = [130, 330, 190][E.k]; return { x: t.x + w * 0.42, y: Q.f(t.x) - h, z: [0.8, 0.72, 0.68][E.k] }; } const up = E.k === 1 && Math.abs(p.y - b.y) > 300; return { x: m + (up ? 40 : gap > 700 ? 60 : 170), y: y - 110, z: up ? clamp(H / (Math.abs(p.y - b.y) + 330), 0.5, 0.86) : fit(a - 260, z0 + 420, 0.92) }; }
     if (st.part === 'den') { const D = st.den; if (D.s === 'look') return { x: 11010, y: 1690, z: 1.12 }; if (D.s === 'shake') return { x: 11240, y: 1690, z: 0.94 }; if (D.s === 'trap') return { x: (m + 11330) / 2, y: 1690, z: fit(a - 200, 11760, 0.94) }; if (D.s === 'free') return { x: 11330, y: 1690, z: 0.92 }; return { x: m + 210, y: y - 130, z: 0.98 }; }
     if (st.part === 'surf') { const w = st.race.leg >= 2, v = Math.max(p.vx, b.vx), air = p.x > X.lip || b.x > X.lip; return { x: m + (w ? 90 : 230), y: (air ? y + 60 : y * 0.6 + Q.f(m) * 0.4) - 50, z: air ? 0.62 : fit(a - (w ? 420 : 190), z0 + 560, 0.86 - clamp((v - 500) / 3000, 0, 0.06), 0.52), r: 6, vx: (p.vx + b.vx) / 2 }; }
     const near = clamp((m - 36060) / 300, 0, 1); return { x: Math.min(m + 200, X.cake + 20), y: Q.f(X.cake) - 170, z: 0.8 + 0.2 * near }; void c; void gap;
@@ -190,6 +198,7 @@ MODES.dragon = {
 
   /* ----- his fire: he breathes in (aim), then blows (blow). o: { aim, blow, x, y (a fixed spot) , wide } ----- */
   breathe(st, o = {}) { const c = st.c, m = this.target(st, o); st.br = Object.assign({ s: 'aim', t: 0, aim: 1.15, blow: 1, x: m.x, y: m.y, len: 0, hit: [0, 0], wide: 0, block: 0, safe: false }, o); Sfx.play('vdInhale', st.br.aim); void c; },
+  steep: (m, h) => Math.abs(m.x - h.x) < 0.8 * (h.y - m.y), // from high above the shield is a roof for both, whichever way Pip looks
   target(st, o) { if (o.x !== undefined) return { x: o.x, y: o.y }; const L = st.h.filter(h => h.mode === 'walk' || h.mode === 'tee'), a = L.length ? L : st.h; return { x: a.reduce((s, h) => s + h.x, 0) / a.length, y: a.reduce((s, h) => s + h.y, 0) / a.length - 18 }; },
   breath(st, dt) {
     const b = st.br, c = st.c; c.puff = 0; if (!b) { c.glow = 0; if (c.jaw > 0.9) c.jaw = 0; return; } b.t += dt; const m = Cinder.mouth(c), q = this.target(st, b), pip = st.h[0], lift = st.part === 'lift';
@@ -203,9 +212,9 @@ MODES.dragon = {
     const dx = b.x - m.x, dy = b.y - m.y, D = Math.hypot(dx, dy) || 1, nx = dx / D, ny = dy / D, full = D + 150; b.len = Math.min(full, b.len + 1500 * dt); b.a = Math.atan2(ny, nx); b.m = m; b.block = 0;
     const part = h => { const ex = h.x - m.x, ey = h.y - 18 - m.y; return { al: ex * nx + ey * ny, la: Math.abs(ex * ny - ey * nx) }; }, wide = al => 24 + al * 0.11 + b.wide;
     // the shield: it must be up, and towards him (from high above any way will do)
-    const pp = part(pip), up = pip.sh > 0.6 && pip.mode === 'walk' && ((m.x - pip.x) * pip.face > -34 || (Math.abs(m.x - pip.x) < 0.7 * (pip.y - m.y)));
+    const pp = part(pip), roof = this.steep(m, pip), up = pip.sh > 0.6 && pip.mode === 'walk' && ((m.x - pip.x) * pip.face > -64 || roof);
     if (up && pp.al > 0 && pp.la < wide(pp.al) + 60 && b.len > pp.al - 34) { b.block = pp.al - 30; b.len = Math.max(20, b.block); if (!b.safe) { b.safe = true; st.blocks++; Sfx.play('vdBlock'); fxShake(0.1); rumble(0, 0.4, 0.4, 200); if (pip.shT < 0.34) { st.perfect++; this.word('PERFECT!', pip.x, pip.y - 74, '#ffe27a', 28); Sfx.play('vdPerfect'); this.mood(pip, 'joy', 1); } } pip.vx -= pip.face * 90 * dt; if (Math.random() < dt * 50) FX.sparks(pip.x + pip.face * 28, pip.y - 24, 1, '#ffd76a', Math.atan2(-ny, -nx), 1.1, 260); }
-    for (const h of st.h) { const q2 = part(h); if (q2.al < 0 || q2.al > b.len + 24 || q2.la > wide(q2.al) + 10 || (h.mode !== 'walk' && h.mode !== 'tee')) continue; if (b.block && q2.al > b.block - 12) continue; if (h === pip && up) continue; if (this.bonk(st, h, 'TOASTY!', { vx: Math.sign(nx || 1) * 260, vy: -300, soot: 1, snd: 'vdHot' })) { b.hit[h.k] = 1; if (this.toasted) this.toasted(st, h); } }
+    for (const h of st.h) { const q2 = part(h); if (q2.al < 0 || q2.al > b.len + 24 || q2.la > wide(q2.al) + 10 || (h.mode !== 'walk' && h.mode !== 'tee')) continue; if (b.block && (q2.al > b.block - 12 || roof && Math.abs(h.x - pip.x) < VD.dome + 8)) continue; if (h === pip && up) continue; if (this.bonk(st, h, 'TOASTY!', { vx: Math.sign(nx || 1) * 260, vy: -300, soot: 1, snd: 'vdHot' })) { b.hit[h.k] = 1; if (this.toasted) this.toasted(st, h); } }
     // it sets the ground alight
     const ex = m.x + nx * b.len, ey = m.y + ny * b.len; if (!b.block && b.len > D - 20 && Math.random() < dt * 26) { const x = ex + _fxR(-60, 40), y = VDW().f(x); if (Math.abs(y - ey) < 120) st.burns.push({ x, y, t: 0, k: _fxR(0.7, 1.3), T: _fxR(2, 4) }); }
     if (u >= 1) { st.br = null; c.jaw = 0; c.glow = 0; }
@@ -217,20 +226,26 @@ MODES.dragon = {
     for (const r of st.rocks) {
       if (r.back) { r.back += dt / r.T; const u = Math.min(1, r.back), c = Cinder.head(st.c); r.x = r.x0 + (c.x - r.x0) * u; r.y = r.y0 + (c.y - r.y0) * u - Math.sin(u * Math.PI) * r.h; r.rot -= dt * 14; if (u >= 1) { r.dead = true; this.noseBonk(st, r); } continue; }
       r.vy += 1500 * dt; r.x += r.vx * dt; r.y += r.vy * dt; const y = Q.f(r.x) - r.r * 0.86; if (r.y > y) { const v = r.vy; r.y = y; const s = Q.slope(r.x), n = Math.abs(v); r.vx = approach(r.vx, -r.v, 700 * dt); r.vy = Math.min(0, Math.sin(s) * r.vx) - (n > 300 ? n * 0.3 : 0); if (n > 260) { FX.dust(r.x, y + r.r, 0, 5); fxShake(0.06); } } r.rot += r.vx * dt / r.r; if (r.x < 1500) r.fade = (r.fade || 0) + dt * 2; if (r.fade > 1) r.dead = true;
-      for (const h of st.h) if (!r.dead && Math.abs(h.x - r.x) < r.r + 14 && Math.abs(h.y - 18 - r.y) < r.r + 14) { if (h === pip && h.sh > 0.6 && (r.x - h.x) * h.face > -10) { r.dead = true; this.rubble(st, r, 1); h.vx = -h.face * 220; Sfx.play('vdBlock'); st.blocks++; } else if (this.bonk(st, h, 'BONK!', { vx: -300, vy: -330 })) { r.vy = -260; } }
+      for (const h of st.h) if (!r.dead && Math.abs(h.x - r.x) < r.r + 14 && Math.abs(h.y - 18 - r.y) < r.r + 14) { if (h === pip && h.sh > 0.6 && (r.x - h.x) * h.face > -10) { r.dead = true; this.rubble(st, r, 1); h.vx = -h.face * 220; Sfx.play('vdBlock'); st.blocks++; } else if (h.k === 1 && h.sw > 0 && !h.hit && (r.x - h.x) * h.face > -10) continue; else if (this.bonk(st, h, 'BONK!', { vx: -300, vy: -330 })) { r.vy = -260; if (h.k && st.sl) st.sl.miss = (st.sl.miss || 0) + 1; } }
     }
     st.rocks = st.rocks.filter(r => !r.dead);
     // from above: fireballs and rocks out of the roof, with a mark where they come down
     for (const b of st.balls) {
       b.t += dt; if (b.t < 0) continue; if (b.T) { const u = b.t / b.T; b.x = b.x0 + (b.x1 - b.x0) * u; b.y = b.y0 + (b.y1 - b.y0) * u - b.h * 4 * u * (1 - u); if (b.k === 'fire' && Math.random() < dt * 40) FX.sparks(b.x, b.y, 1, '#ffb04a', null, 1, 60); } else { b.vy += 1500 * dt; b.y += b.vy * dt; } b.rot = (b.rot || 0) + dt * 5;
       const over = pip.mode === 'walk' && pip.sh > 0.6 && Math.abs(b.x - pip.x) < VD.dome && b.y > pip.y - 78 && b.y < pip.y, land = b.y >= b.y1 - 4 && (!b.T || b.t >= b.T);
-      if (over) { b.dead = true; st.blocks++; Sfx.play('vdBlock'); FX.hit(b.x, b.y, { k: 0.5, col: '#ffd76a' }); if (b.k === 'rock') this.rubble(st, b, 0.6); else FX.sparks(b.x, b.y, 10, '#ffb04a', -1.57, 1.2, 280); continue; }
+      if (over) { b.dead = true; st.blocks++; Sfx.play('vdBlock'); this.smack(b.x, b.y, 0.5, '#ffd76a'); if (b.k === 'rock') this.rubble(st, b, 0.6); else FX.sparks(b.x, b.y, 10, '#ffb04a', -1.57, 1.2, 280); continue; }
       const hit = r => { for (const h of st.h) if (Math.abs(h.x - b.x) < r && Math.abs(h.y - 18 - b.y) < r + 12) this.bonk(st, h, b.k === 'rock' ? 'BONK!' : 'TOASTY!', { vx: Math.sign(h.x - b.x || 1) * 220, vy: -280, soot: b.k !== 'rock', stun: 0.6 }); };
-      if (b.k === 'rock' && b.y > b.y1 - 60) hit(30); if (land) { b.dead = true; if (b.k === 'rock') { this.rubble(st, b, 0.8); fxShake(0.08); } else { FX.boom(b.x, b.y1 - 6, 0.6); st.burns.push({ x: b.x, y: b.y1, t: 0, k: 1.1, T: 1.6 }); hit(54); } }
+      if (b.k === 'rock' && b.y > b.y1 - 60) hit(30); if (land) { b.dead = true; if (b.k === 'rock') { this.rubble(st, b, 0.8); fxShake(0.08); } else { this.bang(b.x, b.y1 - 6, 0.6); st.burns.push({ x: b.x, y: b.y1, t: 0, k: 1.1, T: 1.6 }); hit(54); } }
     }
     st.balls = st.balls.filter(b => !b.dead); for (const f of st.burns) f.t += dt; st.burns = st.burns.filter(f => f.t < f.T); if (st.burns.length > 60) st.burns.splice(0, st.burns.length - 60);
-    for (const d of st.bits) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; } st.bits = st.bits.filter(d => d.t < d.T);
+    for (const d of st.bits) { d.t += dt; d.vy += 1300 * dt; d.x += d.vx * dt; d.y += d.vy * dt; d.rot += d.vr * dt; } st.bits = st.bits.filter(d => d.t < d.T); for (const q of st.pops) q.t += dt; st.pops = st.pops.filter(q => q.t < this.POP[q.kind]);
   },
   rubble(st, r, k = 1) { FX.shards(r.x, r.y, Math.round(12 * k), ['#8a5a4a', '#6a3f42', '#b87a5a'], 300); FX.dust(r.x, r.y + 14, 0, Math.round(6 * k)); FX.smoke(r.x, r.y, 5, 'rgba(190,150,130,0.6)', 11 * k); Sfx.play('vdSmash'); fxShake(0.1 * k); },
+  // what one sees when something is hit (smack), goes up in flames (bang), lands in lava (splat) or steams (puff): drawn by pops() in vd-draw.js
+  POP: { hit: 0.32, bang: 1, splat: 0.6, puff: 1.1 },
+  pop(kind, x, y, k = 1, col = '#ffd76a') { const P = G.mst.pops; P.push({ kind, x, y, k, col, t: 0, s: Math.floor(Math.random() * 997) }); if (P.length > 24) P.shift(); },
+  smack(x, y, k = 1, col = '#ffe0a0') { this.pop('hit', x, y, k, col); FX.sparks(x, y, Math.round(5 + 7 * k), col, null, 0.75, 260 + 150 * k); fxShake(0.07 + 0.11 * k); hitStop(0.028 + 0.034 * k); Cam.punch(0.02 + 0.03 * k); },
+  bang(x, y, k = 1) { this.pop('bang', x, y, k); FX.sparks(x, y, Math.round(22 * k), '#ffcf5a', null, 0, 520 * Math.sqrt(k)); Lumen.flash('#ffe2a8', 0.3 * k); fxShake(0.26 + 0.14 * k); hitStop(0.07); Cam.punch(0.08 * k); },
+  splat(x, y, k = 1, wet) { this.pop('splat', x, y, k, wet && 'water'); for (let i = 0; i < 14 * k; i++) { const a = -1.571 + _fxR(-0.75, 0.75), s = _fxR(120, 360) * Math.sqrt(k); fxAdd({ kind: 'drop', x: x + _fxR(-9, 9) * k, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: _fxR(0.4, 0.8), col: (wet ? ['#eef2ee', '#b9d2da', '#8fb0bd'] : ['#ffd05e', '#fb9330', '#dd5a22'])[i % 3], size: _fxR(1.8, 4.2), grav: 1100 }); } },
   bit(st, k, x, y, o = {}) { st.bits.push(Object.assign({ k, x, y, vx: _fxR(-120, 120), vy: _fxR(-260, -60), rot: _fxR(0, 6), vr: _fxR(-6, 6), t: 0, T: 2 }, o)); },
 };

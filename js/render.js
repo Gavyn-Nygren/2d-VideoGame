@@ -224,8 +224,14 @@ function drawStonePlain(tx, ty) {
 // The polished stone is drawn once per look into a small picture (sprite) and copied after that: a tile's look depends
 // on which sides meet air, how deep it sits, one of 12 variants and the theme's colours. Drawing every tile from
 // scratch cost about 5 ms a frame; copying costs about what the plain tiles did.
-const STONE_VARIANTS = 12, _sprites = new Map();
-let _spriteScale = 0;
+const STONE_VARIANTS = 12;
+let _sprites = new Map(), _spriteScale = 0;
+// fn draws a level in small (a card on a world page): with a store of pictures of its own, painted for a canvas only `wide` px
+// wide. The store of the level or the title behind the menus stays as it is. (js/previews/world3.js)
+function artSmall(store, wide, fn) {
+  const was = _sprites, sc = _spriteScale; _sprites = store; _spriteScale = Math.max(1, wide / W); Object.defineProperty(canvas, 'width', { configurable: true, get: () => wide });
+  try { return fn(); } finally { delete canvas.width; _sprites = was; _spriteScale = sc; }
+}
 // k (optional, above 1) paints the picture k times sharper than the screen, for art that is drawn scaled up or under
 // a zooming camera; such a picture is always copied with a scaled, smoothed drawImage. Without k nothing changes.
 function artSprite(key, w, h, ox, oy, paint, k) {
@@ -290,7 +296,7 @@ function drawStone(tx, ty) {
 // theme) change, and copied in one go: copying ~200 small tile pictures a frame still cost a phone-speed CPU several
 // ms. render() draws them before its tile loop and the loop skips '#'. Off (null) when the screen is rotated or zoomed.
 const STONE_CHUNK = 16, _chunks = new Map();
-KEPT.push(_sprites, _chunks);
+KEPT.push(() => _sprites.clear(), _chunks);
 function drawStoneChunks(tx0, tx1) {
   if (artPlain()) return false;
   const m = ctx.getTransform(), sc = Math.max(1, Math.min(Pictures.finest, canvas.width / W));
@@ -1765,9 +1771,11 @@ function drawPlaceCard(m, own, subs, ease) {
   const lines = []; if (own.what) lines.push([own.what, 17, C.paper]); if (own.gift) lines.push([own.gift, 15, gc]); for (const [t, c] of subs) lines.push([t, 15, c]);
   const nm = Math.min(38, 38 * (W - 160) / Math.max(1, width(own.name, 38, true))), w = Math.min(W - 40, Math.max(340, width(own.name, nm, true) + 76, ...lines.map(l => width(l[0], l[1]) + 60))), h = 98 + lines.length * 25;
   const sc = ease(m.t / 0.25) * Math.min(big, (W - 20) / w); ctx.save(); ctx.translate(W / 2, 214); ctx.scale(sc, sc);
-  ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
-  const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  if (Quill.on()) Quill.tag(-w / 2, -h / 2, w, h); else {
+    ctx.fillStyle = 'rgba(8,9,14,0.28)'; rr(-w / 2 - 2, -h / 2 + 3, w + 4, h + 4, 24); ctx.fill();
+    const g = ctx.createLinearGradient(0, -h / 2, 0, h / 2); g.addColorStop(0, 'rgba(46,50,60,0.94)'); g.addColorStop(0.45, 'rgba(27,30,36,0.94)'); g.addColorStop(1, 'rgba(17,19,24,0.95)'); ctx.fillStyle = g; rr(-w / 2, -h / 2, w, h, 22); ctx.fill();
+    ctx.strokeStyle = 'rgba(255,255,255,0.2)'; ctx.lineWidth = 1.2; rr(-w / 2 + 0.6, -h / 2 + 0.6, w - 1.2, h - 1.2, 21.4); ctx.stroke();
+  }
   // "Round 2" between two short rules, the place under it, and a gold line that draws itself out
   const lab = 'Round ' + m.round, lw = width(lab, 18, true); text(lab, 0, -h / 2 + 25, 18, '#cfd4de', 'center'); ctx.fillStyle = 'rgba(207,212,222,0.4)'; for (const d of [-1, 1]) ctx.fillRect(d * (lw / 2 + 12) - (d < 0 ? 34 : 0), -h / 2 + 24, 34, 1.6);
   text(own.name, 0, -h / 2 + 57, nm, C.gold, 'center'); const u = clamp((m.t - 0.12) / 0.4, 0, 1), rule = (w - 90) * u; ctx.fillStyle = 'rgba(255,197,61,0.55)'; ctx.fillRect(-rule / 2, -h / 2 + 81, rule, 1.8);
@@ -1779,7 +1787,7 @@ function drawMatchOverlay() {
   if (!m || m.phase === 'intro') return;
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
-    drawNameTags(1);
+    if (!(G.mst && G.mst.doorsShut)) drawNameTags(1); // (doorsShut: a level has closed a door over the picture)
     const own = matchPlace(), subs = matchSubtitles(own);
     if (own) drawPlaceCard(m, own, subs, easeBack);
     else if (m.phase === 'ready') {
@@ -1997,7 +2005,7 @@ function render(dt) {
   ctx.save();
   const s = canvas.width / W;
   ctx.setTransform(s, 0, 0, canvas.height / H, 0, 0);
-  if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); }
+  if (G.shake > 0) { const m = G.shake * 14; ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m); if (L.def.drawn) { const z = 1 + m / H; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); } } // (drawn by hand: a touch larger, or the last picture shows in a strip along the edges)
   Lumen.begin();   // the light pass (js/lumen.js): what is drawn up to finish() below gets lit; the HUD stays crisp
   // the level's own coordinates start at Cam.apply() (js/camera.js): the moving camera, or just G.camX in a wide level, or
   // nothing in a one-screen level. The HUD and cards below stay on the screen.
@@ -2005,6 +2013,8 @@ function render(dt) {
   // a level may paint its own backdrop on the screen (hook backdrop, return true) instead of the shared sky and hills,
   // and things that stand behind the play space in the level (hook back)
   let ownBack = false;
+  // (a hand-drawn sky the painters are still busy with: plain colours for now, or the last picture would show through and smear)
+  if (Painters.on && Painters.wait) { const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, C.skyTop); g.addColorStop(1, C.skyBot); ctx.fillStyle = g; ctx.fillRect(-20, -20, W + 40, H + 40); }
   if (G.mode !== 'title' && G.lmode && G.lmode.backdrop) { ctx.save(); ownBack = hook('backdrop') === true; ctx.restore(); }
   if (!ownBack) drawBackground();
   if (L.def.back || (G.lmode && G.lmode.back)) { ctx.save(); Cam.apply(); Terra.drawBack(); drawHook('back'); ctx.restore(); }

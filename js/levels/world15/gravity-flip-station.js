@@ -98,16 +98,14 @@ function gravCourse() {
   const LV = LEVELS.find(l => l.name === 'Gravity Flip Station');
   for (const k of ['rooms', 'ownHUD', 'signs', 'switches', 'legend', 'medals', 'map']) delete LV[k];
   Object.assign(LV, Land.make(1090, GRAV.WH / 30, m => { m.put(6, 93, '1'); m.put(8, 93, '2'); }), {
-    big: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Gravity Flip Station 2', act: { label: 'flip' },
+    big: true, drawn: true, ownStep: true, noFalls: true, noTiles: true, recordName: 'Gravity Flip Station 2', act: { label: 'flip' },
     cam: { zoom: 1.34, min: 0.5, look: 0, pad: [200, 130], y: 0.5, leash: false },
-    theme: { scene: 'giant', terrain: 'metal', skyTop: '#07101c', skyBot: '#1c3a4a', sun: 'rgba(0,0,0,0)', look: { day: 0.82, dayCol: '#eaf2ff', sun: [700, 60], sunCol: '#fff0d8', sunOff: false, rays: 0, haze: 0, shadow: 0.28, soft: 0.12, rim: 0.5, bloom: 0.26, vignette: 0.42, shadowTint: '#0a1a30', lightTint: '#fff4e2', sat: 1.12, contrast: 1.08 } },
+    theme: { scene: 'giant', terrain: 'metal', skyTop: '#0c0f18', skyBot: '#26443f', sun: 'rgba(0,0,0,0)', look: { day: 0.86, dayCol: '#e9e8e2', sun: [700, 60], sunCol: '#fff0d8', sunOff: false, rays: 0, haze: 0, shadow: 0.24, soft: 0.15, rim: 0.45, bloom: 0.2, vignette: 0.36, shadowTint: '#17161f', lightTint: '#fff2de', sat: 1.02, contrast: 1.04 } },
     tip: 'You can’t flip yourself. Watch your friend and flip them over whatever comes. Hold down to call for a flip.',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>F</kbd> flip Bo’s gravity <kbd>S</kbd> ask for a flip', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>/</kbd> flip Pip’s gravity <kbd>↓</kbd> ask for a flip' },
     signs: [], switches: {},
   });
 })();
-
-PICKUP_ART.starbit = (c, t) => { c.save(); c.rotate(Math.sin(t * 1.6) * 0.3); for (const [r, q, col] of [[10.6, 0.5, '#5a3208'], [9, 0.5, '#ffb42e'], [6.2, 0.5, '#ffe27a']]) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = -1.571 + i * 0.6283, k = i & 1 ? r * q : r; c.lineTo(Math.cos(a) * k, Math.sin(a) * k); } c.closePath(); c.fill(); } c.fillStyle = 'rgba(255,255,255,0.9)'; c.beginPath(); c.ellipse(-2.4, -2.6, 2.4, 1.3, -0.7, 0, 6.3); c.fill(); c.restore(); };
 
 Object.assign(Sfx.extra, {
   gvUp(p, id) { const f = id ? 260 : 330; this.tone(f, 0.22, 'triangle', 0.075, f * 2.6); this.tone(f * 2, 0.14, 'sine', 0.03, f * 4, 0.03); this.noise(0.12, { f: 1400, to: 3200, vol: 0.02 }); },
@@ -140,7 +138,7 @@ MODES.gravflip = {
   setup(st) {
     const C = gravCourse(); C.E.sort((a, b) => a.x - b.x);
     Object.assign(st, { C, T: 0, phase: 'run', H: [0, 1].map(i => this.fresh(i, 190 + i * 52, 2807, 1)), sec: -1, ck: C.K[0], zaps: 0, flips: 0, wipe: 0, far: 0, fire: null, melt: 0, alarm: 0, told: [0, 0], beams: [], dyn: [], shots: null, pod: null, blasts: [], bins: new Map() });
-    st.core = { a: 0.5, w: 0, u: 0, pair: 0, t: 0, dead: 0 }; this.setTram(st, C.tram.x0);
+    st.core = { a: 0.5, w: 0, u: 0, pair: 0, t: 0, dead: 0, hurt: 0 }; this.setTram(st, C.tram.x0);
     for (const [x, y] of C.bits) Pickups.add('starbit', x, y);
     // everything that never moves, by the 240 px of level it stands in
     const add = (o, k) => { for (let b = Math.floor((o.x - 16) / 240); b <= Math.floor((o.x + o.w + 16) / 240); b++) { let q = st.bins.get(b); if (!q) st.bins.set(b, q = { s: [], z: [], b: [] }); q[k].push(o); } };
@@ -224,7 +222,8 @@ MODES.gravflip = {
     return null;
   },
   roomI(st, x) { const P = st.C.P; let a = 0, b = P.length - 1; while (a < b) { const m = (a + b + 1) >> 1; if (P[m].x0 <= x) a = m; else b = m - 1; } return a; },
-  armW: st => [0.52, 0.6, 0.72, 0.72][st.core.pair],
+  // (it tires: from the third burn on it turns slower each time)
+  armW: st => [0.52, 0.6, 0.72, 0.72][st.core.pair] * (1 - clamp((st.core.hurt - 2) * 0.08, 0, 0.5)),
 
   // look ahead: hero h goes `dir` for `secs` (or walks to the place `to`: { x, v }), is flipped at the times in `flips`, jumps at
   // `jump`. What becomes of them?
@@ -244,6 +243,7 @@ MODES.gravflip = {
   zap(st, h, why) {
     if (h.out || h.inv > 0 || st.wipe || st.phase !== 'run') return; h.out = 0.001; h.lift = false; h.ox = h.x; h.oy = h.y; st.zaps++; Sfx.play(why === 'chomp' ? 'gvChomp' : 'gvZap'); fxShake(0.28); hitStop(0.05); rumble && rumble(h.id, 0.6, 160); FX.hit(h.x, h.y, { k: 0.8, col: why === 'fire' ? '#ff9a3c' : '#ff5a7a' }); FX.shards(h.x, h.y, 10, h.id ? ['#5b95ff', '#cfe0ff'] : ['#ff7a4a', '#ffe0cc'], 240);
     FX.word({ zap: 'ZAP!', rail: 'ZAP!', laser: 'ZAP!', bot: 'BONK!', chomp: 'CHOMP!', drone: 'BZZT!', fire: 'HOT!', space: 'Whoops!', late: 'Wait!' }[why] || 'ZAP!', h.x, h.y - h.g * 30, '#ffe27a', 26);
+    if (why === 'laser' && st.core.u > 0.9 && !st.melt && h.x > st.C.core.x0 && ++st.core.hurt === 3) HUD.say('The core is getting tired. Slower beam, plates stay lit longer', 3);
     if (why === 'space') { h.oy = clamp(h.oy, 300, 1200); }
     if (st.H[1 - h.id].out) { st.wipe = 0.001; }
   },
@@ -260,7 +260,8 @@ MODES.gravflip = {
     // beacons
     for (const k of C.K) if (k.n > (st.ck.n === undefined ? -1 : st.ck.n) && !k.on) { const ok = k.shaft ? px > C.shaft.x0 && px < C.shaft.x1 && live.some(h => h.x > C.shaft.x0 && h.y < k.y + 30) : px > k.x && !(k.x >= C.shaft.x1 && false); if (ok) { for (const q of C.K) if (q.n <= k.n) q.on = true; st.ck = k; Sfx.play('gvPlate'); } }
     // plates and doors
-    for (const d of C.D) { if (d.done) { d.u = Math.min(1, d.u + dt * 2.4); continue; } if (Math.abs(d.x - px) > 900) continue; let n = 0; const who = d.pl.map(p => { const h = H.find(h => this.onPlate(h, p)); if (!!h !== !!p.dn) { p.dn = !!h; if (h) { Sfx.play('gvPlate'); FX.glint(p.x, p.y - p.s * 8, '#a8f4ff'); } } return h; }); d.t = who[0] && who[1] && who[0] !== who[1] ? d.t + dt : Math.max(0, d.t - dt * 2); if (d.t > 0.3) { d.done = true; Sfx.play('gvDoor'); fxShake(0.15); hitStop(0.05); FX.ring(d.x, (d.c + d.f) / 2, 120, '#8ff7e6', 6, 0.5); FX.word(['Open!', 'Open!', 'GO!'][d.n] || 'Open!', d.x - 60, (d.c + d.f) / 2, '#a8f4ff', 30); } }
+    for (const d of C.D) { if (d.done) { d.u = Math.min(1, d.u + dt * 2.4); continue; } if (Math.abs(d.x - px) > 900) continue; let n = 0; const who = d.pl.map(p => { const h = H.find(h => this.onPlate(h, p)); if (!!h !== !!p.dn) { p.dn = !!h; if (h) { Sfx.play('gvPlate'); FX.glint(p.x, p.y - p.s * 8, '#a8f4ff'); } } return h; }); d.t = who[0] && who[1] && who[0] !== who[1] ? d.t + dt : Math.max(0, d.t - dt * 2); if (who[0] || who[1]) d.age = (d.age || 0) + dt; if (d.t > Math.max(0.06, 0.3 - (d.age || 0) * 0.02)) { // (somebody who keeps running past their plate: after a while the moment on it is enough)
+        d.done = true; Sfx.play('gvDoor'); fxShake(0.15); hitStop(0.05); FX.ring(d.x, (d.c + d.f) / 2, 120, '#8ff7e6', 6, 0.5); FX.word(['Open!', 'Open!', 'GO!'][d.n] || 'Open!', d.x - 60, (d.c + d.f) / 2, '#a8f4ff', 30); } }
     for (const e of C.E) {
       if (e.x < px - 1300 || e.x > px + 900) continue; const R = C.P[this.roomI(st, e.x)];
       if (e.k === 'chomp') { if (!(e.tr >= 0) || st.T - e.tr > 1.6) { e.tr = -1; for (const h of live) { const d = e.s > 0 ? R.f - h.y : h.y - R.c; if (Math.abs(h.x - e.x) < 118 && d < 150 && !(h.inv > 0)) { e.tr = st.T; break; } } } else if (!e.snap && this.bite(e, st.T) >= 1) { e.snap = true; Sfx.play('gvChomp'); fxShake(0.06); } if (!(e.tr >= 0)) e.snap = false; }
@@ -274,19 +275,19 @@ MODES.gravflip = {
   onPlate: (h, p) => !h.out && h.gr && h.g === p.s && Math.abs(h.x - p.x) < 36,
   coreStep(st, dt, live) {
     const c = st.core, o = st.C.core, H = st.H; if (!live.some(h => h.x > o.x0 - 60 && h.x < o.x1 + 900)) return;
-    if (st.melt) { st.melt += dt; if (!st.melt2 && Math.floor(st.melt * 5) !== Math.floor((st.melt - dt) * 5)) { const a = Math.random() * 6.3; FX.boom(o.x + Math.cos(a) * 70, o.y + Math.sin(a) * 70, 0.5); fxShake(0.2); Sfx.play('gvClank'); }
-      if (st.melt > 1.7 && !st.melt2) { st.melt2 = true; Sfx.play('gvBoom'); fxShake(0.8); hitStop(0.1); Lumen.flash('#ffd9a0', 0.8); FX.boom(o.x, o.y, 2.4); FX.boom(o.x1 + 10, 690, 1.3); st.fire = { on: true, x: o.x - 240, v: 90, t: 0 }; HUD.chapter('Meltdown!', 'Run for the pod'); for (const h of H) if (!h.out) { h.vx += 160; } st.sec = Math.max(st.sec, st.C.S.findIndex(s => s.k === 'melt')); } return; }
+    if (st.melt) { st.melt += dt; if (!st.melt2 && Math.floor(st.melt * 5) !== Math.floor((st.melt - dt) * 5)) { const a = Math.random() * 6.3; SPACE.boom(o.x + Math.cos(a) * 70, o.y + Math.sin(a) * 70, 0.5); fxShake(0.2); Sfx.play('gvClank'); }
+      if (st.melt > 1.7 && !st.melt2) { st.melt2 = true; Sfx.play('gvBoom'); fxShake(0.8); hitStop(0.1); Lumen.flash('#ffd9a0', 0.8); SPACE.boom(o.x, o.y, 2.4); SPACE.boom(o.x1 + 10, 690, 1.3); st.fire = { on: true, x: o.x - 240, v: 90, t: 0 }; HUD.chapter('Meltdown!', 'Run for the pod'); for (const h of H) if (!h.out) { h.vx += 160; } st.sec = Math.max(st.sec, st.C.S.findIndex(s => s.k === 'melt')); } return; }
     if (c.u < 1 && live.some(h => h.x > o.x0 + 120)) { if (!c.u) { Sfx.play('gvTram'); } c.u = Math.min(1, c.u + dt / 1.3); }
-    if (c.u > 0.9) c.a += this.armW(st) * dt; const p = o.pairs[c.pair]; if (!p) return; // (a plate stays lit for a moment after you leave it)
-    for (const q of p) { const h = H.find(k => this.onPlate(k, q)); if (h) { if (!(q.lat > 0)) { Sfx.play('gvPlate'); FX.glint(q.x, q.y - q.s * 8, '#a8f4ff'); } q.by = h.id; q.lat = 2.2; } else q.lat = Math.max(0, (q.lat || 0) - dt); q.dn = q.lat > 0; }
-    if (p[0].dn && p[1].dn && p[0].by !== p[1].by) { c.t += dt / 0.4; if (c.t >= 1) { c.t = 0; c.pair++; Sfx.play('gvVent'); fxShake(0.35); hitStop(0.06); Lumen.flash('#a8f0ff', 0.3); FX.ring(o.x, o.y, 230, '#8ff7e6', 8, 0.6); FX.smoke(o.x, o.y - 80, 14, 'rgba(230,240,255,0.7)', 18); FX.word(['Vent 1!', 'Vent 2!', 'Uh-oh.'][c.pair - 1], o.x, o.y - 120, '#a8f4ff', 34); if (c.pair >= 3) { st.melt = 0.001; Sfx.play('gvAlarm'); HUD.say('It is too late. Get out of here!', 2.6); } } } else c.t = Math.max(0, c.t - dt * 1.5);
+    if (c.u > 0.9) c.a += this.armW(st) * dt; const p = o.pairs[c.pair]; if (!p) return; // (a plate stays lit for a moment after you leave it, longer for those who got burnt a lot)
+    for (const q of p) { const h = H.find(k => this.onPlate(k, q)); if (h) { if (!(q.lat > 0)) { Sfx.play('gvPlate'); FX.glint(q.x, q.y - q.s * 8, '#a8f4ff'); } q.by = h.id; q.lat = 2.6 + clamp(c.hurt - 1, 0, 8) * 0.6; } else q.lat = Math.max(0, (q.lat || 0) - dt); q.dn = q.lat > 0; }
+    if (p[0].dn && p[1].dn && p[0].by !== p[1].by) { c.t += dt / 0.4; if (c.t >= 1) { c.t = 0; c.pair++; Sfx.play('gvVent'); fxShake(0.35); hitStop(0.06); Lumen.flash('#a8f0ff', 0.3); FX.ring(o.x, o.y, 230, '#8ff7e6', 8, 0.6); SPACE.smoke(o.x, o.y - 80, 9, 'steam', 22); FX.word(['Vent 1!', 'Vent 2!', 'Uh-oh.'][c.pair - 1], o.x, o.y - 120, '#a8f4ff', 34); if (c.pair >= 3) { st.melt = 0.001; Sfx.play('gvAlarm'); HUD.say('It is too late. Get out of here!', 2.6); } } } else c.t = Math.max(0, c.t - dt * 1.5);
   },
   fireStep(st, dt, live) {
     const f = st.fire; if (!f || !f.on) return; const C = st.C, slow = Math.min(...live.map(h => h.x)), gap = slow - f.x; f.t += dt; const bay = slow > C.bay.x0 - 160;
     f.v = f.t < 1.2 ? 90 : gap > 700 ? 330 : gap > 460 ? 262 : gap > 250 ? 226 : 196; if (slow > C.float.x0 && slow < C.float.x1 + 60) f.v = Math.min(f.v, gap > 460 ? 250 : 206); if (bay) f.v = Math.min(f.v, 150); f.x += f.v * dt; if (bay) f.x = Math.min(f.x, C.bay.x0 + 110 + (C.D[C.D.length - 1].done ? 260 : 0));
     // deep in the fire a fresh start does not help: else the two bring each other back into it for ever
     for (const h of live) if (h.inv > 0 && h.x < f.x - 60) h.inv = 0;
-    if ((f.n = (f.n || 0) - dt) <= 0) { f.n = 0.28 + Math.random() * 0.4; const R = C.P[this.roomI(st, f.x + 40)]; if (Cam.see(f.x, (R.c + R.f) / 2, 500)) { FX.boom(f.x + 30 + Math.random() * 60, R.c + Math.random() * Math.min(400, R.f - R.c), 0.6 + Math.random() * 0.5); if (Math.random() < 0.4) { Sfx.play('gvBoom'); fxShake(0.16); } } }
+    if ((f.n = (f.n || 0) - dt) <= 0) { f.n = 0.28 + Math.random() * 0.4; const R = C.P[this.roomI(st, f.x + 40)]; if (Cam.see(f.x, (R.c + R.f) / 2, 500)) { SPACE.boom(f.x + 30 + Math.random() * 60, R.c + Math.random() * Math.min(400, R.f - R.c), 0.6 + Math.random() * 0.5); if (Math.random() < 0.4) { Sfx.play('gvBoom'); fxShake(0.16); } } }
     if ((st.alarm -= dt) <= 0) { st.alarm = 2.6; Sfx.play('gvAlarm'); }
   },
   launch(st) { if (st.phase !== 'run') return; st.phase = 'launch'; st.pod = { t: 0, x: st.C.pod.x, y: st.C.pod.y, v: 0 }; if (st.fire) st.fire.on = false; Sfx.play('gvDoor'); HUD.say('Hold on tight!', 1.6); },
@@ -295,7 +296,8 @@ MODES.gravflip = {
     for (const h of st.H) { h.x = q.x + 14 - h.id * 34; h.y = q.y + 2; h.vx = q.v; h.vy = 0; h.g = 1; h.gr = true; }
     const E = st.C.end; if (q.t > 1 && q.t < 3.3 && Math.floor(q.t * 6) !== Math.floor(t0 * 6)) { const x = E - 1300 + (q.t - 1) * 520 + Math.random() * 160; st.blasts.push({ x, y: 690 + (Math.random() - 0.5) * 340, t: 0, r: 70 + Math.random() * 90 }); if (Math.random() < 0.6) Sfx.play('gvBoom'); fxShake(0.22); }
     if (at(3.3)) { st.big = 0.001; Sfx.play('gvBoom'); Sfx.play('gvSlam'); fxShake(1); Lumen.flash('#fff0cc', 1); hitStop(0.12); } if (st.big) st.big += dt; for (const b of st.blasts) b.t += dt;
-    if (at(4.7)) { confetti(q.x, q.y - 40, 40); Sfx.play('gvDing'); FX.word('We made it!', q.x, q.y - 90, '#ffe27a', 36); } if (q.t > 6.3 && st.phase === 'launch') { st.phase = 'end'; levelClear(); }
+    if (at(4.7)) { confetti(q.x, q.y - 40, 40); Sfx.play('gvDing'); FX.word('We made it!', q.x, q.y - 90, '#ffe27a', 36); } const w = G.particles.find(e => e.str === 'We made it!'); if (w) w.x = q.x; // (it flies along)
+    if (q.t > 6.3 && st.phase === 'launch') { st.phase = 'end'; levelClear(); }
   },
 
   // ---------- the camera: my own frame each step (rooms are of very different heights, and "up" keeps changing)

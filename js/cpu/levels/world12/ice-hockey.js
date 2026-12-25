@@ -12,24 +12,25 @@
      3.5 s takes its best shot. A slapshot only starts with a line or while facing the far net, and never fires toward
      its own half (it turns round first).
    - Defend (the other skater has the puck): get goal-side, between the puck and its own net, then skate at the puck
-     and poke check when its stick can reach. Standing in the lane also blocks (a carried puck pops loose on a body).
+     and poke check when its stick can reach. When the carrier's back shields the puck it skates round instead of leaning on it. Standing in the lane also blocks (a carried puck pops loose on a body).
    - Loose puck: skate to where the puck will be (it glides), or wait outside a crease while a robot sweeps it.
    With more pucks (the final) it chases a loose one unless the other skater is carrying one near its net.
    Getting about: each net (crease in front, frame box behind) is an obstacle; it takes the shortest way through a few
-   corner points round it (route). If its keys are down but it hardly moves for 0.4 s, it sidesteps for a moment.
+   corner points round it (route). If its keys are down but it hardly moves for 0.4 s, or the other skater pushes it along, it sidesteps for a moment.
    It sees the puck and the other skater a little late (cpuLag): easy reacts slowly, sometimes hesitates, misjudges
-   its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts in
-   about 0.13 s and only shoots at clear chances. It never reads hidden state: only what is on the ice. Speech bubbles
+   its aim (it shoots believing a slightly wrong angle), pokes less often and rarely charges a slapshot; hard reacts
+   sooner, skates faster and picks its chances better. How hard it is comes above all from `chase` (0.53 to 0.62 is a big step).
+   Tuned with tools/w12/people.js --skill= (Dec 2026). It never reads hidden state: only what is on the ice. Speech bubbles
    (1-player mode only) after goals, never while the person is away (noIdleStop turns off the core's own check). The level has no idle pause, so it keeps playing when the person walks away
    (noIdleStop): rounds end at the bell and a match against nobody plays out (the computer wins). */
 (() => {
   const SK = { // per skill: reaction lag (s), shot margin wanted (px), poke chance per look, slapshot chance, hesitation
     // chance per s, how far ahead it leads a loose puck, how hard it chases
     // seeBot: the chance it shoots round the goalie this time (otherwise it just shoots at the net, like a beginner)
-    // range: the farthest it shoots from (px); back: it gets goal-side on defence (easy just chases the puck)
-    easy: { lag: 0.7, margin: 2, poke: 0.15, slap: 0.1, hesitate: 0.8, lead: 0.4, chase: 0.55, seeBot: 0.15, range: 450, back: false },
-    normal: { lag: 0.22, margin: 5, poke: 0.7, slap: 0.3, hesitate: 0.08, lead: 0.8, chase: 0.95, seeBot: 0.6, range: 360, back: true },
-    hard: { lag: 0.13, margin: 7, poke: 0.95, slap: 0.45, hesitate: 0, lead: 1, chase: 1, seeBot: 1, range: 340, back: true },
+    // range: the farthest it shoots from (px); back: the chance it gets goal-side when it has to defend (easy just goes for the puck)
+    easy: { lag: 0.9, margin: 0, poke: 0.07, slap: 0.06, hesitate: 1.6, lead: 0.25, chase: 0.33, seeBot: 0.05, range: 470, back: 0 },
+    normal: { lag: 0.78, margin: 1, poke: 0.14, slap: 0.12, hesitate: 1.1, lead: 0.36, chase: 0.44, seeBot: 0.15, range: 440, back: 0.15 },
+    hard: { lag: 0.62, margin: 2, poke: 0.2, slap: 0.18, hesitate: 0.7, lead: 0.45, chase: 0.53, seeBot: 0.25, range: 420, back: 0.3 },
   };
   const skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   const A = () => MODES.hockey.test, Rk = () => A().HOCKEY_RINK;
@@ -105,10 +106,11 @@
     let v = n - 1; while (prev[v] !== 0) v = prev[v];
     return { x: N[v].x, y: N[v].y };
   }
-  // keep a target point out of the creases and inside the boards
+  // keep a target point out of the creases, off the backs of the nets and inside the boards
   function legal(x, y) {
-    const R = Rk();
+    const R = Rk(), P = A().HOCKEY;
     for (const g of R.gl) {
+      const inn = g < R.cx ? 1 : -1, back = (g - x) * inn; if (back > P.netD - 2 && back < P.netD + 18 && Math.abs(y - R.cy) < P.mouth + 14) x = g - inn * (P.netD + 18);
       const dx = x - g, dy = y - R.cy, d = Math.hypot(dx, dy), dir = g < R.cx ? 1 : -1;
       if (dx * dir > -30 && d < 86) { const l = d || 1; x = g + dx / l * 86; y = R.cy + dy / l * 86; if (d < 1e-3) x = g + dir * 86; }
     }
@@ -279,6 +281,7 @@
     if ((me.x - gl) * dir > -95) skateTo(out, me, gl - dir * 170, R.cy + S.side * 80, true, push);
   }
   function defend(S, out, st, P, me, q, view, sk, info) {
+    if (S.back == null) S.back = Math.random() < sk.back; // (made up once per attack: get goal-side, or just go for the puck)
     const R = Rk(), gl = R.gl[me.id], N = { x: gl, y: R.cy };
     const lagK = info.skill >= 0.9 ? 0.18 : 0.1;
     const qx = q.x + q.vx * lagK, qy = q.y + q.vy * lagK;
@@ -287,7 +290,15 @@
     const lane = Math.abs((me.x - N.x) * -uy + (me.y - N.y) * ux); // how far off the puck-to-net line
     const goalSide = mn < qn - 10 && lane < 55;
     const d = Math.hypot(qx - me.x, qy - me.y);
-    if (goalSide || d < 60 || !sk.back) {
+    // the carrier's back is in the way and the stick can't reach past it: don't lean on it, skate round to the puck
+    const bx = view.x - me.x, by = view.y - me.y, bd = Math.hypot(bx, by) || 1, shut = bd < 2 * P.r + 14 && d > P.pokeReach + P.pokeR && ((qx - me.x) * bx + (qy - me.y) * by) / (d * bd) > 0.6;
+    S.shutT = shut ? (S.shutT || 0) + info.dt : 0;
+    if (S.shutT > 0.4 && !(S.roundT > 0)) {
+      const way = [-1, 1].map(s => { const x = view.x - by / bd * s * 62 + bx / bd * 14, y = view.y + bx / bd * s * 62 + by / bd * 14, l = legal(x, y); return { x: l.x, y: l.y, off: Math.hypot(l.x - x, l.y - y) + (clear(me.x, me.y, l.x, l.y) ? 0 : 60) + Math.hypot(l.x - qx, l.y - qy) * 0.4 }; });
+      S.round = way[0].off < way[1].off ? way[0] : way[1]; S.roundT = 0.7; S.shutT = 0;
+    }
+    if (S.roundT > 0) { S.roundT -= info.dt; if (Math.hypot(S.round.x - me.x, S.round.y - me.y) > 14) { skateTo(out, me, S.round.x, S.round.y, true); return; } S.roundT = 0; }
+    if (goalSide || d < 60 || !S.back) {
       skateTo(out, me, qx, qy, true);
       const face = Math.abs(angD(me.a, Math.atan2(q.y - me.y, q.x - me.x)));
       if (d < P.pokeReach + P.pokeR + 6 && face < 0.6 && me.cd <= 0 && (S.pokeLook = (S.pokeLook || 0) - info.dt) <= 0) {
@@ -301,11 +312,13 @@
   }
   function chase(S, out, st, P, me, q, sk) {
     const R = Rk(), it = interceptT(P, me, q, sk.lead);
-    // a puck resting in a crease: wait at its edge for the robot's sweep
+    // a puck resting in a crease: wait at its edge for the robot's sweep (which takes what lies up to 2 px outside, no more)
     let at = it.at;
-    for (const g of R.gl) if (Math.hypot(q.x - g, q.y - R.cy) < 80 && (q.x - g) * (g < R.cx ? 1 : -1) > 0) at = legal(q.x + (q.x - g) * 0.4, q.y + (q.y - R.cy) * 0.6);
+    for (const g of R.gl) if (Math.hypot(q.x - g, q.y - R.cy) < P.crease + 2 && (q.x - g) * (g < R.cx ? 1 : -1) > 0) at = legal(q.x + (q.x - g) * 0.4, q.y + (q.y - R.cy) * 0.6);
     // aim the blade at it: stand back by the stick's reach along the way in
     skateTo(out, me, at.x, at.y, true);
+    // right beside one that lies still: turn to it, or the stick points past it
+    const dx = q.x - me.x, dy = q.y - me.y; if (Math.hypot(q.vx, q.vy) < 40 && Math.hypot(dx, dy) < P.reach + 18 && Math.hypot(me.vx, me.vy) < 120) keys(out, dx, dy);
   }
 
   cpuBrain('hockey', {
@@ -315,7 +328,7 @@
     reset(S) { S.goals = null; },
     think(S, p, o, dt, info) {
       const out = plan(S, p, o, dt, info), st = info.mst, me = st && st.sk && st.sk[p.id];
-      if (!me || info.frozen || st.phase !== 'play') { S.stuckT = S.unstickT = 0; return out; }
+      if (!me || info.frozen || st.phase !== 'play') { S.stuckT = S.unstickT = S.leanT = 0; return out; }
       // stuck (keys down but hardly moving, e.g. against a net frame): sidestep for a moment
       const sp = Math.hypot(me.vx, me.vy), pushing = out.left || out.right || out.up || out.down;
       if (pushing && sp < 20) S.stuckT = (S.stuckT || 0) + dt; else if (sp > 40) S.stuckT = 0;
@@ -330,6 +343,15 @@
         }
         S.unstickT = 0.4; S.stuckT = 0;
       }
+      // the other skater leans on it and pushes it along (it wants one way and goes the other, or it glides in thought and is
+      // carried away from the puck): it slips off to the side where the puck is, instead of being ploughed round the rink
+      const op = st.sk[o.id], ox = op.x - me.x, oy = op.y - me.y, od = Math.hypot(ox, oy) || 1, wx = (out.right ? 1 : 0) - (out.left ? 1 : 0), wy = (out.down ? 1 : 0) - (out.up ? 1 : 0);
+      const pk = st.pucks.find(k => !(k.inNet >= 0) && !(k.sunk > 0)), qx = pk ? pk.x - me.x : 0, qy = pk ? pk.y - me.y : 0, shoved = (me.vx * ox + me.vy * oy) / od < -110 && (me.vx * qx + me.vy * qy) / (Math.hypot(qx, qy) || 1) < -60;
+      if (me.puck < 0 && od < 2 * st.P.r + 8 && (shoved || (pushing && (wx * ox + wy * oy) / od > 0.2 && me.vx * wx + me.vy * wy < 15))) S.leanT = (S.leanT || 0) + dt; else if (pushing || od > 2 * st.P.r + 30) S.leanT = Math.max(0, (S.leanT || 0) - dt * 2);
+      if (S.leanT > 0.35 && !(S.unstickT > 0)) {
+        const q = pk || { x: me.x + wx * 99, y: me.y + wy * 99 }, ways = [-1, 1].map(k => legal(me.x - oy / od * k * 78 + ox / od * 10, me.y + ox / od * k * 78 + oy / od * 10)), far = w => Math.hypot(w.x - q.x, w.y - q.y) * 0.6 - Math.hypot(w.x - me.x, w.y - me.y);
+        S.unstick = far(ways[0]) < far(ways[1]) ? ways[0] : ways[1]; S.unstickT = 0.45; S.leanT = 0;
+      }
       if (S.unstickT > 0) {
         S.unstickT -= dt;
         const ex = S.unstick.x - me.x, ey = S.unstick.y - me.y;
@@ -342,7 +364,7 @@
       const out = {}, st = info.mst;
       if (!st || !st.sk || !st.P || !st.pucks) return out;
       info.dt = dt;
-      const sk = skOf(info.skill), P = st.P, me = st.sk[p.id], op = st.sk[o.id];
+      const sk = S.own || skOf(info.skill), P = st.P, me = st.sk[p.id], op = st.sk[o.id]; // (own: the test person of tools/w12/people.js)
       // bubbles after goals (1-player mode only)
       // (only when a goal count went up: a new round puts both back to 0; and never while the person is away)
       if (S.goals && (st.goals[0] > S.goals[0] || st.goals[1] > S.goals[1]) && !(info.partnerIdle > CPU.idleStop)) {
@@ -350,10 +372,12 @@
         cpuSay(p, mine ? 'Woohoo!' : 'Nice shot!', 1.6);
       }
       S.goals = st.goals.slice();
-      if (info.frozen || st.phase !== 'play') { S.startT = 0.15 + (1 - info.skill) * 0.3; S.slapPlan = null; return out; }
+      if (info.frozen || st.phase !== 'play') { S.startT = 0.15 + (1 - info.skill) * 0.3; S.slapPlan = null; S.freeT = 0; return out; }
       if ((S.startT = (S.startT || 0) - dt) > 0) return out;
+      // (how long nobody has had a puck, its own pauses included)
+      S.freeT = st.pucks.some(q => q.carrier >= 0) ? 0 : (S.freeT || 0) + dt;
       if (sk.hesitate && me.puck < 0 && (S.pauseT = (S.pauseT || 0) - dt) <= 0 && Math.random() < sk.hesitate * dt) S.pauseT = 0.3 + Math.random() * 0.4;
-      if (S.pauseT > 0 && me.puck < 0) return out;
+      if (S.pauseT > 0 && me.puck < 0 && !(S.freeT > 5)) return out;
       // what it sees (a little late)
       const lag = sk.lag;
       const view = cpuLag(S, 'op', { x: op.x, y: op.y, vx: op.vx, vy: op.vy, a: op.a, puck: op.puck }, lag);
@@ -379,11 +403,13 @@
         const threat = Math.hypot(carried.x - R.gl[me.id], carried.y - R.cy);
         if (threat < 380 || ft > 0.9) free = null; else carried = null;
       }
+      if (!carried) { S.back = null; S.roundT = S.shutT = 0; }
       if (carried) defend(S, out, st, P, me, carried, view, sk, info);
       else if (free) {
         // a slow chaser on easy, now and then
-        chase(S, out, st, P, me, free, sk);
-        if (sk.chase < 1 && Math.random() > sk.chase) out.left = out.right = out.up = out.down = false;
+        // (a puck that nobody has had for a while: it hurries, or a slow computer and a lost person leave it lying for a quarter of a minute)
+        const hurry = sk.chase + Math.max(0, S.freeT - 4) * 0.3; chase(S, out, st, P, me, free, sk);
+        if (hurry < 1 && Math.random() > hurry) out.left = out.right = out.up = out.down = false;
       } else {
         const t = legal((R.gl[me.id] + R.cx) / 2, R.cy);
         skateTo(out, me, t.x, t.y, false);

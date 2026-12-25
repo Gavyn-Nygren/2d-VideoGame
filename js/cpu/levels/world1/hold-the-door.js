@@ -12,20 +12,21 @@
   // is kept until it is reached: a goal that moves along with the runner would never let a run-up finish)
   function go(st, p, x, row, tol = 5) {
     const at = N(p), near = Math.round(feet(p) / T) - 1; let w = st.way;
-    if (Math.abs(x - at) <= 13) { st.way = null; return cpuNav(st, p, x * T, (row + 1) * T, { tol }); }
+    if (Math.abs(x - at) <= 13) { st.way = null; return cpuUnjam(st, p, cpuNav(st, p, x * T, (row + 1) * T, { tol })); }
     const d = Math.sign(x - at);
     if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 13) { w = null; for (let k = 11; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = standRow(q, near); if (r !== null && Math.abs(r - near) < 7) w = { x: q + 0.5, r, d }; } st.way = w || (w = { x, r: row, d }); }
-    return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol });
+    return cpuUnjam(st, p, cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol }));
   }
   const hold = (st, p, pl) => go(st, p, pl.x + 0.5, pl.y, 4);
   // one holds a button on this side while the other goes through, then the same from the far side
   function pair(st, p, o, dt, info, k) {
     const L = G.level, past = q => N(q) > k.past, me = past(p), them = !o.alive || past(o), near = plate(k.l, k.near), far = plate(k.l, k.far), open = L.sw[k.sw].on;
+    const wait = () => (cpuBeside(p, o, k.wait * T) ? {} : go(st, p, k.wait, 25, 6));
     if (me && !them) { if (cpuFor(st, 'far' + k.l, onPl(p, far), dt) > 0.4) cpuSay(p, 'Come on through!', 1.6); return hold(st, p, far); }
-    if (!me && them) { if (open) return go(st, p, k.past + 1.2, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return go(st, p, k.wait, 25, 6); }
+    if (!me && them) { if (open) return go(st, p, k.past + 1.6, 25, 8); if (cpuFor(st, 'ask', true, dt) > 2.5) cpuSay(p, 'Stand on the button!', 2); return wait(); }
     cpuFor(st, 'ask', false, dt);
     st.crossT = onPl(o, near) ? 1.5 : (st.crossT || 0) - dt;
-    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.2, 25, 8); return go(st, p, k.wait, 25, 6); }
+    if ((st.crossT > 0 && !onPl(p, near)) || (info.partnerCpu && p.id === 0)) { if (open) return go(st, p, k.past + 1.6, 25, 8); return wait(); }
     if (cpuFor(st, 'near' + k.l, onPl(p, near), dt) > 0.7) cpuSay(p, 'Go! I’ll hold it.', 2);
     return hold(st, p, near);
   }
@@ -59,6 +60,8 @@
   function lanes(st, p, o, dt, info) {
     const M = G.mst, L = G.level, out = {}, c = M.chase, x = N(p), hi = plate('g', 125) && L.plates.filter(q => q.letter === 'g').sort((a, b) => a.y - b.y);
     if (c === 'wait') {
+      // (somebody who stands on my head on my button wants this one: the other for me)
+      if (cpuFor(st, 'stack', o.alive && o.onPartner && feet(o) < feet(p) - 10 && Math.abs(cpuCx(o) - cpuCx(p)) < 22, dt) > 1.4) { st.up = !st.up; st._for_stack = 0; }
       const up = info.partnerCpu ? p.id === 0 : onPl(o, hi[0]) ? false : onPl(o, hi[1]) ? true : st.up === undefined ? p.id === 0 : st.up; st.up = up;
       if (cpuFor(st, 'pad', onPl(p, up ? hi[0] : hi[1]), dt) > 1.5) cpuSay(p, up ? 'You take the low road!' : 'You take the high road!', 2);
       return hold(st, p, up ? hi[0] : hi[1]);
@@ -100,7 +103,7 @@
       const u = 0.42; if (M.gon.some(g => { const a = g.a - M.spin * u, gx = Hb.x + Math.cos(a) * Hb.r, gy = Hb.y + Math.sin(a) * Hb.r; return Math.abs(gx - cx) < 24 && gy > HTD.gy - 100 && gy < HTD.gy - 30; })) out.jump = !CPU.last[p.id].jump;
       return out;
     };
-    if (top(p) && top(o)) return go(st, p, (d.x + d.w / 2 + (p.id ? 9 : -9)) / T, 14, 4);
+    if (top(p) && top(o)) { const dx = d.x + d.w / 2 + (p.id ? 9 : -9); return Math.abs(cpuCx(p) - d.x - d.w / 2) < 25 && cpuBeside(p, o, dx) ? {} : go(st, p, dx / T, 14, 4); }
     if (top(p)) { if (onPl(p, high)) cpuSay(p, 'Your turn! Hop in a basket.', 2.4); return hold(st, p, high); }
     if (gon(p) || top(o)) return ride();
     if (gon(o)) return hold(st, p, low);
@@ -112,13 +115,15 @@
   }
 
   cpuBrain('holdthedoor', {
+    noIdleStop: true,   // (whoever holds a button, rides a basket or waits at a bell has nothing to press: they are not away)
+    calm: true,
     think(st, p, o, dt, info) {
       if (!p.alive) return {};
       const x = N(p), ox = o.alive ? N(o) : st.ox || x, back = Math.min(x, ox); st.ox = ox;
-      if (back <= 41) return pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 33, far: 45, wait: 37.6, past: 41 });
-      if (back <= 64.4) { // the bridge: let a fish go by
+      if (back < 40.2) return pair(st, p, o, dt, info, { l: 'a', sw: 'A', near: 33, far: 45, wait: 37.6, past: 40.2 });   // (past the gate: it stands in column 39)
+      if (back < 64.05) { // the bridge (its far bank begins at 64: whoever falls in comes back at its very edge). Let a fish go by
         const f = x > 52 && x < 63.6 && G.mst.fish.find(f => f.t > -0.45 && f.t < 1.3 && f.x > cpuCx(p) - 6 && f.x - cpuCx(p) < 74 && f.x - cpuCx(p) > 34); if (f && p.grounded) return {};
-        return pair(st, p, o, dt, info, { l: 'b', sw: 'X', near: 49, far: 67, wait: 51.3, past: 64.4 });
+        return pair(st, p, o, dt, info, { l: 'b', sw: 'X', near: 49, far: 67, wait: 51.3, past: 64.05 });
       }
       if (back < 121 && !(G.mst.chase !== 'wait')) { const b = balloon(st, p, o, dt, info); if (b) return b; }
       if (G.mst.chase !== 'done' && G.mst.chase !== 'float') return lanes(st, p, o, dt, info) || {};

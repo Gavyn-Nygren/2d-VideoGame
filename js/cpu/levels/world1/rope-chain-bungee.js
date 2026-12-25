@@ -26,12 +26,13 @@
     for (const [e, b] of EDGE) if (x < e + 10) {
       if (x < e - 46) { goatNear(p, out); if (x > ox + 80) return out; if (!out.jump) out.right = true; else out.right = S.goat.f < 0; return out; }
       const at = Math.abs(x - (e - 12)) < 9; goatNear(p, out); if (out.jump) return out; if (!at) return stand(p, e - 12, 6);
+      if (cpuFor(st, 'across', o.grounded && ox > b - 16, dt) > 0.3) { out.right = true; return tap(p, out); }   // (they are over there already: after them)
       const ready = o.grounded && Math.abs(ox - x) < 26; if (info.partnerCpu ? ready && Math.floor(S.t * 120) % 60 === 0 : (!o.grounded && o.vy < 0 && Math.abs(ox - x) < 70)) { out.right = true; return tap(p, out); }
       if (!info.partnerCpu && cpuFor(st, 'edge', ready, dt) > 0.7) cpuSay(p, 'Jump together!', 1.6); return out;
     }
     if (x > BC.lift.top && feet(p) < 40 * T || x > 79 * T) return stand(p, 85.6 * T + p.id * 14, 8);
     // the lift: first one over takes the near ring, the other the far one
-    if (x < 73 * T + 12) { goatNear(p, out); if (out.jump) { out.right = S.goat.f < 0; return out; } if (S.goat.lane < 2 && S.goat.st !== 'leap' && x > 70 * T) { if (S.goat.x > x && Math.abs(S.goat.x - x) < 90) return out; } if (x > ox + 80) return out; if (l.l === null && ox > x + 40 && x > 71 * T && l.r === null) { /* the other went first */ } if (l.l === null && l.r === null && info.partnerCpu && p.id === 1 && x > 70 * T) return stand(p, 70 * T, 8); if (x > 72.3 * T) { out.right = true; return tap(p, out); } out.right = true; return out; }
+    if (x < 73 * T + 12) { goatNear(p, out); if (out.jump) { out.right = S.goat.f < 0; return out; } if (S.goat.lane < 2 && S.goat.st !== 'leap' && x > 70 * T) { if (cpuFor(st, 'goat', S.goat.x > x && Math.abs(S.goat.x - x) < 90, dt) > 0 && st._for_goat < 2.5) return out; } if (x > ox + 80) return out; if (l.l === null && ox > x + 40 && x > 71 * T && l.r === null) { /* the other went first */ } if (l.l === null && l.r === null && info.partnerCpu && p.id === 1 && x > 70 * T) return stand(p, 70 * T, 8); if (x > 72.3 * T) { out.right = true; return tap(p, out); } out.right = true; return out; }
     // my friend took the far ring already: back to the near one
     if (l.r === o.id) { if (x > 76.9 * T) { out.left = true; return out; } out.left = true; st.hopL = true; return tap(p, out); }
     return stand(p, BC.lift.b, 4);
@@ -50,13 +51,23 @@
     if (x > 138 * T && feet(p) < 32 * T && p.grounded) { out.right = true; return out; }
     if (mine) {
       const th = norm(H0.th);
-      if (x > 3884 || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
+      st.past = x > 3876 || (st.past && x > 3800);   // (over the end of the ledge, or beside it: back to them, all the way)
+      if (st.past && ox < 130 * T && th < -0.5 && th > -2.64) { out.down = true; return out; }   // (up above them: down the chain, onto their head)
+      if (st.past || ox > 138 * T || (o.onMover && o.onMover.kind === 'pad')) { if (o.onMover && o.onMover.kind === 'pad') { if (feet(o) < 960) return push(out, th, th > 0 && th < 1.57 ? -1 : 1); out.jump = true; return out; } if (ox > 138 * T) { out.jump = true; out.right = true; return out; } if (o.grounded) { out.jump = true; cpuSteer(out, p, ox, 4); return out; } return out; }
+      // hanging still at the cliff on a short chain: no swing will come of that, so up the rock and once more
+      const mv = Math.abs(x - (st.hx || 0)) + Math.abs(feet(p) - (st.hy || 0)); st.hx = x; st.hy = feet(p); if (cpuFor(st, 'limp', mv < 0.15 && x < BC.mill.edge + 70 && (ck.st === 'hook' || S.posts[S.posts.length - 1].up >= 1), dt) > 0.7) st.upT = 1.4; if ((st.upT = (st.upT || 0) - dt) > 0) { out.jump = true; cpuSteer(out, p, ox, 4); return out; }
+      // short after some climbing, it doesn't reach the crank: let it out again first
+      if (ck.st === 'hook' && th > -0.6 && th < 2.2 && H0.len < BC.len.chain - (st.out ? 5 : 26)) { st.out = true; out[th > 0.45 ? 'down' : 'right'] = true; return out; }
+      if (ck.st === 'hook') st.out = false;
       if (ck.st === 'hook') return th > -0.36 && th < 2 ? push(out, th, -1) : th < -0.5 ? push(out, th, 1) : out;
       if (S.posts[S.posts.length - 1].up < 1 && ox < BC.mill.edge + 20) return Math.abs(th + 0.12) < 0.1 ? out : push(out, th, th > -0.12 ? -1 : 1);   // wait in the air for the first post
       const k = K(o); if (st.under === undefined) st.under = k === 3 || k === 4; if (k === 2 && th > 1.2 && x < BC.mill.edge + 60) st.under = true;   // (against the cliff there is no way over: under then)
+      // the chain is short after some climbing and does not reach the next post: up beside it and let it out again
+      if (th > -0.07 && th < 1.2 && H0.len < BC.len.chain - 14) st.out = true;
+      if (st.out) { if (H0.len > BC.len.chain - 5 || th < -2.2) st.out = false; else if (th > -0.5) return push(out, th, -1); else { out[Math.cos(th) > 0 ? 'right' : 'left'] = out.jump = true; return out; } }
       if (st.under) { if (th < -0.12 && th > -1) st.down = true; else if (th > 0.25) st.down = false; return st.down ? out : push(out, th, -1); } if (th > -0.07 && th < 1.2) return out; return push(out, th, 1);
     }
-    st.under = undefined; st.down = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
+    st.under = undefined; st.down = st.out = st.past = false; if (!p.grounded) { if (holds) return out; if (st.hop) { cpuSeek(out, p, spot(st.hop), 6); out.jump = p.vy < 0 && (st.hop !== 4 || feet(p) > BC.mill.y - 46); return out; } if (st.air) { out.jump = st.air > 0; out.down = st.air < 0; } else if (K(p) > 1 && x < 3740) cpuSeek(out, p, spot(K(p)), 8); return out; } st.air = 0; st.hop = 0;
     if (holds) { if (x < BC.mill.edge + 20 && ck.st === 'hook') return stand(p, BC.mill.edge + 2, 3); return stand(p, K(p) >= 1 && x < 3770 ? spot(K(p)) : x, 7); }
     const iFront = Math.abs(x - ox) < 8 ? p.id === 1 : x > ox;
     if (ck.st === 'hook' || ck.st === 'fly') {
@@ -68,7 +79,7 @@
     }
     if (S.posts.some(q => q.up < 1)) return stand(p, iFront ? BC.mill.edge + 2 : BC.mill.edge - 138, 4);
     // the great wheel
-    if (x > 124 * T - 6 && x < 129 * T + 14) { if (ox < 124 * T - 6) return stand(p, 3764, 6); if (o.onMover && o.onMover.kind === 'pad') { out.right = true; return out; } const q = S.pads.find(q => q.m.x < 3910 && q.m.y > 1176 && q.m.y < 1206); if (x > 3846 && q && ox > 3800) { out.right = true; return out; } return stand(p, 3856, 4); }
+    if (x > 124 * T - 6 && x < 129 * T + 14) { if (ox < 124 * T - 6) return stand(p, Math.max(124 * T - 4, Math.min(3764, ox + 130)), 6); if (o.onMover && o.onMover.kind === 'pad') { out.right = true; return out; } const q = S.pads.find(q => q.m.x < 3910 && q.m.y > 1176 && q.m.y < 1206); if (x > 3846 && q && ox > 3800) { out.right = true; return out; } return stand(p, 3856, 4); }
     // post to post. A person takes their time and jumps where they like: while they move or fly, stand still on your spot,
     // and never step off it backwards, or both of you go for a swim
     const kp = K(p), ko = K(o), rest = kp > 1 ? clamp(x, spot(kp) - 16, spot(kp) + 16) : Math.min(x, BC.mill.edge + 2);
@@ -90,14 +101,15 @@
     const out = {}, S = G.mst, x = cx(p), ox = cx(o), D = BC.drop, c = S.chick, over = q => cx(q) > D.x1 - 12 && feet(q) <= D.y1 + 3;
     if (S.fling && S.fling.id === p.id) { out.right = S.fling.d > 0; out.left = !out.right; return out; } if (S.fling) return stand(p, x, 60);
     if (!p.grounded) {
-      const below = cpuCy(p) > cpuCy(o) + 20; if (below && p.vy > 60 && G.stretch > 20) out.jump = 'tap';
+      const below = cpuCy(p) > cpuCy(o) + 20; if (below && p.vy > 60 && G.stretch > 20) out.jump = 'tap'; else if (below && p.vy < 0 && feet(p) < feet(o) + 90) out.jump = true;   // (off a step right below them: hold it, or the jump is cut short and the kick is lost)
       if (x < D.x1 + 30 && x > D.x0 - 20) { if (c.st === 'lost') cpuSteer(out, p, D.twig.x, 4); else if (feet(p) < D.y1 - 4) out.right = true; else cpuSteer(out, p, D.x1 - 26, 5); return out; }
       if (below) { cpuSteer(out, p, feet(p) < feet(o) + 30 ? ox : clamp(x, 0, 1e9), 6); if (feet(p) < feet(o) + 34) cpuSteer(out, p, ox, 4); return out; }
       if (st.back) { out.left = true; } else out.right = true; out.jump = p.vy < 0; return out;
     }
     st.back = false;
     if (!over(p) || !over(o)) {
-      if (!o.grounded) return over(p) ? stand(p, D.x1 + 10, 5) : stand(p, x, 40);
+      if (!o.grounded) { if (over(p)) return stand(p, D.x1 + 10, 5); return cpuFor(st, 'theyBounce', ox > D.x0, dt) > 2.5 ? stand(p, D.x0 - 5, 3) : stand(p, x, 40); }   // (they dropped in early: up to the edge, or the rope is too short to reach the other side)
+      cpuFor(st, 'theyBounce', false, dt);
       if (over(p)) { if (cpuFor(st, 'tell', true, dt) > 2.4) cpuSay(p, 'Drop in and bounce!', 2); return stand(p, D.x1 + 8, 4); }
       const iDrop = over(o) || (info.partnerCpu ? p.id === 0 : cpuFor(st, 'theyhold', Math.abs(ox - D.x0) < 26 && Math.abs(o.vx) < 20, dt) > 1.1);
       if (iDrop) { if (!over(o) && Math.abs(ox - D.x0) > 20) { return stand(p, D.x0 - 70, 8); } if (over(o) && Math.abs(ox - D.x1) > 60) return stand(p, D.x0 - 16, 6); out.right = true; return out; }
@@ -132,5 +144,6 @@
   }
   function fly(p) { const f = G.mst.fly, out = {}; if (f.st !== 'fly') return out; const q = Pickups.list.find(q => !q.by && q.x > f.x + 20 && q.x > BC.cliff + 50); if (q) { const d = q.y - (f.y + 26 + 86); if (d > 14) out.down = true; else if (d < -14) out.jump = true; } if (p.id) return { left: Math.sin(G.mst.t * 2) > 0.7, down: out.down, jump: out.jump }; return out; }
 
-  cpuBrain('bigclimb', { think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? bungee(st, p, o, dt, info) : summit(st, p, o, dt, info); } });
+  // noIdleStop: whoever holds the rope has nothing to press, and is not away
+  cpuBrain('bigclimb', { noIdleStop: true, think(st, p, o, dt, info) { const S = G.mst; if (!p.alive || !o.alive && !S.fly) return {}; if (S.fly) return fly(p); return S.part < 2 ? rope(st, p, o, dt, info) : S.part === 2 ? chain(st, p, o, dt, info) : S.part === 3 ? (info.partnerCpu ? bungee(st, p, o, dt, info) : cpuCalm(st, p, bungee(st, p, o, dt, info), dt)) : summit(st, p, o, dt, info); } });
 })();

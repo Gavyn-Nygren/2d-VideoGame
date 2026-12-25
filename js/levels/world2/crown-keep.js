@@ -1,18 +1,21 @@
-/* Pip & Bo - 2-4 Crown Keep (Dec 2026): a toy-brick castle, one room higher every round, and one crown between two.
+/* Pip & Bo - 2-4 Crown Keep (Dec 2026): the old castle over the builders' town, one room higher every round, and
+   one crown between two.
 
    Whoever wears the crown fills their bar: 12 seconds of wearing it wins the round (at the bell: whoever wore it longer).
    The crown never stays long: after 5 seconds on one head it hops off by itself, so a round is never just one grab.
    Stomp the wearer to steal it. ▼ in the air is a SLAM: straight down and fast, a stomp if it lands on a head, and near
-   enough it shakes the crown loose. The rooms' own trouble knocks the crown loose too. A loose crown bounces about.
+   enough it shakes the crown loose. The rooms' own trouble knocks the crown loose too. A loose crown bounces about, and
+   when nobody fetches it for 6 seconds it hops on by itself.
 
    Every round is another room with another crown and another danger (CROWN.rooms):
-     1 The Gate Yard    the Heavy Crown (slow, low jumps)      a cannon that aims at the wearer; toy drums; a drawbridge
-     2 The Great Hall   the Feather Crown (hold ▲ to float)    marching toy knights; steam from the organ; chandeliers
-     3 The Slime Cellar the Frog Crown (it hops by itself)     slime that rises; barrels float up on it
-     4 The Clock Tower  the Rocket Crown (jump again in the air)  a giant cuckoo; planks on a big wheel
-     5 The Royal Roof   the Dragon Crown (a trail of fire)     a brick dragon that burns whole rows of planks away
-   Everything is in level pixels (40 x 22 tiles a room). The pictures are in crown-keep-art.js (CKart), the computer player
-   in js/cpu/levels/world2/crown-keep.js. */
+     1 The Gate Yard    the Heavy Crown (slow, low jumps)      guns that aim at the wearer; kettledrums; a drawbridge
+     2 The Great Hall   the Feather Crown (hold ▲ to float)    suits of armour on the march; steam from the organs; chandeliers
+     3 The Slime Cellar the Frog Crown (it hops by itself)     slime that rises; barrels and a loose crown float up on it
+     4 The Clock Tower  the Rocket Crown (jump again in the air)  the clock's cuckoo; planks on a big wheel
+     5 The Royal Roof   the Dragon Crown (a trail of fire)     a dragon that burns whole rows of planks away
+   Everything is in level pixels (40 x 22 tiles a room). The pictures are in crown-keep-art.js (CKart: what holds each plank up is
+   drawn there, so a plank that moves here has to move there) and crown-keep-folk.js (KeepFolk), the computer player in
+   js/cpu/levels/world2/crown-keep.js. */
 'use strict';
 
 const CROWN = {
@@ -24,11 +27,11 @@ const CROWN = {
     { name: 'The Gate Yard', sub: 'The Heavy Crown: slow, with small jumps', scene: 'gateyard', crown: { kind: 'gold', run: 0.76, jump: 0.86 }, at: [600, 60], spawn: [[7, 18], [32, 18]],
       pads: [[3, 18, 1080], [36, 18, 1080]], map: { 7: [[15, 24]], 9: [[9, 15], [24, 30]], 11: [[1, 7], [32, 38]], 13: [[8, 14], [25, 31]], 15: [[15, 24]], 17: [[9, 13], [26, 30]] }, holes: [[17, 22]] },
     { name: 'The Great Hall', sub: 'The Feather Crown: hold jump to float', scene: 'greathall', crown: { kind: 'feather', run: 0.86, jump: 1 }, at: [600, 60], spawn: [[8, 16], [31, 16]],
-      map: { 7: [[15, 24]], 10: [[1, 7], [17, 22], [32, 38]], 13: [[10, 14], [25, 29]], 14: [[1, 4], [35, 38]], 16: [[17, 22]], 17: [[6, 12], [27, 33]] } },
+      map: { 7: [[15, 24]], 10: [[1, 7], [17, 22], [32, 38]], 13: [[10, 14], [25, 29]], 14: [[1, 4], [35, 38]], 16: [[17, 22]], 17: [[6, 11], [28, 33]] } },
     { name: 'The Slime Cellar', sub: 'The Frog Crown: it hops all by itself', scene: 'slimecellar', crown: { kind: 'frog', run: 0.95, jump: 1.08 }, at: [600, 40], spawn: [[5, 16], [34, 16]],
-      map: { 5: [[17, 22]], 8: [[9, 14], [25, 30]], 11: [[2, 8], [31, 37], [17, 22]], 14: [[9, 15], [24, 30]], 17: [[3, 9], [30, 36], [16, 23]] } },
+      map: { 5: [[17, 22]], 8: [[9, 14], [25, 30]], 11: [[3, 8], [31, 36], [17, 22]], 14: [[9, 15], [24, 30]], 17: [[3, 9], [30, 36], [16, 23]] } },
     { name: 'The Clock Tower', sub: 'The Rocket Crown: jump again in the air', scene: 'clocktower', crown: { kind: 'rocket', run: 0.86, jump: 0.96 }, at: [600, 40], spawn: [[5, 18], [34, 18]],
-      map: { 4: [[16, 23]], 7: [[7, 13], [26, 32]], 10: [[1, 7], [32, 38]], 13: [[7, 12], [27, 32]], 16: [[2, 7], [32, 37], [17, 22]] } },
+      map: { 4: [[16, 23]], 7: [[7, 13], [26, 32]], 10: [[1, 7], [32, 38]], 13: [[7, 13], [26, 32]], 16: [[1, 7], [32, 38]], 17: [[17, 22]] } },
     { name: 'The Royal Roof', sub: 'The Dragon Crown: fire at your heels', scene: 'royalroof', crown: { kind: 'dragon', run: 0.94, jump: 1 }, at: [600, 40], spawn: [[8, 18], [31, 18]], open: 4,
       map: { 7: [[15, 24]], 10: [[8, 13], [26, 31]], 13: [[2, 7], [32, 37], [16, 23]], 16: [[9, 14], [25, 30]] } },
   ],
@@ -39,8 +42,8 @@ const CROWN = {
 (() => {
   const m = CROWN.grid(CROWN.rooms[0]), [[ax, ay], [bx, by]] = CROWN.rooms[0].spawn; m[ay][ax] = '1'; m[by][bx] = '2';
   Object.assign(LEVELS.find(l => l.name === 'Crown Keep'), {
-    mode: 'crownkeep', big: true, noTiles: true, map: m.map(r => r.join('')), match: { bestOf: 5, roundTime: 60 }, scenes: CROWN.rooms.map(r => r.scene),
-    cam: { zoom: 1.32, min: 0.8, look: 40, pad: [190, 130], leash: false, y: 0.54 }, theme: { scene: 'gateyard', look: { day: 1, sun: [230, 80], sunCol: '#ffe9b0', rays: 0.35, bloom: 0.3 } }, music: 'blocks',
+    mode: 'crownkeep', drawn: true, big: true, noTiles: true, map: m.map(r => r.join('')), match: { bestOf: 5, roundTime: 60 }, scenes: CROWN.rooms.map(r => r.scene),
+    cam: { zoom: 1.32, min: 0.8, look: 40, pad: [190, 130], leash: false, y: 0.54 }, theme: { scene: 'gateyard', terrain: { base: 'castle', col: '#93836c', col2: '#75695c', top: 'none' }, look: { day: 1.04, sun: [742, 92], sunCol: '#ffe9b8', rays: 0.24, bloom: 0.2 } }, music: 'blocks',
     tip: 'Wear the crown for 12 seconds. Stomp the wearer to steal it!',
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> in the air: slam', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> in the air: slam' },
     howTo: ['After 5 seconds the crown hops off, so be ready to catch it again', 'Every round has a new room, a new crown and a new danger', 'A slam right next to the wearer shakes the crown loose'],
@@ -88,7 +91,7 @@ MODES.crownkeep = {
   go() { const st = G.mst; st.cr.vy = 40; Sfx.play('ckHorn'); },
   // ---------- the crown
   wearer(st) { return st.cr.by === null ? null : G.players[st.cr.by]; },
-  take(st, p, steal) { const c = st.cr, was = c.by; c.by = p.id; c.inv = steal ? 1 : 0.5; c.fly = 0; st.run = 0; st.last = p.id; st.held[p.id]++; const x = p.x + PW / 2; Sfx.play(steal ? 'ckSteal' : 'ckTake'); FX.ring(x, p.y, 46, C.gold, 5); FX.sparks(x, p.y - 6, 14, '#ffe08a'); rumble(p.id, 0.4, 0.5, 120); if (steal) { st.steals[p.id]++; FX.word('STOLEN!', x, p.y - 34, p.id ? '#9fc4ff' : '#ffb08a', 26); Cam.punch(0.05); } else if (was === null && st.t > 1) FX.word('Mine!', x, p.y - 30, p.id ? '#9fc4ff' : '#ffb08a', 18); st.fires = []; },
+  take(st, p, steal) { const c = st.cr, was = c.by; c.by = p.id; c.inv = steal ? 1 : 0.5; c.fly = 0; st.run = 0; st.last = p.id; st.held[p.id]++; const x = p.x + PW / 2; Sfx.play(steal ? 'ckSteal' : 'ckTake'); FX.ring(x, p.y, 46, C.gold, 5); FX.sparks(x, p.y - 6, 14, '#ffe08a'); rumble(p.id, 0.4, 0.5, 120); if (steal) { st.steals[p.id]++; FX.word('STOLEN!', x, p.y - 34, p.id ? '#9fc4ff' : '#ffb08a', 26); Cam.punch(0.05); } else if (was === null && st.t > 1) FX.word('Mine!', x, p.y + 44, p.id ? '#9fc4ff' : '#ffb08a', 18); st.fires = []; },
   // knock it off someone's head
   loose(st, p, vx, vy) { const c = st.cr; if (c.by !== p.id) return; c.by = null; c.x = p.x + PW / 2; c.y = p.y - 8; c.vx = vx; c.vy = vy; c.rest = false; c.lock = [0.12, 0.12]; c.lock[p.id] = 0.75; c.inv = 0; st.run = 0; Sfx.play('ckLoose'); },
   // trouble hits someone: a push, a moment of stars, and the crown comes off
@@ -100,10 +103,14 @@ MODES.crownkeep = {
     const c = st.cr, light = st.room.crown.kind === 'feather'; c.inv = Math.max(0, c.inv - dt); c.lock[0] -= dt; c.lock[1] -= dt; c.spin += dt * c.vx * 0.05;
     if (c.fly > 0) { c.fly += dt / 1.1; const u = clamp(c.fly, 0, 1), e = u * u * (3 - 2 * u); c.x = c.fx + (st.room.at[0] - c.fx) * e; c.y = c.fy + (150 - c.fy) * e - Math.sin(u * 3.14) * 90; if (u >= 1) { c.fly = 0; c.vy = 0; } return; }
     if (c.by !== null) { const p = G.players[c.by]; c.x = p.x + PW / 2; c.y = p.y + PH - PH * p.sy - 9; return; }
+    // nobody comes for it: it gets bored and hops off towards the middle
+    c.idle = Math.abs(c.vx) + Math.abs(c.vy) < 60 ? (c.idle || 0) + dt : 0; if (c.idle > 6) { c.idle = 0; c.vx = (c.x < 600 ? 1 : -1) * (120 + Math.random() * 120); c.vy = light ? -260 : -480; c.y -= 2; Sfx.play('ckLoose'); FX.sparks(c.x, c.y, 8, '#ffe08a'); }
     c.vy = Math.min(c.vy + CROWN.G * (light ? 0.35 : 1) * dt, light ? 130 : 700); if (light) c.vx += Math.cos(st.t * 3) * 260 * dt;
     let nx = c.x + c.vx * dt; if (this.at(nx + Math.sign(c.vx) * 11, c.y) === '#' || nx < 24 || nx > CROWN.cols * T - 24) { c.vx *= -0.6; nx = c.x; } c.x = nx;
     const y0 = c.y + 9, y1 = y0 + c.vy * dt; let top = null; if (c.vy > 0) { const ty = Math.floor(y1 / T), ch = this.at(c.x, y1); if ((ch === '#' || ch === '=') && y0 <= ty * T + 2) top = ty * T; for (const m of Movers.list) if (!m.off && c.x > m.x && c.x < m.x + m.w && y0 <= m.y + 5 && y1 >= m.y) top = m.y; }
     if (top !== null) { c.y = top - 9; if (c.vy > 90) { c.vy *= -0.5; c.vx *= 0.75; Sfx.play('ckClink'); FX.glint(c.x, c.y); } else { c.vy = 0; c.vx *= Math.pow(0.02, dt); } } else c.y = y1 - 9;
+    // it floats: the slime carries it up, where you can jump out for it, instead of swallowing it
+    const S = st.cellar; if (S && S.y < 580 && c.y > S.y - 9) { if (c.vy > 90) { FX.splash(c.x, S.y, 0.5, '#b8f060'); Sfx.play('ckBlorp'); } c.y = Math.max(S.y - 9, c.y - 260 * dt); c.vy = 0; c.vx *= Math.pow(0.3, dt); }
     if (c.y > CROWN.rows * T + 30 || (c.y > 632 && !st.room.open)) { this.home(st); return; }
     // who touches it first has it
     const on = G.players.filter(p => p.alive && p.stun <= 0 && c.lock[p.id] <= 0 && rectHit(p, c.x - 14, c.y - 12, 28, 23)); if (on.length) this.take(st, on.length === 2 && Math.hypot(on[1].x + PW / 2 - c.x, on[1].y + PH / 2 - c.y) < Math.hypot(on[0].x + PW / 2 - c.x, on[0].y + PH / 2 - c.y) ? on[1] : on.length === 2 && Math.random() < 0.5 ? on[1] : on[0]);
@@ -144,7 +151,7 @@ MODES.crownkeep = {
   zone(st, x0, y0, x1, y1, t, dur) { const z = { x0, y0, x1, y1, t, t0: t, dur }; st.zones.push(z); return z; },
   target(st) { return this.wearer(st) || G.players[(st.shots = (st.shots || 0) + 1) % 2]; },
 
-  // ---------- 1 The Gate Yard: a cannon on the hill, a bridge over the moat, drums that throw you up
+  // ---------- 1 The Gate Yard: two guns on the wall, a bridge over the moat, drums that throw you up
   room0(st, first, dt) {
     const Y = st.yard; if (first) { Object.assign(Y, { shots: [], bridge: Movers.add({ x: 510, y: 570, w: 180, h: 14, kind: 'bridge' }), up: 0, bt: 9, drum: [0, 0], n: 0 }); return; }
     for (const p of G.players) if (p.alive) CROWN.rooms[0].pads.forEach(([x, y, v], i) => { const px = p.x + PW / 2; if (p.grounded && Math.abs(px - (x + 0.5) * T) < 24 && Math.abs(p.y + PH - (y + 1) * T) < 3) { p.vy = -v; p.grounded = false; p.jumping = false; p.offT = 0.05; p.sx = 0.7; p.sy = 1.4; Y.drum[i] = 1; st.slam[p.id] = false; Sfx.play('ckDrum'); FX.ring(px, 565, 40, '#ffe08a', 4); } }); Y.drum = Y.drum.map(v => Math.max(0, v - dt * 3)); this.wet(st, dt);
@@ -154,7 +161,7 @@ MODES.crownkeep = {
     st.ev -= dt; if (st.ev <= 0) { Y.n++; st.ev = Y.n > 2 ? 4.6 : 6.4; for (let i = 0; i < (Y.n > 3 ? 2 : 1); i++) { const p = i ? other(this.target(st)) : this.target(st); Y.shots.push({ x: p.x + PW / 2, y: 570, t: 1.5 + i * 0.35, id: p.id, lock: false }); } Sfx.play('ckFuse'); }
     for (const s of Y.shots) {
       s.t -= dt; const p = G.players[s.id]; if (s.t > 0.62) { s.x += clamp(p.x + PW / 2 - s.x, -300 * dt, 300 * dt); s.y = this.under(s.x, p.y + PH); } else if (!s.lock) { s.lock = true; Sfx.play('ckCannon'); this.zone(st, s.x - 62, s.y - 70, s.x + 62, s.y + 8, s.t, 0.12); }
-      if (s.t <= 0 && !s.done) { s.done = true; FX.boom(s.x, s.y - 8, 0.75); FX.shards(s.x, s.y - 6, 14, BlockKit.cols, 380); for (const q of G.players) if (q.alive && Math.abs(q.x + PW / 2 - s.x) < 56 && q.y + PH > s.y - 66 && q.y < s.y + 8) this.hurt(st, q, (Math.sign(q.x + PW / 2 - s.x) || 1) * 250, -420, 'BOOM!'); }
+      if (s.t <= 0 && !s.done) { s.done = true; FX.boom(s.x, s.y - 8, 0.75); FX.shards(s.x, s.y - 6, 14, ['#a4967e', '#8c8172', '#6f5c48', '#c9bca2'], 380); for (const q of G.players) if (q.alive && Math.abs(q.x + PW / 2 - s.x) < 56 && q.y + PH > s.y - 66 && q.y < s.y + 8) this.hurt(st, q, (Math.sign(q.x + PW / 2 - s.x) || 1) * 250, -420, 'BOOM!'); }
     } Y.shots = Y.shots.filter(s => !s.done);
   },
   at(x, y) { const r = G.level.grid[Math.floor(y / T)]; return (r && r[Math.floor(x / T)]) || '.'; },
@@ -162,13 +169,13 @@ MODES.crownkeep = {
   under(x, y) { for (let ty = Math.floor((y - 4) / T); ty < CROWN.rows; ty++) { const c = tile(clamp(Math.floor(x / T), 0, CROWN.cols - 1), ty); if (c === '#' || c === '=') return ty * T; } return 570; },
   wet(st) { for (const p of G.players) if (p.alive && p.y + PH > CROWN.water + 6 && p.x > 480 && p.x < 720) { FX.splash(p.x + PW / 2, CROWN.water, 1.3); Sfx.play('splash'); st.hurtT[p.id] = 0; const d = p.x + PW / 2 < 600 ? -1 : 1; this.hurt(st, p, d * 200, -780, 'Splash!', { stun: 0.35 }); p.offT = 0.05; } },
 
-  // ---------- 2 The Great Hall: knights on the march, steam from the organ pipes, chandeliers to ride
+  // ---------- 2 The Great Hall: suits of armour on the march, steam from the organ pipes, chandeliers to ride
   room1(st, first, dt) {
-    const Q = st.hall; if (first) { Object.assign(Q, { lamps: [390, 810].map((x, i) => ({ x, i, m: Movers.add({ x: x - 52, y: 262, w: 104, h: 12, thin: true, kind: 'lamp' }) })), knights: [], jets: [255, 600, 945].map(x => ({ x, on: 0 })), jt: 2.5, j: 0, n: 0 }); return; }
-    for (const p of G.players) if (p.alive) Q.jets.forEach(j => { if (j.on > 0.3 && Math.abs(p.x + PW / 2 - j.x) < 30 && p.y > 130 && p.stun <= 0 && !st.slam[p.id]) { p.vy = approach(p.vy, -400, 5600 * dt); if (p.grounded) { p.grounded = false; p.offT = 0.05; } p.jumping = false; } });
+    const Q = st.hall; if (first) { Object.assign(Q, { lamps: [390, 810].map((x, i) => ({ x, i, m: Movers.add({ x: x - 52, y: 262, w: 104, h: 12, thin: true, kind: 'lamp' }) })), knights: [], jets: [270, 600, 930].map((x, i) => ({ x, y: i === 1 ? 480 : 510, on: 0 })), jt: 2.5, j: 0, n: 0 }); return; }
+    for (const p of G.players) if (p.alive) Q.jets.forEach(j => { if (j.on > 0.3 && Math.abs(p.x + PW / 2 - j.x) < 30 && p.y > 130 && p.y + PH < j.y + 4 && p.stun <= 0 && !st.slam[p.id]) { p.vy = approach(p.vy, -400, 5600 * dt); if (p.grounded) { p.grounded = false; p.offT = 0.05; } p.jumping = false; } });
     Q.jt -= dt; for (const j of Q.jets) j.on = Math.max(0, j.on - dt); if (Q.jt <= 0) { const j = Q.jets[[1, 0, 2, 1, 2, 0][Q.j++ % 6]]; j.on = 3.1; Q.jt = 3.7; Sfx.play('ckSteam'); }
     if (G.match.phase !== 'live') return; st.ev -= dt;
-    if (st.ev <= 0) { const p = this.target(st), d = p.x + PW / 2 > 600 ? -1 : 1; Q.n++; st.ev = 11.5; Q.horn = 1.1; Q.dir = d; Sfx.play('ckHorn'); this.zone(st, 30, 505, 1170, 580, 1.1, 8); }
+    if (st.ev <= 0) { const p = this.target(st), d = p.x + PW / 2 > 600 ? -1 : 1; Q.n++; st.ev = 11.5; Q.horn = 1.1; Q.dir = d; Sfx.play('ckHorn'); this.zone(st, 30, 514, 1170, 580, 1.1, 8); }   // (the low planks are clear of their helmets)
     if (Q.horn > 0) { Q.horn -= dt; if (Q.horn <= 0) for (let i = 0; i < 3; i++) Q.knights.push({ m: Movers.add({ x: (Q.dir > 0 ? 34 : 1132) - Q.dir * i * 74, y: 524, w: 34, h: 12, thin: true, kind: 'knight' }), d: Q.dir, i }); }
     for (const k of Q.knights) for (const p of G.players) if (p.alive && p.onMover !== k.m && rectHit(p, k.m.x + 2, k.m.y + 9, k.m.w - 4, 36) && p.y + PH > k.m.y + 12 && k.m.x > 20 && k.m.x < 1150) { if (this.hurt(st, p, k.d * 260, -330, 'Clank!')) { Sfx.play('ckSlam'); FX.hit(p.x + PW / 2, p.y + 12, { k: 0.6 }); } }
     if (Q.knights.length && Math.floor(st.t * 5) !== Math.floor((st.t - dt) * 5)) Sfx.play('ckMarch'); Q.knights = Q.knights.filter(k => { if (k.m.x > -120 - 0 && k.m.x < 1290) return true; Movers.list = Movers.list.filter(m => m !== k.m); return false; });
@@ -194,7 +201,7 @@ MODES.crownkeep = {
   },
   pre3(st, dt) { const K = st.clock, w = CROWN.wheel; K.w = Math.floor(st.t / 13) % 2 ? approach(K.w, -0.6, dt * 0.8) : approach(K.w, 0.6, dt * 0.8); K.a += K.w * dt; for (const q of K.planks) { const a = K.a + q.i * 1.5708; Movers.to(q.m, w.x + Math.cos(a) * w.r - w.w / 2, w.y + Math.sin(a) * w.r); } },
 
-  // ---------- 5 The Royal Roof: the brick dragon burns a row, and its planks are gone for a while
+  // ---------- 5 The Royal Roof: the dragon burns a row, and its planks are gone for a while
   room4(st, first, dt) {
     const D = st.roof; if (first) { Object.assign(D, { pass: null, burnt: [], n: 0 }); return; } const c = st.cr;
     for (const f of st.fires) f.t -= dt; st.fires = st.fires.filter(f => f.t > 0); for (const p of G.players) if (p.alive && p.grounded && c.by !== p.id && p.stun <= 0 && st.hurtT[p.id] <= 0) { const f = st.fires.find(f => f.t < 1.4 && Math.abs(f.x - p.x - PW / 2) < 17 && Math.abs(f.y - p.y - PH) < 6); if (f) { f.t = 0; Sfx.play('ckHot'); this.hurt(st, p, -p.vx * 0.5, -430, 'Hot! Hot!', { stun: 0.2, safe: 0.7 }); } }
@@ -203,8 +210,8 @@ MODES.crownkeep = {
     if (G.match.phase !== 'live') return; st.ev -= dt; const P = D.pass;
     if (!P && st.ev <= 0) { const p = this.target(st), rows = [570, 480, 390, 300, 210], y = rows.reduce((a, q) => (Math.abs(q - p.y - PH) < Math.abs(a - p.y - PH) ? q : a)); D.n++; D.pass = { y, d: D.n % 2 ? 1 : -1, t: 0, x: 0 }; Sfx.play('ckRoar'); this.zone(st, 0, y - 62, 1200, y + 6, 1.7, 1.5); }
     if (P) { P.t += dt; const t = P.t - 1.7; P.x = P.d > 0 ? -260 + Math.max(0, t) * 1050 : 1460 - Math.max(0, t) * 1050; if (t >= 0 && t - dt < 0) { Sfx.play('ckFire'); fxShake(0.4); }
-      if (t > 0 && t < 1.6) { const front = P.x + P.d * 90; for (const p of G.players) if (p.alive && Math.abs(p.x + PW / 2 - front) < 85 && p.y + PH > P.y - 52 && p.y < P.y) this.hurt(st, p, P.d * 240, -520, 'Hot! Hot!'); const row = P.y / T; for (const [a, b] of (CROWN.rooms[4].map[row] || [])) if (!D.burnt.some(q => q.row === row && q.x0 === a) && (front - (a + b + 1) * 15) * P.d > 0) { for (let x = a; x <= b; x++) G.level.grid[row][x] = '.'; D.burnt.push({ row, x0: a, x1: b, t: 6 }); Sfx.play('rpBrick'); FX.shards((a + b + 1) * 15, P.y, 26, ['#ff9a4a', '#6f5a9a', '#ffd447'], 260); } }
+      if (t > 0 && t < 1.6) { const front = P.x + P.d * 90; for (const p of G.players) if (p.alive && Math.abs(p.x + PW / 2 - front) < 85 && p.y + PH > P.y - 52 && p.y < P.y) this.hurt(st, p, P.d * 240, -520, 'Hot! Hot!'); const row = P.y / T; for (const [a, b] of (CROWN.rooms[4].map[row] || [])) if (!D.burnt.some(q => q.row === row && q.x0 === a) && (front - (a + b + 1) * 15) * P.d > 0) { for (let x = a; x <= b; x++) G.level.grid[row][x] = '.'; D.burnt.push({ row, x0: a, x1: b, t: 6 }); Sfx.play('rpBrick'); FX.shards((a + b + 1) * 15, P.y, 26, ['#e08a3c', '#6f4c34', '#a5734a'], 260); } }
       if (t > 1.75) { D.pass = null; st.ev = D.n > 2 ? 3.4 : 5; } }
   },
 };
-for (const h of ['backdrop', 'back', 'draw', 'drawTop', 'hud']) MODES.crownkeep[h] = function () { if (G.mst.cr) return CKart[h](G.mst); };
+for (const h of ['backdrop', 'back', 'draw', 'drawTop', 'hud']) MODES.crownkeep[h] = function () { if (G.mst.cr) return Quill.bare(() => CKart[h](G.mst)); };

@@ -50,8 +50,9 @@ const RLY_PARTS = [
   { x: 0, title: 'The Meadow Line', sub: 'Run ahead and lay the missing rails' }, { x: 1900, title: 'Silver River', sub: 'Watch the levers. And the squirrel' }, { x: 3180, title: 'Thunder Mountain', sub: 'Roll the rocks off the line' },
   { x: 4690, title: 'Snowtop', sub: 'A second train! Keep them both rolling' }, { x: 6240, title: 'Not built yet!', sub: 'Pull up the rails behind, lay them ahead' },
 ];
-// what a hero can't walk through: [x, y, rx, ry] (houses, the mountain, paint pots)
-const RLY_SOLID = [[3652, 280, 300, 178], [250, 226, 62, 26], [420, 200, 40, 20], [1580, 470, 58, 26], [1440, 420, 42, 22], [2740, 330, 40, 20], [2930, 330, 34, 22], [4180, 420, 96, 44], [6230, 170, 74, 26], [6070, 560, 54, 24], [6700, 330, 46, 30], [6980, 250, 40, 26], [7260, 540, 50, 32], [7480, 420, 40, 28], [7740, 560, 58, 30], [8500, 316, 170, 56]];
+// what a hero can't walk through: [x, y, rx, ry] (houses, the mountain, paint pots). There is a way
+// behind the mountain too: without it the edge of the picture could shut a hero in beside it
+const RLY_SOLID = [[3652, 306, 300, 152], [250, 226, 62, 26], [420, 200, 40, 20], [1580, 470, 58, 26], [1440, 420, 42, 22], [2740, 330, 40, 20], [2930, 330, 34, 22], [4180, 420, 96, 44], [6230, 170, 74, 26], [6070, 560, 54, 24], [6700, 330, 46, 30], [6980, 250, 40, 26], [7260, 540, 50, 32], [7480, 420, 40, 28], [7740, 560, 58, 30], [8500, 316, 170, 56]];
 
 const rlyMix = (a, b, t) => a + (b - a) * t, rlyDist = (a, b, x, y) => Math.hypot(a - x, b - y);
 const RLYS = {};
@@ -77,7 +78,7 @@ const rlyPut = (p, x, y) => { p.x = x - p.w / 2; p.y = y - p.h; };
 const rlyWet = (x, y) => { if (y > 660) return false; const r = RLY_WATER.river(y); if (Math.abs(x - r[0]) < r[1]) return true; const g = RLY_WATER.gorge(y); if (Math.abs(x - g[0]) < g[1]) return true; return RLY_WATER.lake(x, y); };
 // the river (from the waterfall to the front of the table), the stream in the gorge: middle and half width at y; the harbour
 const RLY_WATER = {
-  river: y => [2010 + 235 * Math.sin(clamp((y - 130) / 330, 0, 1.36) * 1.5708) + Math.sin(y * 0.021) * 10, 46 + clamp((y - 170) / 160, 0, 1) * 22 + Math.sin(y * 0.03) * 5],
+  river: y => { const u = clamp((y - 130) / 330, 0, 1.36); return [2010 + 235 * Math.sin(u * (1 + 0.5 * Math.max(0, 1 - u)) * 1.5708) + Math.sin(y * 0.021) * 10, 46 + clamp((y - 170) / 160, 0, 1) * 22 + Math.sin(y * 0.03) * 5]; },
   gorge: y => [4576 + Math.sin(y * 0.013) * 22, 40 + Math.sin(y * 0.024 + 1) * 6],
   lake: (x, y) => { const u = (x - 2800) / 268, v = (y - 668) / 118; return u * u + v * v < 1 && y > 560; },
 };
@@ -175,7 +176,7 @@ function rlyThings(st, dt) {
     if (q.kind === 'sheep') { let left = 0; for (const b of q.herd) { b.jolt = Math.max(0, (b.jolt || 0) - dt); if (!b.off) { left++; for (const p of ps) if (rlyDist(b.x, b.y, rlyHX(p), rlyHY(p)) < 52 && !(st.hero[p.id].stun > 0)) { b.off = 0.001; const d = (b.x - rlyHX(p)) * b.nx + (b.y - rlyHY(p)) * b.ny; if (d < 0) { b.nx *= -1; b.ny *= -1; b.face *= -1; } b.to = 62 + (b.k * 17 % 30); rlyFx('shoo', { x: b.x, y: b.y, q, id: p.id }); } } else if (b.run < 1) { b.off += dt; const u = Math.min(1, b.run + dt * 1.5), d = (rlyEase(u) - rlyEase(b.run)) * b.to; b.run = u; b.x += b.nx * d; b.y = clamp(b.y + b.ny * d, RLY.top, RLY.bottom); } } if (!left && !q.done) { q.done = true; rlyFx('clear', { x: q.x, y: q.y }); } }
     if (q.kind === 'drift' && !q.done) { let left = 0; for (const b of q.lumps) { if (b.off) { b.off = Math.min(1, b.off + dt * 3); continue; } left++; for (const p of ps) if (rlyDist(b.x, b.y, rlyHX(p), rlyHY(p)) < 34) { b.off = 0.01; rlyFx('plough', { x: b.x, y: b.y, id: p.id }); } } if (!left) { q.done = true; rlyFx('clear', { x: q.x, y: q.y }); } }
     if (q.kind === 'rock') rlyRoller(st, q, dt);
-    if (q.kind === 'hold' || q.kind === 'ruler') { let n = 0; for (const s of q.spots) { s.by = -1; if (!q.done) for (const p of ps) if (p.input.act && !(st.hero[p.id].stun > 0) && rlyDist(s.x, s.y, rlyHX(p), rlyHY(p)) < RLY.hold && st.hero[p.id].hold === null) { s.by = p.id; st.hero[p.id].hold = s; n++; break; } } const was = q.up; q.up = approach(q.up, n >= q.need ? 1 : n / q.need * 0.45, dt * (n >= q.need ? 2.6 : 1.8)); if (q.done) q.up = approach(was, q.kind === 'ruler' ? 1 : 0, dt * 1.4); else if (was <= 0.92 && q.up > 0.92) rlyFx('lift', q); q.n = n; }
+    if (q.kind === 'hold' || q.kind === 'ruler') { let n = 0; for (const s of q.spots) { s.by = -1; if (!q.done) for (const p of ps) if (p.input.act && !(st.hero[p.id].stun > 0) && rlyDist(s.x, s.y, rlyHX(p), rlyHY(p)) < RLY.hold && st.hero[p.id].hold === null) { s.by = p.id; st.hero[p.id].hold = s; n++; break; } } const was = q.up; q.up = approach(q.up, n >= q.need ? 1 : n / q.need * 0.45, dt * (n >= q.need ? 2.6 : 1.8)); if (q.done) q.up = approach(was, q.kind === 'ruler' ? 1 : 0, dt * 1.4); else if (was <= 0.92 && q.up > 0.92 && !(q.hup > G.time)) { q.hup = G.time + 4; rlyFx('lift', q); } q.n = n; }
   }
 }
 const rlyEase = u => 1 - (1 - u) * (1 - u) * (1 - u);
@@ -307,7 +308,7 @@ const RLY_TICKETS = [[235, 300], [470, 330], [640, 420], [760, 600], [960, 560],
 (() => {
   const cols = 290, rows = []; for (let y = 0; y < 24; y++) rows.push('.'.repeat(cols)); rows[12] = '.'.repeat(10) + '12' + '.'.repeat(cols - 12);
   Object.assign(LEVELS.find(l => l.name === 'Train Tracks'), {
-    map: rows, rooms: undefined, big: true, theme: { motes: 'dust', life: '' }, signs: [], recordName: 'Train Tracks 2', ownStep: true, noFalls: true, cam: { zoom: 1, min: 0.75, look: 0, leash: false }, act: { label: 'lever / throw' },
+    map: rows, rooms: undefined, big: true, drawn: true, loadScene: 'feedgarden', theme: { motes: 'dust', life: '' }, signs: [], recordName: 'Train Tracks 2', ownStep: true, noFalls: true, cam: { zoom: 1, min: 0.75, look: 0, leash: false }, act: { label: 'lever / throw' },
     legend: { pip: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> walk', bo: '<kbd>↑</kbd><kbd>←</kbd><kbd>↓</kbd><kbd>→</kbd> walk', pad: 'stick: walk, <span data-glyph="a"></span> lever / throw,' },
     tip: 'The little train never waits. Run ahead of it and get the line ready!', howTo: ['Take rails from the last wagon and walk over the gaps.', 'The button throws levers, holds up bridges, and throws rails to your friend.'],
   });

@@ -25,7 +25,7 @@
     sayEvery: 8,       // s between speech bubbles
     nudge: 5,          // s waiting for the person before a bubble
     hopMs: 2,          // ms per step looking for a tricky hop
-    politeMax: 10,     // s at most waiting by a button for a partner who isn't climbing on to come to its new steps
+    politeMax: 6,      // s at most waiting by a button for a partner who isn't climbing on to come to its new steps
     lavaNear: 150,     // px: lava this close to either player: no polite waiting
     above: 14, below: 6, snap: 3,   // rows of the nav window over the higher player / under the lower one; moves in steps of `snap`
     leash: 9,          // tiles: a person this far below: don't climb on, wait for them
@@ -129,7 +129,7 @@
   function lvHopRun(st, p, h, dt) {
     const out = {}, R = st.hopRun, ax = h.a.c * T + T / 2, tx = ax + h.off, cx = cpuCx(p);
     if (R.phase === 'goto') {
-      const r = cpuNav(st, p, ax, (h.a.r + 1) * T, Object.assign({ tol: 3 }, st.win));
+      const r = cpuNav(st, p, ax, (h.a.r + 1) * T, Object.assign({ tol: 3, flow: true }, st.win));
       if (st.nav.status === 'arrived' && Math.abs(p.vx) < 20) R.phase = h.run ? 'back' : 'line';
       if (st.nav.status === 'noPath') return null;
       return r;
@@ -224,6 +224,8 @@
       // (two computers don't wait for each other: a computer gets past a low ceiling with a short hop, see below)
       if (info.partnerCpu || lavaNear || (st.polite[b.ch] || 0) >= LV_K.politeMax) return false;
       if (!o.alive) return true; // (an ouch: wait to see where they pop back)
+      // (standing on their hold plate: they hold my steps for me and can't come before I have pressed)
+      if (S.buttons.some(q => q.hold && q.down && !q.hook && q.owner === o.id && MODES.lava.standingOn(o, q.c, q.r))) return false;
       const cells = S.groups[b.group].cells, low = Math.max(...cells.map(cl => cl.r));
       // (standing still up level with them, not under them: waiting for me. Not while they still climb up to that level
       //  or stand under the new steps: those make a low ceiling over the way up)
@@ -255,7 +257,7 @@
       return { c: b.c, r: b.r, kind: 'press' }; // (nowhere to wait on my side: just press it)
     }
     // 2. my hold plates the partner still needs
-    j = cat(S.buttons.filter(b => b.sec === S.sec && b.owner === k && b.hold && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
+    j = cat(S.buttons.filter(b => b.sec === S.sec && b.owner === k && b.hold && !b.hook && S.groups[b.group] && inWin(b) && !lvPast(S, S.groups[b.group], o, st.past)).map(b => ({ c: b.c, r: b.r, kind: 'hold' })));
     if (j) return j;
     // 3. my star, then the door
     const D0 = S.secs[S.sec].seal, chained = D0 && D0.ride && !S.hatchOpen;
@@ -395,8 +397,8 @@
         if (canHold) { st.back = 1.3; st.job = null; }
         return out;
       }
-      // (not while they climb on; slowly while they move about down below, so a slow starter isn't rushed)
-      if (j.kind === 'polite' && S.sinceUp[o.id] > 8) st.polite[j.ch] = (st.polite[j.ch] || 0) + dt * (info.partnerIdle > 1.5 ? 1 : 0.25);
+      // (not while they climb on; slowly while they move about down below, so a slow starter isn't rushed, but not for ever)
+      if (j.kind === 'polite' && S.sinceUp[o.id] > 8) st.polite[j.ch] = (st.polite[j.ch] || 0) + dt * (info.partnerIdle > 1.5 || S.sinceUp[o.id] > 14 ? 1 : 0.25);
       // a short think before setting off to a new job (longer on easy)
       if (st.react > 0 && p.grounded) { st.react -= dt; return out; }
       // stuck nose to nose with the partner (the criss-cross stairs): one of us stands aside for a moment and lets the
@@ -408,7 +410,7 @@
       if (st.stuckT > 0.8 && st.yieldCD <= 0 && (!info.partnerCpu || p.id === 0)) { st.stuckT = 0; st.yieldT = 1.4; st.yieldCD = 3.5; return out; }
       // (waiting by my button: the far half of the next cell, so I never stand on the button by mistake)
       const jx = j.c * T + T / 2 + (j.kind === 'polite' ? j.side * 5 : 0);
-      const res = cpuNav(st, p, jx, (j.r + 1) * T, Object.assign({ tol: j.kind === 'wait' ? 6 : j.kind === 'polite' ? 4 : 5 }, st.win));
+      const res = cpuNav(st, p, jx, (j.r + 1) * T, Object.assign({ tol: j.kind === 'wait' ? 6 : j.kind === 'polite' ? 4 : 5, flow: true }, st.win));
       // (the jump just started: remember where it goes, see above)
       const e = st.nav.cur;
       if (e && e.kind !== 'walk' && g.cells[e.to] && (!st.air || p.grounded)) st.air = { key: g.key, tx: g.cells[e.to].tx, kind: e.kind, jump: e.kind === 'jump' || e.kind === 'high' || e.kind === 'run' };

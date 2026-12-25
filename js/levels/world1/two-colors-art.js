@@ -140,6 +140,15 @@ const TCart = {
   palm(c, id) { // the same hand, open: 132 wide, flat top at 0
     const [m, l] = TC_COL[id], s = id ? -1 : 1, ink = this.ink, S = hexOf(qMix('#9a9b90', m, 0.22)); c.save(); c.scale(s, 1); const P = Quill.path(g => { g.moveTo(-66, 0.5); g.lineTo(64, 0.5); g.quadraticCurveTo(77, 4, 66, 15); g.lineTo(28, 22); g.quadraticCurveTo(8, 40, -24, 38); g.quadraticCurveTo(-62, 30, -66, 0.5); g.closePath(); }); Quill.form(c, P, S, { seed: 4 + id, w: 2.4, size: [12, 46], turn: 0.5, mark: () => { this.paint(c, [-66, 0, 132, 18], id, 0.5, 6); c.fillStyle = 'rgba(255,240,208,0.55)'; c.fillRect(-66, 0, 134, 4); } }); Quill.carve(c, [[22, 8, 66, 6], [24, 14, 64, 11], [-20, 12, 4, 22, 20, 18], [-44, 12, -34, 26, -14, 31]], 2, ink, {}); Quill.lines(c, [[-60, 3, 62, 3]], 1.6, l, {}); c.restore();
   },
+  // a block out of the ruined wall, about 38 by 32 around 0. kind: which of three
+  fallen(c, kind) {
+    const R = Brush.rng(kind * 7 + 3), S = ['#a09e91', '#8f9188', '#a8a493'][kind], ink = this.ink, j = () => R(-2.4, 2.4);
+    const P = Quill.path(g => { g.moveTo(-18 + j(), -13 + j()); g.lineTo(-12, -16.5); g.lineTo(13 + j(), -16); g.lineTo(18.5, -10 + j()); g.lineTo(18 + j(), 12); g.lineTo(12 + j(), 16.5); g.lineTo(-14 + j(), 16); g.lineTo(-19, 9 + j()); g.closePath(); });
+    Quill.form(c, P, S, { seed: kind + 2, w: 1.3 });
+    c.save(); P.on(c); c.clip(); Quill.dabs(c, [-20, -18, 40, 36], [qMix(S, '#fff0cf', 0.4), qMix(S, '#3a3840', 0.3), S], 26, { size: [6, 20], a: 0.3, turn: 0.3, seed: kind }); c.fillStyle = rgbaOf('#fff3d6', 0.4); c.fillRect(-20, -17, 40, 4); c.fillStyle = 'rgba(28,24,30,0.28)'; c.fillRect(-20, 9, 40, 9); c.restore();
+    Quill.lines(c, [[[-8, -16, -4, -8, -7, -1], [6, -15, 9, -6, 5, 1, 8, 8], [-17, 3, -8, 5, -4, 14]][kind], [-12, 11, -5, 12], [9, 5, 14, 7]], 1, ink, { wob: 0.4 });
+    for (let i = 0; i < 9; i++) { const x = R(-15, 12); Quill.line(c, [x, -16.5, x + R(-2, 2), -16.5 - R(2, 5)], 1.4, R() < 0.5 ? '#7f9152' : '#566c37'); }
+  },
   rock(c) { QB.rock(c, 0, 17, 34, { mid: '#97988e', moss: '#74864a' }, 4); },
   // the stones on its crown. on: 0 asleep, 1 waiting for a touch, 2 lit
   gem(c, id, on) { const [m, l, d, dd] = TC_COL[id], ink = this.ink, P = Quill.path(g => { g.moveTo(0, -21); g.lineTo(15, 0); g.lineTo(0, 21); g.lineTo(-15, 0); g.closePath(); }), F = Quill.path(g => { g.moveTo(0, -26); g.lineTo(19, 0); g.lineTo(0, 26); g.lineTo(-19, 0); g.closePath(); }), a = on === 2 ? l : on ? m : hexOf(qMix(m, '#5b5a5c', 0.6)); Quill.form(c, F, '#6d6a62', { seed: 3, w: 1.6, cross: false }); Quill.fill(c, P, a); for (const [q, col, al] of [[[0, -21, 15, 0, 0, 0], '#fff8e2', on ? 0.6 : 0.3], [[0, 21, -15, 0, 0, 0], dd, 0.5], [[0, 21, 15, 0, 0, 0], d, 0.4]]) { c.fillStyle = rgbaOf(col, al); c.beginPath(); c.moveTo(q[0], q[1]); c.lineTo(q[2], q[3]); c.lineTo(q[4], q[5]); c.closePath(); c.fill(); } if (on === 2) Quill.dabs(c, [-7, -10, 14, 18], ['#fffbe8'], 10, { size: [4, 10], a: 0.7, turn: 1.5 }); Quill.lines(c, [[0, -21, 0, 21], [-15, 0, 15, 0], [-5, -9, 4, -5], [3, 8, 7, 4]], 1, ink, { a: 0.05, b: 0.05, wob: 0.2 }); Quill.ink(c, P, 1.6, ink, { seed: 5, wob: 0.15 }); },

@@ -67,13 +67,15 @@ const Lens = {
   },
 
   // ----- pictures
-  _pics: new Map(), _px: 0, _res: 0, most: 7e7,
+  _pics: new Map(), _px: 0, _res: 0, _soon: false, most: 7e7,
   _get(key, box, paint, k) {
     const sc = canvas.width / W; if (sc !== this._res) { this._pics.clear(); this._px = 0; this._res = sc; }
     let q = this._pics.get(key); if (q) { this._pics.delete(key); this._pics.set(key, q); q.used = Pictures.frame; return q; }
     if (Loading.unseen && !Pictures.more(this._px / 0.9, this.most)) return { cv: Pictures.blank, n: 0, used: 0 };
-    const r = Math.min(4, sc * k), cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil((box[2] - box[0]) * r)); cv.height = Math.max(1, Math.ceil((box[3] - box[1]) * r));
-    const c = cv.getContext('2d'); c.scale(r, r); c.translate(-box[0], -box[1]); c.lineJoin = 'round'; paint(c);
+    const r = Math.min(4, sc * k), w = Math.max(1, Math.ceil((box[2] - box[0]) * r)), h = Math.max(1, Math.ceil((box[3] - box[1]) * r)), drawn = Quill.on() && !Quill._whole;
+    const make = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.scale(r, r); c.translate(-box[0], -box[1]); c.lineJoin = 'round'; paint(c); return cv; };
+    // (a hand-drawn level: a painter in the background has it, js/painters.js)
+    let cv = drawn && Painters.ask('N|' + key, make, null, this._soon, w * h); if (cv === true) return { cv: Pictures.blank, n: 0, used: 0 }; if (!cv) cv = drawn ? Quill.whole(make) : make();
     Pictures.still(cv); q = { cv, n: cv.width * cv.height, used: Pictures.frame }; this._pics.set(key, q); this._px += q.n;
     // the ones not seen for longest make room, but never one that was up in the last two seconds: on a big screen the pictures of
     // one view can be more than the limit, and each frame then threw away and painted again what the next one needed
@@ -87,7 +89,7 @@ const Lens = {
     if (y0 + h < V.y || y0 + top > V.y + V.h) return;
     for (let i = a; i <= b; i++) { const q = piece(i); ctx.drawImage(q.cv, x0 + i * w, y0 + top, w + 0.7, h - top); }
     // one piece ahead, in a quiet frame, so that a fast level never waits for its land
-    for (const i of [b + 1, b + 2, a - 1]) if (o.ahead !== false && i >= 0 && i <= n && b >= a && !this._pics.has(key + '|' + i) && this._did !== G.clock) { this._did = G.clock; piece(i); break; }
+    for (const i of [b + 1, b + 2, a - 1]) if (o.ahead !== false && i >= 0 && i <= n && b >= a && !this._pics.has(key + '|' + i) && this._did !== G.clock) { this._did = G.clock; this._soon = true; piece(i); this._soon = false; break; }
   },
   forget(prefix) { for (const [k, v] of [...this._pics]) if (k.startsWith(prefix)) { this._pics.delete(k); this._px -= v.n; } },
 

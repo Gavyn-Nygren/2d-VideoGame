@@ -35,6 +35,8 @@ function listen() {
   };
 }
 
+if (require.main !== module) { module.exports = { listen }; return; } // (tools/w13/people.js --words reads along with wilder players)
+
 (async () => {
   const browser = await chromium.launch(), page = await browser.newPage({ viewport: { width: 960, height: 540 } });
   page.on('pageerror', e => console.log('page error:', String(e).slice(0, 200)));

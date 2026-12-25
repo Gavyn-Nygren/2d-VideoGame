@@ -16,7 +16,7 @@ const SLOT = {
   brake: { on: 2.6, off: 1.1, back: 0.34 },         // seconds a brake lasts, seconds to cool, how cool it must be to grip again
   mouth: [22.4, 24], out: [31, 12], pit: [30, 26, 25], // the slot in the hall, where the tube lets go, how deep a fall is (alley, works, run)
   crush: { P: 1.7, up: 0.62, slam: 0.09, down: 0.36 },
-  jack: { x: 187, y: 9.4, pic: 104, v: 4.4, vEnd: 2.2, n: 5, lever: [195.6, 14] },
+  jack: { x: 187, y: 9.4, pic: 104, v: 4.4, vEnd: 1.7, stay: 1.4, n: 5, lever: [195.6, 14] },
   flood: { x0: 168, end: 252, v: [120, 238] },
   tray: { x0: 255, x1: 494, y: 19, w: 190, v: 455 }, out2: 494, hall: 34, E: 110,   // E: how far the hall at the end lies past column 384 (js/levels/world8/slot-machine-art.js)
   lip: 378, fall: [[352, 24.87, 0.277], [362, 26, -0.1], [378, 14.5, 0], [394, 28.6, 0.62], [402, 31, 0], [418, 28.2, -0.05], [440, 29.6, 0.02], [462, 26.8, -0.05], [480, 26.2, -0.05], [494, 23.66, -0.25]],   // the river's way from 352 on: [x, y, slope]
@@ -25,25 +25,25 @@ const SLOT = {
   gates: [[277, 0], [291, 1], [305, 0], [317, 1], [331, 0], [335, 1], [349, 1], [414, 0], [417, 1], [440, 1], [443, 0], [462, 0], [465, 1], [483, 1]],
 };
 const SLOT_PICS = ['seven', 'cherry', 'bar', 'bell', 'lemon'];
-const SLOT_LAND = Land.make(522, 40, m => {
+const SLOT_LAND = Land.make(522, 40, m => {   // ('%': solid, and drawn by slot-rooms.js)
   // the hall
-  m.ground(0, 27, 30); m.put(2, 29, '1'); m.put(4, 29, '2'); m.fill(12, 28, 3, 2, '%'); m.fill(16, 26, 3, 4, '%'); m.fill(20, 28, 3, 2, '%'); m.fill(20, 23, 6, 1, '='); m.fill(26, 0, 2, 30);
+  m.fill(0, 30, 28, 10, '%'); m.put(2, 29, '1'); m.put(4, 29, '2'); m.fill(12, 28, 3, 2, '%'); m.fill(16, 26, 3, 4, '%'); m.fill(20, 28, 3, 2, '%'); m.fill(20, 23, 6, 1, '='); m.fill(26, 0, 2, 30, '%');
   // 2 reel alley
-  m.fill(28, 0, 70, 1); m.fill(28, 22, 9, 18); m.fill(43, 22, 6, 18); m.fill(55, 19, 6, 21); m.fill(72, 19, 9, 21); m.fill(92, 6, 6, 34); m.fill(97, 0, 1, 2); m.fill(75, 9, 5, 1, '=');
+  m.fill(28, 0, 70, 1, '%'); m.fill(28, 22, 9, 18, '%'); m.fill(43, 22, 6, 18, '%'); m.fill(55, 19, 6, 21, '%'); m.fill(72, 19, 9, 21, '%'); m.fill(92, 6, 6, 34, '%'); m.fill(97, 0, 1, 2, '%'); m.fill(75, 9, 5, 1, '=');
   // 3 the works
-  m.fill(98, 0, 74, 1); m.fill(98, 6, 5, 34); m.fill(113, 9, 14, 31); m.fill(127, 9, 16, 31, '%'); m.fill(143, 9, 3, 31); m.fill(166, 5, 6, 35);
+  m.fill(98, 0, 74, 1, '%'); m.fill(98, 6, 5, 34, '%'); m.fill(113, 9, 14, 31, '%'); m.fill(127, 9, 16, 31, '%'); m.fill(143, 9, 3, 31, '%'); m.fill(166, 5, 6, 35, '%');
   // 4 the sevens
-  m.fill(172, 0, 28, 2); m.fill(172, 8, 3, 32); m.fill(175, 11, 3, 29); m.fill(178, 14, 3, 26); m.ground(181, 207, 17); m.fill(200, 0, 1, 13); m.fill(200, 13, 1, 4, '%'); m.fill(171, 0, 1, 1);
+  m.fill(172, 0, 28, 2, '%'); m.fill(172, 8, 3, 32, '%'); m.fill(175, 11, 3, 29, '%'); m.fill(178, 14, 3, 26, '%'); m.fill(181, 17, 27, 23, '%'); m.fill(200, 0, 1, 13, '%'); m.fill(200, 13, 1, 4, '%'); m.fill(171, 0, 1, 1, '%');
   // 5 the run
-  m.fill(201, 0, 293, 1); m.fill(214, 17, 6, 23); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23); m.fill(246, 15, 7, 25);
-  m.ground(494, 521, 34);
+  m.fill(201, 0, 293, 1, '%'); m.fill(214, 17, 6, 23, '%'); m.fill(220, 17, 8, 23, '%'); m.fill(228, 17, 7, 23, '%'); m.fill(246, 15, 7, 25, '%');
+  m.fill(494, 34, 28, 6, '%');
 });
 
 {
   Object.assign(LEVELS.find(l => l.name === 'Slot Machine Run'), SLOT_LAND, {
-    mode: 'slots', big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'luckycharms',
-    cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.55 }, act: { label: 'brake' }, scenes: ['slothall', 'slotalley', 'slotworks', 'slotchute', 'slothall'],
-    theme: { scene: 'slothall', stoneLook: '', terrain: { base: 'metal', body: 'slotbox', col: '#6a3a34', col2: '#54292b', deep: '#1c0c16', stone: '#c98a5a', top: 'slab', grass: '#f0c268', grass2: '#a86f2c' }, look: { rays: 0.2, bloom: 0.42, lightTint: '#ffeed8' } },
+    mode: 'slots', drawn: true, big: true, respawn: 'safe', recordName: 'Slot Machine Run 2', switches: {}, signs: [], outfit: 'luckycharms',
+    cam: { zoom: 1.3, min: 0.68, look: 130, pad: [170, 110], y: 0.63 }, act: { label: 'brake' }, scenes: ['slotalley', 'slotworks', 'slotchute'], ownArt: ['='],
+    theme: { scene: 'slotalley', look: { rays: 0.2, bloom: 0.42, lightTint: '#ffeed8' } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> move <kbd>W</kbd> jump', bo: '<kbd>←</kbd><kbd>→</kbd> move <kbd>↑</kbd> jump', pad: 'stick: move, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> hold:' },
     tip: 'Pip\'s brake stops everything orange, Bo\'s stops everything blue. Hold it for each other!',
     howTo: ['Hold the button to brake. A hot brake has to cool, so take turns.', 'Hop over the giant reels, then hold two sevens and run from the jackpot.'],
@@ -66,7 +66,7 @@ function slotTrayY(x) { // the coin river's height under the tray
   return (a[1] * v * v * (1 + 2 * u) + b[1] * u * u * (3 - 2 * u) + h * u * v * (a[2] * v - b[2] * u)) * T;
 }
 function slotPart(st, o) {
-  const m = Object.assign({ who: 0, k: 1, u: 0, t: 0, h: 0, near: 9 }, o); m.i = st.parts.length; st.parts.push(m);
+  const m = Object.assign({ who: 0, k: 1, ease: 1, u: 0, t: 0, h: 0, near: 9 }, o); m.i = st.parts.length; st.parts.push(m);
   if (m.type === 'reel') { m.n = Math.ceil((m.y1 - m.y0) / m.gap) + 1; m.L = m.n * m.gap; m.led = Array.from({ length: m.n }, (_, i) => Movers.add({ kind: 'reel', part: m, pic: m.pics[i % m.pics.length], x: m.x - 60, y: 0, w: 120, h: 10, off: true, rung: 0 })); }
   if (m.type === 'wheel') m.led = Array.from({ length: m.n }, (_, i) => Movers.add({ kind: 'wheel', part: m, i, x: 0, y: 0, w: 78, h: 10 }));
   return m;
@@ -76,15 +76,15 @@ function slotPart(st, o) {
 function slotPartStep(st, m, dt) {
   const b = st.brk[m.who], held = b.on && m.near < 780; m.k = approach(m.k, held ? 0 : 1, dt * (held ? 9 : 3)); if (held && !m.held) m.grip = 1; m.held = held; m.grip = Math.max(0, (m.grip || 0) - dt * 3);
   if (m.type === 'reel') {
-    m.u += m.v * m.k * dt; m.led.forEach((q, i) => {
+    m.u += m.v * m.k * m.ease * dt; m.led.forEach((q, i) => {
       const y = m.y0 - m.gap + (((m.u + i * m.gap) % m.L) + m.L) % m.L, wrap = Math.abs(y - q.y) > m.gap; if (wrap) { for (const p of G.players) if (p.onMover === q) p.onMover = null; q.off = true; } Movers.to(q, q.x, y); q.off = q.pic === 'lemon' || y < m.y0 + 4 || y > m.y1 - 4;
     });
-  } else if (m.type === 'wheel') { m.u += m.v * m.k * dt; m.led.forEach((q, i) => { const a = m.u + i / m.n * Math.PI * 2; Movers.to(q, m.x + Math.cos(a) * m.r - 39, m.y + Math.sin(a) * m.r); }); }
+  } else if (m.type === 'wheel') { m.u += m.v * m.k * m.ease * dt; m.led.forEach((q, i) => { const a = m.u + i / m.n * Math.PI * 2; Movers.to(q, m.x + Math.cos(a) * m.r - 39, m.y + Math.sin(a) * m.r); }); }
   else if (m.type === 'crush') {
-    const C = SLOT.crush, h0 = m.h; m.t += dt; let h; const u = m.t % C.P; if (held) { h = 0; m.t = 0; } else h = u < C.up ? 0 : u < C.up + C.slam ? (u - C.up) / C.slam : u < C.up + C.slam + C.down ? 1 : 1 - (u - C.up - C.slam - C.down) / (C.P - C.up - C.slam - C.down);
+    const C = SLOT.crush, h0 = m.h; m.t += dt * m.ease; let h; const u = m.t % C.P; if (held) { h = 0; m.t = 0; } else h = u < C.up ? 0 : u < C.up + C.slam ? (u - C.up) / C.slam : u < C.up + C.slam + C.down ? 1 : 1 - (u - C.up - C.slam - C.down) / (C.P - C.up - C.slam - C.down);
     m.h = held ? approach(m.h, 0, dt * 7) : h > m.h ? h : approach(m.h, h, dt * 7); m.shake = !held && u > C.up - 0.24 && u < C.up ? 1 : 0; m.slam = m.h > h0 + 0.01; if (m.h >= 1 && h0 < 1) { m.near < 520 && slotFx('stamp', m); }
   } else if (m.type === 'gate') { const was = m.h; m.h = m.broke ? 0 : approach(m.h, held ? 0 : 1, dt * (held ? 7 : 3.4)); if (held && was >= 1) slotFx('shutter', m); m.slam = false; }
-  else if (m.type === 'belt') { m.u += m.v * m.k * dt; for (const p of G.players) if (p.alive && p.grounded && Math.abs(slotFeet(p) - m.y) < 2 && slotCx(p) > m.x0 && slotCx(p) < m.x1) moveX(p, m.v * m.k * dt, true); }
+  else if (m.type === 'belt') { m.u += m.v * m.k * m.ease * dt; for (const p of G.players) if (p.alive && p.grounded && Math.abs(slotFeet(p) - m.y) < 2 && slotCx(p) > m.x0 && slotCx(p) < m.x1) moveX(p, m.v * m.k * m.ease * dt, true); }
   if (m.type === 'crush' || m.type === 'gate') {
     const y = m.y0 + (m.y1 - m.y0) * m.h; for (const p of G.players) {
       if (!p.alive || p.hide || p.x + p.w < m.x - m.w / 2 || p.x > m.x + m.w / 2 || p.y > y - 2 || slotFeet(p) < m.y0) continue; const s = slotCx(p) < m.x ? -1 : 1;
@@ -96,7 +96,7 @@ function slotPartStep(st, m, dt) {
 MODES.slots = {
   medals: { bronze: 'Ride the jackpot out of the machine', goals: [{ key: 'time', gold: 145, silver: 235 }, { key: 'tickets', gold: 54, silver: 32, more: true, word: 'ticket' }, { key: 'falls', gold: 3, silver: 8, word: 'fall' }] },
   medalValues() { return { tickets: Pickups.got + G.mst.extra }; },
-  stats() { const n = G.mst.n; return [['Tickets', String(Pickups.got + G.mst.extra)], ['Seconds braked for each other', String(Math.round(n.brake))], ['Flat as a stamp', String(n.squash)]]; },
+  stats() { const n = G.mst.n; return [{ label: 'Tickets', value: String(Pickups.got + G.mst.extra) }, { label: 'Seconds braked for each other', value: String(Math.round(n.brake)) }, { label: 'Flattened by a stamper', value: String(n.squash) }]; },
   testPart: 0,
 
   setup(st) {
@@ -154,9 +154,18 @@ MODES.slots = {
     const want = j.state === 'idle' ? (n === 2 ? 1 : n ? 0.34 : 0) : j.state === 'spin' && j.t < 0.7 ? 1 : 0; j.pull = approach(j.pull, want, dt * (want > j.pull ? 4.6 : 1.6)); Movers.to(B, B.x, yb + j.pull * 56);
     if (j.state === 'idle' && j.pull >= 1) { j.state = 'spin'; j.t = 0; for (const r of j.reels) r.k = 1; slotFx('lever'); ps.forEach(p => { p.vy = -420; p.onMover = null; p.offT = 0.1; p.grounded = false; }); }
     if (j.state === 'spin') {
-      const J = SLOT.jack, v = Math.max(J.vEnd, J.v - j.t * 0.11), hold = [st.brk[0].on, null, st.brk[1].on];
-      j.reels.forEach((r, i) => { r.sq = Math.max(0, r.sq - dt * 4); if (i === 1) return; const s = Math.round(r.pos), pic = SLOT_PICS[((s % J.n) + J.n) % J.n]; if (hold[i] && j.t > 0.4) { if (!r.on) { r.on = 1; r.to = s; r.sq = 1; r.pic = pic; slotFx('stop', { i, pic }); } r.pos += (r.to - r.pos) * Math.min(1, dt * 22); } else { if (r.on) { r.on = 0; r.pic = null; } r.pos += v * dt; } });
-      const [a, m, b] = j.reels, ok = a.on && b.on && a.pic === 'seven' && b.pic === 'seven'; if (ok) { if (!m.on) { m.on = 1; m.t = 0; const c = Math.ceil(m.pos / J.n) * J.n; m.from = m.pos; m.to = c + (c - m.pos < 2.2 ? J.n : 0); slotFx('both'); } m.t += dt; const u = clamp(m.t / 1.15, 0, 1), e = 1 - Math.pow(1 - u, 2.4), was = Math.floor(m.pos); m.pos = m.from + (m.to - m.from) * e; if (Math.floor(m.pos) !== was) Sfx.play('slotTick', 1 + u); if (u >= 1) this.win(st); } else { m.on = 0; m.pos += v * 1.7 * dt; }
+      const J = SLOT.jack, v = Math.max(J.vEnd, J.v - j.t * 0.11), hold = [st.brk[0].on, null, st.brk[1].on], [a, m, b] = j.reels;
+      j.reels.forEach((r, i) => {
+        r.sq = Math.max(0, r.sq - dt * 4); if (i === 1) return; const s = Math.round(r.pos), pic = SLOT_PICS[((s % J.n) + J.n) % J.n];
+        if (hold[i] && j.t > 0.4 && !r.on) { r.on = 1; r.to = s; r.sq = 1; r.pic = pic; slotFx('stop', { i, pic }); }
+        // a seven stays in its window for a moment after its brake lets go, and longer the longer this takes: the two need not
+        // stop them in the very same second, and a hot brake may cool down
+        if (r.on && !hold[i] && !j.lock && (r.stay -= dt) <= 0) { r.on = 0; r.pic = null; } if (hold[i] || j.lock) r.stay = r.pic === 'seven' ? Math.min(3.4, J.stay + j.t * 0.06) : 0;
+        r.pos += r.on ? (r.to - r.pos) * Math.min(1, dt * 22) : v * dt;
+      });
+      // two sevens: they lock, and the one in the middle rolls in by itself
+      if (!j.lock && a.on && b.on && a.pic === 'seven' && b.pic === 'seven') { j.lock = 1; m.on = 1; m.t = 0; const c = Math.ceil(m.pos / J.n) * J.n; m.from = m.pos; m.to = c + (c - m.pos < 2.2 ? J.n : 0); slotFx('both'); }
+      if (j.lock) { m.t += dt; const u = clamp(m.t / 1.15, 0, 1), e = 1 - Math.pow(1 - u, 2.4), was = Math.floor(m.pos); m.pos = m.from + (m.to - m.from) * e; if (Math.floor(m.pos) !== was) Sfx.play('slotTick', 1 + u); if (u >= 1) this.win(st); } else m.pos += v * 1.7 * dt;
     }
     if (j.state === 'won') { j.spout = Math.max(0, 1.6 - j.t); if (j.t > 1.9 && !st.flood) { this.door(false); st.flood = { x: SLOT.flood.x0 * T, t: 0 }; slotFx('burst'); HUD.chapter('Run!', 'Here come the coins'); } }
   },
@@ -223,9 +232,11 @@ MODES.slots = {
   },
   onKill(p) {
     const st = G.mst; if (st.ride && !st.ride.over) { G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tray.x + 40 + p.id * 60, y: st.tray.y - 60 }; p.trayBack = 1; return; }
-    // two falls in a row far behind a partner who stands on firm ground: come back next to them
-    const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]);
-    if (!st.flood && o.alive && q && q.x - p.x > 700) { if (++n[p.id] >= 2) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
+    // every fall makes the parts around it run a little slower; one fall a whole part behind the partner, two far behind or three
+    // just behind, and one comes back where the partner last stood on firm ground
+    for (const m of st.parts) if (!m.ride && Math.abs((m.x || (m.x0 + m.x1) / 2) - p.x) < 340) m.ease = Math.max(0.55, (m.ease || 1) - 0.09);
+    const o = G.players[1 - p.id], q = G.safe[o.id], n = st.behind || (st.behind = [0, 0]), far = q ? q.x - p.x : 0;
+    if (!st.flood && far > 90) { if ((n[p.id] += far > 1100 ? 3 : far > 700 ? 1.5 : 1) >= 3) { n[p.id] = 0; G.safe[p.id] = null; G.spawnPts[p.id] = { x: q.x, y: q.y }; return; } } else n[p.id] = 0;
     if (!st.flood) return; const s = [[202, 17], [215, 17], [229, 17], [248, 15]].filter(q => q[0] * T <= Math.max(p.x, G.safe[p.id] ? G.safe[p.id].x + 30 : 0)).pop() || [202, 17]; G.safe[p.id] = null; G.spawnPts[p.id] = { x: s[0] * T + p.id * 26, y: s[1] * T - PH }; st.flood.x = Math.min(st.flood.x, s[0] * T - 330);
   },
 

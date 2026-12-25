@@ -37,8 +37,8 @@ const cannonMix = (a, b, u) => a + (b - a) * u, cannonSS = u => { u = clamp(u, 0
 function cannonGround(x, st) {
   if (x < 1230) return 760; if (x < 1480) return cannonMix(760, 776, cannonSS((x - 1230) / 250)); if (x > CANNON_MOAT[0] && x < CANNON_MOAT[1]) return st && st.bridge.a >= 1 ? 774 : 850;
   if (x < 3180) return 776; if (x < 3580) return cannonMix(776, 750, cannonSS((x - 3180) / 400));
-  if (x < 4996) { const u = (x - CANNON_KEEP.x + 14) / (CANNON_KEEP.w + 28); return 750 + (st && st.keep && st.keep.up ? 40 * Math.sin(Math.PI * clamp(u, 0, 1)) : 0); }
-  if (x < 5300) return cannonMix(750, 660, cannonSS((x - 4996) / 304)); return x < CANNON_CLIFF ? 660 : 1700;
+  if (x < 4940) { const u = (x - CANNON_KEEP.x + 14) / (CANNON_KEEP.w + 28); return 750 + (st && st.keep && st.keep.up ? 40 * Math.sin(Math.PI * clamp(u, 0, 1)) : 0); }
+  if (x < 5340) return cannonMix(750, 660, cannonSS((x - 4940) / 400)); return x < CANNON_CLIFF ? 660 : 1700;
 }
 // where a throw from (x0, y0) must start to land at (x1, y1) t seconds later
 const cannonLob = (x0, y0, x1, y1, t, g) => [(x1 - x0) / t, (y1 - y0) / t - g * t / 2];
@@ -217,9 +217,12 @@ MODES.cannon = {
       const i = st.items.findIndex(q => q.t > 0.25 && Math.abs(q.x - x) < 25 && Math.abs(q.up - up) < 34); if (i >= 0) { const q = st.items[i]; st.items.splice(i, 1); h.carry = q.kind; h.fuse = q.fuse; cannonFx('take', { x: cannonCx(p), y: p.y, kind: q.kind }); }
       else if (Math.abs(x - CANNON.pile) < 24 && up < 150) { h.carry = 'iron'; cannonFx('take', { x: cannonCx(p), y: p.y, kind: 'iron' }); } else if (st.stop > 0 && st.racks > 0 && Math.abs(x - CANNON.rack) < 26 && up > 236) { h.carry = 'chain'; st.racks--; st.rackT = st.stop === 4 ? 1.6 : 3.2; cannonFx('take', { x: cannonCx(p), y: p.y, kind: 'chain' }); }
     } else if (h.carry === 'iron' && st.stop > 0 && st.racks > 0 && Math.abs(x - CANNON.rack) < 20 && up > 250 && up < 268) { h.carry = 'chain'; st.racks--; st.rackT = 3; cannonFx('take', { x: cannonCx(p), y: p.y, kind: 'chain' }); }
-    if (h.carry && main && Math.abs(x - CANNON.funnel) < 21 && st.gun.load.length < CANNON.cap && !(st.fire)) { st.gun.load.push(h.carry); st.gun.eat = 1; cannonFx('load', { x: tr.x + CANNON.funnel, y: tr.y - 230, kind: h.carry, n: st.gun.load.length }); h.carry = null; p.sy = 0.85; p.sx = 1.12; }
+    if (h.carry && main && Math.abs(x - CANNON.funnel) < 27 && // (so wide that it works beside somebody who stands right there)
+       st.gun.load.length < CANNON.cap && !(st.fire)) { st.gun.load.push(h.carry); st.gun.eat = 1; cannonFx('load', { x: tr.x + CANNON.funnel, y: tr.y - 230, kind: h.carry, n: st.gun.load.length }); h.carry = null; p.sy = 0.85; p.sx = 1.12; }
     const F = st.fire; if (F && F.s === 'wait' && main && Math.abs(x - CANNON.funnel) < 24 && st.seat >= 0) { Object.assign(F, { s: 'in', t: 0, id: k }); h.carry = null; cannonFx('climbin', { x: tr.x + CANNON.funnel, y: tr.y - 230 }); return; }
-    if (fresh && !h.lock) { if (st.seat < 0 && main && Math.abs(x - CANNON.seat) < 34 && !h.carry) { st.seat = k; h.lock = true; Sfx.play('cannonHop'); return; } if (h.cd <= 0) { h.swing = CANNON.swat; h.cd = 0.34; cannonFx('swing', { x: cannonCx(p), y: p.y + 8, id: k }); } }
+    if (fresh && !h.lock) { if (st.seat < 0 && main && Math.abs(x - CANNON.seat) < 34) { // (what they carry goes into the funnel, or down on the deck if it is full; a ball or a chain rolls back to its place)
+      if (h.carry) { if (st.gun.load.length < CANNON.cap && !F) { st.gun.load.push(h.carry); st.gun.eat = 1; cannonFx('load', { x: tr.x + CANNON.funnel, y: tr.y - 230, kind: h.carry, n: st.gun.load.length }); } else if (h.carry !== 'iron' && h.carry !== 'chain') st.items.push({ kind: h.carry, x: 200, up: 176, fuse: h.carry === 'bomb' ? h.fuse : 9999, t: 0 }); h.carry = null; }
+      st.seat = k; h.lock = true; Sfx.play('cannonHop'); return; } if (h.cd <= 0) { h.swing = CANNON.swat; h.cd = 0.34; cannonFx('swing', { x: cannonCx(p), y: p.y + 8, id: k }); } }
     if (h.swing > 0) this.swat(st, p, h);
     for (const f of st.floats) if (!f.by && Math.abs(f.x - cannonCx(p)) < 26 && Math.abs(f.y - p.y - 13) < 30) this.gotEgg(st, f, f.x, f.y);
   },
@@ -319,6 +322,7 @@ MODES.cannon = {
   },
 
   onKill(p) { const st = G.mst; st.hero[p.id].carry = null; G.safe[p.id] = null; G.spawnPts[p.id] = { x: st.tor.x + 120 + p.id * 40, y: st.tor.y - 176 - PH - 20 }; },
+  pictures() { for (const b of RUIN.list) for (const q of SIEGEA.holes(b)) SIEGEA.lit(q); SIEGEA.pictures(); castleSkies(G.level.def.scenes); },
   backdrop() { return SIEGEA.backdrop(G.mst); }, back() { SIEGEA.back(G.mst); }, draw() { SIEGEA.draw(G.mst); }, drawTop() { SIEGEA.top(G.mst); }, hud() { SIEGEA.hud(G.mst); },
 };
 // how far (x, y) is from the line (x0, y0) - (x1, y1)
@@ -329,7 +333,7 @@ const cannonFx = (k, o) => { if (typeof siegeFx === 'function') siegeFx(k, o); }
   const LV = LEVELS.find(l => l.name === 'Cannon Crew'); for (const k of ['rooms', 'jobs', 'jobOf', 'jobSwap', 'ownStep', 'ownHUD', 'map']) delete LV[k];
   Object.assign(LV, CANNON_LAND, {
     mode: 'cannon', big: true, respawn: 'safe', recordName: 'Cannon Crew 2', switches: {}, signs: [], noFalls: true, tagLift: 18, stomp: false, outfit: 'cannoneers',
-    cam: { zoom: 1.1, min: 0.6, look: 0, pad: [120, 90], leash: false }, act: { label: 'fire / swat' }, scenes: ['siegemorning', 'siegenoon', 'siegegold', 'siegesky'],
+    cam: { zoom: 1.1, min: 0.6, look: 0, pad: [120, 90], leash: false }, act: { label: 'fire / swat' }, scenes: ['siegemorning', 'siegenoon', 'siegegold', 'siegesky'], loadScene: 'siegemorning',
     theme: { scene: 'siegemorning', motes: '', life: '', terrain: { base: 'meadow', top: 'none', under: '' }, look: { rays: 0.2, bloom: 0.34 } },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump, aim up <kbd>S</kbd> aim down', bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump, aim up <kbd>↓</kbd> aim down', pad: 'stick: run, aim, <span data-glyph="jump"></span> jump, <span data-glyph="a"></span> fire / swat,' },
     tip: 'One aims and fires, the other feeds the cannon. Knock down every flag!',
