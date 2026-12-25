@@ -330,7 +330,7 @@ const WIZEX_GLOW = {
     const bx = wizExCx(B), lit = this.lit(g, B), ground = B.grounded ? B.ground : null;
     let PB, spot = bx;
     if (ground === g.ledge) { spot = g.lever.x; PB = { why: 'pull', x: spot, tap: Math.abs(bx - spot) < 18 ? 'act' : null, say: 'Pull the lever: ' + wizExKey(B.id, 'act') }; }
-    else if (!lit && B.grounded) PB = ground === g.step ? { why: 'dark', x: bx, say: 'Wait for the light!' } : { why: 'dark', x: this.center(g).x, say: 'Creep into the light!' };
+    else if (!lit && B.grounded) PB = ground === g.step ? { why: 'dark', x: bx, say: 'Wait for the light!' } : { why: 'dark', x: Math.abs(this.center(g).x - bx) < 40 ? bx : this.center(g).x, say: 'Creep into the light!' };   // (near enough: no step after every step of the light)
     else if (ground === g.step) { spot = g.step.x0 + 75; PB = { why: 'climb', x: spot, jump: Math.abs(bx - spot) < 16, say: 'Jump up to the top shelf: ' + wizExKey(B.id, 'jump') }; }
     else if (B.grounded) { spot = (g.step.x0 + g.step.x1) / 2; PB = { why: 'climb', x: spot, dead: 20, jump: bx > g.step.x0 + 14 && bx < g.step.x1 - 14, say: 'Jump up the shelves in the light: ' + wizExKey(B.id, 'jump') }; }
     else PB = { why: 'air', x: bx };
