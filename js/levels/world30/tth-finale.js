@@ -537,7 +537,7 @@ function tthFinRewinding(st, dt) {
     const n = tr.length, f = e * (n + 1), i = Math.floor(f), fr = f - i;
     const pt = j => (j <= 0 ? [rw.from[p.id].x, rw.from[p.id].y] : j > n ? [bx, by] : tr[n - j]);
     const a = pt(i), b = pt(i + 1);
-    p.x = a[0] + (b[0] - a[0]) * fr; p.y = a[1] + (b[1] - a[1]) * fr; p.vx = 0; p.vy = 0; p.face = bx > p.x ? 1 : -1;
+    p.x = a[0] + (b[0] - a[0]) * fr; p.y = a[1] + (b[1] - a[1]) * fr; p.vx = 0; p.vy = 0; if (rw.t <= dt) p.face = bx > p.x ? 1 : -1;   // (once: the way back crosses the swinging shelf's middle again and again)
     if ((G.tickN % 4) === 0) G.particles.push({ x: tthFinCx(p), y: p.y + p.h / 2, vx: 0, vy: 0, life: 0.4, max: 0.4, col: p.id ? '#9cb4cc' : '#e0a084', size: 3, grav: 0, kind: 'dot' });
     if (u >= 1) { p.x = bx; p.y = by; p.grounded = true; ph.P[p.id].on = cp || sec.base.plat; p.sx = 1.2; p.sy = 0.8; FX.ring(tthFinCx(p), by + p.h / 2, 60, '#e8d8b0', 4, 0.35); }
   }
