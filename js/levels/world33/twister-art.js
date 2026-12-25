@@ -132,17 +132,10 @@ const TAG = (() => {
   def('cinema', 5, 34, 230, 200, c => { const e = '#2a1018'; E(c, -8, 0, 112, 11, 'rgba(20,16,34,0.36)'); B(c, -98, -130, 196, 130, lg(c, -98, 0, 98, 0, '#5a2a44', '#9a4a5e', '#c8707a'), e, 0, 2.4); B(c, -104, -138, 208, 13, '#e0b04a', '#5a3a0a', 1); B(c, -20, -196, 40, 78, lg(c, -20, 0, 20, 0, '#c83a4a', '#ff7a6a'), e, 6, 2.4); for (let i = 0; i < 4; i++) E(c, 0, -182 + i * 17, 6.4, 6.4, '#fff2b8', '#8a3a1a', 1.2); for (let x = -84; x < 90; x += 34) pane(c, x, -114, 17, 26, true, '#e0b04a'); P(c, [-92, -76, 92, -76, 104, -48, -104, -48], lg(c, 0, -76, 0, -48, '#fff8e0', '#ffdf9a'), '#5a3a0a', 2.4); for (let i = 0; i < 4; i++) L(c, [-70 + i * 38, -66, -44 + i * 38, -66], '#4a2030', 4); L(c, [-60, -57, 54, -57], '#c83a4a', 3); for (let i = 0; i < 14; i++) E(c, -96 + i * 14.8, -46, 3, 3, i & 1 ? '#fff6cc' : '#ff9a5a', '#7a3a10', 0.8); B(c, -60, -42, 120, 42, lg(c, 0, -42, 0, 0, '#ffe2a0', '#e08a4a'), e, 0, 2); for (const x of [-56, -28, 4, 32]) B(c, x, -40, 24, 40, 'rgba(90,30,40,0.55)', '#e0b04a', 1, 1.6); }, { into: ['tin', 'chair', 'plank', 'chair', 'tin', 'crate'], lamp: '#ffc070', lampY: -46, say: 'ttBarn' });
 
   const TAGO = { K, P, E, B, L, pt, lg, bld, stripes, pane, wheel, mix, lite, dark, FAIR };
-  // the big wheel: k = how it is turned; the cars hang straight down
-  TAGO.ferris = (c, x, y, rot, still) => {
-    const R = 112, n = 10; if (still) { for (const s of [-1, 1]) L(c, [x, y, x + s * 62, y + 124], '#3a3448', 9); for (const s of [-1, 1]) L(c, [x, y, x + s * 62, y + 124], '#8a7f9a', 4); }
-    for (const [r, w, col] of [[R, 7, '#4a4058'], [R, 3.4, '#e8dcc8'], [R - 16, 4, '#4a4058'], [R - 16, 2, '#e0a05a']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.arc(x, y, r, 0, TAU); c.stroke(); }
-    for (let i = 0; i < n; i++) { const a = rot + i / n * TAU, b = a + Math.PI / n, X = x + Math.cos(a) * R, Y = y + Math.sin(a) * R; L(c, [x, y, X, Y], '#4a4058', 4.4); L(c, [x, y, X, Y], '#c8bcd0', 2); L(c, [X, Y, x + Math.cos(b) * (R - 16), y + Math.sin(b) * (R - 16)], '#6a5f7a', 1.8); E(c, x + Math.cos(b) * R, y + Math.sin(b) * R, 3.4, 3.4, '#fff2b8', '#a86a2a', 1); }
-    for (let i = 0; i < n; i++) { const a = rot + i / n * TAU; c.save(); c.translate(x + Math.cos(a) * R, y + Math.sin(a) * R + 30); c.scale(0.86, 0.86); K.gondola.paint(c, i); c.restore(); }
-    E(c, x, y, 13, 13, '#e0453a', '#4e120f', 2); E(c, x, y, 6, 6, '#ffd86a');
-  };
-  TAGO.sprite = (kind, v = 0) => { const q = K[kind]; return artSprite('tag-' + kind + v, q.w + 24, q.h + 26, q.w / 2 + 12, q.h + 14, c => { c.lineCap = 'round'; q.paint(c, v); }, TAGO.sharp || 1.1); };
+  // (air: as it flies, without the shadow at its foot. back: to be drawn flipped, with its words the other way round, so they can be read)
+  TAGO.sprite = (kind, v = 0, air = false, back = false) => { const q = K[kind]; return artSprite('tag-' + kind + v + (air ? 'a' : '') + (back ? 'b' : ''), q.w + 44, q.h + 34, q.w / 2 + 22, q.h + 18, c => { c.lineCap = 'round'; GALE.aloft = air; GALE.back = back; try { q.paint(c, v); } finally { GALE.aloft = GALE.back = false; } }, TAGO.sharp || 1.1); };
   TAGO.draw = (kind, x, y, o = {}) => {
-    const sp = TAGO.sprite(kind, o.v || 0), q = K[kind], s = o.s || 1;
+    const q = K[kind], s = o.s || 1, sp = TAGO.sprite(kind, o.v || 0, o.air === undefined ? Math.abs(o.rot || 0) > 0.12 : o.air, !!(o.flip && q.words));
     if (!o.rot && !o.flip && s === 1 && o.a === undefined) { blitSprite(sp, x, y); return; }
     ctx.save(); if (o.a !== undefined) ctx.globalAlpha *= o.a; ctx.translate(x, y - (o.rot ? q.h / 2 * s : 0)); if (o.rot) ctx.rotate(o.rot); ctx.scale(o.flip ? -s : s, s); blitSprite(sp, 0, o.rot ? q.h / 2 : 0); ctx.restore();
   };

@@ -264,7 +264,6 @@
 <script src="js/levels/world27/magnet-crane-crew.js"></script>
 <script src="js/levels/world27/robot-rumble.js"></script>
 <script src="js/levels/world27/world.js"></script>
-<script src="js/levels/world28/pyramid-kit.js"></script>
 <script src="js/levels/world28/rolling-boulder-run.js"></script>
 <script src="js/levels/world28/tomb-torch-explorers.js"></script>
 <script src="js/levels/world28/sliding-stone-puzzle.js"></script>
@@ -319,16 +318,29 @@
 <script src="js/levels/world32/world.js"></script>
 <!-- World 33 Storm Chasers (after World 32; its kit borrows the World 31 helpers) -->
 <script src="js/levels/world33/storm-kit.js"></script>
+<script src="js/levels/world33/storm-pen.js"></script>
+<script src="js/levels/world33/storm-water.js"></script>
 <script src="js/levels/world33/funnel.js"></script>
 <script src="js/levels/world33/flood-art.js"></script>
+<script src="js/levels/world33/flood-things.js"></script>
+<script src="js/levels/world33/flood-mine.js"></script>
+<script src="js/levels/world33/flood-deep.js"></script>
 <script src="js/levels/world33/flash-flood-climb.js"></script>
+<script src="js/levels/world33/snow-land.js"></script>
 <script src="js/levels/world33/blizzard-art.js"></script>
 <script src="js/levels/world33/blizzard-whiteout.js"></script>
+<script src="js/levels/world33/blizzard-draw.js"></script>
 <script src="js/levels/world33/twister-art.js"></script>
+<script src="js/levels/world33/storm-things.js"></script>
+<script src="js/levels/world33/storm-town.js"></script>
+<script src="js/levels/world33/storm-folk.js"></script>
 <script src="js/levels/world33/twister-places.js"></script>
+<script src="js/levels/world33/twister-land.js"></script>
 <script src="js/levels/world33/twister-tag.js"></script>
+<script src="js/levels/world33/twister-draw.js"></script>
 <script src="js/levels/world33/alley-art.js"></script>
 <script src="js/levels/world33/alley-places.js"></script>
+<script src="js/levels/world33/alley-road.js"></script>
 <script src="js/levels/world33/tornado-alley-run.js"></script>
 <script src="js/levels/world33/storm-songs.js"></script>
 <script src="js/levels/world33/world.js"></script>
@@ -371,14 +383,23 @@
 <script src="js/levels/world35/wiz-duel.js"></script>
 <!-- World 36 Movie Studio (world index 35): its own block after World 35's level files; its kit borrows the World 31 helpers -->
 <script src="js/levels/world36/studio-kit.js"></script>
+<script src="js/levels/world36/film-pen.js"></script>
 <script src="js/levels/world36/film-art.js"></script>
 <script src="js/levels/world36/film-places.js"></script>
-<script src="js/levels/world36/fall-art.js"></script>
 <script src="js/levels/world36/chase-art.js"></script>
+<script src="js/levels/world36/chase-places.js"></script>
+<script src="js/levels/world36/chase-rooms.js"></script>
+<script src="js/levels/world36/chase-props.js"></script>
 <script src="js/levels/world36/tram-art.js"></script>
+<script src="js/levels/world36/tram-places.js"></script>
+<script src="js/levels/world36/tram-scenes.js"></script>
+<script src="js/levels/world36/fall-rooms.js"></script>
+<script src="js/levels/world36/fall-art.js"></script>
+<script src="js/levels/world36/fall-set.js"></script>
 <script src="js/levels/world36/car-chase-take-one.js"></script>
 <script src="js/levels/world36/backlot-tram-runaway.js"></script>
 <script src="js/levels/world36/stunt-double-fall.js"></script>
+<script src="js/levels/world36/stunt-show-art.js"></script>
 <script src="js/levels/world36/stunt-show-showdown.js"></script>
 <script src="js/levels/world36/movie-songs.js"></script>
 <script src="js/levels/world36/world.js"></script>
@@ -610,6 +631,7 @@
 <script src="js/cpu/levels/world32/power-punch-showdown.js"></script>
 <script src="js/cpu/levels/world32/rooftop-chase.js"></script>
 <script src="js/cpu/levels/world33/tornado-alley-run.js"></script>
+<script src="js/cpu/levels/world33/manners.js"></script>
 <script src="js/cpu/levels/world33/flash-flood-climb.js"></script>
 <script src="js/cpu/levels/world33/blizzard-whiteout.js"></script>
 <script src="js/cpu/levels/world33/twister-tag.js"></script>
@@ -790,8 +812,16 @@
 <script src="js/levels/world13/patch-places.js"></script>
 <script src="js/levels/world13/mansion-places.js"></script>
 <script src="js/levels/world13/mansion-art.js"></script>
-<script src="js/levels/world28/tomb-art.js"></script>
+<script src="js/levels/world28/nile-kit.js"></script>
+<script src="js/levels/world28/tomb-places.js"></script>
+<script src="js/levels/world28/tomb-things.js"></script>
+<script src="js/levels/world28/tomb-cast.js"></script>
 <script src="js/levels/world28/tomb-scenes.js"></script>
+<script src="js/levels/world28/stone-places.js"></script>
+<script src="js/levels/world28/stone-things.js"></script>
+<script src="js/levels/world28/stone-scenes.js"></script>
+<script src="js/levels/world28/camel-land.js"></script>
+<script src="js/levels/world28/camel-cast.js"></script>
 <script src="js/hud.js"></script>
 <script src="js/levels/world16/candy-kit.js"></script>
 <script src="js/levels/world16/candy-drawn.js"></script>
@@ -902,6 +932,11 @@
 <script src="js/levels/world17/vine-swing-art.js"></script>
 <!-- what World 19 is drawn with (its painters use the pen, so after the quill scripts) -->
 <script src="js/levels/world19/west-land.js"></script>
+<!-- World 33: its rock (QRock comes with the quill scripts) -->
+<script src="js/levels/world33/storm-rock.js"></script>
+<script src="js/levels/world33/snow-things.js"></script>
+<script src="js/levels/world33/snow-places.js"></script>
+<script src="js/levels/world33/snow-beasts.js"></script>
 <script src="js/levels/world19/west-kit.js"></script>
 <script src="js/levels/world19/handcar-art.js"></script>
 <script src="js/levels/world19/quick-draw-art.js"></script>
@@ -974,9 +1009,10 @@
 <script src="js/levels/world27/mech-art.js"></script>
 <script src="js/levels/world27/rumble-scenes.js"></script>
 <script src="js/levels/world27/rumble-art.js"></script>
-<script src="js/levels/world28/scenes.js"></script>
-<script src="js/levels/world28/boulder-scenes.js"></script>
 <script src="js/levels/world37/tourney-pen.js"></script>
+<script src="js/levels/world28/boulder-places.js"></script>
+<script src="js/levels/world28/boulder-art.js"></script>
+<script src="js/levels/world28/boulder-cast.js"></script>
 <script src="js/levels/world37/tourney-art.js"></script>
 <script src="js/levels/world37/ride-art.js"></script>
 <script src="js/levels/world37/realm-art.js"></script>

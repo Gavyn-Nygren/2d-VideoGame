@@ -11,7 +11,8 @@
    Caravan, Scarab Elevator and Treasure Grab.
    Each level's def sits between its own BEGIN/END lines. */
 // a hot desert day: deep blue sky to warm sand, golden dunes, sandstone blocks
-WORLDS[27] = { name: 'Pyramid Sands', blurb: 'Outrun the rolling boulder, light up the dark tomb, slide the stone puzzles and race camels over the dunes!',
+WORLDS[27] = { name: 'Pyramid Sands', kits: ['world31/shrunk-kit.js'],   // (kits: the background painters load it too, js/painters.js)
+  blurb: 'Outrun the rolling boulder, light up the dark tomb, slide the stone puzzles and race camels over the dunes!',
   theme: { skyTop: '#4f9be0', skyBot: '#ffe2a8', hillFar: '#f0c77a', hillNear: '#e0a85a', sun: 'rgba(255, 244, 200, 0.98)', sunGlow: 'rgba(255, 220, 140, 0.45)',
     stone: '#c49a5e', stoneLight: '#d9b47a', stoneEdge: '#8f6436', grass: '#f0cf86', grassDark: '#c99a5c', plank: '#a8783e', plankDark: '#6e4a26', rope: '#e8d2a0', ropeDark: '#8a6a3a' } };
 
@@ -29,7 +30,7 @@ LEVELS.push(
   // 28-2 Tomb Torch Explorers (mode 'tombtorch', team, Gavyn's pick: "a dark tomb. One holds the torch to light the way,
   // the other finds hidden switches and traps"). One night in the tomb of a king who loved to sleep, fixed jobs: the map is
   // only the two spawns, the mode holds the way from the great door to the river Nile.
-  { name: 'Tomb Torch Explorers', world: 27, kind: 'team', mode: 'tombtorch', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Tomb Torch Explorers 2',
+  { name: 'Tomb Torch Explorers', world: 27, drawn: true, kind: 'team', mode: 'tombtorch', ownStep: true, ownHUD: true, noFalls: true, noTiles: true, flowRooms: true, recordName: 'Tomb Torch Explorers 2',
     jobs: {
       torch: { title: 'Torch bearer', act: 'throw fire', legend: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump',
         howTo: ['Your torch shows what is hidden. Stay close, beetles love the dark.', 'Throw fire at bowls, webs, ropes and wood.'] },
@@ -39,7 +40,8 @@ LEVELS.push(
     job: ['torch', 'finder'],
     tip: 'A king has been asleep in here for three thousand years. Whatever you do, do not wake him.',
     act: { label: 'throw fire', labels: ['throw fire', 'swing pick'] },
-    theme: { skyTop: '#0c1440', skyBot: '#a8648e', look: { day: 1, dayCol: '#ffffff', rays: 0, haze: 0, mist: 0, soft: 0.1, shadow: 0.3, rim: 0.25, bevel: 0.18, deep: 0.04, bloom: 0.26, vignette: 0.24, shadowTint: '#1c1034', lightTint: '#fff0d8', sat: 1.1, contrast: 1.04 } },
+    loadScene: 'ttnight',
+    theme: { skyTop: '#121d33', skyBot: '#4d5a70', look: { day: 1, dayCol: '#ffffff', rays: 0, haze: 0, mist: 0, soft: 0.1, shadow: 0.3, rim: 0.25, bevel: 0.18, deep: 0.04, bloom: 0.26, vignette: 0.24, shadowTint: '#241812', lightTint: '#fff0d8', sat: 1.1, contrast: 1.04 } },
     map: W28_SPAWN_MAP,
     rooms: [{ title: 'The Valley of Kings', sub: 'Somebody sleeps in there' }],
   },
