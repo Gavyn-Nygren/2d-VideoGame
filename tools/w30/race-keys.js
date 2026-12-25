@@ -34,6 +34,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era with the live loop running (G.manual false: the page polls the devices and steps by itself);
@@ -56,7 +59,7 @@ fs.mkdirSync(out, { recursive: true });
         // the next thing to hop in Pip's lane (for the scripted person)
         const r0 = ph.R[0], nx = ph.T.obs.find(q => (q.kind === 'h' || q.kind === 'm') && q.x > r0.x - 10);
         return { phase: st.phase, state: ph.state, cardT: +ph.cardT.toFixed(2), t: +ph.t.toFixed(2), R, hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), say: st.say ? st.say.text : '',
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')],
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)],
           next: nx ? Math.round(nx.x - r0.x) : null, idle: !!st.idle, errs: [...P.CPU.errs], bumps: st.stats.bumps.concat(st.stats.team) };
       };
     }, o);
@@ -71,7 +74,7 @@ fs.mkdirSync(out, { recursive: true });
       let a = await S();
       check(mode, 'era started and the race went live', a.phase === 'race' && a.state === 'live', a.state);
       check(mode, 'GO hints name each player\'s own key (D / →)', /\bD\b/.test(a.hints[0]) && /→/.test(a.hints[1]), a.hints.join(' | '));
-      check(mode, 'top-bar legend says hop, slide, dash', /hop/.test(a.leg[0]) && /slide/.test(a.leg[0]) && /dash/.test(a.leg[0]) && /dash/.test(a.leg[1]), a.leg.join(' | '));
+      check(mode, 'controls line says hop, slide, dash', /hop/.test(a.leg[0]) && /slide/.test(a.leg[0]) && /dash/.test(a.leg[0]) && /dash/.test(a.leg[1]), a.leg.join(' | '));
       await page.keyboard.down('KeyD'); await wait(1300);
       let b = await S();
       check(mode, 'holding D runs Pip (live loop); Bo stays', b.R[0].v > 240 && b.R[0].x > 150 && b.R[1].x === 0, `v ${b.R[0].v}, x ${b.R[0].x}; Bo x ${b.R[1].x}`);
@@ -185,15 +188,15 @@ fs.mkdirSync(out, { recursive: true });
       await page.keyboard.down('ArrowRight'); await wait(1300); let b = await S(); await page.keyboard.up('ArrowRight');
       check(mode, 'the person may use either key set (→ runs Pip)', b.R[0].v > 240, 'v ' + b.R[0].v);
       check(mode, 'the computer races', b.R[1].x > 200, 'Bo x ' + b.R[1].x);
-      // away at GO: the race freezes after 10 s, and starts again when the person is back
-      await start({ solo: 0, go: true }); await manual(true); await run(12); let c = await S(); await run(20); let d = await S();
+      // away at GO: the race freezes after 15 s, and starts again when the person is back
+      await start({ solo: 0, go: true }); await manual(true); await run(17); let c = await S(); await run(20); let d = await S();
       check(mode, 'person away: the race freezes (the Thief waits)', c.idle && d.idle && d.R[1].x === c.R[1].x && d.state === 'live', `idle ${d.idle}, Bo x ${c.R[1].x} -> ${d.R[1].x}`);
       await page.keyboard.down('KeyD'); await run(0.3); let e = await S();
       check(mode, 'back again: a false start, the race is run again', e.state === 'card' && e.R[1].x === 0 && !e.idle, `${e.state}, Bo x ${e.R[1].x}, "${e.say}"`);
       await run(4); let f = await S(); await page.keyboard.up('KeyD');
       check(mode, 'the new race goes live and the person runs', f.state === 'live' && f.R[0].x > 50, `${f.state}, Pip x ${f.R[0].x}`);
       // away in the middle of a race: frozen too, and it simply goes on afterwards
-      await page.keyboard.down('KeyD'); await run(3); await page.keyboard.up('KeyD'); await run(11); let g = await S(); await run(15); let h = await S();
+      await page.keyboard.down('KeyD'); await run(3); await page.keyboard.up('KeyD'); await run(17); let g = await S(); await run(15); let h = await S();
       check(mode, 'person away mid-race: frozen', g.idle && h.R[1].x === g.R[1].x && h.t === g.t, `Bo x ${g.R[1].x} -> ${h.R[1].x}`);
       await page.keyboard.down('KeyD'); await run(1); let i = await S(); await page.keyboard.up('KeyD');
       check(mode, 'back mid-race: the same race goes on', i.state === 'live' && i.R[1].x > h.R[1].x && i.t > h.t, `${i.state}, Bo x ${h.R[1].x} -> ${i.R[1].x}`);

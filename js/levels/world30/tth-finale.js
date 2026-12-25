@@ -4,7 +4,7 @@
 /* ===== 30-1 era 9: The End of Time (TTH_PHASES.finale) — Gavyn's plan: "a swirling clock world. One holds back the
    clock hands while the other climbs the gears to his machine", then smash the machine together and everything flies
    home. The big showdown, on foot. About 2 minutes for a good pair (the computer pair: about 2:00).
-   THE PLACE. A brass clockwork tower in a swirling violet clock-sky, climbed UP (the camera scrolls up after the lower
+   THE PLACE. A brass clockwork tower in a swirling clock-sky, climbed UP (the camera scrolls up after the lower
    player). The tower is one screen wide (x 150-810) and has 7 decks 380 px apart: the start deck, ledges 1-5 and the
    top deck (ledge 6 = deck TTHFIN_N) where the Thief's time machine sits. Behind it hangs a giant clock with ONE hand.
    The era runs its own collision (tthFinBody): every platform is a one-way top (jump up through it, land on it), the
@@ -61,10 +61,11 @@
    GOLD HELP (announced with tthHelp, per climb): 2 rewinds: the hand slows (x hand.goldK); 4: the hand is stuck.
    3 shake-offs, or gold.slowT s on one climb: gold grip (the brake holds twice as long and the gears speed up
    slowly). gold.slowT2 s on one climb: sleepy gears (one pull of the brake keeps them slow for seconds) and a stuck
-   hand. 3 bubble freezes: sleepy bubbles. 3 kicks: the hand is too tired to kick. 26 s with no new height: the
+   hand; gold.wideT s: wide planks on both gears. A pair that needed that much gets help much sooner on the next climbs.
+   3 bubble freezes: sleepy bubbles. 3 kicks: the hand is too tired to kick. 26 s with no new height: the
    clockwork (pendulum, piston, teeth) slows down, then naps, with a gold hint for whoever's turn it is. Two drops
    through a folding tooth: a hint for the holder that the brake locks the teeth. At the top: 3 lone rams widen the
-   window (0.9 s, then 1.5 s); 3 trick hits make the tricks sleepy. (Time only counts while somebody plays.)
+   window (0.9 s, then 1.5 s); 2 trick hits make the tricks sleepy, 4 end them. (Time only counts while somebody plays.)
    FAIRNESS. Everything is telegraphed at least 0.6 s. No hazard starts in a calm moment (tthCalm: cards, cutscenes,
    celebrations, nobody playing) and the hand stops then. Bubbles are never aimed at someone on the lift, being
    rewound or already safe on the next deck. Nothing can be cleared alone: gears need the brake, the lift needs the
@@ -84,13 +85,13 @@ const TTHFIN = {
   hand: { sweep: [22, 20, 19, 18, 15, 13], startK: 0.02, warnK: 0.78, goldK: 1.6 },
   kick: { warn: 0.9, grace: 0.45 },                   // the hand fights back (climbs 5-6): the lever kicks after warn s
 
-  lift: { down: 240, up: 140, board: 0.25, again: 0.6 },
+  lift: { down: 240, up: 140, board: 0.25, again: 0.6, wait: 4 },
   bub: { fly: 1.5, goldFly: 2.2, rx: 30, ry: 40, freeze: 1.0, first: 4.2 },
   rewind: { t: 0.95, safe: 1.6, every: 0.08, catchT: 0.3 },
   button: { reach: 24 },
   smash: { hits: 4, window: 0.55, gold: [0.9, 1.5], charge: 3.8, dock: 2.2, cool: 0.9, hitT: 3.2, reach: 28, plX: [300, 660], every: [3.0, 3.2, 2.6, 2.3] },
   cog: { r: 15, v: 265, warn: 0.9 },
-  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, stuckT: 26, miss: 3, miss2: 6, tricks: 3 },
+  gold: { rewinds: 2, rewinds2: 4, flings: 3, frozen: 3, kicks: 3, slowT: 24, slowT2: 40, wideT: 58, widePw: 80, stuckT: 26, miss: 3, miss2: 6, tricks: 2, tricks2: 4 },
   home: { go: [0.7, 1.85], fly: 0.65, after: 2.0 },    // two stolen things fly home per hit: when each leaves (s after the hit)
 };
 // The six climbs. Every climb has the same bones: a STEP (the new thing of the ledge), gear A, the safe shelf R (a
@@ -294,8 +295,8 @@ function tthFinFling(st, p, word) {
   const ph = st.ph, P = ph.P[p.id];
   if (P.flingCD > 0) return;
   P.flingCD = 1.1; ph.sec.flings++; tthStats(st).flings = (tthStats(st).flings || 0) + 1;
-  tthPop(st, tthFinCx(p), p.y - 16, word, '#ffd23f', 20); Sfx.play('tthFinWhirr');
-  for (let n = 0; n < 6; n++) G.particles.push({ x: tthFinCx(p), y: tthFinFeet(p), vx: (tthRand() - 0.5) * 260, vy: -80 - tthRand() * 120, life: 0.4, max: 0.4, col: n % 2 ? '#ffd23f' : '#ffffff', size: 3, grav: 500, kind: 'dot' });
+  tthPop(st, tthFinCx(p), p.y - 16, word, '#f2cf6a', 20); Sfx.play('tthFinWhirr');
+  for (let n = 0; n < 6; n++) G.particles.push({ x: tthFinCx(p), y: tthFinFeet(p), vx: (tthRand() - 0.5) * 260, vy: -80 - tthRand() * 120, life: 0.4, max: 0.4, col: n % 2 ? '#c89a45' : '#f0dcae', size: 2.6, grav: 500, kind: 'dot' });
   const hd = ph.holder;
   if (p.id !== hd && !ph.braking) tthFinTip(st, hd, 'brake', 'Hold ' + tthFinAct(hd) + ' at the lever: slow the gears!', 5, { cpu: null });
   if (ph.sec.flings >= TTHFIN.gold.flings && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
@@ -334,6 +335,8 @@ function tthFinBtnTip(id, near) {
 const tthFinLabels = st => (st.ph.stage === 'top' || st.ph.stage === 'fin' ? ['smash', 'smash'] : st.ph.holder === 0 ? ['brake', 'press'] : ['press', 'brake']);
 
 /* ---------- the two jobs: the brake lever and its grip; the button and the lift ---------- */
+// the deck they climb from: its slab, or the lift of the ledge below, which stands level in it as a piece of the floor
+const tthFinOnDeck = (ph, on) => !!on && (on === ph.sec.base.plat || (on.kind === 'lift' && on !== ph.sec.lift && Math.abs(on.y - ph.sec.base.y) < 3));
 function tthFinAtLever(st, p) {
   const ph = st.ph, lv = ph.sec.lever;
   return p.grounded && ph.P[p.id].on === ph.sec.base.plat && Math.abs(tthFinCx(p) - lv.x) <= TTHFIN.lever.reach;
@@ -349,12 +352,12 @@ function tthFinJobs(st, dt) {
   ph.braking = want && !ph.slip && ph.grip > 0;
   if (ph.braking) {
     ph.grip = Math.max(0, ph.grip - dt / Gp.hold * gk);
-    if (!was) { Sfx.play('tthFinBrake'); tthFinDone(st, H.id, ['job', 'brake', 'regrab', 'lever', 'near12', 'gold']); tthFinDone(st, Cl.id, ['gearwait']); if (!ph.brakedOnce) { ph.brakedOnce = true; tthPop(st, sec.lever.x, sec.lever.y - 96, 'Braked!', '#7fe9ff', 22); } }
+    if (!was) { Sfx.play('tthFinBrake'); tthFinDone(st, H.id, ['job', 'brake', 'regrab', 'lever', 'near12', 'gold']); tthFinDone(st, Cl.id, ['gearwait']); if (!ph.brakedOnce) { ph.brakedOnce = true; tthPop(st, sec.lever.x, sec.lever.y - 138, 'Braked!', '#cfe4e4', 22); } }
     if (ph.grip <= 0) {
       ph.slip = true; ph.braking = false; tthStats(st).slips = (tthStats(st).slips || 0) + 1;
-      tthPop(st, sec.lever.x, sec.lever.y - 70, 'Slipped!', '#ff8f7a', 22); Sfx.play('tthFinSlip'); rumble(H.id, 0.4, 0.3, 140);
+      tthPop(st, sec.lever.x, sec.lever.y - 70, 'Slipped!', '#f0a084', 22); Sfx.play('tthFinSlip'); rumble(H.id, 0.4, 0.3, 140);
       tthFinTip(st, H.id, 'slip', 'Grip is gone! Let go of ' + tthFinAct(H.id) + ' and rest.', 3, { life: 3.4, cpu: null });
-    } else if ((G.tickN % 5) === 0) G.particles.push({ x: sec.lever.x + (tthRand() - 0.5) * 16, y: sec.lever.y - 8, vx: (tthRand() - 0.5) * 140, vy: -60 - tthRand() * 90, life: 0.3, max: 0.3, col: '#7fe9ff', size: 2.5, grav: 300, kind: 'dot' });
+    } else if ((G.tickN % 5) === 0) G.particles.push({ x: sec.lever.x + (tthRand() - 0.5) * 16, y: sec.lever.y - 8, vx: (tthRand() - 0.5) * 140, vy: -60 - tthRand() * 90, life: 0.3, max: 0.3, col: '#ffdf9a', size: 2.2, grav: 300, kind: 'dot' });
   } else ph.grip = Math.min(1, ph.grip + dt / Gp.rest * (ph.gold.grip ? 1.5 : 1));
   ph.leverK = approach(ph.leverK, ph.braking ? 1 : 0, dt * 9);
   tthFinKicks(st, dt, H);
@@ -384,6 +387,11 @@ function tthFinJobs(st, dt) {
     } else if (L.state === 'top') {
       L.t += dt;
       if (below.length && !aboard.length && L.t >= K.lift.again) { L.state = 'down'; Sfx.play('tthFinLift'); }
+      // somebody stands on it up there while the other one waits below: a word, and after a while it goes down with them
+      else if (below.length && aboard.length) {
+        if (L.t >= 1.2) for (const p of aboard) tthFinTip(st, p.id, 'liftoff', 'Step off the lift! ' + (L.x < 400 ? '▶' : '◀'), 5, { cpu: null });
+        if (L.t >= K.lift.wait) { L.state = 'down'; Sfx.play('tthFinLift'); }
+      }
     }
   }
 }
@@ -406,17 +414,17 @@ function tthFinKicks(st, dt, H) {
   }
   if ((ph.kick.t -= dt) > 0) return;
   ph.kick = null; ph.kickT = KK.every * (0.9 + 0.2 * tthRand()); ph.kickFx = 1;
-  Sfx.play('tthFinKick'); FX.hit(lv.x, lv.y - 52, { k: 1.3, col: '#ff8a5a' }); FX.sparks(lv.x, lv.y - 50, 12, '#ffd23f', -1.57, 2.4, 260);
-  for (let n = 0; n < 8; n++) G.particles.push({ x: lv.x, y: lv.y - 50, vx: (tthRand() - 0.5) * 320, vy: -60 - tthRand() * 200, life: 0.4, max: 0.4, col: n % 2 ? '#ff5f6d' : '#ffd23f', size: 3, grav: 500, kind: 'dot' });
+  Sfx.play('tthFinKick'); FX.hit(lv.x, lv.y - 52, { k: 1.1, col: '#e8c08a' }); FX.sparks(lv.x, lv.y - 50, 10, '#f0cf8a', -1.57, 2.4, 260);
+  for (let n = 0; n < 8; n++) G.particles.push({ x: lv.x, y: lv.y - 50, vx: (tthRand() - 0.5) * 320, vy: -60 - tthRand() * 200, life: 0.4, max: 0.4, col: n % 2 ? '#c0523c' : '#e6bd5c', size: 2.6, grav: 500, kind: 'dot' });
   if (!ph.braking) {   // dodged
     ph.kickGrace = K.grace;
-    tthPop(st, lv.x, lv.y - 96, 'Dodged!', TTHFINC.green, 22); Sfx.play('tthDing');
+    tthPop(st, lv.x, lv.y - 138, 'Dodged!', TTHFINC.green, 22); Sfx.play('tthDing');
     if (ph.slip) return;
     tthFinTip(st, H.id, 'regrab', 'Now grab the brake again!', 0, { life: 2, cpu: null });
     return;
   }
   ph.grip = 0; ph.slip = true; ph.braking = false; sec.kicks++; tthStats(st).kicks = (tthStats(st).kicks || 0) + 1;
-  if (!tthBonk(st, H, { still: true, kind: 'kick', word: 'Kicked!', at: { x: lv.x, y: lv.y - 80 } })) tthPop(st, lv.x, lv.y - 80, 'Kicked!', '#ff8f7a', 22);
+  if (!tthBonk(st, H, { still: true, kind: 'kick', word: 'Kicked!', at: { x: lv.x, y: lv.y - 80 } })) tthPop(st, lv.x, lv.y - 80, 'Kicked!', '#f0a084', 22);
   rumble(H.id, 0.7, 0.5, 200);
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.25);
   tthReact(st, 'happy', sec.kicks % 2 ? 'Kicked! Ha ha!' : 'My clock kicks hard!', 1.8);
@@ -429,8 +437,8 @@ function tthFinPress(st, p) {
   bt.down = true; bt.t = 0; ph.stage = 'lift'; ph.braking = false; ph.kick = null; ph.kickGrace = 0;
   sec.lift.state = 'down'; sec.lift.t = 0;
   Sfx.play('tthFinBtn'); Sfx.play('tthFinLift'); rumble(p.id, 0.5, 0.3, 120);
-  tthPop(st, bt.x, bt.y - 60, 'Click!', C.gold, 22);
-  burst(bt.x, bt.y - 14, C.gold, 10); FX.ring(bt.x, bt.y - 12, 90, '#ffe27a', 6, 0.4);
+  tthPop(st, bt.x, bt.y - 60, 'Click!', '#f2cf6a', 22);
+  burst(bt.x, bt.y - 14, '#e6bd5c', 8); FX.ring(bt.x, bt.y - 12, 90, '#f0dcae', 5, 0.4);
   tthNews(st, 'The clock stops! The lift is coming down.', false, 2.6);
   tthFinDone(st, p.id, ['btn', 'gobtn', 'gold']);
   for (const b of ph.bubs) b.dud = true;
@@ -473,7 +481,7 @@ function tthFinRewind(st) {
     if (tthFinFeet(p) > sec.base.y - 8 || on === sec.upper.plat || on === sec.lift || (on && on.el && on.el.rest)) continue;   // (the safe shelf is safe)
     who[p.id] = true; any = true;
   }
-  if (!any) { tthPop(st, W / 2, st.cam.y + 150, 'Dong!', '#f6d37a', 24); return; }
+  if (!any) { tthPop(st, W / 2, st.cam.y + 150, 'Dong!', '#f2cf6a', 24); return; }
   ph.rw = { t: 0, who, from: ps.map(p => ({ x: p.x, y: p.y })), trail: ph.trail.map(t => t.slice()) };
   sec.rewinds++; tthStats(st).rewinds = (tthStats(st).rewinds || 0) + 1;
   const first = ++sec.rwN[sec.cp ? 1 : 0] === 1;         // a bump only the first time at each spot (the deck, the safe shelf)
@@ -481,7 +489,7 @@ function tthFinRewind(st) {
     if (!who[p.id]) continue;
     ph.P[p.id].on = null; p.vx = 0; p.vy = 0; p.grounded = false; p.stun = 0; ph.P[p.id].frozenT = 0;
     if (first) tthBonk(st, p, { still: true, kind: 'rewind', word: 'Rewind!', safe: K.rewind.t + K.rewind.safe });
-    else { tthPop(st, tthFinCx(p), p.y - 14, 'Rewind!', '#ffffff', 22); st.safe[p.id] = Math.max(st.safe[p.id], K.rewind.t + K.rewind.safe); }
+    else { tthPop(st, tthFinCx(p), p.y - 14, 'Rewind!', '#f6ecd2', 22); st.safe[p.id] = Math.max(st.safe[p.id], K.rewind.t + K.rewind.safe); }
   }
   Sfx.play('tthFinRewind');
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.22);
@@ -505,7 +513,7 @@ function tthFinRewinding(st, dt) {
     } else if (ph.stage === 'climb' && tthFinFeet(Cl) < sec.base.y - 8 && (ph.trailT -= dt) <= 0) { ph.trailT = K.rewind.every; ph.trail.push([Cl.x, Cl.y]); if (ph.trail.length > 140) ph.trail.splice(0, 2); }
     else if (tthFinFeet(Cl) >= sec.base.y - 8 && ph.trail.length) ph.trail.length = 0;
     // fell off after the safe shelf: whisked back up to it (a checkpoint: a fall costs a moment, not the whole climb)
-    if (ph.stage === 'climb' && sec.cp && on === sec.base.plat && Cl.grounded && Cl.stun <= 0) {
+    if (ph.stage === 'climb' && sec.cp && tthFinOnDeck(ph, on) && Cl.grounded && Cl.stun <= 0) {
       if ((ph.catchT += dt) >= K.rewind.catchT) {
         ph.catchT = 0;
         const who = [false, false]; who[Cl.id] = true;
@@ -529,9 +537,9 @@ function tthFinRewinding(st, dt) {
     const n = tr.length, f = e * (n + 1), i = Math.floor(f), fr = f - i;
     const pt = j => (j <= 0 ? [rw.from[p.id].x, rw.from[p.id].y] : j > n ? [bx, by] : tr[n - j]);
     const a = pt(i), b = pt(i + 1);
-    p.x = a[0] + (b[0] - a[0]) * fr; p.y = a[1] + (b[1] - a[1]) * fr; p.vx = 0; p.vy = 0; p.face = bx > p.x ? 1 : -1;
-    if ((G.tickN % 4) === 0) G.particles.push({ x: tthFinCx(p), y: p.y + p.h / 2, vx: 0, vy: 0, life: 0.35, max: 0.35, col: p.id ? 'rgba(91,149,255,0.7)' : 'rgba(255,107,74,0.7)', size: 9, grav: 0, kind: 'dot' });
-    if (u >= 1) { p.x = bx; p.y = by; p.grounded = true; ph.P[p.id].on = cp || sec.base.plat; p.sx = 1.2; p.sy = 0.8; FX.ring(tthFinCx(p), by + p.h / 2, 60, '#c8a8ff', 5, 0.35); }
+    p.x = a[0] + (b[0] - a[0]) * fr; p.y = a[1] + (b[1] - a[1]) * fr; p.vx = 0; p.vy = 0; if (rw.t <= dt) p.face = bx > p.x ? 1 : -1;   // (once: the way back crosses the swinging shelf's middle again and again)
+    if ((G.tickN % 4) === 0) G.particles.push({ x: tthFinCx(p), y: p.y + p.h / 2, vx: 0, vy: 0, life: 0.4, max: 0.4, col: p.id ? '#9cb4cc' : '#e0a084', size: 3, grav: 0, kind: 'dot' });
+    if (u >= 1) { p.x = bx; p.y = by; p.grounded = true; ph.P[p.id].on = cp || sec.base.plat; p.sx = 1.2; p.sy = 0.8; FX.ring(tthFinCx(p), by + p.h / 2, 60, '#e8d8b0', 4, 0.35); }
   }
   if (u >= 1) { ph.rw = null; ph.trail.length = 0; sec.best = sec.cp ? sec.base.y - sec.cp.plat.y : 0; sec.stuckT = 0; }
 }
@@ -591,7 +599,7 @@ function tthFinLedge(st) {
   Sfx.play('tthFinLedge');
   for (let n = 0; n < 18; n++) confetti(K.x0 + 60 + tthRand() * (K.x1 - K.x0 - 120), L.yTop - 120);
   ph.k++;
-  ph.bubs = []; ph.trail.length = 0; ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false }; ph.mechK = 1;
+  ph.bubs = []; ph.trail.length = 0; ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false, wide: false }; ph.mechK = 1;
   ph.kick = null; ph.kickGrace = 0;
   ph.grip = 1; ph.slip = false; ph.braking = false; ph.waitT = 0; ph.goldAt = null;
   ph.hand.from = ph.hand.k; ph.hand.spin = K.rewind.t;
@@ -599,7 +607,7 @@ function tthFinLedge(st) {
   if (ph.k >= TTHFIN_N) { tthFinTopStart(st); return; }
   ph.sec = ph.c.secs[ph.k]; ph.stage = 'climb';
   ph.bubT = K.bub.first; ph.bubI = 0; ph.factT = 5; ph.kickT = ph.sec.S.kick ? ph.sec.S.kick.first : 0;
-  tthPop(st, W / 2, L.yTop - 150, 'Ledge ' + ph.k + '!', C.gold, 30);
+  tthPop(st, W / 2, L.yTop - 150, 'Ledge ' + ph.k + '!', '#f2cf6a', 30);
   tthNext(st); tthCelebrate(st, 1.8);
   tthNews(st, 'Ledge ' + ph.k + ' of ' + TTHFIN_N + '! Next climb: ' + ph.sec.S.name + '.', false, 3.2);
   tthSay(st, TTHFIN_TAUNTS[ph.k], 2.2);
@@ -615,9 +623,9 @@ function tthFinTopStart(st) {
   const ph = st.ph, K = TTHFIN;
   ph.stage = 'top';
   ph.top = { state: 'dock', t: 0, hits: 0, charge: 0, rams: [0, 1].map(() => ({ k: 0, live: 0, cool: 0, by: -1, down: 0 })), miss: 0, window: K.smash.window,
-    trickT: 1, trickN: 0, cogN: 0, cogs: [], rise: 0, tricksHit: 0, sleepy: false, flash: 0, push: 0, standT: [0, 0] };
+    trickT: 1, trickN: 0, cogN: 0, cogs: [], rise: 0, tricksHit: 0, sleepy: false, spent: false, flash: 0, push: 0, standT: [0, 0] };
   ph.home = { items: TTH_LOOT.map((kind, i) => ({ kind, i, s: 0, t: 0, go: 0, ft: 0, x: 480, y: 0, fx: 0, fy: 0 })), open: TTH_LOOT.map(() => 0), lit: TTH_LOOT.map(() => 0), flare: 0 };
-  tthPop(st, W / 2, tthFinLY(TTHFIN_N) - 190, 'The top!', C.gold, 32);
+  tthPop(st, W / 2, tthFinLY(TTHFIN_N) - 190, 'The top!', '#f2cf6a', 32);
   tthCelebrate(st, 1.6); tthShowBadges(st); tthActLabels(st); Sfx.play('tthNext');
   tthNews(st, 'The top! Smash the Time Machine TOGETHER!', true, 4);
   tthSay(st, 'You can\'t smash MY time machine!', 2.4);
@@ -634,6 +642,7 @@ function tthFinTrickHit(st) {
   if (!tp) return;
   tp.tricksHit++;
   if (tp.tricksHit >= TTHFIN.gold.tricks && !tp.sleepy) { tp.sleepy = true; st.ph.gold.bub = true; tthHelp(st, 'Gold help: sleepy tricks! Slower cogs and bubbles.'); }
+  else if (tp.tricksHit >= TTHFIN.gold.tricks2 && !tp.spent) { tp.spent = true; tthHelp(st, 'Gold help: he is out of tricks! Smash away.'); }
 }
 function tthFinDebris(st, x, y, n) {
   const ph = st.ph;
@@ -655,7 +664,7 @@ function tthFinTop(st, dt) {
     if (!calm) tp.charge += dt;
     if (tp.charge >= K.charge) {
       tp.state = 'armed'; Sfx.play('tthFinArm');
-      tthPop(st, 480, deckY - 215, 'NOW!', '#9fe07f', 30);
+      tthPop(st, 480, deckY - 215, 'NOW!', '#cfe08c', 30);
       for (const p of ps) if (tthFinPlunger(st, p) >= 0) tthFinTip(st, p.id, 'armed', 'Green lamps! Press ' + tthFinAct(p.id) + ' TOGETHER!', 7, { life: 3.2, cpu: null });
     }
   } else if (tp.state === 'hit' && tp.t >= K.hitT) { tp.state = 'charge'; tp.charge = 0; tp.trickT = 0.7; tp.trickN = 0; }
@@ -677,7 +686,7 @@ function tthFinTop(st, dt) {
     p.pendingAct = false;
     if (p.stun > 0 || tp.state === 'dock') continue;
     if (s < 0) { tthFinTip(st, p.id, 'plunger', 'Stand at a plunger first!', 4, { cpu: null }); continue; }
-    if (tp.state !== 'armed') { if (tp.state === 'charge') { tthPop(st, K.plX[s], deckY - 64, 'Not yet!', '#ff8f7a', 18); tthFinTip(st, p.id, 'notyet', 'Wait for the green lamps!', 5, { cpu: null }); } continue; }
+    if (tp.state !== 'armed') { if (tp.state === 'charge') { tthPop(st, K.plX[s], deckY - 64, 'Not yet!', '#f0a084', 18); tthFinTip(st, p.id, 'notyet', 'Wait for the green lamps!', 5, { cpu: null }); } continue; }
     const r = tp.rams[s], o = tp.rams[1 - s];
     if (r.live > 0 || r.cool > 0) continue;
     r.live = tp.window; r.by = p.id; Sfx.play('tthFinRam', p.id); rumble(p.id, 0.4, 0.3, 90);
@@ -685,7 +694,7 @@ function tthFinTop(st, dt) {
     if (o.live > 0 && o.by !== p.id) tthFinHit(st);
   }
   // his last tricks while the rams wind up and while they wait
-  if ((tp.state === 'charge' || tp.state === 'armed') && !calm && (tp.trickT -= dt) <= 0) {
+  if ((tp.state === 'charge' || tp.state === 'armed') && !calm && !tp.spent && (tp.trickT -= dt) <= 0) {
     const kind = tp.hits === 0 ? 'bub' : tp.hits === 1 ? 'cog' : tp.trickN % 2 ? 'bub' : 'cog';
     if (kind === 'bub') {
       let t = ps[(tp.trickN + tp.hits) % 2];
@@ -707,7 +716,7 @@ function tthFinTop(st, dt) {
     if (g.warn > 0) { g.warn -= dt; continue; }
     const v = C0.v * (tp.sleepy ? 0.72 : 1) * g.dir;
     g.x += v * dt; g.rot += v * dt / C0.r;
-    if ((G.tickN % 8) === 0) G.particles.push({ x: g.x - g.dir * 10, y: deckY - 2, vx: -g.dir * 40, vy: -40 - tthRand() * 50, life: 0.3, max: 0.3, col: '#f6d37a', size: 2.5, grav: 300, kind: 'dot' });
+    if ((G.tickN % 8) === 0) G.particles.push({ x: g.x - g.dir * 10, y: deckY - 2, vx: -g.dir * 40, vy: -40 - tthRand() * 50, life: 0.3, max: 0.3, col: '#ffdf9a', size: 2.2, grav: 300, kind: 'dot' });
     for (const p of ps) {
       const nx = clamp(g.x, p.x, p.x + p.w), ny = clamp(deckY - C0.r, p.y, p.y + p.h);
       if ((nx - g.x) ** 2 + (ny - (deckY - C0.r)) ** 2 > (C0.r - 3) ** 2) continue;
@@ -732,7 +741,7 @@ function tthFinMiss(st, s) {
   const ph = st.ph, tp = ph.top, K = TTHFIN.smash, G0 = TTHFIN.gold, r = tp.rams[s], deckY = tthFinLY(TTHFIN_N);
   r.cool = K.cool; tp.miss++; tthStats(st).misses = (tthStats(st).misses || 0) + 1;
   Sfx.play('tthFinMiss');
-  tthPop(st, 480, deckY - 205, 'Together!', '#ffd23f', 24);
+  tthPop(st, 480, deckY - 205, 'Together!', '#f2cf6a', 24);
   if (tp.miss % 3 === 1) tthReact(st, 'happy', tp.miss === 1 ? 'Ha! One ram just tickles!' : 'Missed me!', 1.6);
   for (const p of G.players) tthFinTip(st, p.id, 'together', 'Press ' + tthFinAct(p.id) + ' at the same time: 3, 2, 1, go!', 6, { life: 3.4, cpu: null });
   if (tp.miss === G0.miss) { tp.window = K.gold[0]; tthHelp(st, 'Gold help: the rams wait longer for each other!'); }
@@ -746,11 +755,12 @@ function tthFinHit(st) {
   Sfx.play('tthFinBoom'); for (const p of G.players) rumble(p.id, 0.9, 0.7, 260);
   if (!reduceMotion) G.shake = Math.max(G.shake, tp.hits >= K.hits ? 0.6 : 0.42);
   tthFinDebris(st, 480, deckY - 100, 16 + tp.hits * 6);
-  burst(480, deckY - 100, '#f6d37a', 14); burst(480, deckY - 100, '#ffffff', 8);
-  FX.boom(480, deckY - 96, 0.7 + tp.hits * 0.1); FX.ring(480, deckY - 96, 240, '#fff0b0', 9, 0.45); FX.shards(480, deckY - 96, 14, ['#f6d37a', '#d9a441', '#a8a4d0'], 420); FX.sparks(480, deckY - 96, 16, '#ffe27a', -1.57, 6, 380); Cam.punch(0.05); Lumen.flash('#fff0c0', 0.35);
-  tthPop(st, 480, deckY - 215, ['CRUNCH!', 'CRACK!', 'SMASH!', 'KA-BOOM!'][Math.min(3, tp.hits - 1)], C.gold, 36);
+  burst(480, deckY - 100, '#c89a45', 14); burst(480, deckY - 100, '#8a5a34', 10);
+  FX.boom(480, deckY - 96, 0.7 + tp.hits * 0.1); FX.ring(480, deckY - 96, 240, '#f4e6c0', 6, 0.45); FX.shards(480, deckY - 96, 14, ['#c89a45', '#8a5a34', '#9aa09a'], 420); FX.sparks(480, deckY - 96, 14, '#f0cf8a', -1.57, 6, 380); Cam.punch(0.05); Lumen.flash('#fff0c0', 0.18);
+  st.pops = st.pops.filter(q => q.text !== 'NOW!' && q.text !== 'Together!');   // (words don't lie on top of each other)
+  tthPop(st, 480, deckY - (tp.hits >= K.hits ? 150 : 215), ['CRUNCH!', 'CRACK!', 'SMASH!', 'KA-BOOM!'][Math.min(3, tp.hits - 1)], '#f2cf6a', 36);
   tthFinRelease(st, tp.hits);
-  for (const g of tp.cogs) if (g.warn <= 0) burst(g.x, deckY - 14, '#f6d37a', 8);
+  for (const g of tp.cogs) if (g.warn <= 0) burst(g.x, deckY - 14, '#c89a45', 8);
   tp.cogs = []; for (const b of ph.bubs) b.dud = true;
   st.hints = [null, null];
   if (tp.hits >= K.hits) { tthFinStartFin(st); return; }
@@ -779,18 +789,18 @@ function tthFinHome(st, dt) {
     if (it.s === 1) {
       it.t += dt;
       const g = clamp(it.t / 0.45, 0, 1), e = 1 - (1 - g) * (1 - g), side = it.j % 2 ? 1 : -1;
-      it.x = 480 + side * 62 * e; it.y = deckY - 100 - 172 * e + Math.sin(it.t * 6 + i) * 5;
+      it.x = 480 + side * 124 * e; it.y = deckY - 100 - 172 * e + Math.sin(it.t * 6 + i) * 5;
       if (it.t >= it.go) { it.s = 2; it.ft = 0; it.fx = it.x; it.fy = it.y; Sfx.play('tthFinWhoosh'); }
     } else if (it.s === 2) {
       it.ft += dt;
       const u = clamp(it.ft / K.fly, 0, 1), e = u * u * (3 - 2 * u), P = tthFinPortalAt(st, i);
       it.x = it.fx + (P.x - it.fx) * e; it.y = it.fy + (P.y - it.fy) * e - Math.sin(u * Math.PI) * 30;
-      if ((G.tickN % 3) === 0) G.particles.push({ x: it.x, y: it.y, vx: 0, vy: 20, life: 0.35, max: 0.35, col: '#fff3c4', size: 3, grav: 0, kind: 'dot' });
+      if ((G.tickN % 3) === 0) G.particles.push({ x: it.x, y: it.y, vx: 0, vy: 20, life: 0.35, max: 0.35, col: '#f4e2b0', size: 2.4, grav: 0, kind: 'dot' });
       if (u >= 1) {
         it.s = 3; it.t = 0; hm.lit[i] = 0.001; tthStats(st).home = (tthStats(st).home || 0) + 1;
         Sfx.play('tthFinHome', i); FX.ring(P.x, P.y, 80, TTH_ERAS[TTH_ORDER[i]].col, 6, 0.4);
         tthNews(st, TTHFIN_HOME[i][0], true, 2.6);
-        for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2; G.particles.push({ x: P.x, y: P.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, life: 0.5, max: 0.5, col: n % 2 ? '#fff3c4' : TTH_ERAS[TTH_ORDER[i]].col, size: 3.5, grav: 0, kind: 'dot' }); }
+        for (let n = 0; n < 8; n++) { const a = n / 8 * Math.PI * 2; G.particles.push({ x: P.x, y: P.y, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, life: 0.5, max: 0.5, col: n % 2 ? '#f4e2b0' : TTH_ERAS[TTH_ORDER[i]].col, size: 2.8, grav: 0, kind: 'dot' }); }
       }
     } else if (it.s === 3) it.t += dt;
     // its portal opens just before it leaves, stays as a small lit door once the thing is home, and flares at the end
@@ -808,8 +818,8 @@ function tthFinStartFin(st) {
   ph.thiefPoseT = 0;
   tthFinDebris(st, 480, deckY - 100, 44);
   for (let n = 0; n < 30; n++) confetti(480 + (tthRand() - 0.5) * 160, deckY - 120);
-  burst(480, deckY - 100, '#ff9a3c', 20); burst(480, deckY - 100, '#7fe9ff', 14);
-  FX.boom(480, deckY - 100, 1.5); FX.ring(480, deckY - 100, 420, '#ffd27a', 14, 0.7); FX.smoke(480, deckY - 90, 12, 'rgba(236,224,238,0.7)', 15); Cam.punch(0.09); Lumen.flash('#ffffff', 0.7);
+  burst(480, deckY - 100, '#c8703c', 20); burst(480, deckY - 100, '#c89a45', 14);
+  FX.boom(480, deckY - 100, 1.5); FX.ring(480, deckY - 100, 420, '#f0dcae', 8, 0.7); FX.smoke(480, deckY - 90, 12, 'rgba(226,212,190,0.7)', 15); Cam.punch(0.09); Lumen.flash('#fff4dc', 0.35);
   tthNews(st, 'The Time Machine is SMASHED!', true, 1.3);
   tthSay(st, TTHFIN_OUCH[3], 1.4);
   tthStats(st).smashT = Math.round(st.phT * 10) / 10;
@@ -845,8 +855,8 @@ function tthFinFinale(st, dt) {
 function tthFinWaitGear(st) {
   const ph = st.ph, sec = ph.sec, on = ph.P[1 - ph.holder].on;
   if (!on || on.kind === 'peg') return null;
-  const i = on === sec.base.plat ? -1 : sec.els.indexOf(on.el);
-  if (i < -1 || (i < 0 && on !== sec.base.plat)) return null;
+  const i = tthFinOnDeck(ph, on) ? -1 : sec.els.indexOf(on.el);
+  if (i < 0 && !tthFinOnDeck(ph, on)) return null;
   const nx = sec.els[i + 1];
   return nx && nx.kind === 'gear' ? nx : null;
 }
@@ -872,13 +882,20 @@ function tthFinHints(st, dt) {
     else tthFinTip(st, cl, 'btn', tthFinBtnTip(cl, true), 4, { cpu: null });
   }
   // a climb that takes very long (time only counts while they play): gold grip, then sleepy gears and a stuck hand
+  // (a pair that needed all of it on one climb gets it much sooner on the next ones)
+  const soon = ph.takeTime ? 0.35 : 1;
   sec.T += dt;
-  if (sec.T >= K.gold.slowT && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
-  if (sec.T >= K.gold.slowT2 && !ph.gold.sleepy) { ph.gold.sleepy = true; ph.gold.hand = 2; tthHelp(st, 'Gold help: sleepy gears! One pull of the brake keeps them slow for a long time.'); }
+  if (sec.T >= K.gold.slowT * soon && !ph.gold.grip) { ph.gold.grip = true; tthHelp(st, 'Gold help: gold grip! The brake holds longer and the gears speed up slowly.'); }
+  if (sec.T >= K.gold.slowT2 * soon && !ph.gold.sleepy) { ph.gold.sleepy = true; ph.gold.hand = 2; tthHelp(st, 'Gold help: sleepy gears! One pull of the brake keeps them slow for a long time.'); }
+  if (sec.T >= K.gold.wideT * soon && !ph.gold.wide) {
+    ph.gold.wide = ph.takeTime = true;
+    for (const g of sec.gears) { g.pw = K.gold.widePw; for (const q of g.pegs) { q.x -= (g.pw - q.w) / 2; q.w = g.pw; } puff(g.x, g.y - g.r, 8, 'rgba(255,240,206,0.8)'); }
+    tthHelp(st, 'Gold help: wide planks! More room to stand on the gears.');
+  }
   // no new height for a long while: the clockwork slows down, and a gold hint for whoever's turn it is
   const h = sec.base.y - tthFinFeet(Cl);
   if (h > sec.best + 12) { sec.best = h; sec.stuckT = 0; ph.goldAt = null; return; }
-  if ((sec.stuckT += dt) < K.gold.stuckT) return;
+  if ((sec.stuckT += dt) < K.gold.stuckT * soon) return;
   sec.stuckT = 0; sec.stuckN++;
   let id, text;
   if (ph.P[cl].on === sec.upper.plat) { id = cl; text = tthFinBtnTip(cl, Math.abs(sec.button.x - tthFinCx(Cl)) <= K.button.reach); ph.goldAt = { x: sec.button.x, y: sec.button.y - 70 }; }
@@ -890,7 +907,7 @@ function tthFinHints(st, dt) {
   }
   if (tthFinSolo(id)) { id = 1 - id; text = id === hd ? 'Hold ' + tthFinAct(hd) + ' at the lever when ' + NAMES[cl] + ' waits at a gear!' : 'Climb on: jump ' + tthKey(cl, 'jump') + ' from shelf to shelf!'; }
   if (ph.gold.mech < 2) {
-    ph.gold.mech++; ph.mechK = ph.gold.mech === 1 ? 0.55 : 0.3;
+    ph.gold.mech++; ph.mechK = ph.gold.mech === 1 ? 0.55 : 0.3; if (ph.gold.mech > 1) ph.takeTime = true;
     tthHelp(st, ph.gold.mech === 1 ? 'Gold help: the clockwork slows down!' : 'Gold help: sleepy clockwork! Take your time.', { id, hint: text, life: 5 });
   } else tthFinTip(st, id, 'gold', text, 0, { gold: true, life: 5, cpu: null });
 }
@@ -914,12 +931,12 @@ function tthFinSetup(st, Lv) {
   ph.P = [0, 1].map(() => ({ on: null, flingCD: 0, frozenT: 0 }));
   ph.k = 0; ph.sec = ph.c.secs[0]; ph.stage = 'climb';
   ph.holder = Lv && Lv.def && Lv.def.first === 1 ? 1 : 0;
-  ph.t = 0; ph.tm = 0; ph.tt = 0; ph.mechK = 1; ph.hello = false;
+  ph.t = 0; ph.tm = 0; ph.tt = 0; ph.mechK = 1; ph.hello = false; ph.takeTime = false;
   ph.grip = 1; ph.slip = false; ph.braking = false; ph.leverK = 0; ph.brakedOnce = false;
   ph.hand = { k: K.hand.startK, spin: 0, from: 0, tick: 0 };
   ph.rw = null; ph.trail = []; ph.trailT = 0; ph.catchT = 0;
   ph.bubs = []; ph.bubN = 0; ph.bubT = K.bub.first; ph.bubI = 0;
-  ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false };
+  ph.gold = { hand: 0, grip: false, bub: false, mech: 0, kick: false, sleepy: false, wide: false };
   ph.kick = null; ph.kickT = 0; ph.kickGrace = 0; ph.kickFx = 0; ph.kickN = 0; ph.home = null;
   ph.tipT = [{}, {}]; ph.hintKey = [null, null]; ph.jobTipT = 1.0; ph.factT = 7; ph.waitT = 0; ph.goldAt = null;
   ph.thiefPoseT = 0; ph.top = null; ph.fin = null; ph.debris = []; ph.kT0 = 0;

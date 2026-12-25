@@ -9,6 +9,7 @@ const { chromium } = require('playwright');
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 800 } });
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   const r = await page.evaluate(async () => {

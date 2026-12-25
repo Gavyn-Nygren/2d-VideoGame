@@ -1,0 +1,28 @@
+#!/usr/bin/env node
+// Which pictures of 35-1 do the painters in the background not know of? (js/painters.js.) Those are painted by the page in the
+// middle of play and can make it stop for a moment. Two computer players play every class, stepped fast, nothing is really painted;
+// every picture that is asked for is held against the painters' own list. What is missing belongs in js/levels/world35/pictures.js.
+//   node tools/w35/known.js [class,class | all] [--seeds=1,2] [--every=0.15] [--kid (clumsy players, for the pictures of mishaps)] [--full (every key)]
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path'), args = process.argv.slice(2), opt = (k, d) => { const a = args.find(q => q.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : d; };
+const ORDER = ['lift', 'broom', 'cauldron', 'glow', 'morph', 'size', 'frostflame', 'shield', 'portal', 'beast', 'exam', 'duel'], root = path.join(__dirname, '../..'), TYPE = { '.js': 'text/javascript', '.css': 'text/css', '.html': 'text/html', '.woff2': 'font/woff2' };
+const first = args.find(a => !a.startsWith('--')) || 'all', what = first === 'all' ? ORDER : first.split(','), seeds = opt('seeds', '1').split(',').map(Number);
+
+// (runs in the page) the painters' own list
+async function theirs() {
+  const P = __pipbo, d = P.LEVELS[P.MODES.wizschool.test.index()], w = new Worker('js/painter-worker.js'); let on = null; w.onmessage = e => on && on(e.data); const ask = m => new Promise(r => { on = r; w.postMessage(m); });
+  w.postMessage({ load: Painters.scripts(d.world), kept: {}, world: d.world }); w.postMessage({ fonts: await Painters.letters() }); await new Promise(r => setTimeout(r, 1500)); const t = performance.now(), m = await ask({ go: { gen: 1, world: d.world, name: d.name, w: canvas.width, h: canvas.height } }); w.terminate(); return { ms: performance.now() - t, list: m.list, part: m.part };
+}
+async function play({ list, part, cls, seed, every, kid }) {
+  const P = __pipbo, G = P.G, T = P.MODES.wizschool.test; window.requestAnimationFrame = () => 0; let a = (seed * 7919 + 13) >>> 0; Math.random = () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+  const know = new Set(list.map(k => k.replace(/^~/, ''))), miss = {}, used = new Set(); T.jump(cls, { seed }); G.manual = true; G.cpuOn = [true, true]; document.getElementById('overlay').style.display = 'none'; if (kid) { P.CPU.skillOf = ['kid', 'kid']; P.CPU.clumsy = 1; } const t0 = G.time, room = G.room || 0;
+  Painters.on = true; Painters.tick = () => {}; Painters.ask = (key, make, args) => { if (args) return true; if (!know.has(key)) { if (miss[key] == null) miss[key] = +(G.time - t0).toFixed(1); } else { used.add(key); if (part && part[key] && (part[key][0] > room + 1 || part[key][1] < room)) miss['(room ' + part[key] + ') ' + key] = +(G.time - t0).toFixed(1); } return true; };
+  const n = Math.round(every / P.DT); let end = 0; for (let k = 0; G.mode === 'play' && (G.room || 0) === room && G.time - t0 < 420 && end < 60; k++) { for (let i = 0; i < n; i++) { P.step(P.DT); G.clock += P.DT; } P.render(1 / 60); if (G.mst.cut) end++; if (k % 60 === 0) await new Promise(r => setTimeout(r)); }
+  return { t: G.time - t0, mode: G.mode, room: G.room, miss: Object.entries(miss), used: used.size, mine: part ? list.filter(k => { const q = part[k.replace(/^~/, '')]; return q && q[0] <= room && q[1] >= room; }).length : 0 };
+}
+(async () => {
+  const srv = http.createServer((q, r) => { const f = path.join(root, decodeURIComponent(q.url.split('?')[0])); fs.readFile(f.endsWith('/') ? f + 'index.html' : f, (e, d) => { if (e) { r.writeHead(404); r.end(); return; } r.writeHead(200, { 'content-type': TYPE[path.extname(f)] || 'application/octet-stream' }); r.end(d); }); }).listen(0); await new Promise(r => srv.on('listening', r));
+  const b = await chromium.launch(), open = async () => { const p = await b.newPage({ viewport: { width: 960, height: 540 } }); p.on('pageerror', e => console.log('ERROR', e.message)); p.on('console', m => { if (/painter|Lighting|rror/i.test(m.text())) console.log('  console:', m.text().slice(0, 260)); }); await p.goto(`http://127.0.0.1:${srv.address().port}/index.html?lumen=0`); await p.waitForFunction(() => window.__pipbo && document.fonts.status === 'loaded'); return p; };
+  const p0 = await open(), L = await p0.evaluate(theirs); await p0.close(); console.log(`the painters list ${L.list.length} pictures in ${(L.ms / 1000).toFixed(1)} s`); if (args.includes('--list')) { const by = {}; for (const k of L.list) { const r = L.part ? L.part[k.replace(/^~/, '')].join('-') : ''; by[r] = (by[r] || 0) + 1; } console.log(JSON.stringify(by)); }
+  const jobs = what.flatMap(c => seeds.map(s => [c, s])), all = {}, work = async () => { while (jobs.length) { const [cls, seed] = jobs.shift(), p = await open(), r = await p.evaluate(play, { list: L.list, part: L.part, cls, seed, every: +opt('every', 0.15), kid: args.includes('--kid') }); await p.close(); const by = new Map(); for (const [k, t] of r.miss) { const g = args.includes('--full') ? k : k.replace(/-?\d+(\.\d+)?/g, '#'), q = by.get(g) || { n: 0, t, e: k }; q.n++; by.set(g, q); } console.log(`${cls} s${seed}: ${r.t.toFixed(0)} s, ${r.used} of its pictures known (${r.mine} listed for this class), ${r.miss.length} not:`); for (const [g, q] of by) console.log(`    ${String(q.n).padStart(3)}x from ${q.t} s  ${q.e.slice(0, 150)}`); } };
+  await Promise.all([work(), work(), work()]); await b.close(); srv.close();
+})().catch(e => { console.error(e); process.exit(2); });

@@ -156,10 +156,13 @@ function tthHengeFront(ph) {
   for (let i = 2; i >= 0; i--) if (B.slots[i] && B.at[i].x >= lo && B.at[i].x <= hi) return B.at[i];
   return null;
 }
-// where a dropped log lands: just ahead of the nose, or 40 px past a log already lying there
+// where a dropped log lands: just ahead of the nose, or 40 px past a log already lying there. With nothing under the front
+// half it is always right at the nose: a log that lies a little too far ahead (the stone was towed or rolled back, or the
+// mud ate the one in between) rolls on to make room. Before, the new one went past it too, and the stone never moved again.
 function tthHengeSpot(ph) {
   const S = ph.stone, L = TTHHENGE.log;
   let x = S.x + S.hw + L.ahead;
+  if (!tthHengeFront(ph)) return x;
   for (let n = 0; n < 6; n++) {
     let hit = null;
     for (const l of ph.logs) if (l.s === 'ground' && Math.abs(l.x - x) < L.gap - 0.01 && (!hit || l.x > hit.x)) hit = l;
@@ -235,7 +238,8 @@ function tthHengeHolds(st) {
     const P = ph.P[p.id], cx = tthHengeCx(p), ok = p.grounded && p.stun <= 0 && !P.on;
     P.haul = tow && ok && p.input.right && Math.abs(cx - S.x) < TTHHENGE.lasso.reach;
     P.rope = -1;
-    if (fin && ok && p.input.act) for (let i = 0; i < 2; i++) if (Math.abs(cx - ph.rings[i].x) < TTHHENGE.fin.ringR) P.rope = i;
+    P.gripT = p.input.act ? 0.4 : Math.max(0, (P.gripT || 0) - DT);   // (a hand that taps instead of holding doesn't lose the rope at once)
+    if (fin && ok && P.gripT > 0) for (let i = 0; i < 2; i++) if (Math.abs(cx - ph.rings[i].x) < TTHHENGE.fin.ringR) P.rope = i;
     P.hold = (P.haul && cx > S.x + S.hw) || P.rope >= 0;
   }
   if (fin && ph.P[0].rope >= 0 && ph.P[0].rope === ph.P[1].rope) {   // one rope each: the later one lets go
@@ -287,7 +291,9 @@ function tthHengeTopUp(st) {
   if (k) tthPop(st, S.x - S.hw - 60, tthHengeTop(S.x) - 54, 'Fresh logs!', '#ffffff', 18);
 }
 function tthHengeGrab(st, p) {
-  const ph = st.ph, P = ph.P[p.id], L = TTHHENGE.log, cx = tthHengeCx(p), feet = tthHengeFeet(p);
+  const ph = st.ph, P = ph.P[p.id], L = TTHHENGE.log, cx = tthHengeCx(p), o = G.players[1 - p.id];
+  // (standing on the friend's head counts as standing beside them: the friend may be right in front of the pile)
+  const onHead = p.grounded && o.alive && Math.abs(p.y + p.h - o.y) < 6 && Math.abs(p.x - o.x) < (p.w + o.w) / 2, feet = tthHengeFeet(onHead ? o : p);
   let best = null;
   for (const l of ph.logs) if (tthHengeFree(ph, l) && l.lock <= 0 && Math.abs(l.x - cx) < L.reach && Math.abs(tthHengeG(ph, l.x) - feet) < 34 && (!best || Math.abs(l.x - cx) < Math.abs(best.x - cx))) best = l;
   if (!best) {
@@ -311,7 +317,7 @@ function tthHengeGrab(st, p) {
 }
 function tthHengeDrop(st, p) {
   const ph = st.ph, P = ph.P[p.id], S = ph.stone, L = TTHHENGE.log, B = ph.brook, cx = tthHengeCx(p), l = P.log, front = S.x + S.hw;
-  const land = x => { l.s = 'fall'; l.x = x; l.y = p.y - 12; l.vy = -80; l.lock = L.lock; l.by = -1; P.log = null; tthStats(st).carried[p.id]++; Sfx.play('tthHengeDrop', p.id); tthHengeDone(st, p.id, ['carry', 'front', 'bridge', 'gold']); };
+  const land = x => { l.s = 'fall'; l.x = x; l.y = p.y - 12; l.vy = -80; l.lock = L.lock; l.by = -1; P.log = null; tthStats(st).carried[p.id]++; Sfx.play('tthHengeDrop', p.id); tthHengeDone(st, p.id, ['carry', 'front', 'bridge', 'need', 'gold']); };
   // into the stream: the next free place of the log road
   const onFront = P.on && cx > front - L.topDrop, inFront = !P.on && cx > front - 8 && cx < front + L.far;
   if (!B.done && ((cx > B.x0 - 44 && cx < B.x1 + 44) || ((onFront || inFront) && tthHengeSpot(ph) > B.x0 - 14))) {
@@ -320,7 +326,7 @@ function tthHengeDrop(st, p) {
     ph.logs.splice(ph.logs.indexOf(l), 1); P.log = null; tthStats(st).carried[p.id]++;
     Sfx.play('tthHengeSplash'); FX.splash(B.at[i].x, tthHengeBase(B.at[i].x) + 2, 1.1);
     tthPop(st, B.at[i].x, tthHengeBase(B.x0) - 46, B.n + ' / 3', '#ffffff', 20);
-    if (B.n >= 3) { B.done = true; tthHengeTopUp(st); tthNews(st, 'The log road is ready. Roll the stone across!', false, 3); Sfx.play('tthDing'); tthHengeDone(st, 0, ['stream', 'bridge', 'bank']); tthHengeDone(st, 1, ['stream', 'bridge', 'bank']); }
+    if (B.n >= 3) { B.done = true; tthHengeTopUp(st); tthNews(st, 'The log road is ready. Roll the stone across!', false, 3); Sfx.play('tthDing'); tthHengeDone(st, 0, ['carry', 'stream', 'bridge', 'bank']); tthHengeDone(st, 1, ['carry', 'stream', 'bridge', 'bank']); }
     return;
   }
   if (onFront || inFront) { land(tthHengeSpot(ph)); return; }
@@ -512,6 +518,12 @@ function tthHengeJobHints(st) {
 }
 
 /* ---------- logs, mud, sheep ---------- */
+// a log that has just landed ahead of the stone: the ones that lie too close beyond it roll on
+function tthHengeRoom(ph, l) {
+  if (l.x < ph.stone.x + ph.stone.hw) return;
+  let x = l.x;
+  for (const q of ph.logs.filter(q => q !== l && q.s === 'ground' && q.x >= l.x).sort((a, b) => a.x - b.x)) { if (q.x >= x + TTHHENGE.log.gap - 0.5) break; x += TTHHENGE.log.gap; q.to = x; }
+}
 function tthHengeLogs(st, dt) {
   const ph = st.ph, r = TTHHENGE.log.r, S = ph.stone;
   for (const l of ph.logs) {
@@ -521,8 +533,9 @@ function tthHengeLogs(st, dt) {
     if (l.s === 'fall') {
       l.vy += 1900 * dt; l.y += l.vy * dt; l.rot += dt * 6;
       const g = tthHengeG(ph, l.x) - r;
-      if (l.y >= g) { l.s = 'ground'; l.y = g; l.age = 0; l.u = Math.abs(l.x - S.x) <= S.hw + 2; puff(l.x, g + r, 4, 'rgba(240,234,210,0.9)'); Sfx.play('tthHengeLand'); }
+      if (l.y >= g) { l.s = 'ground'; l.y = g; l.age = 0; l.u = Math.abs(l.x - S.x) <= S.hw + 2; tthHengeRoom(ph, l); puff(l.x, g + r, 4, 'rgba(240,234,210,0.9)'); Sfx.play('tthHengeLand'); }
     } else if (l.s === 'ground') {
+      if (l.to != null) { const d = l.u ? 0 : l.to - l.x; if (Math.abs(d) < 1) l.to = null; else { const v = clamp(d, -170 * dt, 170 * dt); l.x += v; l.rot += v / r; } }
       if (l.x < st.cam.x + 36) l.x = st.cam.x + 36;       // never left behind off the screen
       for (const m of ph.mud) if (!m.fed && Math.abs(l.x - m.x) < 20) {
         m.fed = true; m.t = 0; ph.glubT = st.phT; l.s = 'sunk'; l.x = m.x; l.t = 0; l.u = false;
@@ -597,7 +610,7 @@ function tthHengeThief(st, dt) {
       else if (th.t % 14 > 12.6) pose = 'laugh';
       if (th.t > 9 && (th.sayT -= dt) <= 0 && !tthCalm(st) && !st.say) {
         th.sayT = 16 + tthRand() * 8;
-        tthSay(st, ['No wheels in 2500 BC! Too bad!', 'Push harder! Hee hee!', 'That stone is as heavy as 4 elephants!', 'It\'s 25 km to the circle. Give up?'][th.sayN++ % 4], 2.4);
+        tthSay(st, ['No wheels in 2500 BC! Too bad!', ph.leg ? 'Arms tired yet? Give up!' : 'It\'s 25 km to the circle. Give up?', 'Push harder! Hee hee!', 'That stone is as heavy as 4 elephants!'][th.sayN++ % 4], 2.4);
       }
       break;
     case 'pinch': {
@@ -647,7 +660,7 @@ function tthHengeThief(st, dt) {
     case 'dizzy': pose = 'dizzy'; ty -= 16; if (th.t > 1.6) go('hover'); break;
     case 'miss': pose = 'shock'; if (th.t > 1.1) go('hover'); break;
     case 'lasso': {
-      const Z = ph.lasso, bx = Math.max(S.x - 350, cam.x + 66);
+      const Z = ph.lasso, bx = Math.max(S.x - 350, cam.x + Cam.view().x + 74);
       if (th.sub === 'wind') { tx = bx; ty = gyS - 176; pose = 'wave'; face = 1; k = 3.6; if (th.t > TTHHENGE.lasso.windT) { go('lasso', 'throw'); Sfx.play('tthHengeSwoop'); } }
       else if (th.sub === 'throw') {
         tx = bx; ty = gyS - 176; pose = 'point'; face = 1;
@@ -661,14 +674,16 @@ function tthHengeThief(st, dt) {
       } else { pose = 'laugh'; face = 1; tx = bx; ty = gyS - 190; if (th.t > 1.5) go('hover'); }
       break; }
     case 'taunt':   // the lintel is going up: he watches from above, getting nervous
-      tx = ph.XH + 75 + Math.sin(th.t * 0.9) * 150; ty = tthHengeBase(ph.XH) - 236 + Math.sin(c.t * 1.3) * 8; face = tx > c.x ? 1 : -1; pose = ph.fin.lift > 0.66 ? 'shock' : 'idle';
+      tx = ph.XH + 75 + Math.sin(th.t * 0.9) * 150; ty = tthHengeBase(ph.XH) - 222 + Math.sin(c.t * 1.3) * 8; face = tx > c.x ? 1 : -1; pose = ph.fin.lift > 0.66 ? 'shock' : 'idle';
       break;
     case 'strain':  // he grabs the finished trilithon and pulls: far too heavy
       tx = ph.XH + 85; ty = tthHengeBase(ph.XH) - TTHHENGE.fin.upH - TTHHENGE.fin.linH - 40 - Math.abs(Math.sin(th.t * 10)) * 5; claw = 1; pose = 'grab'; flame = 1.6; k = 7; face = -1;
       break;
   }
   if (st.cut) return;
-  c.x += (tx - c.x) * Math.min(1, dt * k); c.y += (ty - c.y) * Math.min(1, dt * k);
+  if (th.mode === 'lasso') ty = Math.max(ty, cam.y + Cam.view().y + 218);   // below the era's name at the top left
+  c.x += (tx - c.x) * Math.min(1, dt * k); if (th.mode === 'lasso' && (th.sub === 'throw' || th.sub === 'tow')) c.x = Math.max(c.x, cam.x + Cam.view().x + 66);   // the picture must not leave him behind while he tows
+  c.y += (ty - c.y) * Math.min(1, dt * k);
   c.pose = pose; c.face = face; c.flame = flame; c.claw = approach(c.claw, claw, dt * 3);
   c.look = { x: S.x, y: gyS - 60 };
 }
@@ -677,7 +692,7 @@ function tthHengeThief(st, dt) {
 function tthHengeTipIn(st) {
   const ph = st.ph, F = ph.fin, S = ph.stone, s = tthStats(st);
   if (F.stage) return;
-  F.stage = 1; F.t = 0; S.v = 0; S.run = false;
+  F.stage = 1; F.t = 0; S.v = 0; S.run = false; st.hints = [null, null];   // (no more logs)
   s.legT.push(Math.round((st.phT - ph.legT0) * 10) / 10); ph.leg = 3; ph.progT = 0;
   for (const p of G.players) { const P = ph.P[p.id]; if (P.log) { tthHengeLetFall(st, P.log, tthHengeCx(p), p.y - 12); P.log.by = -1; P.log = null; } }
   for (const sh of ph.sheep) if (sh.s !== 'flee') { sh.s = 'flee'; sh.t = 0; sh.face = 1; }
@@ -751,16 +766,16 @@ function tthHengeHints(st, dt) {
   if (PR.log) {
     PR.carryT += dt;
     if (ph.carryN < 3 ? PR.carryT > 0.2 : PR.carryT > 4.5) {
-      const txt = nearBrook ? 'Drop it in the stream: ' + act(ro) : 'Jump on the stone (' + tthHengeK(ro, 'jump') + '), run to its front, drop the log: ' + act(ro);
+      const txt = nearBrook ? 'Drop it in the stream: ' + act(ro) : 'Jump on the stone: ' + tthHengeK(ro, 'jump') + ', run to its front, drop the log: ' + act(ro);
       if (tthHengeTip(st, ro, 'carry', txt, 7, { life: 3.6, cpu: null })) ph.carryN++;
     }
   } else {
     if (ph.popN < 3 && ph.logs.some(l => tthHengeFree(ph, l) && l.x < S.x && l.age > 0.25 && l.lock <= 0) && tthHengeTip(st, ro, 'popped', 'A log rolled out the back! Grab it: ' + act(ro), 5, { cpu: null })) ph.popN++;
     ph.needT = S.block === 'log' && S.pushT < 1 ? ph.needT + dt : 0;
-    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
+    if (ph.needT > 0.8) tthHengeTip(st, ro, 'need', tthHengeCx(Ro) > front && !PR.on ? 'Thud! It needs a log in FRONT. Hop back over the stone with ' + tthHengeK(ro, 'jump') + ' and fetch one!' : 'Thud! The stone needs a log in FRONT.', 7, { cpu: 'It needs a log in front!' });
   }
   PR.pushT = (tthHengeAtRear(ph, Ro) && Ro.input.right && !S.push) ? PR.pushT + dt : 0;
-  if (PR.pushT > 1.2) tthHengeTip(st, ro, 'noPush', 'Only ' + NAMES[pu] + ' can push this time. You bring the logs!', 7, { cpu: null });
+  if (PR.pushT > 1.2 && !(ph.lasso && ph.lasso.on)) tthHengeTip(st, ro, 'noPush', 'Only ' + NAMES[pu] + ' can push this time. You bring the logs!', 7, { cpu: null });
   // the pusher: hills
   const down = TTHHENGE.hills[2];
   if (S.grade === 1 && ph.upHint !== S.hill) { ph.upHint = S.hill; tthHengeTip(st, pu, 'uphill', 'Uphill! Keep holding ' + tthHengeK(pu, 'right') + ' or the stone rolls back!', 0, { life: 4, cpu: 'I hold it! Hurry with the logs!' }); }
@@ -783,7 +798,7 @@ function tthHengeHints(st, dt) {
   for (const m of ph.mud) if (!m.fed && !m.hint && front > m.x - 280) { m.hint = true; tthHengeTip(st, ro, 'mud', 'Mud ahead! It swallows a log. Spare logs wait on the pile.', 0, { life: 4.5, cpu: null }); }
   if (!B.done && !B.hint && front > B.x0 - 420) {
     B.hint = true; tthNews(st, 'A stream! Lay 3 logs in the water as a log road.', false, 4.5);
-    tthHengeTip(st, ro, 'stream', 'A stream! Carry 3 logs from the pile into the water.', 0, { life: 5, cpu: 'I\'ll build a log road!' });
+    tthHengeTip(st, ro, 'stream', 'Carry 3 logs from the pile into the water!', 0, { life: 5, cpu: 'I\'ll build a log road!' });
   }
   if (S.block === 'stream' && S.push) tthHengeTip(st, pu, 'bank', 'Wait at the bank until 3 logs lie in the stream.', 9, { cpu: null });
   // the lasso: whoever is not hauling
@@ -813,7 +828,7 @@ function tthHengeStuck(st, dt) {
     if (ph.lim.sheep) arrow(ph.lim.sheep.x, tthHengeBase(ph.lim.sheep.x) - 62);
   } else if (S.block === 'stream') {
     if (PR.log) { gold(ro, 'Walk to the stream and drop the log: ' + act(ro), 'Logs in the stream!'); arrow(B.x0 + 45, tthHengeBase(B.x0) - 40); }
-    else { gold(ro, 'Grab a log from the pile (' + act(ro) + '), drop it in the stream!', 'Logs in the stream!'); arrow(B.pile, tthHengeBase(B.pile) - 70); }
+    else { gold(ro, 'Grab a log from the pile: ' + act(ro) + ', drop it in the stream!', 'Logs in the stream!'); arrow(B.pile, tthHengeBase(B.pile) - 70); }
   } else if (S.block === 'log') {
     if (PR.log) { gold(ro, 'Jump on the stone, run to its front, drop the log: ' + act(ro), 'A log to the front!'); arrow(tthHengeSpot(ph), tthHengeBase(S.x + S.hw) - 40); }
     else {

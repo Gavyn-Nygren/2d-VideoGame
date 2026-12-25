@@ -46,14 +46,14 @@ function wizMorphBrainShift(bst, p, out, S, P) {
   if (ph.fl) { if (P.y != null) { if (ph.fl.y < P.y - 10) out.down = true; else if (ph.fl.y > P.y + 10) out.up = true; } return out; }
   const go = tx => { if (Math.abs(tx - cx) > 5) { if (tx > cx) out.right = true; else out.left = true; } };
   const jumpPress = () => { if (!bst.jp) out.jump = true; bst.jp = !bst.jp; };
-  const o = P.ob || wizMorphOb(ph);
+  const o = P.ob || wizMorphAt(ph);
   if (P.why === 'wait') {
     if (shape === 'plain' || shape === 'fish' || p.grounded === false && shape === 'frog') bst.jp = false;
     if (shape === 'plain' && o && !o.done) go(wizMorphStage(o));
-    else if (shape === 'frog' && o.pool && cx < wizMorphStage(o) - 14) {   // (hop up to the water's edge)
+    else if (shape === 'frog' && (!o.done || o.run) && cx < wizMorphStage(o) - 14) {   // (hop up to where the next shape is cast)
       const to = wizMorphStage(o); if (!p.grounded) { if (Math.abs(to - cx) > 6) out[to > cx ? 'right' : 'left'] = true; } else if (to - cx > 100) { out.right = true; jumpPress(); } else go(to);
     } else if (shape === 'fish' && !wizMorphInPool(ph, cx, feet - 2)) go(wizMorphStage(o));
-    else if (shape === 'bat' && o.hedge && cx < wizMorphStage(o)) { go(wizMorphStage(o)); if (feet > F - 40 && p.vy > -40) jumpPress(); }
+    else if (shape === 'bat' && (!o.done || o.run) && cx < wizMorphStage(o)) { go(wizMorphStage(o)); if (feet > F - 40 && p.vy > -40) jumpPress(); }
     else if (shape === 'fish' && wizMorphInPool(ph, cx, feet - 2)) { if (p.y + p.h / 2 < F + 30) out.down = true; }
     else if (shape === 'bat' && !p.grounded && o.ledge) go((o.ledge.x0 + o.ledge.x1) / 2);
     return out;

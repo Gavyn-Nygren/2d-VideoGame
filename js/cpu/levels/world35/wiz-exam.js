@@ -12,7 +12,7 @@
    The broom gate: STEER (why 'steer': up / down toward the plan's height, seen 0.12 s late) and KICK (why 'kick': a steady
    beat, like the Broom Flying class). Each gate needs both jobs, so it never clears a gate alone. */
 const WIZEX_SPOTS = new Set(['pull', 'rope', 'lift', 'shield', 'zap', 'frost', 'flame', 'burn', 'climb', 'ladder', 'frog', 'draw', 'cast', 'morph', 'step', 'door']);
-const WIZEX_SLOW = new Set(['shield', 'zap']);   // (the bubble makes both walk slowly already: small steps only at the very end)
+const WIZEX_SLOW = new Set(['shield', 'zap']);   // (the bubble makes both walk slowly already: small steps only at the very end; a frog waddles anyway)
 const WIZEX_PUZZLE = new Set(['draw', 'zap', 'morph', 'cast']);
 WIZ_BRAINS.exam = {
   think(bst, p, o, dt, info, S) {
@@ -39,7 +39,7 @@ WIZ_BRAINS.exam = {
       const there = wizBrainSeek(out, p, P.x, dead);
       // close to a spot: short steps with a pause between, so a slow reaction doesn't overshoot it again and again
       // (a slow person sees the bubble and the world half a second late: steps short enough not to run past it)
-      if (WIZEX_SPOTS.has(P.why) && d > dead && d < (WIZEX_SLOW.has(P.why) ? 40 : 150) && p.grounded) {
+      if (WIZEX_SPOTS.has(P.why) && d > dead && d < (P.why === 'frog' ? 12 : WIZEX_SLOW.has(P.why) ? 40 : 150) && p.grounded) {
         bst.pulse = (bst.pulse || 0) - DT; if (bst.pulse <= 0) bst.pulse = 0.5;
         if (bst.pulse < (d < 60 ? 0.42 : 0.3)) { out.left = out.right = false; }
       }

@@ -161,14 +161,7 @@ function tthDinoSup(ph, x, w) {
 // the pit (gap or vine) whose hole is under x, or null
 function tthDinoPitAt(ph, x, pad = 0) { for (const g of ph.pits) if (x > g.x0 - pad && x < g.x1 + pad) return g; return null; }
 // a body (centre x, feet y) is past obstacle o
-const tthDinoPast = (o, x, feet) => (o.kind === 'ledge' ? x > o.x0 + 4 && feet <= o.top + 6 : x > o.x1 + 8);
-// the first thing in p's way (not smashed, not passed by p), or null
-function tthDinoNextFor(ph, p) {
-  const x = tthDinoCx(p), f = tthDinoFeet(p);
-  for (const o of ph.c.obs) if (!o.gone && !tthDinoPast(o, x, f)) return o;
-  return null;
-}
-
+const tthDinoPast = (o, x, feet) => (o.kind === 'ledge' ? x > o.x0 + 4 && (feet <= o.top + 6 || x > o.x0 + 60) : x > o.x1 + 8);   // (the land up there goes down again further on)
 /* ---------- moving on the height map (from 20-1's Slope Climb) ---------- */
 function tthDinoMoveX(ph, p, dx) {
   if (!dx) return;
@@ -282,6 +275,8 @@ function tthDinoTip(st, id, key, text, again = 6, o = {}) {
 }
 // that player did it: take down a hint about it that is still showing
 function tthDinoDone(st, id, keys) { if (st.hints[id] && keys.includes(st.ph.hintKey[id])) st.hints[id] = null; }
+// both are past something, or it is gone: nothing said about it holds any more
+const tthDinoBehind = st => { for (const k of [0, 1]) tthDinoDone(st, k, ['smash', 'back', 'hands', 'near', 'toss', 'high', 'jump', 'pit', 'vine', 'cross', 'far', 'face', 'gold']); };
 // the action button's name in a hint (on touch: "the toss button", the word that is on the round button right now)
 function tthDinoAct(id, word) {
   if (tthDev(id) !== 'touch') return tthKey(id, 'act');
@@ -398,18 +393,18 @@ function tthDinoHit(st, p) {
   rumble(p.id, 0.4, 0.2, 80);
   tthDinoDone(st, p.id, ['smash', 'gold', 'clear']);
   if (o.kind === 'nap') {   // the baby dino wakes up and trots off after the herd
-    o.gone = true; o.cleared = true; o.runT = 0; tthDinoCells(ph.c, o.x0, o.x1, null);
+    o.gone = true; o.cleared = true; o.runT = 0; tthDinoBehind(st); tthDinoCells(ph.c, o.x0, o.x1, null);
     tthPop(st, mid, o.top - 26, 'Shoo!', C.gold, 22); Sfx.play('tthDinoSqueak');
     S.shoos = (S.shoos || 0) + 1;
   } else if (o.hits >= o.need) {
     o.gone = true; o.cleared = true; tthDinoCells(ph.c, o.x0, o.x1, null);
     const col = o.kind === 'log' ? '#a8703c' : o.kind === 'rock' ? '#5a4650' : '#9aa0a8';
-    FX.hit(mid, (o.top + o.base) / 2, { k: 1.1, col: '#ffe9b0' }); FX.shards(mid, (o.top + o.base) / 2, 16, [col, '#ffffff', o.kind === 'log' ? '#6a4428' : '#5c626a'], 340); FX.smoke(mid, o.base - 10, 8, 'rgba(230,220,200,0.8)', 14);
+    FX.hit(mid, (o.top + o.base) / 2, { k: 1.1, col: '#ffe9b0' }); FX.shards(mid, (o.top + o.base) / 2, 16, [col, o.kind === 'log' ? '#b98a58' : '#8b8372', o.kind === 'log' ? '#6a4428' : '#5c5a50'], 340); FX.smoke(mid, o.base - 10, 8, 'rgba(230,220,200,0.8)', 14);
     tthPop(st, mid, o.top - 22, 'Smash!', C.gold, 24); Sfx.play('tthDinoSmash');
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.16);
     S.smashed = (S.smashed || 0) + 1;
   } else {
-    FX.hit(hx, hy, { k: 0.4, col: '#fff0c0', dir: o.x0 > tthDinoCx(p) ? 0 : Math.PI }); FX.shards(hx, hy, 4, o.kind === 'log' ? ['#c98b5a', '#7a4e2c'] : ['#c9ced6', '#7a808a'], 220); Sfx.play('tthDinoCrack', p.id);
+    FX.hit(hx, hy, { k: 0.4, col: '#fff0c0', dir: o.x0 > tthDinoCx(p) ? 0 : Math.PI }); FX.shards(hx, hy, 4, o.kind === 'log' ? ['#c98b5a', '#7a4e2c'] : ['#a59c86', '#6f6a5e'], 220); Sfx.play('tthDinoCrack', p.id);
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.06);
   }
   return true;
@@ -449,7 +444,8 @@ function tthDinoActs(st, dt) {
     for (const v of ph.pits) if (v.kind === 'vine' && !v.tied && Math.abs(cx - (v.x0 - K.postX)) <= K.postR && Math.abs(feet - v.base) < 14) vine = v;
     const diving = (th.mode === 'aim' || th.mode === 'dive') && Math.abs(cx - st.thief.x) < 330;
     P.word = diving ? 'whack' : vine ? 'pull' : tg && tg.kind === 'nap' ? 'shoo' : 'smash';
-    if (vine && p.input.act && p.grounded) { P.post = vine; p.face = 1; tthDinoDone(st, p.id, ['vine', 'gold']); }
+    P.gripT = p.input.act ? (vine && vine.gold ? 5 : 0.4) : Math.max(0, (P.gripT || 0) - dt);   // (a hand that taps instead of holding doesn't lose the vine at once; with the gold help it holds by itself for 5 s)
+    if (vine && P.gripT > 0) { P.post = vine; p.face = 1; tthDinoDone(st, p.id, ['vine', 'gold']); }
     if (press) {
       P.swing = 0.24;
       if (!tthDinoWhack(st, p) && !tthDinoHit(st, p) && !vine) Sfx.play('whoosh', p.id);
@@ -468,7 +464,9 @@ function tthDinoActs(st, dt) {
     v.pull = approach(v.pull, want, dt * (want ? K.pullUp : on ? K.creak : K.pullDown));
     if (!v.taut && v.pull >= 0.9) { v.taut = true; tthDinoCells(ph.c, v.x0, v.x1, v.base); }
     else if (v.taut && v.pull < 0.45) { v.taut = false; tthDinoCells(ph.c, v.x0, v.x1, null); }
-    if (v.taut && !v.tied && ps.some(p => ph.P[p.id].onVine === v && tthDinoCx(p) > v.x1 + 6)) {
+    // (whoever stands on the far side ties it, also after a last hop off a bridge that was letting go: nobody could hold
+    // the post for the one who is still over here)
+    if (!v.tied && ps.some(p => tthDinoCx(p) > v.x1 + 6 && p.grounded)) {
       v.tied = true; ph.progT = 0;
       tthPop(st, v.x1 + 20, v.base - 70, 'Tied!', C.gold, 22); Sfx.play('tthDing');
       const S = tthStats(st); S.bridges = (S.bridges || 0) + 1;
@@ -480,11 +478,17 @@ function tthDinoActs(st, dt) {
 function tthDinoGates(st) {
   const ph = st.ph, ps = G.players, held = ph.egg.state === 'held';
   ph.gate = null;
+  // (whoever walked back over the edge with the egg can't get up or across with it again: that edge counts once more, the
+  // fire keeps its distance from it, and the friend comes back for the toss)
+  const H = held && !ph.end ? ps[tthDinoHolder(ph)] : null, hx = H && H.grounded ? tthDinoCx(H) : null;
   for (const o of ph.c.obs) {
+    if (o.cleared && hx !== null && !o.stone && (o.kind === 'ledge' || o.kind === 'gap') && hx < o.x0 && !tthDinoPast(o, hx, tthDinoFeet(H))) {
+      o.cleared = false; ph.fire.x = Math.min(ph.fire.x, o.x0 - TTHDINO.fire.cap);
+    }
     if (o.cleared) continue;
-    if (o.gone) { o.cleared = true; continue; }
+    if (o.gone) { o.cleared = true; tthDinoBehind(st); continue; }
     if (held && ps.every(p => p.grounded && tthDinoPast(o, tthDinoCx(p), tthDinoFeet(p)))) {
-      o.cleared = true; o.gold = false; ph.progT = 0;
+      o.cleared = true; o.gold = false; ph.progT = 0; tthDinoBehind(st);
       if (!tthDinoBlocker(o)) { tthPop(st, o.x1 + 30, o.top - 70, o.kind === 'ledge' ? 'Up!' : 'Across!', '#9fe07f', 20); Sfx.play('tthDing'); }
       continue;
     }
@@ -502,6 +506,7 @@ function tthDinoFlags(st) {
   for (let n = 0; n < 16; n++) confetti(f.x + (tthRand() - 0.5) * 80, f.y - 100);
   tthPop(st, f.x, f.y - 130, 'Flag ' + (ph.k + 1) + '!', C.gold, 28);
   ph.mets = []; if (ph.th.mode === 'aim' || ph.th.mode === 'dive') { ph.th.mode = 'rise'; ph.th.t = 0; }
+  for (const k of [0, 1]) tthDinoDone(st, k, ['flagwait', 'dive', 'meteor']);
   ph.k++; ph.kT0 = st.phT;
   ph.hot = 0; ph.bonks = 0; ph.fireSlow = false; ph.sleepy = false; ph.atkN = 0; ph.progT = 0; ph.factT = 7;
   ph.atkT = TTHDINO_STRETCHES[ph.k].first + 1.8;
@@ -525,7 +530,7 @@ function tthDinoNest(st, dt) {
       E.step = 2; E.roarT = 0;
       Sfx.play('tthDinoRoar'); rumble(0, 1, 0.8, 500); rumble(1, 1, 0.8, 500);
       if (!reduceMotion) G.shake = Math.max(G.shake, 0.5);
-      tthPop(st, n.x + 96, n.y - 250, 'ROOOAR!', '#ffffff', 40);
+      tthPop(st, n.x - 40, n.y - 176, 'ROOOAR!', '#ffffff', 40);
       c.pose = 'shock'; c.mood = 'shocked'; c.moodT = 3; c.hitT = 0.8; st.say = null;
       for (let k = 0; k < 14; k++) G.particles.push({ x: n.x + 60, y: n.y - 190 + (tthRand() - 0.5) * 50, vx: -260 - tthRand() * 260, vy: (tthRand() - 0.5) * 160, life: 0.6, max: 0.6, col: '#ffffff', size: 3 + tthRand() * 3, grav: 0, kind: 'dot' });
     }
@@ -554,7 +559,7 @@ function tthDinoNest(st, dt) {
 /* ---------- the Time Thief: hovers at the top right, taunts, and dives for the egg ---------- */
 function tthDinoThief(st, dt) {
   const ph = st.ph, c = st.thief, th = ph.th, K = TTHDINO.dive, cam = st.cam, e = ph.egg, ps = G.players;
-  const hx = cam.x + 742 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 262 + Math.sin(st.phT * 1.3) * 8;
+  const hx = cam.x + 742 + Math.sin(st.phT * 0.7) * 22, hy = cam.y + 284 + Math.sin(st.phT * 1.3) * 8;
   const glide = (x, y, k) => { c.x += (x - c.x) * Math.min(1, dt * k); c.y += (y - c.y) * Math.min(1, dt * k); };
   const hid = tthDinoHolder(ph), hp = hid >= 0 ? ps[hid] : null;
   c.face = -1; c.jet = true;
@@ -773,6 +778,7 @@ function tthDinoHints(st) {
   if (hid < 0 || !o) return;
   const H = ps[hid], F = ps[1 - hid], hx = tthDinoCx(H), fx = tthDinoCx(F), fid = F.id;
   const hPast = tthDinoPast(o, hx, tthDinoFeet(H)), fPast = tthDinoPast(o, fx, tthDinoFeet(F));
+  if (fPast) tthDinoDone(st, fid, ['jump', 'pit', 'smash', Math.abs(fx - hx) < TTHDINO.toss.range ? 'near' : '']);
   if (tthDinoBlocker(o)) {
     const nap = o.kind === 'nap';
     if (!fPast && fx > o.x0 - 80) tthDinoTip(st, fid, 'smash', nap ? 'Shoo it away! Tap ' + tthDinoAct(fid, 'shoo') : 'Smash it! Tap ' + tthDinoAct(fid, 'smash'), 8);

@@ -23,8 +23,8 @@
 
    THE COURSE (hand-made, TTHVINCI_COURSE; the PAGES of the plans that blow out of the Thief's claw are the trail
    through every gap: fly through a page to collect it, "Pages 12/88" in the time pill):
-     1 The Tuscan hills (learn to fly): hills to climb over, a storm cloud to dive under, a warm UPDRAFT (rings of
-       rising air that lift the machine for free), a first flock of pigeons, a first storm gust.
+     1 The Tuscan hills (learn to fly): hills to climb over, a storm cloud to dive under, a warm UPDRAFT (the hot
+       air over a kiln lifts the machine for free), a first flock of pigeons, a first storm gust.
      2 The rooftops of Florence (tight gaps): tower houses, washing lines (fly over), banners (fly under), tower +
        banner gates, a gusty storm cloud, the updraft up and over the great DOME, a swoop down after it, pigeons.
      3 The river and the piazza (the chase): the Thief flies just ahead and weaves. Stay close behind his machine,
@@ -58,6 +58,7 @@
      3 times "Wings tired!"           "Gold beat!": a gold dot on the wing meter lights when to flap; quicker refill.
      7 times "Wings tired!"           "Gold wings!": the wings never tire again (a too-early press just does nothing),
                                       so a young kid who mashes the button can fly too.
+     gold.windT s in one stretch      "Gold tail wind!": the machine keeps its speed and its lift longer after a beat.
      2 pigeon bumps                   smaller flocks.
      chase.goldAfter s of chase with the meter under half   a wider gold slipstream that never drains.
      2 missed dives                   "Gold claw!": the plans case is much easier to grab; after 4 a bigger gold claw;
@@ -87,7 +88,7 @@ const TTHVINCI = {
   perch: { reach: 430, v: 200, sayAt: 0.35, ready: 0.9 },
   chase: { near: 70, far: 320, tol: 58, need: 7, drain: 0.05, v: 218, gap: 250, pull: 40, weaveA: 44, weaveT: 3.6, maxVy: 115, open: 7150,
     diveV: 150, diveSlow: 70, diveFade: 14, diveHold: 4, diveY: 345, diveGap: 330, grab: 46, goldGrab: 80, goldGrab2: 130, magnet: 56, goldAfter: 24, goldTol: 92 },
-  gold: { hits: 2, shrink: 45, ground: 3, tired: 3, tired2: 7, birds: 2, dive: 2, dive2: 4, dive3: 6 },
+  gold: { windT: 80, windK: 0.5, windLift: 1.8, hits: 2, shrink: 45, ground: 3, tired: 3, tired2: 7, birds: 2, dive: 2, dive2: 4, dive3: 6 },
   close: 20, lantern: 28, domeBase: 446,
 };
 /* The hand-made course: three stretches. x is counted from the stretch's start (the tower it took off from).
@@ -150,7 +151,6 @@ const TTHVINCI_COURSE = [
 ];
 // stretch 3's ground, from its start: roofs, the river (with the old bridge), roofs again, then the piazza (from p0)
 const TTHVINCI_RIVER = { x0: 520, x1: 2700, b0: 1500, b1: 1900, p0: 6100 };
-const tthVinciSolo = id => typeof cpuSolo === 'function' && cpuSolo() && cpuOn(id);
 
 /* ---------- the course: tokens -> obstacles, air zones, flocks, the trail, pages ---------- */
 function tthVinciCompile() {
@@ -310,7 +310,7 @@ function tthVinciBeat(st, F) {
   if (g.en < B.cost) {
     if (ph.wingGold) { g.weakT = 0.25; return false; }      // gold wings: a too-early press is only a little flutter
     g.tired = B.tired; g.en = 0; g.weakT = 0.4; s.tired++; ph.tiredN++;
-    tthPop(st, g.x, g.y - 64, 'Wings tired!', '#ffb3b3', 20); Sfx.play('tthVinciTired');
+    tthPop(st, g.x, g.y - 64, 'Wings tired!', '#e8a08c', 20); Sfx.play('tthVinciTired');
     if (ph.tiredN === K.gold.tired && !ph.beatGold) {
       ph.beatGold = true;
       tthHelp(st, 'Gold beat! Flap each time the gold dot lights up.', { id: F.id, hint: 'Slow and steady: flap on the gold dot' });
@@ -324,7 +324,7 @@ function tthVinciBeat(st, F) {
   g.en -= B.cost; g.beatT = 0; g.wingT = 0;
   g.liftT = Math.max(g.liftT, B.lift * ph.liftK * (0.5 + 0.5 * k));
   g.v = Math.min(K.vMax, g.v + B.push * k);
-  if (g.landed) { g.landed = false; g.vy = -170; g.y -= 3; g.v = Math.max(g.v, 90); puff(g.x, g.y + K.hh, 6, 'rgba(255,255,255,0.8)'); }
+  if (g.landed) { g.landed = false; g.vy = -170; g.y -= 3; g.v = Math.max(g.v, 90); puff(g.x, g.y + K.hh, 6, 'rgba(238,226,204,0.8)'); }
   else g.vy -= B.bob * k;
   g.air++; s.flaps++;
   Sfx.play(k > 0.7 ? 'tthVinciFlap' : 'tthVinciWeak', F.id);
@@ -339,7 +339,7 @@ function tthVinciShoo(st, S) {
   for (const f of ph.c.flocks) {
     if (f.state !== 2 || f.wx < g.x - 40 || f.wx > g.x + K.flock.shoo) continue;
     f.state = 3; f.t = 0; tthStats(st).shoos++;
-    tthPop(st, f.wx, f.y - 50, 'Shoo!', C.gold, 22); Sfx.play('tthVinciBirds'); FX.ring(f.wx, f.y, 80, '#ffffff', 5, 0.35);
+    tthPop(st, f.wx, f.y - 50, 'Shoo!', C.gold, 22); Sfx.play('tthVinciBirds'); FX.ring(f.wx, f.y, 80, '#efe6cc', 4, 0.35);
     tthVinciFeathers(ph, f.wx, f.y, 5, '#e9edf5');
   }
 }
@@ -349,12 +349,12 @@ function tthVinciGroundBump(st, land) {
   tthBump(st, { word: wet ? 'Splash!' : 'Bump!', x: g.x + 10, y: g.y - 44, kind: wet ? 'water' : 'ground' });
   Sfx.play(wet ? 'splash' : 'tthVinciCrash');
   if (wet) FX.splash(g.x + 6, g.y + 12, 1.6); else { FX.hit(g.x, g.y + 14, { k: 1 }); FX.dust(g.x, g.y + 14, -1, 8); }
-  if (wet) for (let i = 0; i < 8; i++) tthVinciFxAdd(ph, 'drop', g.x + i * 6 - 20, g.y + 10, (i - 4) * 28, -260 - (i % 3) * 60, 0.7, '#bfe8ff');
+  if (wet) for (let i = 0; i < 8; i++) tthVinciFxAdd(ph, 'drop', g.x + i * 6 - 20, g.y + 10, (i - 4) * 28, -260 - (i % 3) * 60, 0.7, '#bcd2cf');
   else tthVinciFeathers(ph, g.x, g.y, 6);
   g.vy = -K.groundPop; g.liftT = Math.max(g.liftT, 0.75); g.v *= K.groundSlow; g.air = 0; g.spin = 0.25;
   if (ph.chase && ph.chase.phase === 'dive') { tthVinciDiveMiss(st); return; }
   if (++ph.groundHits === K.gold.ground) {
-    ph.liftK = 1.4;
+    ph.liftK = Math.max(ph.liftK, 1.4);
     tthHelp(st, 'Gold feathers! Every wingbeat lifts for longer now.', { id: 1 - ph.flap, hint: 'Hold ' + tthKey(1 - ph.flap, 'up') + ' to climb' });
   } else tthVinciTip(st, 1 - ph.flap, 'pull', 'Nose up! Hold ' + tthKey(1 - ph.flap, 'up'), { cpu: 'Nose up!' }, 4);
 }
@@ -364,8 +364,8 @@ function tthVinciCrash(st, ob) {
   const word = { tower: 'Bonk!', wash: 'Twang!', dome: 'Bonk!', cloud: 'Zap!', banner: 'Whap!' }[ob.kind] || 'Bump!';
   tthBump(st, { word, x: g.x + 10, y: g.y - 44, kind: ob.kind });
   Sfx.play(ob.kind === 'cloud' ? 'tthVinciZap' : 'tthVinciCrash');
-  tthVinciFeathers(ph, g.x + 16, g.y, 9, ob.kind === 'wash' ? '#ff8fc7' : null);
-  FX.hit(g.x + 30, g.y, { k: 1.4, col: ob.kind === 'cloud' ? '#d8c8ff' : '#fff0c0' }); FX.shards(g.x + 30, g.y, 12, ob.kind === 'tower' || ob.kind === 'dome' ? ['#e07a4c', '#f8dcae', '#c8583c'] : ['#ffffff', '#ff8fc7', '#ffd24a'], 300);
+  tthVinciFeathers(ph, g.x + 16, g.y, 9, ob.kind === 'wash' ? '#b0604a' : null);
+  FX.hit(g.x + 30, g.y, { k: 1.4, col: ob.kind === 'cloud' ? '#cfd6d8' : '#f0deb4' }); FX.shards(g.x + 30, g.y, 12, ob.kind === 'tower' || ob.kind === 'dome' ? ['#b5603f', '#e6c894', '#8a4a38'] : ['#e9dfc8', '#a8543f', '#d9b566'], 300);
   let x1 = Math.min(g.x - 70, ob.x0 - K.back);
   const y1 = clamp(g.y, K.top + 10, tthVinciGround(c, x1) - 70);
   for (let n = 0; n < 3; n++) {   // never back into another tower or banner
@@ -387,7 +387,7 @@ function tthVinciCrash(st, ob) {
 function tthVinciCloseCall(st, ob) {
   const g = st.ph.g;
   tthStats(st).close++;
-  tthPop(st, g.x, g.y - 52, 'Close!', '#ffe9a8', 17); Sfx.play('whoosh');
+  tthPop(st, g.x, g.y - 52, 'Close!', '#f0dca4', 17); Sfx.play('whoosh');
 }
 
 /* ---------- the three ways the machine moves: perched, landing on a perch, flying ---------- */
@@ -431,7 +431,7 @@ function tthVinciToPerch(st, dt) {
   tthStats(st).stretch.push(Math.round((st.phT - ph.stageT0) * 10) / 10);
   ph.stage++; ph.mode = 'perch'; ph.perch = { x: P.x, y: P.y, t: 0, rest: true, said: false, ready: false };
   ph.groundHits = 0; g.landed = true; g.pitch = 0; g.en = 1; g.tired = 0;
-  Sfx.play('tthVinciLand'); Sfx.play('tthDing'); puff(g.x - 20, g.y + K.hh, 6, 'rgba(255,255,255,0.8)'); puff(g.x + 20, g.y + K.hh, 6, 'rgba(255,255,255,0.8)');
+  Sfx.play('tthVinciLand'); Sfx.play('tthDing'); puff(g.x - 20, g.y + K.hh, 6, 'rgba(238,226,204,0.8)'); puff(g.x + 20, g.y + K.hh, 6, 'rgba(238,226,204,0.8)');
   tthCelebrate(st, 0.8);
 }
 function tthVinciFly(st, dt) {
@@ -482,16 +482,21 @@ function tthVinciFly(st, dt) {
     if (z.kind === 'up') { ty -= K.up; ph.inUp = true; }
     else if (g.y > z.ob.y) { ty += K.down; ph.inGust = true; }
   }
-  if (ph.inUp && !ph.said.up) { ph.said.up = true; tthNews(st, 'Warm air rises: ride the rings up!', false, 3.5); Sfx.play('tthVinciWind'); }
+  if (ph.inUp && !ph.said.up) { ph.said.up = true; tthNews(st, 'Warm air rises: let it carry you up!', false, 3.5); Sfx.play('tthVinciWind'); }
   if (ph.inGust && !ph.said.gust) { ph.said.gust = true; tthVinciTip(st, S.id, 'gust', 'A storm gust! Hold ' + tthKey(S.id, 'up'), { cpu: 'A gust! Nose up!' }, 8); Sfx.play('tthVinciWind'); }
   g.vy = approach(g.vy, ty, K.accY * dt);
-  g.v -= K.drag * g.v * dt;
+  g.v -= K.drag * (ph.windGold ? K.gold.windK : 1) * g.v * dt;
   if (steer < 0) g.v -= (lift ? K.upSlow : K.flareSlow) * dt; else if (steer > 0) g.v += K.diveAcc * dt;
   if (ph.chase && ph.chase.in) g.v += K.chase.pull * dt;
   g.v = clamp(g.v, 0, K.vMax);
   g.x += g.v * dt; g.y += g.vy * dt;
   if (g.y < K.top) { g.y = K.top; if (g.vy < 0) g.vy = 0; }
   g.pitch = approach(g.pitch, clamp(g.vy / 520, -0.4, 0.45), dt * 2.6);
+  // a stretch that takes this long (most take 40 to 55 s): a gold tail wind carries the machine between the beats
+  if (!ph.windGold && !ph.chase && st.phT - ph.stageT0 > K.gold.windT) {
+    ph.windGold = true; ph.liftK = Math.max(ph.liftK, K.gold.windLift);
+    tthHelp(st, 'Gold tail wind! Every wingbeat carries you further now.', { id: F.id, hint: 'Flap! Tap ' + tthKey(F.id, 'act') });
+  }
   // no lift for a while: tell the flapper
   g.noLiftT = lift ? 0 : g.noLiftT + dt;
   if (g.noLiftT > 0.7) tthVinciTip(st, F.id, 'flap', 'Flap! Tap ' + tthKey(F.id, 'act'), { cpu: g.tired > 0 ? 'Wings tired...' : 'Flap, flap!' }, 3.5);
@@ -501,7 +506,7 @@ function tthVinciFly(st, dt) {
     g.y = gy - K.hh;
     const land = tthVinciLand(c, g.x);
     if ((!lift && g.vy < 150) || g.v < K.landV) {   // gliding down or slow: a soft landing
-      g.landed = true; g.vy = 0; Sfx.play('tthVinciLand'); puff(g.x, gy, 6, land === 'water' ? '#bfe8ff' : 'rgba(255,255,255,0.8)');
+      g.landed = true; g.vy = 0; Sfx.play('tthVinciLand'); puff(g.x, gy, 6, land === 'water' ? '#c3d4cf' : 'rgba(238,226,204,0.8)');
     } else tthVinciGroundBump(st, land);
   }
   // towers, washing, the dome, clouds and banners
@@ -649,7 +654,7 @@ function tthVinciSnatch(st) {
   ph.mode = 'won'; ph.wonT = 0; g.has = true; b.item = null; ph.chase.phase = 'done'; ph.chase.in = false;
   tthStats(st).stretch.push(Math.round((st.phT - ph.stageT0) * 10) / 10);
   tthReact(st, 'shocked', 'MY plans! Give them back!', 1.5); b.pose = 'shock'; b.hitT = 0.6;
-  tthPop(st, g.x + 20, g.y - 70, 'Got the plans!', C.gold, 28); FX.hit(g.x + 30, g.y - 20, { k: 1.6, col: '#ffe27a' }); FX.ring(g.x + 30, g.y - 20, 140, '#ffe27a', 9, 0.5);
+  tthPop(st, g.x + 20, g.y - 70, 'Got the plans!', C.gold, 28); FX.hit(g.x + 30, g.y - 20, { k: 1.6, col: '#ecc86c' }); FX.ring(g.x + 30, g.y - 20, 140, '#ecc86c', 9, 0.5);
   Sfx.play('tthVinciSnatch'); tthCelebrate(st, 1.5);
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.25);
   for (let n = 0; n < 10; n++) tthVinciFxAdd(ph, 'page', g.x + 30, g.y, 60 + n * 22, -120 + n * 20, 1.6, '#f0deb0');
@@ -737,7 +742,7 @@ function tthVinciSetup(st, L) {
   ph.perch = { x: K.start.x, y: K.start.y, t: 0, rest: false, said: true, ready: false };
   ph.app = null; ph.chase = null; ph.seat = [{ x: 0, y: 0 }, { x: 0, y: 0 }];
   ph.tips = {}; ph.said = {}; ph.fx = [];
-  ph.tiredN = 0; ph.beatGold = false; ph.wingGold = false; ph.liftK = 1; ph.groundHits = 0; ph.birdHits = 0; ph.flockR = K.flock.r;
+  ph.tiredN = 0; ph.beatGold = false; ph.wingGold = false; ph.windGold = false; ph.liftK = 1; ph.groundHits = 0; ph.birdHits = 0; ph.flockR = K.flock.r;
   ph.shooCd = 0; ph.tootT = 0; ph.pointT = 0; ph.looseT = 0; ph.leoT = 0; ph.wonT = 0;
   ph.streak = 0; ph.streakT = 0; ph.pi = 0; ph.got = 0; ph.minX = 0; ph.steer = 0; ph.noSteerT = 0; ph.inUp = false; ph.inGust = false;
   Object.assign(tthStats(st), { pages: 0, of: ph.c.pages.length, flaps: 0, tired: 0, close: 0, shoos: 0, stretch: [], diveMiss: 0 });

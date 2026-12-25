@@ -137,19 +137,21 @@ function wizMorphSetup(st, L) {
   wizNews(st, WIZMORPH_NEWS[0]);
 }
 const wizMorphOb = ph => ph.obs[Math.min(ph.ob, 11)];
+// the obstacle the SHIFTER is at. On the run from the bear nothing shuts behind it: whoever turns round stands on the wrong side again
+function wizMorphAt(ph) { const p = G.players[ph.shift], cx = p.x + p.w / 2; return ph.obs.find((q, k) => k < ph.ob && q.run && cx > q.sx - 30 && cx < q.exit + 10) || wizMorphOb(ph); }
 // the water at a spot: a pool or a fountain's jet
 function wizMorphInPool(ph, x, y) { return ph.pools.find(pl => x > pl.x0 && x < pl.x1 && y > WIZMORPH.floor - 4) || null; }
 function wizMorphInJet(ph, x, y) { return (ph.jets && ph.jets.find(j => x > j.x0 - 4 && x < j.x1 + 4 && y > j.y0 && y <= WIZMORPH.floor + 6)) || null; }
 // the hole beside which a bat with its feet at y pushes against the wall (in direction d)
 function wizMorphCling(ph, x, y, d) {
-  const o = ph.obs && wizMorphOb(ph), K = WIZMORPH.bat, half = WIZMORPH.box.bat[0] / 2 + 3; if (!o || !o.holes) return null;
+  const o = ph.obs && wizMorphAt(ph), K = WIZMORPH.bat, half = WIZMORPH.box.bat[0] / 2 + 3; if (!o || !o.holes) return null;
   return o.holes.find(h => Math.abs(x + d * half - (d > 0 ? h.x0 : h.x1)) < 5 && y > h.y0 - K.cling[0] && y < h.y1 + K.cling[1]) || null;
 }
 const wizMorphHole = (o, x) => o.holes.find(h => x < h.x1 + 8) || null;
 // the shape the SHIFTER needs right now
 function wizMorphNeed(ph) {
-  const o = wizMorphOb(ph), p = G.players[ph.shift], cx = p.x + p.w / 2, feet = p.y + p.h, F = WIZMORPH.floor;
-  if (!o || o.done || ph.fl || o.kind === 'thorns') return 'plain';
+  const o = wizMorphAt(ph), p = G.players[ph.shift], cx = p.x + p.w / 2, feet = p.y + p.h, F = WIZMORPH.floor;
+  if (!o || o.done && !o.run || ph.fl || o.kind === 'thorns') return 'plain';
   if (cx > o.exit + 10 && !(o.kind === 'tower' && feet < F - 60 && ph.shape === 'bat')) return ph.shape === 'bat' && feet < F - 30 && o.pad && cx < o.pad.x0 ? 'bat' : 'plain';
   switch (o.kind) {
     case 'hedge': case 'bog': return 'frog';
@@ -166,7 +168,7 @@ function wizMorphNeed(ph) {
 }
 // the shape after this one (the CASTER can turn the dial early)
 function wizMorphNext(ph) {
-  const o = wizMorphOb(ph), need = wizMorphNeed(ph), n = ph.obs[ph.ob + 1];
+  const o = wizMorphAt(ph), need = wizMorphNeed(ph), n = ph.obs[ph.obs.indexOf(o) + 1];
   if ((o.kind === 'tower' || o.kind === 'leap') && need === 'frog') return 'bat';
   if (o.kind === 'leap' && need === 'bat') return 'fish';
   if (!n || (need !== 'plain' && !o.run)) return null;
@@ -180,7 +182,7 @@ function wizMorphStage(o) { return o.sx + ({ hedge: 110, moat: 46, belfry: 110, 
 function wizMorphPlan(st) {
   const ph = st.ph, K = WIZMORPH, out = [null, null], ps = G.players, ca = ps[ph.cast], sh = ps[ph.shift];
   if (ph.fl) return wizDragonPlan(st);
-  const o = wizMorphOb(ph), need = wizMorphNeed(ph), scx = sh.x + sh.w / 2, ccx = ca.x + ca.w / 2;
+  const o = wizMorphAt(ph), need = wizMorphNeed(ph), scx = sh.x + sh.w / 2, ccx = ca.x + ca.w / 2;
   const dist = Math.hypot(scx - ccx, sh.y - ca.y), turn = want => { const d = (K.shapes.indexOf(want) - ph.dial + 3) % 3; return d === 1 ? 'up' : d === 2 ? 'down' : null; };
   // the CASTER: dial to the needed shape, cast when it differs (in range); walk along above the SHIFTER
   let tap = null, why = 'follow';
@@ -222,6 +224,18 @@ function wizMorphSet(st, shape) {
   const cx = sh.x + sh.w / 2, feet = sh.y + sh.h, under = (ph.shSolids || []).filter(q => !q.off && q.kind !== 'plug' && cx > q.x0 && cx < q.x1 && q.y0 >= feet - 4).map(q => q.y0);
   ph.batY = under.length ? Math.min(...under) : null; ph.batTop = shape === 'bat' && !sh.grounded ? feet : null;
   if (shape === 'plain') { ph.float = 0; Sfx.play('wizMorphPlain'); }
+  wizMorphRoom(ph, sh);
+}
+// a larger animal than before: out of whatever its box now reaches into, the shortest way (a frog made of a bat right under the
+// wall used to be pushed along it, over the next garden's gate)
+function wizMorphRoom(ph, p) {
+  const [bw, bh] = WIZMORPH.box[ph.shape];
+  for (let n = 0; n < 3; n++) {
+    const x0 = p.x + (p.w - bw) / 2, x1 = x0 + bw, y1 = p.y + p.h, y0 = y1 - bh;
+    const r = (ph.shSolids || []).find(q => !q.off && !q.one && !(q.bat && ph.shape === 'bat') && x1 > q.x0 + 0.01 && x0 < q.x1 - 0.01 && y1 > q.y0 + 4 && y0 < q.y1 - 0.01); if (!r) return;
+    const L = x1 - r.x0, R = r.x1 - x0, up = y1 - r.y0, dn = r.y1 - y0, m = Math.min(L, R, up, dn);
+    if (m === dn) { p.y += dn; p.vy = Math.max(0, p.vy); } else if (m === up) { p.y -= up; p.vy = Math.min(0, p.vy); } else { p.x += m === L ? -L : R; p.vx = 0; }
+  }
 }
 function wizMorphWrong(st, word) {
   const ph = st.ph, o = wizMorphOb(ph), sh = G.players[ph.shift], back = o.safe || { x: o.sx + 24, y: WIZMORPH.floor };
@@ -376,6 +390,16 @@ function wizMorphStep(st, dt) {
     }
     if (ropeP && o.rope && Math.abs(cx - o.rope) < WIZMORPH.ring && Math.abs(feet - o.pad.y) < 40) { o.ringT = ph.t; Sfx.play('wizMorphBell'); Cam.kick(0, 3); wizMorphOpen(st, o, 'Ding dong!'); }
   }
+  // a garden gate falls shut behind the SHIFTER: nobody has to come back through three obstacles in the wrong shape
+  { const cx = sh.x + sh.w / 2, q = ph.obs.find(o => o.done && o.fence && o.fence.off && cx > o.fence.x1 + 40); if (q) { q.fence.off = false; q.shutT = ph.t; if (cx < q.fence.x1 + 500) Sfx.play('wizMorphRope'); }
+    // (somebody on the wrong side of a gate that is done with: it opens again)
+    const b = ph.obs.find(o => o.done && o.fence && !o.fence.off && cx < o.fence.x0 && cx > o.sx); if (b) { b.fence.off = true; b.openT = ph.t; }
+    // (back in an obstacle that is done with, say down in the mud, where the shape for it is gone: after 3 s a breeze sets them down behind it)
+    const w = ph.obs.find(o => o.done && o.pad && cx > o.sx - 20 && cx < o.exit - 14); ph.backT = w ? (ph.backT || 0) + dt : 0;
+    if (ph.backT > 3) {
+      const x = (w.pad.x0 + w.pad.x1) / 2; FX.glint(cx, sh.y, '#ffffff', 16); Object.assign(sh, { x: x - sh.w / 2, y: w.pad.y - sh.h - 2, vx: 0, vy: -200, grounded: false, ground: null });
+      ph.backT = ph.sink = ph.float = 0; ph.batTop = null; ph.splashed = false; FX.ring(x, w.pad.y - 14, 26, '#bfe0ff'); wizPop(st, x, w.pad.y - 60, 'This way!', '#bfe0ff', 18); Sfx.play('wizWhoosh');
+    } }
   wizMorphCam(st, dt);
   wizMorphHints(st);
 }
@@ -540,22 +564,22 @@ function wizMorphHints(st) {
   const ph = st.ph, P = wizMorphPlan(st), c = P[ph.cast], s = P[ph.shift], a = ph.cast, b = ph.shift;
   if (ph.fl) {
     if (ph.fl.mode !== 'fly') return;
-    if (!st.hints[a] && c.why === 'fire' && (c.k === 'knot' || c.k === 'great' || wizStats(st).lanterns < 2)) { if (c.tap || Math.abs(c.aim) < 0.4) wizHint(st, a, 'Breathe fire! ' + wizKey(a, 'act'), { cpu: 'Fire!', life: 1.2 }); else wizHint(st, a, 'Aim ' + (c.aim < 0 ? 'higher! ' + wizKey(a, 'up') : 'lower! ' + wizKey(a, 'down')), { cpu: 'Aim...', life: 0.8 }); }
-    if (!st.hints[b] && ph.fl.t < 3) wizHint(st, b, 'You are the dragon! Fly up and down', { cpu: 'Hold on tight!', life: 2 });
-    else if (!st.hints[b] && s.why === 'hole' && Math.abs(ph.fl.y - s.y) > 60) wizHint(st, b, 'Fly through the burnt hole!', { cpu: 'Through the hole!', life: 1.2 });
-    else if (!st.hints[b] && s.why === 'snap' && ph.fl.y > 200) wizHint(st, b, 'Snapdragon! Fly high!', { cpu: 'Up we go!', life: 1.2 });
+    if (wizFree(st, a) && c.why === 'fire' && (c.k === 'knot' || c.k === 'great' || wizStats(st).lanterns < 2)) { if (c.tap || Math.abs(c.aim) < 0.4) wizHint(st, a, 'Breathe fire! ' + wizKey(a, 'act'), { live: true, cpu: 'Fire!', life: 1.2 }); else wizHint(st, a, 'Aim ' + (c.aim < 0 ? 'higher! ' + wizKey(a, 'up') : 'lower! ' + wizKey(a, 'down')), { live: true, cpu: 'Aim...', life: 0.8 }); }
+    if (wizFree(st, b) && ph.fl.t < 3) wizHint(st, b, 'You are the dragon! Fly up and down', { cpu: 'Hold on tight!', life: 2 });
+    else if (wizFree(st, b) && s.why === 'hole' && Math.abs(ph.fl.y - s.y) > 60) wizHint(st, b, 'Fly through the burnt hole!', { live: true, cpu: 'Through the hole!', life: 1.2 });
+    else if (wizFree(st, b) && s.why === 'snap' && ph.fl.y > 200) wizHint(st, b, 'Snapdragon! Fly high!', { live: true, cpu: 'Up we go!', life: 1.2 });
     return;
   }
-  if (!st.hints[a]) {
-    if (c.why === 'dial') wizHint(st, a, 'Turn the dial to ' + c.need.toUpperCase() + ': ' + wizKey(a, 'up') + ' / ' + wizKey(a, 'down'), { cpu: c.need[0].toUpperCase() + c.need.slice(1) + ', coming up!' });
-    else if (c.why === 'cast') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { cpu: 'Morph!', life: 1.2 });
-    else if (c.why === 'dragon') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { cpu: 'Here goes nothing!', life: 1.4 });
+  if (wizFree(st, a)) {
+    if (c.why === 'dial') wizHint(st, a, 'Turn the dial to ' + c.need.toUpperCase() + ': ' + wizKey(a, 'up') + ' / ' + wizKey(a, 'down'), { live: true, cpu: c.need[0].toUpperCase() + c.need.slice(1) + ', coming up!' });
+    else if (c.why === 'cast') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { live: true, cpu: 'Morph!', life: 1.2 });
+    else if (c.why === 'dragon') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { live: true, cpu: 'Here goes nothing!', life: 1.4 });
   }
-  if (st.hints[b]) return;
+  if (!wizFree(st, b)) return;
   const o = s.ob;
-  if (s.tap === 'act') wizHint(st, b, 'Ring the bell! ' + wizKey(b, 'act'), { cpu: 'Ding dong!', life: 1.4 });
-  else if (o && o.kind === 'leap' && ph.shape === 'frog' && s.why === 'through') wizHint(st, b, 'Leap at the high hole!', { cpu: 'Get the bat ready!', life: 1.6 });
-  else if (o && o.pike && o.pike.mode === 'hunt' && ph.shape === 'fish' && s.why === 'through') wizHint(st, b, 'Into the fountain, quick!', { cpu: 'It\'s behind me!', life: 1.4 });
+  if (s.tap === 'act') wizHint(st, b, 'Ring the bell! ' + wizKey(b, 'act'), { live: true, cpu: 'Ding dong!', life: 1.4 });
+  else if (o && o.kind === 'leap' && ph.shape === 'frog' && s.why === 'through') wizHint(st, b, 'Leap at the high hole!', { live: true, cpu: 'Get the bat ready!', life: 1.6 });
+  else if (o && o.pike && o.pike.mode === 'hunt' && ph.shape === 'fish' && s.why === 'through') wizHint(st, b, 'Into the fountain, quick!', { live: true, cpu: 'It\'s behind me!', life: 1.4 });
 }
 function wizMorphCam(st, dt) {
   const ph = st.ph, ps = G.players, sh = ps[ph.shift], ca = ps[ph.cast], fl = ph.fl;

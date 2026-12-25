@@ -79,6 +79,8 @@ function wizFFSetup(st, L) {
     } else if (kind === 'geyser') {
       const ledgeY = F - K.ledge, lx = x + 260;
       S.push({ x0: lx, y0: ledgeY, x1: lx + 360, y1: F, kind: 'ledge' });
+      // (stairs of cut ice on the far side: whoever ran ahead can come back for the other one)
+      S.push({ x0: lx + 360, y0: F - 100, x1: lx + 408, y1: F, kind: 'icestep' }, { x0: lx + 408, y0: F - 50, x1: lx + 456, y1: F, kind: 'icestep2' });
       P.push({ kind: 'geyser', part, flag: x + 60, geyser: { x: x + 234, ice: 0, y: F - 90 }, ledgeY });
       P.push({ kind: 'icewall', part, flag: lx + 40, wall: icewall(lx + 200, ledgeY), y: ledgeY });
       x += 260 + 360 + 60;
@@ -122,6 +124,8 @@ function wizFFAt(st, kind) {
 const wizFFCx = p => p.x + p.w / 2;
 const wizFFPc = ph => ph.pieces[Math.min(ph.pc, ph.pieces.length - 1)];
 const wizFFIceLife = st => (st.ph.gold ? WIZFF.goldIce : WIZFF.ice);
+// how long the way across a pool will still hold at x (a raft in the middle always does)
+const wizFFIceAt = (ph, o, x) => (ph.solids.some(r => r.kind === 'raft' && x > r.x0 && x < r.x1) ? 1e9 : o.ice[Math.max(0, Math.min(o.n - 1, Math.floor((x - o.x0) / WIZFF.tile)))]);
 const wizFFPoolAt = (ph, x) => ph.pools.find(o => x > o.x0 && x < o.x1) || null;
 // the ice slabs and the geyser pillar as solids (rebuilt each tick)
 function wizFFSolids(ph) {
@@ -135,8 +139,15 @@ function wizFFFreezeAt(st, x) {
   if (!o) return false;
   const i = Math.floor((x - o.x0) / WIZFF.tile);
   if (i < 0 || i >= o.n) return false;
-  const was = o.ice[i] > 0; o.ice[i] = wizFFIceLife(st);
+  const was = o.ice[i] > 0; o.ice[i] = Math.max(o.firm > 0 ? o.ice[i] : 0, wizFFIceLife(st));
   return !was;
+}
+// a pool that both have crossed freezes over for good, slab by slab from the far bank, so that whoever walks back can
+// always come home (pool.firm = the time since)
+const WIZFF_FIRM = 1e6, wizFFFirmAge = (o, i) => o.firm - (o.n - 1 - i) * 0.07;
+function wizFFFirm(pc, dt) {
+  const o = pc.pool, K = WIZFF, d = pc.island; o.firm = (o.firm || 0) + dt;
+  for (let i = 0; i < o.n; i++) { const x = o.x0 + i * K.tile; if (o.ice[i] < WIZFF_FIRM && wizFFFirmAge(o, i) >= 0 && !(d && x + K.tile > d.x0 && x < d.x1)) o.ice[i] = WIZFF_FIRM; }
 }
 // FROST's press (or a held step): the tile ahead and underfoot, and whatever frost answers nearby
 function wizFFFrost(st, p, press) {
@@ -147,7 +158,7 @@ function wizFFFrost(st, p, press) {
   if (!press) { if (any) Sfx.play('wizFFIce'); return; }
   for (const pc of ph.pieces) {
     if (pc.plant && Math.abs(pc.plant.x - cx) < 90) { pc.plant.frozen = K.plantT; pc.plant.mouth = 0; any = true; wizPop(st, pc.plant.x, F - 80, 'Frozen shut!', '#dff4ff', 14); }
-    if (pc.fire) pc.fire.out.forEach((o, k) => { const tx = pc.fire.x0 + (k + 0.5) * K.tile; if (!o && Math.abs(tx - (cx + f * 24)) < 46) { pc.fire.out[k] = true; any = true; puff(tx, F - 10, 6, 'rgba(220,240,255,0.9)'); } });
+    if (pc.fire) pc.fire.out.forEach((o, k) => { const tx = pc.fire.x0 + (k + 0.5) * K.tile; if (!o && (Math.abs(tx - (cx + f * 24)) < 46 || Math.abs(tx - cx) < 62)) { pc.fire.out[k] = true; any = true; puff(tx, F - 10, 6, 'rgba(220,240,255,0.9)'); } });
     if (pc.geyser && Math.abs(pc.geyser.x - cx) < 90 && p.y + p.h > F - 10) {
       const g = pc.geyser; g.ice = Math.max(WIZFF.pillar, wizFFIceLife(st)); any = true;   // (a pillar lasts long enough for both to climb with careful jumps)
       // (anyone standing in the spout rides the new pillar up)
@@ -172,7 +183,7 @@ function wizFFFlame(st, p, dt) {
       if (r.burn >= K.burn) { r.off = true; wizStats(st).burns++; Sfx.play(r.kind === 'thorn' ? 'wizFFBurn' : 'wizFFMelt'); wizPop(st, (r.x0 + r.x1) / 2, r.y0 + 20, r.kind === 'thorn' ? 'Crackle!' : 'Drip drip!', '#ffb070', 16); }
     }
   }
-  for (const o of ph.pools) for (let i = 0; i < o.n; i++) {
+  for (const o of ph.pools) if (!(o.firm > 0)) for (let i = 0; i < o.n; i++) {
     const t0 = o.x0 + i * K.tile;
     if (p.x + p.w > t0 && p.x < t0 + K.tile) continue;   // (never the slab under FLAME's own feet)
     if (o.ice[i] > 0 && t0 + K.tile > a && t0 < b && F > y0 - 30 && F < y1 + 30) { o.ice[i] = 0; puff(t0 + 20, F, 5, 'rgba(220,240,255,0.8)'); Sfx.play('wizFFMelt'); }
@@ -291,9 +302,10 @@ function wizFFLiftStep(st, dt) {
     if (L.h >= K.h - 0.5) { L.h = L.tgt = K.h; L.top = true; Sfx.play('wizFFDone'); wizPop(st, L.mid, F - K.h - 90, 'Up on the roof!', '#ffd23f', 22); }
   }
   L.plate.dy = -(L.h - was); L.plate.y0 = F - L.h; L.plate.y1 = L.plate.y0 + 16;
-  // (a brass rail comes up while it hangs in the air: nobody walks off it by accident)
+  // (a brass rail comes up while it hangs in the air: nobody walks off it by accident.
+  // Only for whoever is at it: a partner who jumps somewhere else in the room stays there)
   L.rail = !L.top && L.h > 8;
-  if (L.rail) for (const p of G.players) if (p.y + p.h <= L.plate.y0 + 6) { if (p.x < L.x0 + 4) { p.x = L.x0 + 4; p.vx = Math.max(0, p.vx); } else if (p.x + p.w > L.x1 - 4) { p.x = L.x1 - 4 - p.w; p.vx = Math.min(0, p.vx); } }
+  if (L.rail) for (const p of G.players) if (p.y + p.h <= L.plate.y0 + 6 && wizFFCx(p) > L.x0 - 20 && wizFFCx(p) < L.x1 + 20) { if (p.x < L.x0 + 4) { p.x = L.x0 + 4; p.vx = Math.max(0, p.vx); } else if (p.x + p.w > L.x1 - 4) { p.x = L.x1 - 4 - p.w; p.vx = Math.min(0, p.vx); } }
 }
 
 // somebody is still down in the ice house when the lift is up: a warm puff of steam carries them after it
@@ -405,6 +417,9 @@ function wizFFPlan(st) {
   // somebody fell off (or never got up) an ice house ledge they still need: back to its geyser
   const gp = wizFFGeyserPc(ph);
   if (gp) pc = gp;
+  // somebody is back before a pool they had crossed (its ice is long gone): bridge that one again
+  const bk = !gp && ph.pieces.find(q => q.pool && !(q.pool.firm > 0) && q !== pc && q.pool.x1 < (pc.flag || 1e9) && Math.max(fcx, lcx) < q.pool.x1 + 20 && Math.min(fcx, lcx) < q.pool.x1 - 4);
+  if (bk) pc = bk;
   let A = { why: 'walk', x: fcx + 200 }, B = { why: 'walk', x: lcx + 200 };   // A: FROST, B: FLAME
   const near = Math.abs(fcx - lcx) < 90;
   switch (pc.kind) {
@@ -415,13 +430,14 @@ function wizFFPlan(st) {
       const goal = thornUp ? island.x0 + 30 : o.x1 + 70;
       if (fcx < o.x0 - 10 && !near) A = { why: 'wait', x: o.x0 - 20 };
       else A = { why: 'bridge', x: fcx > o.x0 && fcx - lcx > 80 ? fcx : goal, hold: fcx < goal - 10 && fcx > o.x0 - 44 };   // (on the bridge: waits for FLAME to catch up)
-      B = { why: 'follow', x: Math.min(fcx - 34, goal - 34) };
+      B = fcx > o.x1 + 4 && !thornUp ? { why: 'follow', x: clamp(fcx - 34, o.x1 + 30, o.x1 + 36) }   // (off the ice: close up, or both stand there a step short of the end of this piece)
+        : { why: 'follow', x: Math.min(fcx - 34, goal - 34), trail: true };
       if (thornUp && fcx > island.x0 + 4 && lcx > island.x0 - 4) B = { why: 'burn', x: island.x0 + 24, hold: true };
       if (thornUp && fcx > island.x0) { A = { why: 'wait', x: island.x0 + 46 }; if (lcx < island.x0 + 4) B = { why: 'follow', x: island.x0 + 24 }; }
       // FLAME left behind (the ice melted under them, or they lagged): FROST comes back for them, laying ice that way
       // (or the ice between them is melting and FLAME won't step on it)
-      const ti = Math.floor((lcx + 20 - o.x0) / WIZFF.tile), weak = ti >= 0 && ti < o.n && o.ice[ti] <= 1.2;
-      if (lcx < o.x1 + 4 && fl.grounded && (Math.abs(fcx - lcx) > 110 || (weak && fcx - lcx > 60))) A = { why: 'bridge', x: lcx + (fcx > lcx ? 44 : -44), hold: true, back: true };
+      const weak = lcx + 20 > o.x0 && lcx + 20 < o.x1 && wizFFIceAt(ph, o, lcx + 20) <= 1.2;
+      if (fcx > o.x0 - 10 && lcx < o.x1 + 4 && fl.grounded && (Math.abs(fcx - lcx) > 110 || (weak && fcx - lcx > 60))) A = { why: 'bridge', x: lcx + (fcx > lcx ? 44 : -44), hold: true, back: true };
       // Old Gulper close behind: FLAME turns round and singes his nose
       const g = ph.gulp;
       if (g && (g.mode === 'swim' || g.mode === 'wind') && lcx - g.x < 150 && lcx > g.x && wizFFPoolAt(ph, lcx)) B = { why: 'ward', x: lcx, face: -1, hold: true };
@@ -437,7 +453,7 @@ function wizFFPlan(st) {
     case 'fire': {
       const nx = pc.fire.out.findIndex(o => !o), fx = nx < 0 ? pc.fire.x1 + 80 : pc.fire.x0 + nx * K.tile - 26;
       A = { why: 'freeze', x: fx, tap: nx >= 0 && Math.abs(fcx - fx) < 12 };
-      B = { why: 'follow', x: Math.min(fcx - 30, nx < 0 ? pc.fire.x1 + 40 : pc.fire.x0 - 40) };
+      { const lim = nx < 0 ? pc.fire.x1 + 40 : pc.fire.x0 - 40; B = { why: 'follow', x: Math.min(fcx - 30, lim), trail: true }; }
       break;
     }
     case 'lamp': A = { why: 'wait', x: pc.lamp.x - 110 }; B = { why: 'burn', x: pc.lamp.x - 70, hold: Math.abs(lcx - (pc.lamp.x - 70)) < 20 }; break;
@@ -474,6 +490,8 @@ function wizFFPlan(st) {
     }
     case 'door': A = { why: 'door', x: pc.x - 20 }; B = { why: 'door', x: pc.x - 30 }; break;
   }
+  // (a partner who walks back is not followed past the start of this piece)
+  if (pc.flag != null) { if (A.why === 'follow' || A.why === 'wait') A.x = Math.max(A.x, Math.min(fcx, pc.flag - 60, lcx + 380)); if (B.why === 'follow') B.x = Math.max(B.x, Math.min(lcx, pc.flag - 60, fcx + 380)); }
   out[ph.frost] = A; out[ph.flame] = B;
   return out;
 }
@@ -492,7 +510,8 @@ function wizFFStep(st, dt) {
   if (st.idle) { wizFFCoast(st, dt); return; }
   if (ph.done) { if (ride) wizFFRunStep(st, dt); wizFFCam(st, dt); return; }
   // the ice melts, the plant thaws
-  for (const o of ph.pools) for (let i = 0; i < o.n; i++) if (o.ice[i] > 0) { const was = o.ice[i]; o.ice[i] = Math.max(0, o.ice[i] - dt); if (was > K.crack && o.ice[i] <= K.crack) Sfx.play('wizFFCrack'); }
+  for (const pc of ph.pieces.slice(0, ph.pc)) if (pc.pool && !(ph.gulp && ph.gulp.mode !== 'gone' && pc.pool.x0 >= ph.gulp.x0)) wizFFFirm(pc, dt);
+  for (const o of ph.pools) for (let i = 0; i < o.n; i++) if (o.ice[i] > 0 && !(o.firm > 0)) { const was = o.ice[i]; o.ice[i] = Math.max(0, o.ice[i] - dt); if (was > K.crack && o.ice[i] <= K.crack) Sfx.play('wizFFCrack'); }
   for (const pc of ph.pieces) {
     if (pc.geyser && pc.geyser.ice > 0) pc.geyser.ice = Math.max(0, pc.geyser.ice - dt);
     if (pc.plant) pc.plant.frozen = Math.max(0, pc.plant.frozen - dt);
@@ -561,18 +580,18 @@ function wizFFPlant(st, dt, pl) {
 }
 function wizFFHints(st) {
   const ph = st.ph, P = wizFFPlan(st), A = P[ph.frost], B = P[ph.flame];
-  if (!st.hints[ph.frost]) {
-    if (A.why === 'bridge' && A.hold) wizHint(st, ph.frost, 'Hold ' + wizKey(ph.frost, 'act') + ' and walk: an ice bridge!', { cpu: 'Ice bridge coming up!' });
-    else if (A.why === 'freeze' && A.tap) wizHint(st, ph.frost, 'Frost it! ' + wizKey(ph.frost, 'act'), { cpu: 'Freezing it!', life: 1.4 });
-    else if (A.why === 'board' && A.tap) wizHint(st, ph.frost, 'Ice into the globe! ' + wizKey(ph.frost, 'act'), { cpu: 'Ice, coming up!', life: 1 });
-    else if (A.quick) wizHint(st, ph.frost, 'Get off the shadow!', { cpu: 'Yikes!', life: 0.8 });
-    else if (A.ride && A.hold) wizHint(st, ph.frost, 'FROST! Hold ' + wizKey(ph.frost, 'act'), { cpu: 'Freezing it!', life: 0.7 });
+  if (wizFree(st, ph.frost)) {
+    if (A.why === 'bridge' && A.hold) wizHint(st, ph.frost, 'Hold ' + wizKey(ph.frost, 'act') + ' and walk: an ice bridge!', { live: true, cpu: 'Ice bridge coming up!' });
+    else if (A.why === 'freeze' && A.tap) wizHint(st, ph.frost, 'Frost it! ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Freezing it!', life: 1.4 });
+    else if (A.why === 'board' && A.tap) wizHint(st, ph.frost, 'Ice into the globe! ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Ice, coming up!', life: 1 });
+    else if (A.quick) wizHint(st, ph.frost, 'Get off the shadow!', { live: true, cpu: 'Yikes!', life: 0.8 });
+    else if (A.ride && A.hold) wizHint(st, ph.frost, 'FROST! Hold ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Freezing it!', life: 0.7 });
   }
-  if (!st.hints[ph.flame]) {
-    if (B.why === 'ward') wizHint(st, ph.flame, 'Turn round! Hold ' + wizKey(ph.flame, 'act') + '!', { cpu: 'Back, fish!', life: 1 });
-    else if (B.why === 'burn' && B.hold) wizHint(st, ph.flame, B.pot ? 'Burn the pot! Hold ' + wizKey(ph.flame, 'act') : 'Hold ' + wizKey(ph.flame, 'act') + ': flame!', { cpu: 'Fwoosh!', life: 1.4 });
-    else if (B.quick) wizHint(st, ph.flame, 'Get off the shadow!', { cpu: 'Yikes!', life: 0.8 });
-    else if (B.ride && B.hold) wizHint(st, ph.flame, 'FLAME! Hold ' + wizKey(ph.flame, 'act'), { cpu: 'Fwoosh!', life: 0.7 });
+  if (wizFree(st, ph.flame)) {
+    if (B.why === 'ward') wizHint(st, ph.flame, 'Turn round! Hold ' + wizKey(ph.flame, 'act') + '!', { live: true, cpu: 'Back, fish!', life: 1 });
+    else if (B.why === 'burn' && B.hold) wizHint(st, ph.flame, B.pot ? 'Burn the pot! Hold ' + wizKey(ph.flame, 'act') : 'Hold ' + wizKey(ph.flame, 'act') + ': flame!', { live: true, cpu: 'Fwoosh!', life: 1.4 });
+    else if (B.quick) wizHint(st, ph.flame, 'Get off the shadow!', { live: true, cpu: 'Yikes!', life: 0.8 });
+    else if (B.ride && B.hold) wizHint(st, ph.flame, 'FLAME! Hold ' + wizKey(ph.flame, 'act'), { live: true, cpu: 'Fwoosh!', life: 0.7 });
   }
 }
 function wizFFCam(st, dt) {
@@ -609,6 +628,7 @@ WIZ_PHASES.frostflame = {
   jobKeys(st) { return st.ph.frost === 1 ? ['flame', 'frost'] : ['frost', 'flame']; },
   legend(st) { const ph = st.ph; return { pip: ph.frost === 0 ? 'hold to lay ice' : 'hold to flame', bo: ph.frost === 1 ? 'hold to lay ice' : 'hold to flame', pad: 'hold the action to frost or flame,' }; },
   hudText(st) { const ph = st.ph; return 'Part ' + (Math.min(3, wizFFPc(ph).part) + 1) + ' of 4'; },
+  where: st => ['The Moat', 'The Greenhouse', 'The Ice House', 'The Sled Run'][Math.min(3, wizFFPc(st.ph).part)],
   progress(st) { const ph = st.ph; return { n: Math.min(4, wizFFPc(ph).part + (ph.done ? 1 : 0)), of: 4 }; },
   hide: st => !!(st.ph.run && st.ph.run.on),
   busy: st => !!(st.ph.run && st.ph.run.on),

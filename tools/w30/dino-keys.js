@@ -25,6 +25,7 @@ async function open(browser, opts, errors) {
     navigator.getGamepads = () => [window.__pad.on ? { id: 'Xbox stub (STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', timestamp: performance.now(), axes: window.__pad.axes, buttons: window.__pad.buttons } : null, null, null, null];
   });
   await page.goto(URL);
+  if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   return page;
 }

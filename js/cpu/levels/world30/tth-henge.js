@@ -37,7 +37,7 @@ function tthHengeBrainGo(b, out, p, ph, x, dead = 6, care = true) {
   out.left = out.right = false;
   const wallR = !S.up && d > 0 && cx < rear && x > rear - 2, wallL = !S.up && d < 0 && cx > front && x < front + 2;
   if (ad > (care ? 80 : 70) || ((wallR || wallL) && ad > dead)) { out.right = d > 0; out.left = d < 0; b.stepT = 0; }
-  else if (!care || !p.grounded || b.jumpT > 0) cpuSeek(out, p, x - cam, dead);
+  else if (!care || !p.grounded || b.jumpT > 0) cpuSeek(out, p, x - cam, care ? Math.max(dead, 26) : dead);   // (a hop on the spot beside a rolling stone: no wriggling in the air)
   else if (ad > dead) {
     b.stepT = (b.stepT || 0) - DT;
     if (b.stepT <= -0.2) b.stepT = clamp(Math.sqrt(ad / 2300) * 0.85, 0.02, 0.1);
@@ -168,15 +168,16 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
   let want = null;
   for (const l of ph.logs) {
     if (!tthHengeFree(ph, l) || l.lock > 0 || l.age < 0.15) continue;
-    if (!(l.x < St.x || (St.block === 'log' && l.x > front + 150))) continue;
+    if (!(l.x < St.x || (St.block === 'log' && l.x > front + K.log.hi + 2))) continue;
     if (l === pinch) { want = l; break; }
     if (!want || Math.abs(l.x - cx) < Math.abs(want.x - cx)) want = l;
   }
   // a pile: logs for the stream, or a spare after the mud ate one
+  const open = q => q.x < rear + 10 || q.x > front - 10;   // (not while the stone stands in front of it)
   let pile = null;
-  if (nearBrook && tthHengeLive(ph) < tthHengeMaxLogs(ph) + 1 && !(hungry && want)) pile = ph.piles.find(q => q.bridge);
+  if (nearBrook && tthHengeLive(ph) < tthHengeMaxLogs(ph) + 1 && !(hungry && want)) pile = ph.piles.find(q => q.bridge && open(q));
   else if (tthHengeLive(ph) < tthHengeMaxLogs(ph) && !(hungry && want)) {
-    for (const q of ph.piles) if (!q.bridge && q.x > S.cam.x + 20 && q.x < S.cam.x + W - 20 && (!pile || Math.abs(q.x - cx) < Math.abs(pile.x - cx))) pile = q;
+    for (const q of ph.piles) if (!q.bridge && open(q) && q.x > S.cam.x + 20 && q.x < S.cam.x + W - 20 && (!pile || Math.abs(q.x - cx) < Math.abs(pile.x - cx))) pile = q;
   }
   // (things on the ground: first down from the stone, at the end nearer to them)
   const down = x => { if (!P.on) return false; out.left = x < St.x; out.right = !out.left; return true; };
@@ -192,7 +193,11 @@ function tthHengeBrainRoller(b, p, o, dt, info, S, out) {
     return out;
   }
   // nothing to carry: wait where the next log rolls out, just behind the stone
-  if (!down(rear - 44)) tthHengeBrainGo(b, out, p, ph, rear - 44, 16);
+  // (a long wait for somebody who is off exploring: it hops now and then, ready to go)
+  if (!down(rear - 44) && tthHengeBrainGo(b, out, p, ph, rear - 44, 16) && p.grounded) {
+    if ((b.waitT = (b.waitT || 0) + dt) > 5) { b.waitT = 1.5 + Math.random(); b.jumpT = 0.1; }
+  }
+  if (Math.abs(St.v) > 2) b.waitT = 0;
   return out;
 }
 TTH_BRAINS.henge = {

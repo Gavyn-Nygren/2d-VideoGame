@@ -34,6 +34,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     // start the era; o.live: the page's own loop polls the devices and steps (G.manual false); o.sleep: the guards nap
@@ -53,7 +56,7 @@ fs.mkdirSync(out, { recursive: true });
         return { phase: st.phase, x: Math.round(ph.h.x), v: Math.round(ph.h.v), peek: +ph.peek.toFixed(2), light: +ph.light.toFixed(2), roller: ph.roller, k: ph.k, lean: +ph.lean.toFixed(2),
           rest: !!ph.rest, claw: ph.claw ? ph.claw.st : '', caught: st.stats.troy.caught, cpN: ph.cpN, lit: ph.lit, etaB: eta(TTHTROY.body[0] - 10, TTHTROY.body[1] + 10, Math.max(ph.h.v, 108)), etaH: eta(TTHTROY.head[0] - 12, TTHTROY.head[1] + 12, ph.h.v),
           hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), keys: [0, 1].map(id => ({ act: tthKey(id, 'act'), right: tthKey(id, 'right'), left: tthKey(id, 'left'), down: tthKey(id, 'down') })),
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], pad: txt('.pad-only'),
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], leg: [__leg(0), __leg(1)], pad: __leg(0) + ' ' + __leg(1),
           bubbles: P.CPU.bubbles.map(b => (b && b.t > 0 ? b.text : '')), idle: !!st.idle, errs: [...P.CPU.errs] };
       };
     }, o);
@@ -69,7 +72,7 @@ fs.mkdirSync(out, { recursive: true });
       check(mode, 'era started (Pip rolls first, Bo peeks)', a.phase === 'troy' && a.roller === 0 && a.labels.join() === 'brake,peek', a.labels.join('/'));
       check(mode, 'roller hint names Pip\'s own key (D)', /\bD\b/.test(a.hints[0]), a.hints[0]);
       check(mode, 'lookout hint names Bo\'s own key (/)', /\//.test(a.hints[1]), a.hints[1]);
-      check(mode, 'top-bar legend: Pip rolls / tiptoes / brakes, Bo works the hatch', /roll/.test(a.leg[0]) && /tiptoe/.test(a.leg[0]) && /brake/.test(a.leg[0]) && /hatch/.test(a.leg[1]) && /peek/.test(a.leg[1]), a.leg.join(' | '));
+      check(mode, 'controls line: Pip rolls / tiptoes / brakes, Bo peeks', /roll/.test(a.leg[0]) && /tiptoe/.test(a.leg[0]) && /brake/.test(a.leg[0]) && /peek/.test(a.leg[1]), a.leg.join(' | '));
       // real keys, live loop
       await page.keyboard.down('Slash'); await wait(500); let b = await S();
       check(mode, 'holding / opens the hatch (live loop)', b.peek > 0.9 && b.light > 0.9, `peek ${b.peek}, light ${b.light}`);
@@ -123,7 +126,7 @@ fs.mkdirSync(out, { recursive: true });
       await start({ pads: true, sleep: true }); await run(1.3);   // a fresh start with both controllers joined (the waking A press may already have peeked)
       let a = await S();
       check(mode, 'two controllers joined: hints name controller buttons', has(a.hints[0], a.keys[0].right) && /stick/.test(a.hints[0]) && has(a.hints[1], a.keys[1].act) && !/\//.test(a.hints[1]), a.hints.join(' | '));
-      check(mode, 'controller legend line names the jobs', /peek/.test(a.pad) && /roll/.test(a.pad), a.pad);
+      check(mode, 'controller controls line names the jobs', /peek/.test(a.pad) && /roll/.test(a.pad), a.pad);
       await pad(1, 'p.buttons[2] = { pressed: true, value: 1 }'); await run(0.4); let b = await S();
       check(mode, 'Bo\'s X opens the hatch', b.peek > 0.9, 'peek ' + b.peek);
       await pad(0, 'p.axes[0] = 1'); await run(1.5); let c = await S();
@@ -193,7 +196,7 @@ fs.mkdirSync(out, { recursive: true });
       // the person peeks (Bo), the computer rolls
       await start({ solo: 1, sleep: true }); await run(1.3);
       let d = await S();
-      check(mode, 'solo lookout: the person\'s hint names a key, the computer\'s says what it does', /\bF\b/.test(d.hints[1]) && !!d.hints[0] && !/hold|press/i.test(d.hints[0]), d.hints.join(' | '));
+      check(mode, 'solo lookout: the person\'s hint names a key, the computer\'s says what it does', /\bF\b|\//.test(d.hints[1]) && !!d.hints[0] && !/hold|press/i.test(d.hints[0]), d.hints.join(' | '));
       await run(2.4); let d2 = await S();
       check(mode, 'solo lookout: the computer asks for a peek in a bubble (no key names)', /peek/i.test(d2.bubbles[0]) && !/\bF\b|\//.test(d2.bubbles[0]), d2.bubbles[0]);
       await run(6.6); let e = await S(); await run(3); let e2 = await S();

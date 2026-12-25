@@ -6,9 +6,16 @@
    a spark when the heights line up, holds a big bolt when the rival sits on the floor (or, on Hard, behind a shield),
    shields a spark coming at its height (and dodges a big bolt), grabs spell tokens and fires them at once, keeps off
    the top height before the thunderpuff sneezes and holds its sparks while the fountain is up.
+   The further it leads, the slower it gets (wizDuEase), so that a duel stays open to the last star.
    Skill: Easy 0.45 s to react, shields 30% of sparks, never a big bolt; Normal 0.28 s, 65%, sometimes; Hard 0.14 s,
    90%, a big bolt to break a shield. */
 const WIZDU_SK = vs => ({ react: vs >= 0.95 ? 0.14 : vs >= 0.6 ? 0.28 : 0.45, shield: vs >= 0.95 ? 0.9 : vs >= 0.6 ? 0.65 : 0.3, big: vs >= 0.95 ? 1 : vs >= 0.6 ? 0.5 : 0, think: vs >= 0.95 ? 0.5 : vs >= 0.6 ? 0.8 : 1.3 });
+// it plays a friendly duel: the further it leads (stars, and two for each round won), the later it sees things and the longer it
+// waits between two sparks; on Hard hardly at all
+function wizDuEase(sk, ph, id) {
+  const lead = clamp(ph.stars[id] - ph.stars[1 - id] + 2 * (ph.wins[id] - ph.wins[1 - id]), -1, 4) + 1, k = sk.react < 0.2 ? 0.2 : 1;
+  return { react: sk.react + 0.07 * lead * k, shield: sk.shield - 0.08 * lead * k, big: sk.big, think: sk.think + 0.12 * lead * k, pause: 0.16 * lead * k };
+}
 // where to stand: [floor, low stone, high stone]; the stops on the way between them (see WIZDUEL.stones)
 const WIZDU_SPOT = [[160, 180, 320], [800, 780, 640]];
 function wizDuRoute(id, lv, want) {
@@ -27,7 +34,7 @@ WIZ_BRAINS.duel = {
   think(bst, p, o, dt, info, S) {
     const out = {}, ph = S.ph, K = WIZDUEL;
     if (!ph.p || ph.mode !== 'fight') { bst.charge = 0; return out; }
-    const sk = bst.sk || (bst.sk = WIZDU_SK(info.vs)), q = ph.p[p.id], oq = ph.p[o.id], id = p.id;
+    const sk = wizDuEase(bst.sk || (bst.sk = WIZDU_SK(info.vs)), ph, p.id), q = ph.p[p.id], oq = ph.p[o.id], id = p.id;
     const P = wizDuPlan(S)[id], lv = P.lv, cx = p.x + p.w / 2, cy = p.y + p.h / 2;
     // what the rival is doing, seen late
     const olvNow = P.olv >= 0 ? P.olv : (bst.olv != null ? bst.olv : 0);
@@ -92,7 +99,8 @@ WIZ_BRAINS.duel = {
       if (bst.charge < K.big.hold + 0.08) { out.act = true; return out; }
       bst.charge = 0; bst.waitT = 0; return out;   // let go: the bolt flies
     }
-    if (wizBrainLate(bst, 'lined', lined, sk.react) && lined && q.rest <= 0 && wizBrainTap(bst, 'sp', 0.12)) out.act = 'tap';
+    bst.restT = q.rest > 0 ? 0 : (bst.restT || 0) + DT;
+    if (wizBrainLate(bst, 'lined', lined, sk.react) && lined && q.rest <= 0 && bst.restT >= sk.pause && wizBrainTap(bst, 'sp', 0.12)) out.act = 'tap';
     return out;
   },
 };

@@ -111,7 +111,7 @@
     }
     st.back = false;
     if (!over(p) || !over(o)) {
-      if (!o.grounded) { if (over(p)) return stand(p, D.x1 + 10, 5); return cpuFor(st, 'theyBounce', ox > D.x0, dt) > 2.5 ? stand(p, D.x0 - 5, 3) : stand(p, x, 40); }   // (they dropped in early: up to the edge, or the rope is too short to reach the other side)
+      if (!o.grounded) { if (over(p)) return stand(p, D.x1 + 10, 5); return cpuFor(st, 'theyBounce', ox > D.x0 - 180, dt) > 2.5 ? stand(p, D.x0 - 5, 3) : stand(p, x, 40); }   // (they dropped in early: up to the edge, or the rope is too short to reach the other side. At the top of a bounce it pulls them back over the ledge: that counts too)
       cpuFor(st, 'theyBounce', false, dt);
       if (over(p)) { if (cpuFor(st, 'tell', true, dt) > 2.4) cpuSay(p, 'Drop in and bounce!', 2); return stand(p, D.x1 + 8, 4); }
       const iDrop = over(o) || (info.partnerCpu ? p.id === 0 : cpuFor(st, 'theyhold', Math.abs(ox - D.x0) < 26 && Math.abs(o.vx) < 20, dt) > 1.1);

@@ -39,7 +39,7 @@ const WIZBROOM = {
   len: 6800, gap: 800, start: 500,  // a stretch's length, the platform stretch after it, where stretch 1 starts
   ceil: 84,
   box: { x0: -58, x1: 48, top: 46, bot: 8 },   // the broom and riders' hit box around (x, y) (y is the stick)
-  kick: { dv: 55, live: 0.9, vMax: 265, dragLive: 0.55, dragDead: 120, droop: 70, lift: 130 },
+  kick: { dv: 55, slow: 1.9, live: 0.9, vMax: 265, dragLive: 0.55, dragDead: 120, droop: 70, lift: 130 },
   hotN: 5, hotT: 1.2,
   steer: { up: -155, down: 175, k: 5, droopV: 95, bob: 3 },
   swat: { r: 130, rest: 0.5 },
@@ -160,7 +160,8 @@ function wizBroomKick(st, p) {
     wizHint(st, p.id, 'Too fast! A steady beat: ' + wizKey(p.id, 'act'), { cpu: 'Oops, too fast!' });
     return;
   }
-  ph.v = Math.min(K.vMax, ph.v + K.dv); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
+  // (a slower beat kicks harder: one kick a second flies nearly as fast as two)
+  ph.v = Math.min(K.vMax, ph.v + K.dv * (ph.wind ? 1.5 : 1) * clamp(ph.sinceKick / 0.5, 1, K.slow)); ph.live = K.live; ph.sinceKick = 0; ph.kickAnim = 0.25;
   if (ph.grounded) { ph.grounded = false; ph.vy = -K.lift; }
   Sfx.play('wizBroomKick', p.id);
 }
@@ -220,6 +221,7 @@ function wizBroomStep(st, dt) {
       if (dx > -20 && dx < K.swat.r + 30 && Math.abs((o.y || 0) - (ph.y - 20)) < 140) { o.gone = true; o.goneT = 0; wizStats(st).swats++; wizPop(st, o.x, o.y - 20, 'Swat!', '#ffffff', 20); Sfx.play('wizBroomBonk'); break; }
     }
   }
+  wizNudge(st, ph.kick, ph.mode === 'wait', 2.5, 'Kick to take off! ' + wizKey(ph.kick, 'act'), { cpu: 'Hold on, here we go!' });
   if (ph.mode === 'wait') { ph.y = wizBroomGround(ph, ph.x) - 10; wizBroomSeat(st); wizBroomCam(st, dt); return; }
   // landing at a platform: the broom glides in by itself
   const nextPad = wizBroomPadX(ph.stretch + 1);
@@ -232,7 +234,7 @@ function wizBroomStep(st, dt) {
       ph.y = ty; ph.v = 0; ph.grounded = true; Sfx.play('wizBroomLand');
       if (ph.stretch >= 2) { ph.mode = 'done'; wizStats(st).flown = true; wizPhaseDone(st, { say: 'Lovely landing. Zoom is yours!' }); }
       else {
-        ph.stretch++; ph.mode = 'rest'; ph.modeT = 0;
+        ph.stretch++; ph.mode = 'rest'; ph.modeT = 0; ph.flyT = 0; ph.wind = false;
         FX.dust(ph.x - st.cam.x, K.padTop, 0, 8); ph.safe = { x: ph.x, y: 300 }; ph.hot = 0; ph.kicks = [];
       }
     }
@@ -242,7 +244,9 @@ function wizBroomStep(st, dt) {
   if (ph.tow) { if (ph.x < ph.tow) ph.grace = Math.max(ph.grace, 0.3); else ph.tow = 0; }
   // flying: speed from kicks
   const KK = K.kick;
-  if (ph.live > 0) { ph.live -= dt; ph.v -= ph.v * KK.dragLive * dt; } else ph.v = Math.max(0, ph.v - KK.dragDead * dt);
+  // (over a minute in one stretch: a tailwind, every kick carries further and the broom slows down later)
+  ph.flyT = (ph.flyT || 0) + dt; ph.wind = ph.flyT > 70; if (ph.wind) wizGoldOnce(st, 'wind' + ph.stretch, 'A tailwind! Every kick carries you further now.');
+  if (ph.live > 0) { ph.live -= dt; ph.v -= ph.v * KK.dragLive * dt; } else ph.v = Math.max(0, ph.v - KK.dragDead * (ph.wind ? 0.5 : 1) * dt);
   // steering: up climbs, down dives, nothing levels out (or, with the gold bristle, eases toward the next ring)
   const up = wizUp(steer), down = !!steer.input.down && !up;
   let want = up ? K.steer.up : down ? K.steer.down : 0;
@@ -318,14 +322,14 @@ function wizBroomHints(st) {
   const ph = st.ph, K = WIZBROOM;
   if (ph.mode !== 'fly' || ph.grace > 0) return;
   const P = wizBroomPlan(st), s = P[ph.steer];
-  if (!st.hints[ph.steer]) {
+  if (wizFree(st, ph.steer)) {
     for (const o of wizBroomAhead(ph, 120, 330)) {
-      if (o.kind === 'hedge' && ph.y + K.box.bot > o.g - o.h - 10) { wizHint(st, ph.steer, 'Climb! ' + wizKey(ph.steer, 'up'), { cpu: 'Up and over!' }); break; }
-      if ((o.kind === 'line' || o.kind === 'fall') && ph.y - K.box.top < o.bot + 10) { wizHint(st, ph.steer, 'Dive! ' + wizKey(ph.steer, 'down'), { cpu: 'Ducking under!' }); break; }
-      if ((o.kind === 'vane' || o.kind === 'sheet') && s.tap) { wizHint(st, ph.steer, 'Swat it! ' + wizKey(ph.steer, 'act'), { cpu: 'Swat!' }); break; }
+      if (o.kind === 'hedge' && ph.y + K.box.bot > o.g - o.h - 10) { wizHint(st, ph.steer, 'Climb! ' + wizKey(ph.steer, 'up'), { live: true, cpu: 'Up and over!' }); break; }
+      if ((o.kind === 'line' || o.kind === 'fall') && ph.y - K.box.top < o.bot + 10) { wizHint(st, ph.steer, 'Dive! ' + wizKey(ph.steer, 'down'), { live: true, cpu: 'Ducking under!' }); break; }
+      if ((o.kind === 'vane' || o.kind === 'sheet') && s.tap) { wizHint(st, ph.steer, 'Swat it! ' + wizKey(ph.steer, 'act'), { live: true, cpu: 'Swat!' }); break; }
     }
   }
-  if (!st.hints[ph.kick] && ph.live <= 0 && ph.v < K.kick.droop + 40 && !ph.grounded) wizHint(st, ph.kick, 'Kick! ' + wizKey(ph.kick, 'act'), { cpu: 'Kicking!', life: 1.6 });
+  if (wizFree(st, ph.kick) && ph.live <= 0 && ph.v < K.kick.droop + 40 && !ph.grounded) wizHint(st, ph.kick, 'Kick! ' + wizKey(ph.kick, 'act'), { live: true, cpu: 'Kicking!', life: 1.6 });
 }
 function wizBroomCam(st, dt) {
   const ph = st.ph;
@@ -361,6 +365,7 @@ WIZ_PHASES.broom = {
     return { pip: ph.steer === 0 ? steer(0) : 'kick on a steady beat', bo: ph.steer === 1 ? steer(1) : 'kick on a steady beat', pad: 'steerer: stick up climbs, down dives,' };
   },
   hudText(st) { const ph = st.ph; return 'Stretch ' + (ph.stretch + 1) + ' of 3'; },
+  where: st => WIZBROOM_NEWS[Math.min(2, st.ph.stretch || 0)].split(':')[0],   // (the strip says where they are flying now)
   progress(st) { const ph = st.ph; return { n: ph.stretch + (ph.mode === 'done' ? 1 : 0), of: 3 }; },
   // the pictures: art-broom.js
   backdrop(st) { return WZBROOM.backdrop(st); },

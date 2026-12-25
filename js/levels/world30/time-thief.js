@@ -161,8 +161,9 @@
      Drawing kit tthDrawPortal(x, y, r, t, { open (0..1), col })  a swirling time portal with a clock rim.
                  tthDrawLoot(kind, x, y, s, t)  a stolen thing (centre x, y; s = 1 is about 36 px): 'egg' 'stone'
                  'horse' 'wreath' 'sunstone' 'plans' 'prop' 'flag'.   tthIcon(phase, x, y, r)  the strip icons.
-                 tthSky(top, bottom, y0, y1)  a vertical gradient over the whole screen width (screen coords).
-                 tthStars(t, n, alpha, seed)  twinkling stars (screen coords).   tthClockFace(x, y, r, t, o)
+                 tthClockFace(x, y, r, t, o)
+     Pictures    everything is painted by the pen of time-pen.js, the shared things in time-art.js (TTX), each era in its
+                 own art-<era>.js: hooks for the era's file, and pictures(), which names all it will ever show.
                  tthFont(px) / tthLilita(px) the two fonts.   tthBig() -> true on phones (use bigger HUD text: your
                  own HUD texts must be readable at 844x390, about 1.4x).
      Random      tthRand() (all gameplay randomness; tests seed it). No Math.random in gameplay.
@@ -245,15 +246,17 @@ function tthSeeded(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F
 const tthLevelIndex = () => LEVELS.findIndex(l => l.mode === 'timethief');
 
 /* --- World 30 and its one level (added from here, like Worlds 24-28, so it never conflicts with other worlds) --- */
-// the time tunnel: deep violet to warm purple, brass and gold
+// dusk over the clock tower: ink blue to warm copper, slate stone and brass
 WORLDS[29] = { name: 'Time Chase', blurb: 'Chase the Time Thief through history, from the dinosaurs to the Moon, and win back everything he stole!',
-  theme: { skyTop: '#1c1446', skyBot: '#6b4fb8', hillFar: '#3a2f7a', hillNear: '#2c2360', sun: 'rgba(255, 236, 170, 0.95)', sunGlow: 'rgba(255, 210, 120, 0.35)',
-    stone: '#5b5f8a', stoneLight: '#7d82b3', stoneEdge: '#34365c', grass: '#f2c14e', grassDark: '#c8922c', plank: '#b0844a', plankDark: '#73522a', rope: '#e8dcb0', ropeDark: '#8a7a4a' } };
+  theme: { skyTop: '#1d3246', skyBot: '#c4926a', hillFar: '#4a5a66', hillNear: '#2f3d47', sun: 'rgba(255, 236, 190, 0.95)', sunGlow: 'rgba(240, 200, 130, 0.35)',
+    stone: '#6f6a64', stoneLight: '#968d80', stoneEdge: '#3c3834', grass: '#c9a04a', grassDark: '#93702f', plank: '#a87c4a', plankDark: '#6b4a2c', rope: '#e2d3a8', ropeDark: '#85714a' } };
+// what the painters in the background have to load besides: the pens and kits of other worlds that the eras are drawn with
+WORLDS[29].kits = ['backdrops/world1-drawn.js', 'world14/dino-kit.js', 'world14/dino-valley.js', 'world14/dino-sky.js', 'world14/dino-pen.js', 'world14/dino-beasts.js', 'world14/dino-land.js', 'world14/dino-ground.js', 'world14/dino-props.js', 'world14/dino-things.js', 'backdrops/world14-drawn.js', 'world18/pirate-pen.js', 'world12/winter-kit.js', 'world15/space-kit.js'];
 const TTH_EMPTY_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '.'.repeat(32), '.'.repeat(32)];
 const TTH_FLOOR_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
   // ----- BEGIN 30-1 The Time Thief (mode 'timethief', js/levels/world30/time-thief.js + tth-<era>.js) -----
-  { name: 'The Time Thief', recordName: 'The Time Thief 2', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true,
+  { name: 'The Time Thief', recordName: 'The Time Thief 2', world: 29, kind: 'team', mode: 'timethief', ownHUD: true, noFalls: true, roomWord: 'Era', jobParts: true, drawn: true,
     tip: 'Chase the Time Thief through history! Every era has two jobs, so work together.',
     act: { label: 'go' },
     map: TTH_FLOOR_MAP,
@@ -640,6 +643,7 @@ function tthEnding(st, o = {}) {
   if (st.cut && st.cut.kind === 'end') return false;
   st.cut = { kind: 'end', t: 0, step: 0, fw: [], fwT: 0, line: o.say || null };
   st.cam = { x: 0, y: 0 }; st.pops = []; st.hints = [null, null]; st.news = null; st.badgeT = 0; st.warn = [0, 0]; st.fly = null;
+  G.level.def.title = 'Home, today';   // (the era pill, top left)
   const c = st.thief, gy = TTH.endGround;
   Object.assign(c, { x: W / 2, y: gy, s: 1.05, face: 1, pose: 'cheer', mood: 'happy', baseMood: 'happy', moodT: 0, jet: false, item: null, hidden: false, alpha: 1, sayAt: null, look: null });
   G.players.forEach((p, k) => Object.assign(p, { alive: true, respawnT: 0, x: W / 2 + (k ? 170 : -170) - p.w / 2, y: gy - p.h, vx: 0, vy: 0, stun: 0, knockT: 0, grounded: true, face: k ? -1 : 1, sx: 1, sy: 1 }));
@@ -723,10 +727,22 @@ MODES.timethief = {
   onKill(p) { const st = G.mst; if (st.thief && !(st.cut && st.cut.kind === 'end')) tthCall(tthPh(st), 'onKill', st, p); },
   onRespawn(p) { const st = G.mst; if (st.thief && !(st.cut && st.cut.kind === 'end')) tthCall(tthPh(st), 'onRespawn', st, p); },
   // an era that paints its scenery in layers has a backdrop(st) hook: screen coords, behind everything (TTX.back)
+  // The painters in the background (js/painters.js) walk through all ten eras once and write down what each will show; they paint
+  // an era while the one before it is played. (They begin where the level does: at a checkpoint. What lies before it is named, too,
+  // for "Start over from Era 1", and waits until it is asked for.) A page without painters paints an era while its card is up.
+  allRooms: true,
+  pictures() {
+    const ART = { dino: TTHD, henge: TTHE, troy: TTHY, olympics: TTHO, vikings: TTHV, davinci: TTHLEO, wright: TTHKH, moon: TTHMN, finale: TTHFNL, race: TTHRC }, tryIt = f => { try { f(); } catch (e) { console.warn('painter: 30-1: ' + e.message); } };
+    const st = G.mst, from = G.room || 0, n = TTH_ORDER.length, see = () => { TTX.pictures(); ART[st.phase].pictures(st); if (st.phaseNo === n - 1) { Backdrop.get('ttxHome'); TTX.homeArt(); } for (const h of ['backdrop', 'back', 'draw', 'drawTop']) if (this[h]) this[h](); };
+    if (!Painters.on) { tryIt(see); return; }
+    for (let k = 0; k < n; k++) { const at = (from + k) % n; Painters.aside = at < from; if (k) { G.room = at - 1; tryIt(nextRoom); } tryIt(see); } Painters.aside = false;
+  },
   backdrop() { const st = G.mst; if (!st.thief) return false; if (st.cut && st.cut.kind === 'end') return true; return tthCall(tthPh(st), 'backdrop', st) === true; },
   draw() { const st = G.mst; if (st.thief) tthDraw(st); },
   drawTop() { const st = G.mst; if (st.thief) tthDrawTop(st); },
   hud() { const st = G.mst; if (st.thief) tthHud(st); },
+  // smoke and dust that fly about are painted too (js/fx.js), like World 14's
+  softOf(q, u) { DPEN.puffOf(q, u); },
   stats() { return tthStatsOut(G.mst); },
   // the pause card (js/ui.js): "Restart this era" and "Start over from Era 1" while a later era is being played.
   // Starting over throws away up to 25 minutes, so it takes two presses: the first one only asks.
@@ -811,34 +827,13 @@ function tthDrawPortal(x, y, r, t, o = {}) { TTX.portal(x, y, r, t, o); }
 function tthDrawLoot(kind, x, y, s = 1, t = 0) {
   if (kind === 'sunstone') TTX.glow(x, y, 34 * s, '#8ae0ff', 0.4 + 0.2 * Math.sin(t * 4));
   TTX.put(TTX.loot(kind), x, y, s, kind === 'prop' ? t * 2.2 : kind === 'egg' ? Math.sin(t * 3) * 0.08 : kind === 'flag' ? Math.sin(t * 2.4) * 0.05 : 0);
-  if (kind === 'sunstone' || kind === 'wreath') { const k = (0.6 + 0.4 * Math.sin(t * 5)) * s; ctx.save(); ctx.translate(x + 7 * s, y - 11 * s); ctx.scale(k, k); ctx.fillStyle = '#ffffff'; ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, q = i & 1 ? 1.5 : 7; ctx.lineTo(Math.cos(a) * q, Math.sin(a) * q); } ctx.closePath(); ctx.fill(); ctx.restore(); }
+  if (kind === 'sunstone' || kind === 'wreath') TTX.glint(x + 7 * s, y - 11 * s, 7 * s * (0.6 + 0.4 * Math.sin(t * 5)));
 }
 // the era strip's icons: the stolen thing of each history era, a cracked clock (finale), a chequered flag (race)
 function tthIcon(phase, x, y, r) {
   const era = TTH_ERAS[phase];
   if (era && era.loot) { tthDrawLoot(era.loot, x, y, r / 18, 0); return; }
-  ctx.save(); ctx.translate(x, y); ctx.scale(r / 10, r / 10); ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.strokeStyle = C.ink; ctx.lineWidth = 1.4;
-  if (phase === 'finale') {
-    ctx.fillStyle = TTHC.cream; circle(0, 0, 9); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(0, -6); ctx.moveTo(0, 0); ctx.lineTo(4, 2); ctx.stroke();
-    ctx.strokeStyle = '#ff5f6d'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(-8, -3); ctx.lineTo(-3, -1); ctx.lineTo(-5, 3); ctx.lineTo(0, 5); ctx.stroke();
-  } else {
-    ctx.beginPath(); ctx.moveTo(-7, 9); ctx.lineTo(-7, -9); ctx.stroke();
-    for (let r2 = 0; r2 < 3; r2++) for (let c2 = 0; c2 < 4; c2++) { ctx.fillStyle = (r2 + c2) % 2 ? '#ffffff' : C.ink; ctx.fillRect(-6 + c2 * 4, -9 + r2 * 4, 4, 4); }
-    ctx.strokeRect(-6, -9, 16, 12);
-  }
-  ctx.restore();
-}
-// a vertical gradient over the whole screen width (screen coords)
-function tthSky(top, bottom, y0 = 0, y1 = H) {
-  const g = ctx.createLinearGradient(0, y0, 0, y1); g.addColorStop(0, top); g.addColorStop(1, bottom);
-  ctx.fillStyle = g; ctx.fillRect(0, y0, W, y1 - y0);
-}
-function tthStars(t, n = 40, alpha = 1, seed = 7) {
-  for (let k = 0; k < n; k++) {
-    const h = hash(k, seed), x = h % W, y = (h >>> 10) % 300, tw = 0.5 + 0.5 * Math.sin(t * (1 + (h % 7) * 0.3) + k);
-    ctx.fillStyle = `rgba(255,255,255,${(0.35 + 0.6 * tw) * alpha})`; circle(x, y, 0.8 + (h % 3) * 0.5); ctx.fill();
-  }
+  TTX.put(TTX.icon(phase), x, y, r / 10);
 }
 
 /* --- drawing: the layers --- */
@@ -859,19 +854,44 @@ function tthDraw(st) {
   if (m[0] || m[1]) { st.hid = [false, false]; for (const p of G.players) if (m[p.id] && p.alive) { st.hid[p.id] = true; p.alive = false; } }
 }
 function tthDrawTop(st) {
-  const ph = tthPh(st), z = tthBig() ? 1.4 : 1, end = st.cut && st.cut.kind === 'end', V = Cam.view();
+  const ph = tthPh(st), end = st.cut && st.cut.kind === 'end';
   tthUnhide(st);
   ctx.save(); ctx.translate(-st.cam.x, -st.cam.y);
   if (!end) tthCall(ph, 'drawTop', st);
-  // pop words
+  ctx.restore();
+}
+// where the heroes are in the picture (hat or helmet included): words and the Thief's bubble keep off them
+function tthHeroBoxes(st) {
+  return G.players.filter(p => p.alive && !(st.hid && st.hid[p.id])).map(p => {
+    const y = Cam.sy(p.y - Math.min(24, tthHeadLift(st, p)));
+    return [Cam.sx(p.x) - 3, y - 3, Cam.sx(p.x + p.w) - Cam.sx(p.x) + 6, Cam.sy(p.y + p.h) - y + 3];
+  });
+}
+// the pop words: on the HUD, so that neither smoke nor the night lies over them (screen coords). The whole word stays in the
+// picture, clear of the heroes, of the bubbles, badges and hints over their heads and of each other. A word that is clear
+// stays where it is; one that something comes upon goes to the nearest free place (so it never darts up and down)
+function tthDrawPops(st) {
+  const z = tthBig() ? 1.4 : 1, V = Cam.view(), B = tthStripBox(), taken = [...(st.taken || []), ...tthHeroBoxes(st), [B.x0, B.y0, B.w, B.h], [0, 0, 290, 74]];   // (the strip, the pills top left)
   for (const q of st.pops) {
     if (q.t < 0) continue;
-    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12);
+    const k = q.t / 1.1, s2 = 0.7 + 0.5 * Math.min(1, q.t / 0.12), cz = Cam.on ? Cam.z : 1;
+    if (q.w == null) { ctx.font = q.size + 'px "Lilita One", "Arial Rounded MT Bold", sans-serif'; q.w = ctx.measureText(q.text).width; }
+    const m = Math.min(V.w / 2, q.w * z * 0.6 + 10), x = clamp(q.x, st.cam.x + V.x + m, st.cam.x + V.x + V.w - m);
+    const y = Math.max(q.y - k * 30, st.cam.y + V.y + q.size * z * 0.6 + 4);
+    const w = q.w * z * 1.2 * cz, h = q.size * z * 1.15 * cz, sx = Cam.sx(x - st.cam.x) - w / 2, sy = Cam.sy(y - st.cam.y) - h / 2;
+    const hit = y0 => taken.some(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2);
+    let to = clamp(sy + (q.to || 0), 4, H - h - 4);
+    if (hit(to)) {
+      let best = null;
+      for (const r of taken) for (const y0 of [r[1] - h - 3, r[1] + r[3] + 3]) if (y0 >= 4 && y0 <= H - h - 4 && (best == null || Math.abs(y0 - to) < Math.abs(best - to)) && !hit(y0)) best = y0;
+      if (best != null) to = best;
+    }
+    q.to = to - sy; q.off = q.t < 0.1 || q.off == null ? q.to : q.off + (q.to - q.off) * (1 - Math.exp((q.offT - q.t) * 40)); q.offT = q.t;   // (it glides there)
+    taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
-    bigText(q.text, clamp(q.x, st.cam.x + V.x + 60, st.cam.x + V.x + V.w - 60), q.y - k * 30, q.size * z, q.col, s2);
+    bigText(q.text, sx + w / 2, sy + q.off + h / 2, q.size * z * cz, q.col, s2);
     ctx.restore();
   }
-  ctx.restore();
 }
 // on the HUD: the "!" warnings and the Thief's speech bubble
 function tthDrawTalk(st) {
@@ -879,20 +899,20 @@ function tthDrawTalk(st) {
   // screen coords: the "!" warnings
   for (const p of G.players) {
     if (!p.alive || end) continue;
-    if (st.warn[p.id] > 0) { const bob = Math.abs(Math.sin(G.clock * 12)) * 5; bigText('!', Cam.sx(p.x + p.w / 2), Cam.sy(p.y - tthHeadLift(st, p)) - 24 - bob, 30 * z, '#ff5f6d', 1); }
+    if (st.warn[p.id] > 0) {
+      let x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y - tthHeadLift(st, p)) - 24; const hw = 10 * z, bob = Math.abs(Math.sin(G.clock * 12)) * 5, own = tthCpuSayBox(p), r = tthCpuSayBox(G.players[1 - p.id]);
+      if (own && y + 16 * z > own[1] && y - 16 * z - 5 < own[1] + own[3]) y = own[1] - 14 * z;   // (over his own bubble)
+      if (r && x > r[0] - hw && x < r[0] + r[2] + hw && y + 16 * z > r[1] && y - 16 * z - 5 < r[1] + r[3]) x = x < r[0] + r[2] / 2 ? r[0] - hw : r[0] + r[2] + hw;   // (beside the friend's speech bubble, never on its letters)
+      bigText('!', x, y - bob, 30 * z, '#ff5f6d', 1);
+    }
   }
   // his speech bubble
   const sb = tthSayBox(st);
   if (sb) {
     const { fs, tw, th, side, bx, by, mx, my } = sb, a = clamp(Math.min(st.say.t / 0.12, (st.say.life - st.say.t) / 0.25), 0, 1);
     ctx.font = tthLilita(fs);
-    ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = '#ffffff'; ctx.strokeStyle = C.ink; ctx.lineWidth = 2.5;
-    rr(bx - tw / 2, by - th / 2, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    const ex = bx - side * (tw / 2 - 2);
-    ctx.beginPath(); ctx.moveTo(ex, by - 7); ctx.lineTo(mx, my); ctx.lineTo(ex, by + 7); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillRect(ex - side * 4 - 2, by - 6, 4, 12);
-    text(st.say.text, bx, by + 1, fs, C.ink, 'center');
+    ctx.save(); ctx.globalAlpha = a; TTX.bubble(bx, by, tw, th, side, mx, my);
+    text(st.say.text, bx, by + 1, fs, '#4a1c22', 'center');
     ctx.restore();
   }
 }
@@ -916,6 +936,19 @@ function tthSayBox(st) {
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = tthTopBox(st);
   if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
+  // never over a hero or the computer partner's bubble (under the HUD, it keeps its place): his stays where it is while that
+  // is clear, steps to the nearest free place when it is not, and goes back beside his head once there is plenty of room
+  const v = st.say, lid = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4, foot = H - th / 2 - 10;
+  const over = [...(c.sayAt ? [] : tthHeroBoxes(st)), ...G.players.map(p => tthCpuSayBox(p)).filter(Boolean)].filter(r => bx + tw / 2 > r[0] - 4 && bx - tw / 2 < r[0] + r[2] + 4);
+  const on = (y, m) => over.some(r => y + th / 2 > r[1] - m && y - th / 2 < r[1] + r[3] + m);
+  let to = on(by, 24) ? clamp(by + (v.to || 0), lid, foot) : by;
+  if (on(to, 3)) {
+    let best = null;
+    for (const r of over) for (const y of [r[1] - th / 2 - 5, r[1] + r[3] + th / 2 + 5]) if (y >= lid && y <= foot && (best == null || Math.abs(y - to) < Math.abs(best - to)) && !on(y, 3)) best = y;
+    if (best != null) to = best;
+  }
+  v.to = to - by; v.dy = v.dy == null ? v.to : v.dy + (v.to - v.dy) * (1 - Math.exp((v.dyT - v.t) * 24)); v.dyT = v.t;   // (it glides there)
+  by += v.dy;
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
 function tthNewsBox(st) {
@@ -960,23 +993,41 @@ function tthTopBox(st) {
   const nb = tthNewsBox(st), cb = G.introT > 0 ? null : tthCpNoteBox(st);
   return nb && cb ? { x0: Math.min(nb.x0, cb.x0), x1: Math.max(nb.x1, cb.x1), y0: nb.y0, y1: cb.y1 } : nb || cb;
 }
-// 1-player: where cpu-core's cpuDraw() will put the computer's own speech bubble over p (it draws after this HUD and
-// knows nothing of the badges and hints here, so they make room for it): [x, y, w, h] or null. Same sums as cpuDraw.
-function tthCpuSayBox(p) {
+// 1-player: where cpu-core's cpuDraw() will put the computer's own speech bubble over p (it draws under this HUD and
+// knows nothing of the badges and hints here, so they make room for it): [x, y, w, h] on the screen, or null. Same sums
+// as cpuDraw. `at.under`: no room between his head and the strip or the news line, so the bubble hangs under him.
+function tthCpuSayBox(p, spot) {
   try {
     if (typeof cpuSolo !== 'function' || !cpuSolo() || G.mode === 'title') return null;
     const b = CPU.bubbles[p.id];
     if (!b || b.t <= 0) return null;
     const br = cpuBrainFor(G.level.def);
     if (!p.alive && !(br && br.bubbleHidden)) return null;
-    const at = br && br.bubblePos ? br.bubblePos(p) : { x: p.x + p.w / 2, y: p.y };
+    const at = spot || (br && br.bubblePos ? br.bubblePos(p) : { x: p.x + p.w / 2, y: p.y });
     if (!at) return null;
     const big = hudBig();
     ctx.font = `700 ${big ? 19 : 13}px "Atkinson Hyperlegible", sans-serif`;
-    const w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
-    return [clamp(at.x - w / 2, 4, W - w - 4), clamp(at.y - 22 - h, 4, H - h - 4), w, h + 6];
+    // (the bubble is drawn in the level, under the camera: the badges and hints are on the screen, so say it in their terms)
+    const V = Cam.view(), z = Cam.on ? Cam.z : 1, w = ctx.measureText(b.text).width + (big ? 22 : 16), h = big ? 30 : 22;
+    const x = clamp(at.x - w / 2, V.x + 4, V.x + V.w - w - 4), y = clamp(at.under ? at.y + p.h + 12 : at.y - 22 - h, V.y + 4, V.y + V.h - h - 4);
+    return [Cam.sx(x), Cam.sy(at.under ? y - 6 : y), w * z, (h + 6) * z];
   } catch (e) { return null; }
 }
+// the spot for that bubble: over his head, or under him where the strip, the news line or the pills would cover it
+function tthCpuSaySpot(st, p, at) {
+  const r = at && !st.cut && tthCpuSayBox(p, at);
+  const low = st.sayLow = st.sayLow || [], was = low[p.id];
+  low[p.id] = false;
+  if (!r) return at;
+  const B = tthStripBox(), nb = tthTopBox(st);
+  let top = r[0] < 290 ? 76 : 0;
+  if (r[0] + r[2] > B.x0 && r[0] < B.x0 + B.w) top = Math.max(top, B.y0 + B.h);
+  if (nb && r[0] + r[2] > nb.x0 && r[0] < nb.x1) top = Math.max(top, nb.y1);
+  low[p.id] = r[1] < top + (was ? 32 : 2);   // (once under him it stays there until there is plenty of room again: no hopping up and down)
+  return low[p.id] ? Object.assign({}, at, { y: p.y, under: true }) : at;
+}
+// the Thief's face behind a piece of the HUD (he dives and swoops up there): it turns see-through for him too
+const tthUnderThief = (st, x0, y0, x1, y1) => { const c = st.thief; if (c.hidden || c.alpha <= 0) return false; const q = tthThiefPts(c).head, x = Cam.sx(q.x - st.cam.x), y = Cam.sy(q.y - st.cam.y); return x > x0 - 12 && x < x1 + 12 && y > y0 - 14 && y < y1 + 14; };
 const tthUnder = (x0, y0, x1, y1) => G.players.some(p => p.alive && Cam.sx(p.x + p.w) > x0 - 4 && Cam.sx(p.x) < x1 + 4 && Cam.sy(p.y + p.h) > y0 - 4 && Cam.sy(p.y) - 8 < y1 + 4);
 
 /* --- drawing: the ending scene (the core owns the screen): home, today, at the town clock --- */
@@ -991,24 +1042,22 @@ function tthStripBox() {
 function tthSlotPos(i) { const B = tthStripBox(); return { x: B.x0 + 12 + i * (B.sw + B.gap) + B.sw / 2, y: B.slotY + B.sw / 2, r: B.sw / 2 }; }
 function tthDrawStrip(st) {
   const B = tthStripBox(), cur = st.phaseNo, end = st.cut && st.cut.kind === 'end';
-  ctx.save(); if (tthUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
-  ctx.fillStyle = 'rgba(12,16,24,0.62)'; rr(B.x0, B.y0, B.w, B.h, 14); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,255,255,0.16)'; ctx.lineWidth = 1.2; rr(B.x0, B.y0, B.w, B.h, 14); ctx.stroke();
+  ctx.save(); if (tthUnder(B.x0, B.y0, B.x0 + B.w, B.y0 + B.h) || tthUnderThief(st, B.x0, B.y0, B.x0 + B.w, B.y0 + B.h)) ctx.globalAlpha = 0.45;
+  Quill.tag(B.x0, B.y0, B.w, B.h);
   text(end ? 'Home, today' : st.era.when, W / 2, B.labY, B.big ? 15 : 11, '#f6d37a', 'center', 'body');
   const prog = end ? null : tthCall(tthPh(st), 'progress', st);
   for (let i = 0; i < TTH_ORDER.length; i++) {
     const sp = tthSlotPos(i), x = sp.x - B.sw / 2, y = sp.y - B.sw / 2, done = end || i < cur, now = !end && i === cur;
     const saved = i < st.loot.length ? st.loot[i] : done, flying = st.fly && st.fly.i === i;
-    ctx.fillStyle = now ? 'rgba(246,211,122,0.26)' : done ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.05)'; rr(x, y, B.sw, B.sw, 7); ctx.fill();
-    if (now) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x, y, B.sw, B.sw, 7); ctx.stroke(); }
+    TTX.slot(sp.x, sp.y, B.sw, now ? 2 : done ? 1 : 0);
     ctx.save(); if (!(done && saved) && !now) ctx.globalAlpha *= 0.3; if (flying) ctx.globalAlpha *= 0.25;
     tthIcon(TTH_ORDER[i], sp.x, sp.y - (now && prog ? 2 : 0), B.sw * 0.34);
     ctx.restore();
-    if (done && saved && !flying) { ctx.strokeStyle = '#9fe07f'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x + B.sw - 12, y + 7); ctx.lineTo(x + B.sw - 8, y + 11); ctx.lineTo(x + B.sw - 2, y + 2); ctx.stroke(); }
+    if (done && saved && !flying) TTX.tick(x + B.sw - 7, y + 6, B.sw / 28);
     if (now && prog && prog.of > 0) {
       const n = Math.min(prog.of, 8), r = B.big ? 2.4 : 1.8, gap = r * 2.7, x0 = sp.x - (n - 1) * gap / 2, py = y + B.sw - r - 1;
       const filled = prog.of > 8 ? Math.round(prog.n / prog.of * 8) : prog.n;
-      for (let k = 0; k < n; k++) { ctx.fillStyle = k < filled ? C.gold : 'rgba(255,255,255,0.3)'; circle(x0 + k * gap, py, r); ctx.fill(); }
+      Quill.bare(() => { for (let k = 0; k < n; k++) { ctx.fillStyle = k < filled ? '#efc868' : 'rgba(240,226,190,0.35)'; circle(x0 + k * gap, py, r); ctx.fill(); } });
     }
   }
   ctx.restore();
@@ -1016,12 +1065,13 @@ function tthDrawStrip(st) {
   if (st.fly) {
     const f = st.fly, sp = tthSlotPos(f.i), k = clamp((f.t - 0.7) / 0.8, 0, 1), e = k * k * (3 - 2 * k), pop = Math.min(1, f.t / 0.25);
     const x = W / 2 + (sp.x - W / 2) * e, y = 260 + (sp.y - 260) * e - Math.sin(k * Math.PI) * 30, s = (2.4 - 1.8 * e) * (0.4 + 0.6 * pop) * (B.sw / 28);
-    ctx.save(); ctx.globalAlpha = 0.35 * (1 - e); ctx.fillStyle = '#fff3c4'; circle(x, y, 34 * s * 0.5 + Math.sin(G.clock * 9) * 3); ctx.fill(); ctx.restore();
+    TTX.rays(x, y, 24 * s, G.clock, 1 - e);
     tthDrawLoot(f.kind, x, y, s, G.clock);
   }
 }
 // what draws over (or under) each player's head: role badges, then hint bubbles (from 20-1)
 function tthDrawHeads(st, rightBox, newsBox) {
+  st.taken = null;
   if (G.introT > 0) return;
   const big = tthBig(), B = tthStripBox();
   const clearTop = (x0, x1) => {
@@ -1035,21 +1085,23 @@ function tthDrawHeads(st, rightBox, newsBox) {
   const placed = [], sb = tthSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
-  const place = (x0, w, h, k) => {
+  const lows = {}, hung = st.low || {};   // (what hangs under a hero stays there until there is plenty of room over the head again)
+  const place = (x0, w, h, k, key) => {
     let y = k.top - h, under = false;
     for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] - h - 4; }
-    if (y < clearTop(x0, x0 + w)) {
+    if (y < clearTop(x0, x0 + w) + (hung[key] ? 30 : 0)) {
       under = true; y = Math.min(k.below, H - h - 4);
       for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] + r[3] + 4; }
       k.below = y + h + 4;
     } else k.top = y - 4;
-    placed.push([x0, y, w, h]);
+    lows[key] = under;
+    placed.push([x0, y, w, h, key]);
     return { y, under };
   };
   // the computer's own bubble (1-player) takes its place first: badges go above it, and its head shows no core hint
   // meanwhile (the bubble is the computer talking; the hint would say the same thing twice)
   const cpuBox = G.players.map(p => tthCpuSayBox(p));
-  for (const r of cpuBox) if (r) placed.push(r);
+  cpuBox.forEach((r, i) => { if (r) placed.push([...r, 'say' + i]); });
   const heads = G.players.filter(p => p.alive).map(p => ({ p, px: Cam.sx(p.x + p.w / 2), top: Cam.sy(p.y - tthHeadLift(st, p)) - 8, below: Cam.sy(p.y + p.h) + 10 }));
   const roles = st.badgeT > 0 && !st.cut ? tthCall(tthPh(st), 'roles', st) : null;
   if (roles) for (const k of heads) {
@@ -1058,11 +1110,10 @@ function tthDrawHeads(st, rightBox, newsBox) {
     const fs = big ? 20 : 12, bh = fs + (big ? 10 : 8), a = clamp(st.badgeT / 0.4, 0, 1);
     ctx.font = tthFont(fs);
     const bw = ctx.measureText(word).width + 16, bx = clamp(k.px, bw / 2 + 4, W - bw / 2 - 4), was = [k.top, k.below];
-    const pl = place(bx - bw / 2, bw, bh, k), y0 = pl.y;
+    const pl = place(bx - bw / 2, bw, bh, k, 'role' + k.p.id), y0 = pl.y;
     if (pl.under && st.hints[k.p.id] && !cpuBox[k.p.id]) { placed.pop(); [k.top, k.below] = was; continue; }
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = PCOL[k.p.id]; rr(bx - bw / 2, y0, bw, bh, bh / 2); ctx.fill();
-    ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 1.5; ctx.stroke();
+    TTX.badge(bx, y0, bw, bh, PCOL[k.p.id]);
     text(word, bx, y0 + bh / 2 + 0.5, fs, '#ffffff', 'center', 'body');
     ctx.restore();
   }
@@ -1072,22 +1123,22 @@ function tthDrawHeads(st, rightBox, newsBox) {
     // dark glass like HUD.prompt, with the key names in the sentence as buttons
     const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
     const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
-    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
+    const pl = place(cx - tw / 2, tw, th + 6, k, 'hint' + k.p.id), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
-    ctx.fillStyle = 'rgba(12,16,24,0.82)'; ctx.strokeStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.lineWidth = 2;
-    rr(cx - tw / 2, top, tw, th, th / 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = h.gold ? C.gold : PCOL[k.p.id]; ctx.beginPath();
-    if (pl.under) { ctx.moveTo(k.px - 5, top); ctx.lineTo(k.px + 5, top); ctx.lineTo(k.px, top - 6); }
-    else { ctx.moveTo(k.px - 5, top + th); ctx.lineTo(k.px + 5, top + th); ctx.lineTo(k.px, top + th + 6); }
-    ctx.closePath(); ctx.fill();
+    TTX.hint(cx - tw / 2, top, tw, th, h.gold ? C.gold : PCOL[k.p.id], k.px, pl.under);
     line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
     ctx.restore();
   }
+  if (newsBox) placed.push([newsBox.x0, newsBox.y0, newsBox.x1 - newsBox.x0, newsBox.y1 - newsBox.y0]);
+  if (rightBox) placed.push([rightBox[0], 0, W - rightBox[0], rightBox[1]]);
+  st.low = lows;
+  st.taken = placed;   // (the pop words keep clear of these)
 }
-// the time warp: everything outside a shrinking (or growing) ring goes deep violet, with spinning streaks
+// the time warp: everything outside a shrinking (or growing) ring is the time tunnel
 function tthDrawWarp(x, y, R, t) { TTX.warp(x, y, R, t); }
 function tthHud(st) {
   const ph = tthPh(st), big = tthBig(), end = st.cut && st.cut.kind === 'end', cut = st.cut && st.cut.kind === 'leave' ? st.cut : null;
+  tthDrawPops(st);
   // the portal warp at the end of an era, and the arrival in the next one (under the HUD)
   if (cut && cut.warp) { const k = clamp((cut.t - 2.9) / (TTH.leaveT - 2.9 - 0.15), 0, 1); tthDrawWarp(cut.wx, cut.wy, 760 * (1 - k) * (1 - k), G.clock); }
   else if (st.arriveT > 0) { const k = 1 - st.arriveT / TTH.arriveT; tthDrawWarp(W / 2, H / 2, 760 * k * k, G.clock); }
@@ -1099,15 +1150,17 @@ function tthHud(st) {
   let fs = big ? 20 : 14;
   ctx.font = tthFont(fs);
   while (fs > 11 && W - HUD.right - (ctx.measureText(s).width + 28) < SB.x0 + SB.w + 8) ctx.font = tthFont(--fs);
-  const rw = ctx.measureText(s).width + 28, rx = pill(W - HUD.right, 12, rw, h, 'right');
+  const rw = ctx.measureText(s).width + 28;
+  ctx.save(); if (tthUnderThief(st, W - HUD.right - rw, 12, W - HUD.right, 12 + h)) ctx.globalAlpha *= 0.55;
+  const rx = pill(W - HUD.right, 12, rw, h, 'right');
   text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, C.paper, 'right', 'body');
+  ctx.restore();
   const rightBox = [rx, 12 + h];
   const n = st.news, newsBox = tthNewsBox(st);
   if (newsBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = newsBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = clamp(Math.min(n.t / 0.15, (n.life - n.t) / 0.3), 0, 1) * (tthUnder(x0, y0, x1, newsBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    if (n.gold) { ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke(); }
+    TTX.hint(x0, y0, w, nh, n.gold ? C.gold : null);
     text(n.text, W / 2, y0 + nh / 2 + 0.5, nfs, n.gold ? C.gold : C.paper, 'center', 'body');
     ctx.restore();
   }
@@ -1116,8 +1169,7 @@ function tthHud(st) {
   if (noteBox) {
     const { x0, x1, y0, h: nh, fs: nfs } = noteBox, w = x1 - x0;
     ctx.save(); ctx.globalAlpha = noteBox.a * (G.introT <= 0 && tthUnder(x0, y0, x1, noteBox.y1) ? 0.35 : 1);
-    ctx.fillStyle = 'rgba(12,16,24,0.78)'; rr(x0, y0, w, nh, nh / 2); ctx.fill();
-    ctx.strokeStyle = C.gold; ctx.lineWidth = 2; rr(x0, y0, w, nh, nh / 2); ctx.stroke();
+    TTX.hint(x0, y0, w, nh, C.gold);
     text(st.cpNote.text, W / 2, y0 + nh / 2 + 0.5, nfs, C.gold, 'center', 'body');
     ctx.restore();
   }
@@ -1183,7 +1235,7 @@ function tthMakeStub(phase) {
       if (ph.inT > 0.5) tthPhaseDone(st, phase === 'finale' ? { say: 'My machine! Fine... race you home!' } : {});
     },
     drawBack(st) {
-      tthScreen(st, () => { tthSky('#241a5c', st.era.col); tthStars(G.clock, 30, 0.7); });
+      TTX.back([['ttxHome', 1]], 0, 0);
       const x = st.ph.goal + 60, y = tthGroundY(x, 300) - 70;
       tthDrawPortal(x, y, 60, G.clock, {});
       tthScreen(st, () => text(st.era.title + ' (coming soon)', W / 2, 110, 20, 'rgba(255,255,255,0.7)', 'center'));
@@ -1220,248 +1272,4 @@ MODES.timethief.test = {
   done: o => tthPhaseDone(G.mst, o), ending: () => tthEnding(G.mst),
   bonk: (id, o) => tthBonk(G.mst, G.players[id], o), bump: o => tthBump(G.mst, o),
   cp(on) { MODES.timethief.cpOn = !!on; }, cpGet: tthCpGet, cpClear: tthCpClear,
-};
-
-/* ---------- art kit for the eras' props (art pass, Nov 2026) ----------
-   Overlays that add surface detail to a shape a level has already filled and outlined: wood grain, plaster, roof tiles,
-   cut stone, soil, rock. Drawing only; every placement comes from hash() (never Math.random), so nothing flickers.
-   Each call clips to its own box, so the outline (and so the hitbox it shows) stays where it was. Many small marks of
-   one colour go into one path. TTA.pic caches a still prop as a picture (SHRUNK.pic, js/levels/world31/shrunk-kit.js). */
-const TTA = {
-  pic(...a) { SHRUNK.pic(...a); },
-  u(a, b) { return (hash(a | 0, b | 0) % 10007) / 10007; },
-  rgba(c, a) { const p = hexRgb(c) || [0, 0, 0]; return 'rgba(' + p[0] + ',' + p[1] + ',' + p[2] + ',' + a + ')'; },
-  clipRect(x, y, w, h) { ctx.beginPath(); ctx.rect(x, y, w, h); ctx.clip(); },
-  // lit top edge, darker lower part and a dark right edge, inside a box
-  bevel(x, y, w, h, o = {}) {
-    const lit = o.lit == null ? 0.3 : o.lit, dk = o.dk == null ? 0.16 : o.dk;
-    ctx.fillStyle = 'rgba(255,255,255,' + lit + ')'; ctx.fillRect(x, y, w, Math.min(3, h * 0.25));
-    if (!o.noLeft) ctx.fillRect(x, y, Math.min(2.5, w * 0.2), h);
-    ctx.fillStyle = 'rgba(28,20,40,' + dk + ')'; ctx.fillRect(x, y + h * 0.62, w, h * 0.38);
-    ctx.fillStyle = 'rgba(28,20,40,' + (dk * 0.8) + ')'; ctx.fillRect(x + w - Math.min(3, w * 0.2), y, Math.min(3, w * 0.2), h);
-  },
-  // wood: grain along the board, a knot or two, nail heads at the ends, lit top, shaded foot
-  wood(x, y, w, h, seed, col, o = {}) {
-    if (w < 3 || h < 3) return;
-    const vert = o.vert != null ? o.vert : h > w * 1.6, L = vert ? h : w, T = vert ? w : h;
-    ctx.save(); TTA.clipRect(x, y, w, h);
-    ctx.translate(x, y); if (vert) { ctx.translate(w, 0); ctx.rotate(Math.PI / 2); }
-    // (local frame: the board runs along +x for L, across +y for T)
-    ctx.lineWidth = 1; ctx.strokeStyle = 'rgba(70,40,20,0.38)'; ctx.beginPath();
-    const n = Math.max(1, Math.min(5, Math.floor(T / 4.5)));
-    for (let k = 0; k < n; k++) {
-      const gy = T * (k + 0.6) / (n + 0.4) + (TTA.u(seed, k) - 0.5) * 2, amp = 0.6 + TTA.u(seed, k + 9) * 1.4, fr = 0.03 + TTA.u(seed, k + 20) * 0.05;
-      ctx.moveTo(-2, gy);
-      for (let s = 0; s <= L + 6; s += 8) ctx.lineTo(s, gy + Math.sin(s * fr + k * 2 + seed) * amp);
-    }
-    ctx.stroke();
-    ctx.strokeStyle = 'rgba(255,240,210,0.22)'; ctx.beginPath();
-    for (let k = 0; k < n - 1; k++) { const gy = T * (k + 1.1) / (n + 0.4); const s0 = TTA.u(seed, k + 40) * L * 0.6; ctx.moveTo(s0, gy); ctx.lineTo(s0 + L * 0.25, gy + 0.6); }
-    ctx.stroke();
-    if (L > 34 && T > 6 && o.knots !== false) {
-      const kn = L > 120 ? 2 : 1;
-      for (let k = 0; k < kn; k++) {
-        const kx = L * (0.2 + 0.6 * TTA.u(seed, 60 + k)), ky = T * (0.35 + 0.3 * TTA.u(seed, 70 + k)), kr = Math.min(T * 0.28, 4.5);
-        ctx.fillStyle = 'rgba(70,40,20,0.45)'; ctx.beginPath(); ctx.ellipse(kx, ky, kr * 1.6, kr, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = 'rgba(70,40,20,0.3)'; ctx.lineWidth = 1; ctx.beginPath(); ctx.ellipse(kx, ky, kr * 2.6, kr * 1.6, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = 'rgba(255,230,190,0.35)'; ctx.beginPath(); ctx.ellipse(kx - kr * 0.4, ky - kr * 0.3, kr * 0.6, kr * 0.3, 0, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-    // lit edge, shaded edge
-    ctx.fillStyle = 'rgba(255,255,255,0.28)'; ctx.fillRect(0, 0, L, Math.min(2.5, T * 0.22));
-    ctx.fillStyle = 'rgba(40,20,10,0.2)'; ctx.fillRect(0, T * 0.7, L, T * 0.3);
-    if (o.nails && T > 7) {
-      ctx.fillStyle = '#4a3a3a';
-      const nx = [5, L - 5]; if (L > 140) nx.push(L / 2);
-      for (const sx of nx) { circle(sx, T / 2, 1.7); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.55)'; for (const sx of nx) { circle(sx - 0.5, T / 2 - 0.6, 0.7); ctx.fill(); }
-    }
-    ctx.restore();
-  },
-  // plaster or limewash on a house wall: mottling, hairline cracks, a chipped patch showing the bricks, quoins, grime at the foot
-  plaster(x, y, w, h, seed, col, o = {}) {
-    if (w < 8 || h < 8) return;
-    ctx.save(); TTA.clipRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,0.13)'; ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const cx = x + TTA.u(seed, k) * w, cy = y + TTA.u(seed, k + 7) * h, r = 8 + TTA.u(seed, k + 14) * 18; ctx.moveTo(cx + r, cy); ctx.ellipse(cx, cy, r, r * 0.6, 0, 0, Math.PI * 2); }
-    ctx.fill();
-    ctx.fillStyle = 'rgba(90,60,40,0.08)'; ctx.beginPath();
-    for (let k = 0; k < 6; k++) { const cx = x + TTA.u(seed, k + 30) * w, cy = y + TTA.u(seed, k + 37) * h, r = 6 + TTA.u(seed, k + 44) * 16; ctx.moveTo(cx + r, cy); ctx.ellipse(cx, cy, r, r * 0.7, 0, 0, Math.PI * 2); }
-    ctx.fill();
-    // speckle
-    ctx.fillStyle = 'rgba(90,60,40,0.22)'; ctx.beginPath();
-    const ns = Math.min(60, Math.floor(w * h / 260));
-    for (let k = 0; k < ns; k++) ctx.rect(x + TTA.u(seed, 100 + k) * w, y + TTA.u(seed, 200 + k) * h, 1.4, 1.4);
-    ctx.fill();
-    // a chipped patch with bricks behind
-    if (w > 50 && h > 50 && o.chip !== false) {
-      const cx = x + w * (0.15 + 0.5 * TTA.u(seed, 300)), cy = y + h * (0.25 + 0.4 * TTA.u(seed, 301)), cw = 18 + TTA.u(seed, 302) * 14, ch = 12 + TTA.u(seed, 303) * 8;
-      ctx.beginPath(); ctx.moveTo(cx, cy);
-      for (let k = 0; k < 8; k++) { const a = k / 8 * Math.PI * 2, r = 0.75 + 0.35 * TTA.u(seed, 310 + k); ctx.lineTo(cx + Math.cos(a) * cw / 2 * r, cy + Math.sin(a) * ch / 2 * r); }
-      ctx.closePath(); ctx.fillStyle = o.brick || '#b8774f'; ctx.fill();
-      ctx.save(); ctx.clip();
-      ctx.strokeStyle = 'rgba(60,30,20,0.55)'; ctx.lineWidth = 1; ctx.beginPath();
-      for (let r = 0; r < 4; r++) { const by = cy - ch / 2 + r * 5; ctx.moveTo(cx - cw, by); ctx.lineTo(cx + cw, by); for (let bx = cx - cw + (r % 2) * 5; bx < cx + cw; bx += 10) { ctx.moveTo(bx, by); ctx.lineTo(bx, by + 5); } }
-      ctx.stroke(); ctx.restore();
-      ctx.strokeStyle = TTA.rgba('#ffffff', 0.5); ctx.lineWidth = 1.2; ctx.beginPath(); ctx.ellipse(cx, cy - 0.5, cw / 2 + 0.5, ch / 2 + 0.5, 0, Math.PI * 0.9, Math.PI * 1.9); ctx.stroke();
-    }
-    // hairline cracks
-    ctx.strokeStyle = 'rgba(70,45,30,0.4)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = 0; k < (h > 80 ? 2 : 1); k++) {
-      let qx = x + w * (0.1 + 0.8 * TTA.u(seed, 400 + k)), qy = y + (k ? h * 0.5 : 2);
-      ctx.moveTo(qx, qy);
-      for (let s = 0; s < 4; s++) { qx += (TTA.u(seed, 410 + s + k * 9) - 0.5) * 10; qy += 5 + TTA.u(seed, 420 + s + k * 9) * 7; ctx.lineTo(qx, qy); }
-    }
-    ctx.stroke();
-    // quoins on the corners
-    if (o.quoins !== false && h > 40) {
-      ctx.fillStyle = TTA.rgba('#ffffff', 0.2); ctx.strokeStyle = 'rgba(70,45,30,0.25)'; ctx.lineWidth = 1;
-      for (let qy = y + 6, k = 0; qy < y + h - 8; qy += 13, k++) for (const side of [0, 1]) { const qw = k % 2 ? 9 : 14, qx = side ? x + w - qw : x; ctx.fillRect(qx, qy, qw, 11); ctx.strokeRect(qx + 0.5, qy + 0.5, qw - 1, 10); }
-    }
-    // lit top, grime at the foot
-    ctx.fillStyle = 'rgba(255,255,255,0.22)'; ctx.fillRect(x, y, w, 3);
-    for (let k = 0; k < 3; k++) { ctx.fillStyle = 'rgba(70,45,30,' + (0.07 + k * 0.05) + ')'; ctx.fillRect(x, y + h - 22 + k * 7, w, 22 - k * 7); }
-    ctx.restore();
-  },
-  // a strip of curved clay roof tiles (h is the strip's height): ridges with a lit and a shaded side, rounded tile ends
-  tiles(x, y, w, h, col, o = {}) {
-    const step = o.step || 11, dk = shade(col, 0.32);
-    ctx.save(); TTA.clipRect(x, y, w, h);
-    ctx.fillStyle = 'rgba(60,20,10,0.22)'; ctx.fillRect(x, y + h * 0.55, w, h * 0.45);
-    ctx.beginPath();
-    for (let tx = x + step * 0.5; tx < x + w + step; tx += step) { ctx.moveTo(tx + step * 0.18, y); ctx.lineTo(tx + step * 0.18, y + h); }
-    ctx.strokeStyle = dk; ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.beginPath();
-    for (let tx = x + step * 0.5; tx < x + w + step; tx += step) { ctx.moveTo(tx - step * 0.3, y + 1.5); ctx.lineTo(tx - step * 0.3, y + h - 3); }
-    ctx.strokeStyle = 'rgba(255,240,220,0.45)'; ctx.lineWidth = 1.6; ctx.stroke();
-    // rounded tile ends along the bottom, and a course line
-    ctx.beginPath();
-    for (let tx = x; tx < x + w + step; tx += step) { ctx.moveTo(tx, y + h - 1); ctx.arc(tx + step / 2, y + h - 1, step / 2, Math.PI, 0, true); }
-    ctx.strokeStyle = 'rgba(60,20,10,0.4)'; ctx.lineWidth = 1; ctx.stroke();
-    if (h > 12) { ctx.strokeStyle = 'rgba(60,20,10,0.3)'; ctx.beginPath(); ctx.moveTo(x, y + h * 0.48); ctx.lineTo(x + w, y + h * 0.48); ctx.stroke(); }
-    // a few odd tiles a shade lighter or darker, and lichen
-    for (let k = 0; k < Math.floor(w / 40); k++) { const tx = x + Math.floor(TTA.u(o.seed || 1, k) * w / step) * step; ctx.fillStyle = k % 2 ? 'rgba(255,230,200,0.18)' : 'rgba(60,20,10,0.16)'; ctx.fillRect(tx, y + 2, step - 2, h - 4); }
-    ctx.fillStyle = 'rgba(190,200,120,0.55)'; for (let k = 0; k < Math.floor(w / 70); k++) { const tx = x + TTA.u((o.seed || 1) + 5, k) * w; ctx.beginPath(); ctx.ellipse(tx, y + h * 0.3, 2.5, 1.6, 0, 0, Math.PI * 2); ctx.fill(); }
-    ctx.fillStyle = 'rgba(255,255,255,0.3)'; ctx.fillRect(x, y, w, 2);
-    ctx.restore();
-  },
-  // cut stone blocks in courses: each block its own tone, lit top/left, dark bottom/right, chips, speckle, moss low down
-  stones(x, y, w, h, seed, col, o = {}) {
-    const bw = o.bw || 42, bh = o.bh || 22, wx0 = o.wx != null ? o.wx : x, wy0 = o.wy != null ? o.wy : y;
-    ctx.save(); TTA.clipRect(x, y, w, h);
-    const r0 = Math.floor((y - wy0) / bh), r1 = Math.ceil((y + h - wy0) / bh);
-    const lit = new Path2D(), dark = new Path2D(), tone1 = new Path2D(), tone2 = new Path2D(), sp = new Path2D(), moss = new Path2D();
-    for (let r = r0; r < r1; r++) {
-      const by = wy0 + r * bh, off = (r % 2) * bw / 2, c0 = Math.floor((x - wx0 - off) / bw) - 1, c1 = Math.ceil((x + w - wx0 - off) / bw);
-      for (let c = c0; c <= c1; c++) {
-        const bx = wx0 + off + c * bw, q = hash(c + seed * 7, r + seed), ww = bw - 2, hh = bh - 2;
-        if ((q & 3) === 1) tone1.rect(bx + 1, by + 1, ww, hh); else if ((q & 3) === 2) tone2.rect(bx + 1, by + 1, ww, hh);
-        lit.rect(bx + 1, by + 1, ww, 2); lit.rect(bx + 1, by + 1, 2, hh);
-        dark.rect(bx + 1, by + bh - 3, ww, 2); dark.rect(bx + bw - 3, by + 1, 2, hh);
-        for (let k = 0; k < 3; k++) sp.rect(bx + 3 + ((q >>> (k * 5)) % (bw - 6)), by + 3 + ((q >>> (k * 5 + 3)) % (bh - 6)), 1.5, 1.5);
-        if (((q >>> 9) % 5) === 0) { const cx = bx + bw * 0.7, cy = by + 2; dark.moveTo(cx, cy); dark.lineTo(cx + 6, cy); dark.lineTo(cx + 3, cy + 4); dark.closePath(); }
-        if (o.moss && by + bh > y + h - bh * 1.5 && ((q >>> 13) % 3) === 0) { const mx = bx + 4 + ((q >>> 15) % (bw - 12)); moss.ellipse(mx, by + bh - 2, 5 + (q >>> 20) % 5, 2.5, 0, 0, Math.PI * 2); }
-      }
-    }
-    ctx.fillStyle = 'rgba(255,255,255,0.10)'; ctx.fill(tone1);
-    ctx.fillStyle = 'rgba(40,30,30,0.08)'; ctx.fill(tone2);
-    ctx.fillStyle = 'rgba(255,255,255,' + (o.lit || 0.28) + ')'; ctx.fill(lit);
-    ctx.fillStyle = 'rgba(30,22,30,' + (o.dk || 0.28) + ')'; ctx.fill(dark);
-    ctx.fillStyle = 'rgba(40,30,30,0.3)'; ctx.fill(sp);
-    if (o.moss) { ctx.fillStyle = '#6f8f3a'; ctx.fill(moss); }
-    // mortar lines
-    ctx.strokeStyle = o.mortar || 'rgba(40,28,30,0.35)'; ctx.lineWidth = 1.5; ctx.beginPath();
-    for (let r = r0; r <= r1; r++) {
-      const by = wy0 + r * bh, off = (r % 2) * bw / 2; ctx.moveTo(x, by); ctx.lineTo(x + w, by);
-      for (let bx = wx0 + off + Math.floor((x - wx0 - off) / bw) * bw; bx < x + w; bx += bw) { ctx.moveTo(bx, by); ctx.lineTo(bx, by + bh); }
-    }
-    ctx.stroke();
-    ctx.restore();
-  },
-  // soil under a ground line gy(x): strata that follow the line, stones with a lit top, roots, crumbs; grass blades on top
-  soil(gy, x0, x1, o = {}) {
-    const deep = o.deep || 150, col = o.col || '#8a6440', step = 24;
-    const a = Math.floor(x0 / step) * step, b = x1 + step;
-    // strata bands
-    for (const [dy, th, c] of o.bands || [[22, 7, 'rgba(255,230,190,0.12)'], [48, 12, 'rgba(60,30,15,0.12)'], [84, 6, 'rgba(255,230,190,0.10)'], [104, 22, 'rgba(60,30,15,0.12)'], [140, 30, 'rgba(40,20,10,0.12)']]) {
-      ctx.fillStyle = c; ctx.beginPath(); ctx.moveTo(a, gy(a) + dy);
-      for (let x = a; x <= b; x += step) ctx.lineTo(x, gy(x) + dy + Math.sin(x * 0.013 + dy) * 3);
-      for (let x = b; x >= a; x -= step) ctx.lineTo(x, gy(x) + dy + th + Math.sin(x * 0.011 + dy) * 3);
-      ctx.closePath(); ctx.fill();
-    }
-    // crumbs and grit
-    const cr = new Path2D(), cl = new Path2D();
-    for (let x = Math.floor(x0 / 7) * 7; x < x1; x += 7) {
-      const q = hash(x, 811), y = gy(x) + 8 + (q % deep);
-      if (q % 3) cr.rect(x + (q >>> 9) % 6, y, 1.6, 1.6); else cl.rect(x + (q >>> 9) % 6, y, 1.4, 1.4);
-    }
-    ctx.fillStyle = 'rgba(50,28,14,0.42)'; ctx.fill(cr);
-    ctx.fillStyle = 'rgba(255,240,210,0.32)'; ctx.fill(cl);
-    // roots hanging from the turf
-    if (o.roots !== false) {
-      ctx.strokeStyle = o.root || 'rgba(70,45,25,0.5)'; ctx.lineWidth = 1.2; ctx.beginPath();
-      for (let x = Math.floor(x0 / 46) * 46; x < x1; x += 46) {
-        const q = hash(x, 813); if (q % 3 === 0) continue;
-        let rx = x + q % 30, ry = gy(rx) + 4; ctx.moveTo(rx, ry);
-        for (let s = 0; s < 4; s++) { rx += ((q >>> (s * 4)) % 9) - 4; ry += 5 + ((q >>> (s * 3 + 2)) % 6); ctx.lineTo(rx, ry); }
-        const bx = rx, by = ry; ctx.moveTo(bx - 1, by - 8); ctx.lineTo(bx - 7, by - 2);
-      }
-      ctx.stroke();
-    }
-    // stones, in three colours, each with a dark rim and a lit cap
-    const cols = o.stones || ['#b8a58a', '#8f8678', '#d1b48c'];
-    const sh = cols.map(() => new Path2D()), rim = new Path2D(), cap = new Path2D();
-    for (let x = Math.floor(x0 / 30) * 30; x < x1; x += 30) {
-      const q = hash(x, 815); if (q % 5 === 0) continue;
-      const sx = x + q % 22, sy = gy(sx) + 14 + (q >>> 5) % (deep - 20), r = 2.2 + ((q >>> 11) % 5) * 0.9, ry = r * (0.6 + ((q >>> 15) % 3) * 0.12), rot = ((q >>> 17) % 10) / 10 - 0.5;
-      const p = sh[(q >>> 19) % cols.length]; p.moveTo(sx + r, sy); p.ellipse(sx, sy, r, ry, rot, 0, Math.PI * 2);
-      rim.moveTo(sx + r, sy); rim.ellipse(sx, sy, r, ry, rot, 0, Math.PI * 2);
-      cap.moveTo(sx - r * 0.2 + r * 0.5, sy - ry * 0.35); cap.ellipse(sx - r * 0.2, sy - ry * 0.35, r * 0.5, ry * 0.3, rot, 0, Math.PI * 2);
-    }
-    cols.forEach((c, i) => { ctx.fillStyle = c; ctx.fill(sh[i]); });
-    ctx.strokeStyle = 'rgba(40,24,14,0.5)'; ctx.lineWidth = 1; ctx.stroke(rim);
-    ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fill(cap);
-    // grass blades standing on the line
-    if (o.grass) {
-      ctx.strokeStyle = o.grass; ctx.lineWidth = 1.7; ctx.beginPath();
-      for (let x = Math.floor(x0 / 7) * 7; x < x1; x += 7) { const q = hash(x, 817), y = gy(x); if (o.skip && o.skip(x)) continue; ctx.moveTo(x, y + 1); ctx.lineTo(x + ((q % 5) - 2) * 0.8, y - 3 - q % 6); }
-      ctx.stroke();
-      if (o.grassLt) { ctx.strokeStyle = o.grassLt; ctx.lineWidth = 1.2; ctx.beginPath(); for (let x = Math.floor(x0 / 14) * 14 + 3; x < x1; x += 14) { const q = hash(x, 819), y = gy(x); if (o.skip && o.skip(x)) continue; ctx.moveTo(x, y); ctx.lineTo(x + 1, y - 4 - q % 4); } ctx.stroke(); }
-    }
-  },
-  // pocked rock inside the current clip: craters with a dark lower rim and a lit upper rim, grit, hairline cracks
-  craters(x, y, w, h, seed, o = {}) {
-    const n = o.n != null ? o.n : Math.max(2, Math.floor(w * h / 5000)), dk = o.dk || 'rgba(30,30,50,0.32)', lt = o.lt || 'rgba(255,255,255,0.35)';
-    const pd = new Path2D(), pl = new Path2D(), pr = new Path2D(), gr = new Path2D();
-    for (let k = 0; k < n; k++) {
-      const cx = x + TTA.u(seed, k) * w, cy = y + TTA.u(seed, k + 50) * h, r = (o.r || 4) + TTA.u(seed, k + 100) * (o.rr || 9);
-      pd.moveTo(cx + r, cy); pd.ellipse(cx, cy, r, r * 0.62, 0, 0, Math.PI * 2);
-      pl.moveTo(cx - r * 0.95, cy + r * 0.1); pl.ellipse(cx, cy, r, r * 0.62, 0, Math.PI * 0.9, Math.PI * 1.75);
-      pr.moveTo(cx + r * 0.9, cy + r * 0.2); pr.ellipse(cx, cy + r * 0.12, r * 0.92, r * 0.5, 0, 0.1, Math.PI * 0.85);
-    }
-    const ng = Math.min(o.grit != null ? o.grit : 160, Math.floor(w * h / 220));
-    for (let k = 0; k < ng; k++) gr.rect(x + TTA.u(seed, 300 + k) * w, y + TTA.u(seed, 600 + k) * h, 1.5, 1.5);
-    ctx.fillStyle = dk; ctx.fill(pd);
-    ctx.lineWidth = 1.6; ctx.strokeStyle = lt; ctx.stroke(pl);
-    ctx.strokeStyle = 'rgba(20,20,40,0.35)'; ctx.stroke(pr);
-    ctx.fillStyle = 'rgba(20,20,40,0.28)'; ctx.fill(gr);
-  },
-  // a soft ground shadow
-  shadow(x, y, rx, ry = rx * 0.18, a = 0.2) { ctx.fillStyle = 'rgba(28,26,54,' + a + ')'; ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); ctx.fill(); },
-  // brushed metal: lengthwise streaks, rivets at the ends, lit top
-  metal(x, y, w, h, seed, o = {}) {
-    ctx.save(); TTA.clipRect(x, y, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 1; ctx.beginPath();
-    for (let k = 0; k < Math.floor(h / 3); k++) { const yy = y + 2 + k * 3, s = TTA.u(seed, k) * w * 0.5; ctx.moveTo(x + s, yy); ctx.lineTo(x + s + w * (0.2 + TTA.u(seed, k + 30) * 0.4), yy); }
-    ctx.stroke();
-    TTA.bevel(x, y, w, h, { lit: 0.35, dk: 0.18 });
-    if (o.rivets !== false && w > 20 && h > 6) {
-      const step = o.rstep || 26, ry = y + h / 2;
-      ctx.fillStyle = o.rcol || 'rgba(60,40,20,0.65)';
-      for (let rx = x + 6; rx < x + w - 3; rx += step) { circle(rx, ry, Math.min(2.2, h * 0.18)); ctx.fill(); }
-      ctx.fillStyle = 'rgba(255,255,255,0.7)';
-      for (let rx = x + 6; rx < x + w - 3; rx += step) { circle(rx - 0.6, ry - 0.7, 0.8); ctx.fill(); }
-    }
-    ctx.restore();
-  },
 };

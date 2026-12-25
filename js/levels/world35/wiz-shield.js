@@ -18,7 +18,7 @@
 
    HALLS (WIZSH_HALLS: where each begins and how wide it is; a gate at its end opens when it is won)
      1 the Suits        two suits of armor fling sparks. 3 bolts in the glowing chest gem and one falls in a heap.
-     2 the Fireplace    (ph.dragon) a stone dragon's fireplace. It breathes in for WIZSH.fire.inhale s (the gem in its throat
+     2 the Fireplace    (ph.dragon) a stone dragon's fireplace. It breathes in for WIZSH.fire.inhale s (longer when nobody hits it) (the gem in its throat
                         shows: 6 bolts), then blows a sheet of fire down the hall as far as the nearest pillar: be behind
                         one, or in the bubble (it drains faster in the fire; the thick patch forward halves that), then rests.
                         Beaten, it yawns and the way on goes through its mouth.
@@ -48,7 +48,7 @@ const WIZSH_NEWS = ['Hall 1, the Suits: shield up, then zap the gem in each ches
 function wizShSetup(st, L) {
   const ph = st.ph, K = WIZSH, F = K.floor, last = WIZSH_HALLS[3];
   ph.sh = L.def.first || 0; ph.zp = 1 - ph.sh;
-  ph.t = 0; ph.bar = 1; ph.popped = false; ph.on = false; ph.aim = 2; ph.restT = 0; ph.knockAt = [-99, -99]; ph.zapT = 0; ph.hitT = 0;
+  ph.t = 0; ph.bar = 1; ph.popped = false; ph.on = false; ph.aim = 2; ph.restT = 0; ph.knockAt = [-99, -99]; ph.backT = [0, 0]; ph.zapT = 0; ph.hitT = 0;
   ph.gold = false; ph.done = false; ph.shots = []; ph.bolts = []; ph.end = last.x + last.w;
   const arm = (hall, x, o) => Object.assign({ hall, x, y: F, hits: 0, down: false, cap: false, open: 0, t: 1.5 + Math.random(), warn: 0, tx: 0, ty: 0, kind: 'spark', fall: 0, wake: 0, flash: 0 }, o);
   // everything stands in place from the start; a hall wakes when both are in it
@@ -68,6 +68,7 @@ function wizShSetup(st, L) {
 }
 // both walk into hall g: it wakes up
 function wizShHall(st, g) {
+  st.ph.hallT = 0;
   const ph = st.ph;
   ph.gal = g; ph.base = WIZSH_HALLS[g].x; ph.shots = []; ph.bolts = []; ph.armors = ph.all.filter(a => a.hall === g); ph.bar = 1; ph.popped = false;
   wizNews(st, WIZSH_NEWS[g], false, 4.4); if (g) Sfx.play('wizDoor');
@@ -145,20 +146,21 @@ function wizShPlan(st) {
 }
 
 /* ---------- hits ---------- */
-function wizShKnock(st, p, word) {
+// (stay: somebody still short of the pillar only hops on the spot)
+function wizShKnock(st, p, word, stay) {
   const ph = st.ph, K = WIZSH;
   wizStats(st).knocks++;
-  ph.knockAt[p.id] = ph.t;
+  ph.knockAt[p.id] = ph.t; ph.backT[p.id] = 0.9;
   const o = G.players[1 - p.id], back = wizShPillar(ph, wizShCx(p));
   if (ph.t - ph.knockAt[o.id] < K.both) {
-    ph.knockAt = [-99, -99];
+    ph.knockAt = [-99, -99]; ph.backT = [0.9, 0.9];
     for (const q of G.players) { const to = { x: back.x0 - 30 - (q.id === ph.zp ? 26 : 0), y: K.floor }; if (q !== p || !wizOops(st, q, { word: 'Oops! Both down!', kind: 'shield', to })) Object.assign(q, { x: to.x - q.w / 2, y: to.y - q.h, vx: 0, vy: 0 }); }
     if (ph.gal === 2) { const v = ph.alley; v.ball = null; for (const k of v.knights) if (!k.down) { k.x = Math.min(k.x + 280, v.x - 40 + k.i * 22); k.stop = 1; } }   // (the knights fall back to their gate)
     const n = wizMiss(st, 'g' + ph.gal);
     if (n >= WIZ.goldAfter && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
   } else {
     wizPop(st, wizShCx(p), p.y - 20, word, '#ffffff', 18);
-    Object.assign(p, { x: back.x0 - 30 - p.w / 2, y: K.floor - p.h - 2, vx: 0, vy: -200, grounded: false });
+    Object.assign(p, { x: (stay ? Math.min(back.x0 - 30, wizShCx(p)) : back.x0 - 30) - p.w / 2, y: K.floor - p.h - 2, vx: 0, vy: -200, grounded: false });
     puff(wizShCx(p), p.y, 6, 'rgba(255,220,120,0.8)');
   }
   Sfx.play('wizShKnock');
@@ -177,6 +179,8 @@ function wizShStep(st, dt) {
   ph.t += dt;
   if (st.idle) { wizShCoast(st, dt); return; }
   ph.zapT = Math.max(0, ph.zapT - dt); ph.hitT = Math.max(0, ph.hitT - dt); for (const g of ph.gates) if (g.off) g.t = Math.min(1, g.t + dt * 1.2);
+  // (48 s in one hall: the gold bubble comes without two falls)
+  if (!wizShWon(ph) && (ph.hallT = (ph.hallT || 0) + dt) > 48 && !ph.gold && wizGoldOnce(st, 'sh' + ph.gal, 'Gold bubble! It drains at half speed now.')) ph.gold = true;
   // --- the bubble ---
   const want = !!s.input.act && !ph.popped && !ph.done;
   if (want && !ph.on) Sfx.play('wizShUp');
@@ -203,7 +207,9 @@ function wizShStep(st, dt) {
     p.pendingJump = false;
     const slow = p === s && ph.on ? 0.55 : 1;
     wizBody(p, dt, ph.solids, { ctl: (q, d) => { const real = q.input; q.input = Object.assign({}, real, { jump: false, up: false }); try { control(q, d); q.vx *= slow; } finally { q.input = real; } } });
-    if (p.x < st.cam.x) p.x = st.cam.x; else if (p.x > st.cam.x + W - p.w) p.x = st.cam.x + W - p.w;
+    // (back at the pillar: the picture comes to them, its edge does not sweep them forward again)
+    ph.backT[p.id] = Math.max(0, ph.backT[p.id] - dt);
+    if (p.x < st.cam.x) { if (ph.backT[p.id]) ph.backT[p.id] = Math.max(0.1, ph.backT[p.id]); else p.x = st.cam.x; } else if (p.x > st.cam.x + W - p.w) p.x = st.cam.x + W - p.w;
   }
   if (!wizShWon(ph)) { if (ph.gal === 1) wizShDragon(st, dt); else if (ph.gal === 2) wizShAlley(st, dt); if (ph.gal === 3) wizShCaptain(st, dt); else wizShArmors(st, dt); } else for (const a of ph.armors) a.fall = Math.min(1, a.fall + dt * 3 * (a.down ? 1 : 0));
   wizShTumble(ph, dt); wizShShots(st, dt);
@@ -243,17 +249,20 @@ function wizShArmors(st, dt) {
 function wizShSpark(ph, a, g) { const K = WIZSH, d = Math.hypot(a.tx - g.x, a.ty - g.y) || 1; ph.shots.push({ kind: 'spark', x: g.x, y: g.y, vx: (a.tx - g.x) / d * K.spark, vy: (a.ty - g.y) / d * K.spark, from: a, t: 0 }); Sfx.play('wizShSpark'); }
 
 /* ---------- hall 2: the dragon's fireplace ---------- */
+// how long it breathes in: longer after every breath that let fewer than two sparks through (slow players get their chance;
+// from the third such breath on the old dragon also tires by itself, one pip a breath)
+const wizShBreath = d => WIZSH.fire.inhale + 0.35 * Math.min(4, d.deep || 0);
 function wizShDragon(st, dt) {
   const ph = st.ph, d = ph.dragon, K = WIZSH.fire, ps = G.players, c = wizShC(ph);
   d.t += dt; d.flash = Math.max(0, d.flash - dt); d.reach = d.x;
-  if (d.mode === 'rest') { if (d.t > K.rest) { d.mode = 'inhale'; d.t = 0; Sfx.play('wizShInhale'); for (const p of ps) wizWarn(st, p.id, K.inhale); } }
-  else if (d.mode === 'inhale') { if (d.t > K.inhale) { d.mode = 'blast'; d.t = 0; Sfx.play('wizShBlast'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.2); } }
+  if (d.mode === 'rest') { if (d.t > K.rest) { d.mode = 'inhale'; d.t = 0; Sfx.play('wizShInhale'); for (const p of ps) wizWarn(st, p.id, wizShBreath(d)); } }
+  else if (d.mode === 'inhale') { if (d.t > wizShBreath(d)) { d.mode = 'blast'; d.t = 0; Sfx.play('wizShBlast'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.2); } }
   else {
     // the fire runs down the hall to the first pillar in its way
     const far = d.x - Math.min(1, d.t / 0.25) * 900, stop = ph.pillars.filter(q => q.hall === 1 && q.x1 > far).pop(), end = stop ? stop.x1 : far, k = Math.min(1, d.t / 0.25), held = ph.on && c.x + WIZSH.r > end; d.reach = held ? c.x + WIZSH.r - 6 : end;   // (a bubble stops it too: whoever is behind it is safe)
     if (held) { ph.bar -= K.drain * dt / K.blast * (ph.tilt === 'fwd' ? 1 : 2.4) * (ph.gold ? 0.5 : 1); ph.hitT = 0.1; if (ph.bar <= 0) wizShPop(st); }
     if (k >= 1) for (const p of ps) if (wizShCx(p) > d.reach + 4 && wizShCx(p) < d.x && !wizShIn(ph, p)) wizShKnock(st, p, 'Hot! Back to the pillar.');
-    if (d.t > K.blast) { d.mode = 'rest'; d.t = 0; }
+    if (d.t > K.blast) { d.mode = 'rest'; d.t = 0; if (d.hits - (d.was || 0) < 2) { d.deep = (d.deep || 0) + 1; if (d.deep > 2) { wizPop(st, d.x - 90, WIZSH.floor - 250, 'It is running out of fire!', '#ffffff', 15); wizShDragonHit(st, d); } } d.was = d.hits; }
   }
 }
 function wizShDragonHit(st, d) {
@@ -287,6 +296,9 @@ function wizShAlley(st, dt) {
     else if (p && !wizShIn(ph, p)) { wizShKnock(st, p, 'Poke! Back to the pillar.'); k.jab = 0.25; k.stop = 1; }
     else if (!ahead && k.stop <= 0 && k.x > ph.base + 405) k.x -= K.knight.v * (1 + v.row * 0.12) * dt;
     k.jab = Math.max(0, (k.jab || 0) - dt);
+    // (one that both have got behind can't be bowled over any more: it turns round and round to look for them, and tips over)
+    k.lost = ps.every(q => wizShCx(q) > k.x + 40) ? (k.lost || 0) + dt : 0;
+    if (k.lost > 2.5) { Object.assign(k, { down: true, vx: -60 - Math.random() * 80, vy: -240, vr: 6 + Math.random() * 6, t: 0 }); wizPop(st, k.x, F - 90, 'Dizzy!', '#ffffff', 15); Sfx.play('wizShFall'); }
   }
   // the cannon
   if (v.fuse > 0) { v.fuse -= dt; if (v.fuse <= 0) { v.ball = { x: v.x - 40, v: -K.ball.v * (1 + v.row * 0.08), back: false, power: K.ball.power, rot: 0 }; v.kick = 1; Sfx.play('wizShBoom'); FX.smoke(v.x - 50, F - 40, 12, 'rgba(240,236,230,0.9)', 14); if (!reduceMotion) G.shake = Math.max(G.shake, 0.3); } }
@@ -404,7 +416,7 @@ function wizShShots(st, dt) {
       }
       if (k >= 1) {
         o.dead = true; FX.shards(o.x, F - 6, 10, ['#c08a5a', '#8a5a3a', '#e0b080'], 260); Sfx.play('wizShPot');
-        for (const p of ps) if (Math.abs(wizShCx(p) - o.tx) < 26 && !wizShIn(ph, p)) wizShKnock(st, p, 'Bonk! A pot.');
+        for (const p of ps) if (Math.abs(wizShCx(p) - o.tx) < 26 && !wizShIn(ph, p)) wizShKnock(st, p, 'Bonk! A pot.', true);
       }
     }
   }
@@ -412,16 +424,19 @@ function wizShShots(st, dt) {
 }
 function wizShHints(st) {
   const ph = st.ph, P = wizShPlan(st), S = P[ph.sh], Z = P[ph.zp];
-  if (!st.hints[ph.sh] && S.hold && !ph.on) wizHint(st, ph.sh, S.up ? 'Hold ' + wizKey(ph.sh, 'act') + ' and ' + wizKey(ph.sh, 'up') + ': shield UP!' : 'Hold ' + wizKey(ph.sh, 'act') + ': shield up!', { cpu: 'Shield up!', life: 1.4 });
-  else if (!st.hints[ph.sh] && S.up && ph.on && ph.tilt !== 'up') wizHint(st, ph.sh, 'Tilt it UP! ' + wizKey(ph.sh, 'up'), { cpu: 'Tilting up!', life: 0.9 });
-  if (!st.hints[ph.zp]) {
-    if (Z.tap === 'up' || Z.tap === 'down') wizHint(st, ph.zp, (ph.gal === 2 ? 'Aim at the fuse: ' : 'Aim at the gem: ') + wizKey(ph.zp, 'up') + ' / ' + wizKey(ph.zp, 'down'), { cpu: 'Aiming...' });
-    else if (Z.tap === 'act') wizHint(st, ph.zp, 'Zap! ' + wizKey(ph.zp, 'act'), { cpu: 'Zap!', life: 1.2 });
+  if (wizFree(st, ph.sh) && S.hold && !ph.on) wizHint(st, ph.sh, S.up ? 'Hold ' + wizKey(ph.sh, 'act') + ' and ' + wizKey(ph.sh, 'up') + ': shield UP!' : 'Hold ' + wizKey(ph.sh, 'act') + ': shield up!', { live: true, cpu: 'Shield up!', life: 1.4 });
+  else if (wizFree(st, ph.sh) && S.up && ph.on && ph.tilt !== 'up') wizHint(st, ph.sh, 'Tilt it UP! ' + wizKey(ph.sh, 'up'), { live: true, cpu: 'Tilting up!', life: 0.9 });
+  else if (S.hold && ph.on && st.hints[ph.sh] && st.hints[ph.sh].live && /^Hold/.test(st.hints[ph.sh].text)) st.hints[ph.sh].seen = st.phT;   // (it says hold, so it stays up for a while when they do)
+  if (wizFree(st, ph.zp)) {
+    if (Z.tap === 'up' || Z.tap === 'down') wizHint(st, ph.zp, (ph.gal === 2 ? 'Aim at the fuse: ' : 'Aim at the gem: ') + wizKey(ph.zp, 'up') + ' / ' + wizKey(ph.zp, 'down'), { live: true, cpu: 'Aiming...' });
+    else if (Z.tap === 'act') wizHint(st, ph.zp, 'Zap! ' + wizKey(ph.zp, 'act'), { live: true, cpu: 'Zap!', life: 1.2 });
   }
 }
 function wizShCam(st, dt) {
-  const ph = st.ph, ps = G.players, H0 = WIZSH_HALLS[ph.gal], lo = Math.min(ph.base, ps[0].x - 90, ps[1].x - 90), want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 200, lo, (wizShWon(ph) ? ph.end + 330 : ph.base + H0.w + 20) - W);
-  st.cam.x += (want - st.cam.x) * Math.min(1, (dt || 0) * 3); st.cam.y = 0;
+  const ph = st.ph, ps = G.players, H0 = WIZSH_HALLS[ph.gal], lo = Math.min(ph.base, ps[0].x - 90, ps[1].x - 90), back = ph.backT.some(t => t > 0);
+  let want = clamp((ps[0].x + ps[1].x) / 2 - W / 2 + 200, lo, (wizShWon(ph) ? ph.end + 330 : ph.base + H0.w + 20) - W);
+  if (back) want = Math.min(want, Math.min(ps[0].x, ps[1].x) - 60);
+  st.cam.x += (want - st.cam.x) * Math.min(1, (dt || 0) * (back ? 7 : 3)); st.cam.y = 0;
   if (Cam.on) { const a = ph.gal === 1 ? ph.dragon : ph.gal === 3 ? ph.captain : null, m = (ps[0].x + ps[1].x) / 2; Cam.lead = wizShWon(ph) ? null : { x: a ? a.x + 30 - st.cam.x : Math.min(m + 520, H0.x + H0.w - 40) - st.cam.x, y: a && a.cap && a.stage ? 210 : 300 }; }
   const c = st.hm;
   c.x += (st.cam.x + (ph.gal === 3 ? 300 : 500) - c.x) * Math.min(1, (dt || 0) * 2); c.y = 204 + Math.sin(ph.t * 0.9) * 8; c.face = -1;
@@ -445,7 +460,7 @@ WIZ_PHASES.shield = {
   roles(st) { const ph = st.ph; return [0, 1].map(id => (id === ph.sh ? 'Shield!' : 'Zap!')); },
   jobKeys(st) { return st.ph.sh === 1 ? ['zapper', 'shielder'] : ['shielder', 'zapper']; },
   legend(st) { const ph = st.ph, z = k => (k ? '<kbd>↑</kbd><kbd>↓</kbd> aim, then zap' : '<kbd>W</kbd><kbd>S</kbd> aim, then zap'); return { pip: ph.sh === 0 ? 'hold to shield' : z(0), bo: ph.sh === 1 ? 'hold to shield' : z(1), pad: 'shielder holds the action, zapper aims with up / down,' }; },
-  hudText(st) { return 'Hall ' + (st.ph.gal + 1) + ' of 4'; },
+  hudText(st) { const ph = st.ph, v = ph.alley; return 'Hall ' + (ph.gal + 1) + ' of 4' + (ph.gal === 2 && v.row >= 0 ? '   Row ' + (Math.min(2, v.row) + 1) + '/3' : ''); },
   progress(st) { const ph = st.ph; return { n: ph.gal + (ph.done ? 1 : 0), of: 4 }; },
   // the pictures: art-shield.js
   backdrop(st) { return WZSHIELD.backdrop(st); },

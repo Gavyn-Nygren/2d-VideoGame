@@ -66,6 +66,8 @@
    - Both tanks empty for 2.2 s: the Thief tosses a GOLD fuel cell that floats along right beside the arm until it
      is grabbed (3 s into each pod). It still needs the engineer's arm and button, so nobody is carried.
    - 4 bonks (rocks / walls) in one stretch: "Gold bumpers" (bumps only count above 150 px/s and bounce less).
+   - 80 s in one stretch: "Gold guide beam" (it draws the lander to the next gap, ring or pad; the engine brakes but
+     hardly climbs; off a rock it hops by itself). The rings and the pad still need both players.
    - 3 geyser blasts: "Sleepy geysers" (they rest 5 s).
    - 2 missed beacons: "Gold beam" (zone 150 x 110, 115 px/s). 4 misses: the "Gold tractor beam": the pop-back is
      only 150 px up, the beam lets the lander sink slowly to the ring and holds it there, and the ring fills while
@@ -101,6 +103,7 @@ const TTHMOON = {
   r: 42, foot: 46, camY: 205, xMin: 62, xMax: W - 62, startY: 205,
   bumpV: 105, bounceV: 95, softBumpV: 150, softBounceV: 55, goldBumps: 4, close: 95, streakV: 125,
   seat: [{ x: -19, y: -9 }, { x: 19, y: -9 }], seatS: 0.82,
+  guide: { t: 80, pull: 110, maxRise: 26, hop: 95 },   // gold help after t s in one stretch (they take 35 to 50 s)
   // fuel, in seconds of burn
   ready: { cap: 3.2, start: 0.9, stroke: 1, strokeT: 0.3, full: 0.45, spill: 0.6, goldSpills: 3 },
   pod: { cap: 6, start: 3, beacon: 3, cell: 3, dead: 0.5, tilt: 0.11 },
@@ -249,7 +252,7 @@ function tthMoonSetup(st, Lv) {
   ph.F = { ready: K.ready.start, pod: [K.pod.start, K.pod.start], strokeT: 0, spillT: 0 };
   ph.arm = { a: 0.7, grabT: 0 }; ph.pv = { x: 0, y: 0 }; ph.claw = { x: 0, y: 0 }; ph.reachCell = null;
   ph.cells = []; ph.cellT = K.cell.first; ph.cellN = 0; ph.missN = 0; ph.magnet = false; ph.valve = false; ph.spillN = 0;
-  ph.soft = false; ph.bumpN = 0; ph.geyN = 0; ph.sleepy = false; ph.dryT = 0; ph.dryN = 0;
+  ph.soft = false; ph.guide = false; ph.guideT = 0; ph.bumpN = 0; ph.geyN = 0; ph.sleepy = false; ph.dryT = 0; ph.dryN = 0;
   ph.nudgeT = K.nudge.first; ph.nudge = null; ph.sayT = 9; ph.sayN = 1; ph.intro = 0;
   ph.dock = null; ph.down = null; ph.land = { tries: 0, gold: 0 }; ph.sT0 = 0;
   ph.flag = { state: 'held', x: 0, y: 0, x0: 0, y0: 0, u: 0, rot: 0, plant: 0, hold: [false, false] }; ph.cflag = null; ph.pt = 0;
@@ -296,7 +299,7 @@ function tthMoonHit(st, nx, ny, pen, kind) {
     if (tthBump(st, { word: 'Bonk!', x: L.x - nx * K.r, y: L.y - ny * K.r - 16, kind })) {
       L.dizzy = 0.8; Sfx.play('tthMoonBonk');
       if (!reduceMotion) G.shake = Math.max(G.shake, 0.24);
-      FX.hit(L.x - nx * K.r, L.y - ny * K.r, { k: 1.2 }); FX.shards(L.x - nx * K.r, L.y - ny * K.r, 10, ['#dcdcf0', '#9c9cc0', '#f8e0c4'], 260);
+      FX.hit(L.x - nx * K.r, L.y - ny * K.r, { k: 1.2 }); FX.shards(L.x - nx * K.r, L.y - ny * K.r, 10, ['#c9c2b3', '#8d8880', '#ece4d0'], 260);
       if (++ph.bumpN === K.goldBumps && !ph.soft) { ph.soft = true; tthMoonGold(st, 'bumpers', 'Gold bumpers! Slow bumps don\'t count now.'); }
       else if (ph.bumpN % 3 === 1 && tthMoonOnce(ph, 'haha', 9)) tthReact(st, 'happy', ph.bumpN > 1 ? 'Bonk! Ha ha ha!' : 'Mind the rocks! Hee hee!', 1.6);
       if (tthMoonOnce(ph, 'slow', 14)) tthHint(st, ph.pilot, 'Slow down: ' + tthKey(ph.pilot, 'jump') + ' burns!', { cpu: 'Oops! Slowing down.' });
@@ -311,7 +314,7 @@ function tthMoonCollide(st) {
     const dx = L.x - o.x, d = Math.hypot(dx, dy), min = r + o.r;
     if (d < min && d > 0.01) tthMoonHit(st, dx / d, dy / d, min - d, o.k);
     else if (d < min + 9 && L.vy > K.close && st.teamSafe <= 0 && tthMoonOnce(ph, 'close', 5)) {   // a fast near miss
-      tthPop(st, L.x, L.y - 70, 'Close!', '#ffd23f', 20); Sfx.play('tthMoonClose'); tthStats(st).close = (tthStats(st).close || 0) + 1;
+      tthPop(st, L.x, L.y - 70, 'Close!', '#f2cf6a', 20); Sfx.play('tthMoonClose'); tthStats(st).close = (tthStats(st).close || 0) + 1;
     }
     if (o.k === 'sat') {   // its solar panels: a thick line
       const cx = clamp(L.x, o.x - o.pan, o.x + o.pan), ex = L.x - cx, ey = L.y - o.y, e = Math.hypot(ex, ey);
@@ -333,6 +336,15 @@ function tthMoonCollide(st) {
     if (side ? L.x > wx - 8 : L.x < wx + 8) { L.x = wx + (side ? -r : r); L.vx = 0; }
   }
 }
+// gold help for a pair that has been in one stretch for very long: a guide beam draws the lander over to the next gap
+// (the ring, the pad), the engine brakes but hardly climbs any more, and off a rock it hops by itself
+function tthMoonGuide(st, dt) {
+  const K = TTHMOON, ph = st.ph, L = ph.L, g = tthMoonNextGate(ph), b = ph.beacons[ph.stretch];
+  const tx = g && g.s === ph.stretch ? g.x : b && !b.got ? b.x : ph.stretch === 2 ? ph.pad.x : L.x, d = tx - L.x;
+  if (Math.abs(d) > 18) L.vx = clamp(L.vx + Math.sign(d) * K.guide.pull * dt, -K.maxVx, K.maxVx);
+  ph.guideT = L.rest ? ph.guideT + dt : 0;
+  if (ph.guideT > 0.7 && Math.abs(d) > 30) { ph.guideT = 0; L.rest = false; L.vy = -K.guide.hop; L.vx = Math.sign(d) * 80; Sfx.play('tthMoonJet'); }
+}
 function tthMoonFly(st, dt) {
   const K = TTHMOON, ph = st.ph, L = ph.L, F = ph.F, idle = !!st.idle;
   const pilot = G.players[ph.pilot], eng = G.players[1 - ph.pilot];
@@ -343,7 +355,7 @@ function tthMoonFly(st, dt) {
   if (up && F.ready > 0) { burn = true; F.ready = Math.max(0, F.ready - dt); L.sput = 0; }
   else if (up) {
     if ((L.sput -= dt) <= 0) {
-      L.sput = 0.28; Sfx.play('tthMoonSputter'); puff(L.x, L.y + K.foot, 2, 'rgba(150,150,170,0.8)');
+      L.sput = 0.28; Sfx.play('tthMoonSputter'); puff(L.x, L.y + K.foot, 2, 'rgba(120,114,110,0.8)');
       if (tthMoonOnce(ph, 'pump', 5)) {
         if (tthMoonPods(ph) > 0.05) tthHint(st, eng.id, 'Pump! Tap ' + tthKey(eng.id, 'act'), { cpu: 'Pumping!' });
         else tthHint(st, eng.id, 'Empty! Grab a fuel cell', { cpu: 'We need a fuel cell!' });
@@ -351,7 +363,7 @@ function tthMoonFly(st, dt) {
     }
   }
   if (burn && (G.tickN % 12) === 0) Sfx.play('tthMoonBurn');
-  if (burn && (G.tickN % 5) === 0) puff(L.x + (tthRand() - 0.5) * 10, L.y + K.foot + 14, 1, 'rgba(255,214,150,0.7)');
+  if (burn && (G.tickN % 5) === 0) puff(L.x + (tthRand() - 0.5) * 10, L.y + K.foot + 14, 1, 'rgba(238,154,62,0.8)');
   L.burn = approach(L.burn, burn ? 1 : 0, dt * 9);
   if ((lf || rt) && L.jet === 0) Sfx.play('tthMoonJet');
   L.jet = lf ? -1 : rt ? 1 : 0;
@@ -365,7 +377,8 @@ function tthMoonFly(st, dt) {
     L.vx += ((rt ? 1 : 0) - (lf ? 1 : 0)) * K.side * dt + (burn ? K.thrust * Math.sin(L.tilt) * dt : 0);
     if (!lf && !rt) L.vx *= Math.exp(-K.drag * dt);
     L.vx = clamp(L.vx, -K.maxVx, K.maxVx);
-    L.vy = clamp(L.vy + (K.g - (burn ? K.thrust * Math.cos(L.tilt) : 0)) * dt, -K.maxRise, K.maxFall);
+    L.vy = clamp(L.vy + (K.g - (burn ? K.thrust * Math.cos(L.tilt) : 0)) * dt, ph.guide ? -K.guide.maxRise : -K.maxRise, K.maxFall);
+    if (ph.guide) tthMoonGuide(st, dt);
   }
   L.x += L.vx * dt; L.y += L.vy * dt;
   if (L.x < K.xMin) { L.x = K.xMin; L.vx = Math.max(0, L.vx); }
@@ -375,6 +388,7 @@ function tthMoonFly(st, dt) {
   tthMoonCollide(st);
   if (L.rest && !lf && !rt && !burn) { L.vx = 0; L.vy = Math.min(0, L.vy); }   // resting on top of something: it stays put
   if (L.dizzy > 0) L.dizzy -= dt;
+  if (!ph.guide && !idle && ph.t - ph.sT0 > K.guide.t) { ph.guide = true; tthMoonGold(st, 'guide', 'Gold guide beam! It draws the lander to the next gap.', { id: ph.pilot, hint: 'Let her sink. ' + tthKey(ph.pilot, 'jump') + ' only slows her down' }); }
   tthMoonArm(ph);
   tthMoonEngineer(st, dt, eng, idle);
   tthMoonCells(st, dt);
@@ -409,22 +423,22 @@ function tthMoonEngineer(st, dt, eng, idle) {
     best.got = true; A.grabT = 0.4; s.cells++;
     if (best.gold) { F.pod[0] = Math.min(K.pod.cap, F.pod[0] + K.cell.fuel); F.pod[1] = Math.min(K.pod.cap, F.pod[1] + K.cell.fuel); }
     else { let k = A.a < 0 ? 0 : 1; if (F.pod[k] > K.pod.cap - 0.6) k = 1 - k; F.pod[k] = Math.min(K.pod.cap, F.pod[k] + K.cell.fuel); }
-    tthPop(st, best.x, best.y - 16, '+' + (best.gold ? 2 * K.cell.fuel : K.cell.fuel) + ' s', best.gold ? C.gold : '#9fe07f', 20);
-    burst(best.x, best.y, best.gold ? C.gold : '#9fe07f', 8); FX.ring(best.x, best.y, 70, best.gold ? '#ffd24a' : '#a8ff8a', 6, 0.35); Sfx.play('tthMoonGrab', eng.id); rumble(eng.id, 0.3, 0.4, 100);
+    tthPop(st, best.x, best.y - 16, '+' + (best.gold ? 2 * K.cell.fuel : K.cell.fuel) + ' s', best.gold ? '#f2cf6a' : '#d8e0a0', 20);
+    burst(best.x, best.y, best.gold ? '#e2ae48' : '#a9b46a', 8); FX.ring(best.x, best.y, 70, best.gold ? '#e2ae48' : '#c8cf86', 5, 0.35); Sfx.play('tthMoonGrab', eng.id); rumble(eng.id, 0.3, 0.4, 100);
     ph.dryT = 0;
     return;
   }
-  if (best && tthMoonOnce(ph, 'full', 5)) tthPop(st, best.x, best.y - 16, 'Pods full!', '#ffffff', 18);
+  if (best && tthMoonOnce(ph, 'full', 5)) tthPop(st, best.x, best.y - 16, 'Tanks full!', '#f6ecd2', 18);
   if (F.strokeT > 0) return;   // one stroke at a time: mashing gains nothing
   F.strokeT = K.ready.strokeT; s.pumps++;
   const pods = tthMoonPods(ph), room = K.ready.cap - F.ready;
-  if (pods <= 0.01) { Sfx.play('tthMoonClunk'); if (tthMoonOnce(ph, 'empty', 6)) tthHint(st, eng.id, 'Pods empty! Grab a fuel cell', { cpu: 'We need a fuel cell!' }); return; }
+  if (pods <= 0.01) { Sfx.play('tthMoonClunk'); if (tthMoonOnce(ph, 'empty', 6)) tthHint(st, eng.id, 'Tanks empty! Grab a fuel cell', { cpu: 'We need a fuel cell!' }); return; }
   const take = amt => { for (let n = 0; n < 2 && amt > 0.001; n++) { const k = F.pod[1] > F.pod[0] ? 1 : 0, a = Math.min(amt, F.pod[k]); F.pod[k] -= a; amt -= a; } };
   if (room < K.ready.full) {
     if (ph.valve) { Sfx.play('tthMoonClunk'); return; }
     take(K.ready.spill); s.spills++; F.spillT = 0.5; Sfx.play('tthMoonSpill');
-    tthPop(st, L.x, L.y - 80, 'Spill!', '#ffb13d', 20);
-    for (const d of [-1, 1]) puff(L.x + d * 52, L.y + 26, 3, 'rgba(159,224,127,0.9)');
+    tthPop(st, L.x, L.y - 80, 'Spill!', '#f0b060', 20);
+    for (const d of [-1, 1]) puff(L.x + d * 52, L.y + 26, 3, 'rgba(163,173,88,0.9)');
     if (++ph.spillN >= K.ready.goldSpills) { ph.valve = true; tthMoonGold(st, 'valve', 'Gold safety valve! No more spills.'); }
     else if (tthMoonOnce(ph, 'spill', 8)) tthHint(st, eng.id, 'Full! Pump when the tube is low', { cpu: 'Oops, spilled a bit!' });
     return;
@@ -619,9 +633,9 @@ function tthMoonDockStart(st, b) {
   s.t[ph.stretch] = Math.round((ph.t - ph.sT0) * 10) / 10; ph.sT0 = ph.t;
   F.pod[0] = Math.max(F.pod[0], K.pod.beacon); F.pod[1] = Math.max(F.pod[1], K.pod.beacon);
   ph.L.vx = 0; ph.L.vy = 0; ph.nudge = null;
-  tthNews(st, 'Beacon ' + (b.i + 1) + ' of 2: checkpoint! The pods are topped up.', false, 3);
+  tthNews(st, 'Beacon ' + (b.i + 1) + ' of 2: checkpoint! The tanks are topped up.', false, 3);
   tthReact(st, 'shocked', b.i ? 'Still there?! The Moon is MINE!' : 'Docking? I\'m not waiting! ...Much.', 2.2);
-  Sfx.play('tthMoonDock'); confetti(b.x - 60, b.y); confetti(b.x + 60, b.y); FX.ring(b.x, b.y, 200, '#8fe9ff', 7, 0.5);
+  Sfx.play('tthMoonDock'); confetti(b.x - 60, b.y); confetti(b.x + 60, b.y); FX.ring(b.x, b.y, 200, '#d8d2c2', 6, 0.5);
 }
 function tthMoonDockStep(st, dt) {
   const K = TTHMOON, ph = st.ph, L = ph.L, d = ph.dock, b = d.b;
@@ -638,15 +652,15 @@ function tthMoonDockStep(st, dt) {
   if (d.t >= K.beacon.dockT) {
     ph.mode = 'fly'; ph.dock = null; ph.stretch++; L.top = b.y - 70; L.vy = 24;
     ph.bumpN = 0; ph.cellT = 1.6; ph.nudgeT = 5;
-    tthNews(st, ph.stretch === 1 ? 'The crater canyon: narrow passes ahead!' : 'The boulder field! Apollo 11\'s Eagle landed with about 25 s of fuel left.', false, 4.4);
+    tthNews(st, ph.stretch === 1 ? 'The crater canyon: narrow passes ahead!' : 'A meteor struck here, and the Thief stopped the clock on it: the boulders hang in the air!', false, 5);
     tthSay(st, ph.stretch === 1 ? 'Into the canyon! Mind the dust!' : 'I can see the landing spot. MY spot!', 2.2);
   }
 }
 function tthMoonLanding(st) {
   const K = TTHMOON, ph = st.ph, L = ph.L, D = K.land, pad = ph.pad, s = tthStats(st);
   if (ph.stretch === 2 && L.y > ph.ground - 520 && tthMoonOnce(ph, 'pad', 999)) {
-    tthNews(st, 'The landing pad! Touch down slowly and level.', false, 4);
-    tthHint(st, ph.pilot, 'Land softly on the pad: ' + tthKey(ph.pilot, 'jump') + ' burns', { cpu: 'Landing... gently!' });
+    tthNews(st, 'Land between the orange flags, slowly and level!', false, 4);
+    tthHint(st, ph.pilot, 'Land softly between the flags: ' + tthKey(ph.pilot, 'jump') + ' burns', { cpu: 'Landing... gently!' });
     st.thief.pose = 'grab'; tthSay(st, 'My flag... goes... in... first! Nnngh!', 2.6);
   }
   if (L.y + K.foot < ph.ground) return;
@@ -654,17 +668,17 @@ function tthMoonLanding(st) {
   const g = ph.land.gold, vmax = g >= 2 ? D.gold2V : g ? D.goldV : D.v, lean = tthMoonLean(ph);
   const onPad = Math.abs(L.x - pad.x) <= pad.w / 2 - 26, fast = L.vy > vmax || (g < 2 && Math.abs(L.vx) > D.vx * (g ? 1.5 : 1)), lop = Math.abs(lean) > D.lean && g < 2;
   if (onPad && !fast && !lop) { tthMoonTouchdown(st); return; }
-  const word = fast ? 'Too fast!' : !onPad ? 'Missed the pad!' : 'Lopsided!';
+  const word = fast ? 'Too fast!' : !onPad ? 'Outside the flags!' : 'Lopsided!';
   L.vy = -(g >= 2 ? D.gold2Bounce : g ? Math.min(D.goldBounce, D.hop) : fast || lop ? D.bounce : D.hop); L.vx *= 0.5; L.dizzy = 0.8;
-  puff(L.x - 40, ph.ground, 6, 'rgba(200,204,220,0.85)'); puff(L.x + 40, ph.ground, 6, 'rgba(200,204,220,0.85)');
+  puff(L.x - 40, ph.ground, 6, 'rgba(196,188,172,0.85)'); puff(L.x + 40, ph.ground, 6, 'rgba(196,188,172,0.85)');
   Sfx.play('tthMoonBounce');
   if (!tthBump(st, { word, x: L.x, y: L.y - 70, kind: 'landing', safe: 1 })) return;
   ph.land.tries++; s.tries = ph.land.tries;
-  if (ph.land.tries === D.gold) { ph.land.gold = 1; pad.w = D.goldW; tthMoonGold(st, 'pad', 'A wider gold pad! A little faster is fine now.'); }
+  if (ph.land.tries === D.gold) { ph.land.gold = 1; pad.w = D.goldW; tthMoonGold(st, 'pad', 'A wider landing place! A little faster is fine now.'); }
   else if (ph.land.tries === D.gold2) { ph.land.gold = 2; tthMoonGold(st, 'pad2', 'Gold landing legs! They take a much harder bump.'); }
   if (fast) tthHint(st, ph.pilot, 'Slower! Burn just before the ground: ' + tthKey(ph.pilot, 'jump'), { cpu: 'Too fast! Once more, slower.' });
-  else if (!onPad) tthHint(st, ph.pilot, 'Steer over the pad: ' + tthKey(ph.pilot, 'move'), { cpu: 'Missed! Back to the pad.' });
-  else tthHint(st, 1 - ph.pilot, 'Lopsided! Pump from the heavy pod', { cpu: 'Levelling the pods!' });
+  else if (!onPad) tthHint(st, ph.pilot, 'Steer between the flags: ' + tthKey(ph.pilot, 'move'), { cpu: 'Missed! Back between the flags.' });
+  else tthHint(st, 1 - ph.pilot, 'Lopsided! Pump from the heavy tank', { cpu: 'Levelling the tanks!' });
   if (tthMoonOnce(ph, 'ha2', 6)) tthReact(st, 'happy', 'Boing! Ha ha! Too slow!', 1.6);
 }
 // the Eagle has landed: the thump bounces the Thief, he drops the Moon flag, Pip and Bo hop out
@@ -674,7 +688,7 @@ function tthMoonTouchdown(st) {
   L.vx = 0; L.vy = 0; L.burn = 0; L.jet = 0; ph.cells.length = 0; ph.nudge = null;
   s.fuel = Math.round(tthMoonFuel(ph) * 10) / 10; s.t[2] = Math.round((ph.t - ph.sT0) * 10) / 10;
   for (const d of [-1, 1]) FX.dust(L.x + d * 30, ph.ground, d, 14);
-  FX.ring(L.x, ph.ground - 6, 170, '#fff0d8', 8, 0.5); FX.hit(L.x, ph.ground - 4, { k: 1.4, col: '#ffe8c0' });
+  FX.ring(L.x, ph.ground - 6, 170, '#e8dfc8', 6, 0.5); FX.hit(L.x, ph.ground - 4, { k: 1.4, col: '#ffe8c0' });
   if (!reduceMotion) G.shake = Math.max(G.shake, 0.3);
   Sfx.play('tthMoonLand'); for (const p of G.players) rumble(p.id, 0.5, 0.6, 220);
   const f = Math.round(s.fuel);
@@ -695,14 +709,14 @@ function tthMoonAfter(st, dt) {
   }
   if (d.trip && !st.cut) {   // his machine bounces, slower and lower each time (the core moves him in the cutscene)
     d.vy += 150 * dt; c.y += d.vy * dt;
-    if (c.y > ph.ground - 6) { c.y = ph.ground - 6; if (d.vy > 30) { d.vy = -d.vy * 0.6; Sfx.play('tthMoonBoing'); puff(c.x, ph.ground, 4, 'rgba(210,214,228,0.9)'); } else d.vy = 0; }
+    if (c.y > ph.ground - 6) { c.y = ph.ground - 6; if (d.vy > 30) { d.vy = -d.vy * 0.6; Sfx.play('tthMoonBoing'); puff(c.x, ph.ground, 4, 'rgba(206,198,182,0.9)'); } else d.vy = 0; }
     if (d.t > 3.4 && c.pose === 'dizzy' && !st.cut) c.pose = 'sulk';
   }
   if (f.state === 'fly') {
     f.u = Math.min(1, f.u + dt / 1.5);
     const e = f.u;
     f.x = f.x0 + (ph.flagX - f.x0) * e; f.y = f.y0 + (ph.ground - 16 - f.y0) * e * e - Math.sin(e * Math.PI) * 70; f.rot = e * 7.85;
-    if (f.u >= 1) { f.state = 'down'; f.x = ph.flagX; f.y = ph.ground - 8; Sfx.play('land'); puff(f.x, ph.ground, 4, 'rgba(210,214,228,0.9)'); }
+    if (f.u >= 1) { f.state = 'down'; f.x = ph.flagX; f.y = ph.ground - 8; Sfx.play('land'); puff(f.x, ph.ground, 4, 'rgba(206,198,182,0.9)'); }
   }
   const q = ph.cflag;
   if (q) { q.x += q.vx * dt; q.y += q.vy * dt; q.rot += dt * 1.6; if (q.y < st.cam.y - 60) ph.cflag = null; }
@@ -731,7 +745,7 @@ function tthMoonWalk(ph, p, dt, inp) {
   p.pendingJump = false;
   p.vy += K.g * dt; p.x += p.vx * dt; p.y += p.vy * dt;
   if (p.y + p.h >= ph.ground) {
-    if (!p.grounded && p.vy > 140) { p.sx = 1.22; p.sy = 0.8; puff(p.x + p.w / 2, ph.ground, 4, 'rgba(210,214,228,0.9)'); Sfx.play('land'); }
+    if (!p.grounded && p.vy > 140) { p.sx = 1.22; p.sy = 0.8; puff(p.x + p.w / 2, ph.ground, 4, 'rgba(206,198,182,0.9)'); Sfx.play('land'); }
     p.y = ph.ground - p.h; p.vy = 0; p.grounded = true;
   } else p.grounded = false;
   p.x = clamp(p.x, 30, W - 30 - p.w);
@@ -774,7 +788,7 @@ function tthMoonFootStep(st, dt) {
     Sfx.play('tthMoonPlant'); Sfx.play('tthCheer');
     if (!reduceMotion) G.shake = Math.max(G.shake, 0.15);
     for (let k = 0; k < 14; k++) confetti(f.x + (tthRand() - 0.5) * 80, ph.ground - 60);
-    tthPop(st, f.x, ph.ground - 110, 'Planted!', C.gold, 28);
+    tthPop(st, ph.L.x, ph.ground - 150, 'Planted!', '#f2cf6a', 28);
     tthReact(st, 'sad', 'Nooo! That was MY spot!', 1.4);
     for (const p of ps) rumble(p.id, 0.4, 0.6, 200);
   }
@@ -908,13 +922,13 @@ Sfx.extra.tthMoonPlant = function () { this.tone(200, 0.12, 'square', 0.05, 120)
 const TTHMOON_ROOM = tthRoom('moon', {
   jobs: {
     pilot: { title: 'Pilot', act: 'burn', legend: '<kbd>A</kbd><kbd>D</kbd> side jets <kbd>W</kbd> burn',
-      howTo: ['Burn to slow the fall. Fly close to fuel cells. Land softly on the pad.'] },
+      howTo: ['Burn to slow the fall. Fly close to fuel cells. Land softly between the flags.'] },
     engineer: { title: 'Engineer', act: 'pump', legend: '<kbd>A</kbd><kbd>D</kbd> swing the arm',
       howTo: ['Pump about every 2 s to feed the engine.', 'At a glowing fuel cell, the button grabs it.'] },
     flag: { title: 'Flag crew', act: 'plant', legend: '<kbd>A</kbd><kbd>D</kbd> walk <kbd>W</kbd> moon hop',
       howTo: ['Both hold plant at the flag.'] },
   },
-  tip: 'Pilot: steer and burn to slow the fall. Engineer: pump fuel and grab fuel cells. Land softly on the pad!',
+  tip: 'Pilot: steer and burn to slow the fall. Engineer: pump fuel and grab fuel cells. Land softly between the flags!',
   map: TTH_EMPTY_MAP, noTiles: true, cam: { zoom: 1.14, min: 1, look: 0, pad: [0, 0], leash: false, y: 0.31 },
 });
 // (the card and the legend before the first tick: who flies first comes from the room's `first`)

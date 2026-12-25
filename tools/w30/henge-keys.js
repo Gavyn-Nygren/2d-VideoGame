@@ -34,6 +34,9 @@ fs.mkdirSync(out, { recursive: true });
       navigator.getGamepads = () => (window.__padOn ? window.__pads : []);
     });
     await page.goto('file://' + path.resolve(__dirname, '..', '..', 'index.html'));
+    // (each player's controls as the ready card and the pause card write them)
+    await page.evaluate(() => { window.__leg = k => { const d = document.createElement('div'), lg = Legend.cur; d.innerHTML = playerControlsHTML(k, typeof lg === 'function' ? lg() : lg); return (d.textContent + ' ' + btnLabel(k, 'act') + ' ' + actLabel(k)).replace(/\s+/g, ' ').trim(); }; });
+    if (!process.argv.includes('--shots')) await page.evaluate(() => { window.render = () => {}; });   // (the keys are tested, not the picture: without the painters it is too slow for the live loop)
     await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
     if (touch) await page.evaluate(() => { enableTouch(); Pads.lastNonPad = 'touch'; setKind('touch'); });
     const start = (o = {}) => page.evaluate(o2 => {
@@ -52,7 +55,7 @@ fs.mkdirSync(out, { recursive: true });
           P: G.players.map(p => ({ cx: Math.round(p.x + p.w / 2 + st.cam.x), y: Math.round(p.y + st.cam.y), on: ph.P[p.id].on, log: !!ph.P[p.id].log, grounded: p.grounded })),
           carried: st.stats.henge.carried.slice(), thuds: st.stats.henge.thuds,
           hints: st.hints.map(h => (h ? h.text : '')), labels: K.labels(st), keys: [0, 1].map(id => ({ act: tthKey(id, 'act'), right: tthKey(id, 'right'), jump: tthKey(id, 'jump') })),
-          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], legp: [txt('[data-legp="0"]'), txt('[data-legp="1"]')], pad: txt('.pad-only'),
+          btn: [txt('#padPip [data-actlabel]'), txt('#padBo [data-actlabel]')], legp: [__leg(0), __leg(1)], pad: __leg(0) + ' ' + __leg(1),
           bubbles: P.CPU.bubbles.map(b => (b && b.t > 0 ? b.text : '')), idle: !!st.idle, errs: [...P.CPU.errs] };
       };
     }, o);
@@ -123,7 +126,7 @@ fs.mkdirSync(out, { recursive: true });
         const a = await S();
         check(mode, 'era started: Bo pushes first, Pip fetches logs', a.phase === 'henge' && a.pusher === 1 && a.labels.join() === 'grab,shoo', a.labels.join('/'));
         check(mode, 'live: the job hints name each player\'s own keys (F for Pip, → for Bo)', /\bF\b/.test(a.hints[0]) && /→/.test(a.hints[1]), a.hints.join(' | '));
-        check(mode, 'top-bar legend names both players\' keys', /move/.test(a.legp[0]) && /jump/.test(a.legp[1]), a.legp.join(' | '));
+        check(mode, 'controls line names both players\' keys', /move/.test(a.legp[0]) && /jump/.test(a.legp[1]), a.legp.join(' | '));
         await page.keyboard.down('ArrowRight'); await wait(2500); const b = await S();
         check(mode, 'live: holding → walks Bo to the stone and rolls it', b.sx > a.sx + 40, `stone ${a.sx} -> ${b.sx}`);
         await page.keyboard.up('ArrowRight');
@@ -142,7 +145,7 @@ fs.mkdirSync(out, { recursive: true });
       const a = await S();
       check(mode, 'job hints name this device\'s keys (roller: action, pusher: right)', names[0].test(a.hints[0]) && a.hints[0].includes(a.keys[0].act) && names[1].test(a.hints[1]) && a.hints[1].includes(a.keys[1].right) && (mode === 'kb' || !/\bF\b|→/.test(a.hints.join(' '))), a.hints.join(' | '));
       if (touch) check(mode, 'the round buttons say grab / shoo', a.btn.join() === 'grab,shoo', a.btn.join('/'));
-      if (mode === 'pad') check(mode, 'controller legend line', /jump/.test(a.pad), a.pad);
+      if (mode === 'pad') check(mode, 'controller controls line', /jump/.test(a.pad), a.pad);
       // leg 1: Bo pushes, Pip carries logs over the stone
       const r1 = await pair(50, s => s.carried[0] >= 2 && s.sx >= 700);
       check(mode, 'leg 1: Bo pushes, Pip grabs logs, jumps on the stone and drops them in front', r1.s.carried[0] >= 2 && r1.s.sx >= 700, `${r1.t.toFixed(1)} s, stone ${a.sx} -> ${r1.s.sx}, carried ${r1.s.carried.join('/')}, thuds ${r1.s.thuds}`);

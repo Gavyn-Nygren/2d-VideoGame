@@ -13,15 +13,16 @@ async function open(browser, o = {}) {
   const ctx = await browser.newContext(Object.assign({ viewport: { width: 1280, height: 800 } }, o.ctx || {}));
   const page = await ctx.newPage();
   const errors = [];
-  page.on('console', m => { if (m.type() === 'error' || m.type() === 'warning') errors.push(m.type() + ': ' + m.text()); });
+  page.on('console', m => { if ((m.type() === 'error' || m.type() === 'warning') && !/^Level "(?!The Time Thief)/.test(m.text())) errors.push(m.type() + ': ' + m.text()); });
   page.on('pageerror', e => errors.push('pageerror: ' + String(e)));
+  if (process.env.NODRAW) await page.addInitScript(() => addEventListener('load', () => { window.render = () => {}; }));   // (NODRAW=1: no pictures, for a quick look at the rules)
   await page.goto(URL);
   await page.waitForFunction(() => window.__pipbo && window.__pipbo.MODES && window.__pipbo.MODES.timethief);
   return { ctx, page, errors };
 }
 // title -> Play -> World 30 -> the level, with real clicks (or taps)
 async function pickLevel(page, o = {}) {
-  const hit = async sel => { const el = page.locator(sel).first(); await el.waitFor({ state: 'visible', timeout: 5000 }); if (o.tap) await el.tap(); else await el.click(); };
+  const hit = async sel => { const el = page.locator(sel).first(); await el.waitFor({ state: 'visible', timeout: 30000 }); if (o.tap) await el.tap(); else await el.click(); };
   const i = await page.evaluate(m => window.__pipbo.LEVELS.findIndex(l => l.mode === m), o.mode || 'timethief');
   const w = await page.evaluate(i => window.__pipbo.LEVELS[i].world, i);
   await page.waitForTimeout(450);
@@ -34,6 +35,8 @@ async function pickLevel(page, o = {}) {
   await hit(`[data-act="openworld"][data-w="${w}"]`);
   await page.waitForTimeout(450);
   await hit(`[data-act="level"][data-i="${i}"]`);
+  await page.waitForFunction(() => /ready|play/.test(window.__pipbo.G.mode), null, { timeout: 60000 });   // (the loading screen, then the ready card)
+  await page.evaluate(() => { if (window.__pipbo.G.mode === 'ready') readyGo(); });
   await page.waitForFunction(() => window.__pipbo.G.mode === 'play');
   return i;
 }

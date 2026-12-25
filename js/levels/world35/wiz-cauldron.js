@@ -231,15 +231,17 @@ function wizCaulFoomp(st) {
 function wizCaulStir(st, dt, pressed) {
   const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop' || ph.mode === 'park';   // (no foam in the Great Drop, nor while it waits at a door)
   ph.bt += dt;
-  // a bubble nobody stirred raises the foam
+  // a bubble nobody stirred raises the foam (less and less for somebody whose pot boiled over again and again on this slope)
+  const mild = Math.max(0.35, 1 - 0.2 * wizMissN(st, 's' + ph.slope));
   while (ph.bt > wizCaulMarkT(ph, ph.next) + wizCaulLateT(ph, ph.next)) {
-    if (ph.lastGood < ph.next) { ph.streak = 0; if (!drop) { ph.foam = Math.min(1, ph.foam + K.miss * wizCaulIv(ph, ph.next)); if (ph.foam > 0.6) wizWarn(st, ph.stir, 0.6); } Sfx.play('wizCaulBloop'); }
+    if (ph.lastGood < ph.next) { ph.streak = 0; if (!drop) { ph.foam = Math.min(1, ph.foam + K.miss * mild * wizCaulIv(ph, ph.next)); if (ph.foam > 0.6) wizWarn(st, ph.stir, 0.6); } Sfx.play('wizCaulBloop'); }
     ph.next++;
   }
   if (!pressed) return;
-  const k = wizCaulStirK(ph);
+  // (four short leaps: from then on the beat does not matter, every stir makes it glow)
+  const k = ph.mode === 'drop' && ph.short >= 4 ? ph.next : wizCaulStirK(ph);
   if (k >= 0) { wizCaulGood(st, k); return; }
-  if (!drop) ph.foam = Math.min(1, ph.foam + K.splash);
+  if (!drop) ph.foam = Math.min(1, ph.foam + K.splash * mild);
   ph.streak = 0; ph.stirAnim = 0.25; wizPop(st, ph.cx, wizCaulRim(ph) - 40, 'Splish!', '#d8ecff', 14); Sfx.play('wizCaulSplish');
 }
 
@@ -378,7 +380,8 @@ function wizCaulDropStep(st, dt, stirP, saltP) {
       ph.short++; wizTeamOops(st, { word: ph.salted ? 'No glow!' : 'No salt!', x: ph.cx + 40, y: wizCaulRim(ph) - 40, kind: 'short' });
       wizCaulFlyTo(ph, d0 + (j.at + Math.min(j.to, j.at + 340)) / 2, wizCaulTrack(d0 + j.at) + 200, 0.62, 34, 'short');
       if (ph.short === 2) wizHelp(st, 'A slower run-up and a longer gold rail!');
-      else if (ph.salted) wizHint(st, ph.stir, 'Stir on the way there!', { cpu: 'I\'ll stir sooner!', life: 1.3 }); else wizHint(st, ph.run, 'Salt on the gold rail! ' + wizKey(ph.run, 'act'), { cpu: 'Salt, right!', life: 1.6 });
+      else if (ph.short === 4) wizHelp(st, 'The potion is warm now: every stir makes it glow!');
+      else if (ph.salted) wizHint(st, ph.stir, 'Stir on the way there! ' + wizKey(ph.stir, 'act'), { cpu: 'I\'ll stir sooner!', life: 1.3 }); else wizHint(st, ph.run, 'Salt on the gold rail! ' + wizKey(ph.run, 'act'), { cpu: 'Salt, right!', life: 1.6 });
     }
   }
 }
@@ -477,7 +480,7 @@ function wizCaulRunner(st, dt, rn) {
   const hiK = ph.fork && ph.fork.rail === 'hi' ? wizCaulHiK(ph.fork, ph.cx) : 0;
   if (ph.mode === 'roll' && ph.scoopCool <= 0 && hiK < 0.5 && rn.x + rn.w > ph.cx - 44 && rn.x < ph.cx + 52 && rn.y + rn.h > wizCaulRim(ph) + 30 && rn.y + rn.h < wizCaulY(ph) + 40) {
     ph.scoop = K.scoop.t; wizStats(st).scoops++; wizCaulDropCarry(st); ph.bump = 1;
-    wizPop(st, ph.cx, wizCaulRim(ph) - 46, 'Scooped!', '#ffffff', 18); Sfx.play('wizCaulScoop');
+    wizPop(st, ph.cx, wizCaulRim(ph) - 92, 'Scooped!', '#ffffff', 18); Sfx.play('wizCaulScoop');
     wizHint(st, ph.run, 'Stay ahead of the cauldron!', { cpu: 'Whoa! Running ahead!' });
   }
   // the wanted ingredient never gets left behind
@@ -502,19 +505,27 @@ function wizCaulSolids(st, p) {
   for (const r of ph.solids) { if (r.x0 > x + 160) break; if (r.x1 > x - 160) out.push(r); }
   for (const q of ph.rafts) { const f = wizCaulFloor(q.x); out.push({ x0: q.x - 25, y0: f - 44, x1: q.x + 25, y1: f + 4, kind: 'raft', src: q, dx: q.dx, dy: q.dy }); }
   for (const d of ph.doors) if (!d.open) out.push({ x0: d.x - 24, y0: -5000, x1: d.x + 300, y1: 9000, kind: 'door' });
-  out.push({ x0: st.cam.x - 40, y0: -5000, x1: st.cam.x + 150, y1: 9000, kind: 'edge' }, { x0: st.cam.x + 928, y0: -5000, x1: st.cam.x + 1100, y1: 9000, kind: 'edge' });
+  // (very wide: whoever is left behind is pushed back into the picture, never out on its far side)
+  out.push({ x0: st.cam.x - 9e4, y0: -5000, x1: st.cam.x + 150, y1: 9000, kind: 'edge' }, { x0: st.cam.x + 928, y0: -5000, x1: st.cam.x + 9e4, y1: 9000, kind: 'edge' });
   return out;
 }
 function wizCaulHints(st) {
-  const ph = st.ph, K = WIZCAUL;
+  const ph = st.ph, K = WIZCAUL, rn = G.players[ph.run], near = Math.hypot(rn.x + rn.w / 2 - ph.cx, rn.y + rn.h / 2 - wizCaulRim(ph)) < K.toss - 20;
+  // the first bubbles, and again whenever three went by without a stir: the key, just before the bubble fills its ring
+  // (a run-up of the Great Drop has three bubbles at most: there it is said at every one until the potion glows, and once the beat doesn't matter any more, all the way)
+  const leap = ph.mode === 'drop' && !ph.fly && !ph.last && !(ph.charge > 0);
+  if (leap && ph.short >= 4) wizHint(st, ph.stir, 'Stir now! ' + wizKey(ph.stir, 'act'), { live: true, cpu: 'I\'ll stir!', life: 1.8 });
+  else if ((ph.mode === 'roll' || leap) && !st.hints[ph.stir] && ph.next - ph.lastGood > (leap ? 0 : ph.streak || ph.lastGood > 0 ? 3 : 1)) { const l = wizCaulMarkT(ph, ph.next) - ph.bt; if (l > 0.35 && l < 0.6) wizHint(st, ph.stir, 'Stir when the bubble fills the ring: ' + wizKey(ph.stir, 'act'), { cpu: 'I\'ll stir!', life: 1.8 }); }
+  wizNudge(st, ph.run, ph.carry && near, 3, 'Toss it in! ' + wizKey(ph.run, 'act'), { cpu: 'Tossing!', life: 1.4 });
+  if (ph.mode === 'drop' && !ph.salted && ph.saltT <= 0 && wizCaulInZone(ph)) wizHint(st, ph.run, 'Salt! ' + wizKey(ph.run, 'act'), { cpu: 'Salt!', life: 0.7 });
   if (ph.mode !== 'roll') return;
-  if (!st.hints[ph.stir]) {
+  if (wizFree(st, ph.stir)) {
     const f = ph.forks[ph.slope];
-    if (f && !f.rail && ph.cx > f.x - 420 && ph.cx < f.x - 40 && ph.lean !== f.good) wizHint(st, ph.stir, (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail! ' + wizKey(ph.stir, f.good === 'hi' ? 'up' : 'down'), { cpu: (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail!', life: 1.6 });
+    if (f && !f.rail && ph.cx > f.x - 420 && ph.cx < f.x - 40 && ph.lean !== f.good) wizHint(st, ph.stir, (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail! ' + wizKey(ph.stir, f.good === 'hi' ? 'up' : 'down'), { live: true, cpu: (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail!', life: 1.6 });
   }
-  if (st.hints[ph.run]) return;
-  if (!ph.carry && ph.got === 0 && ph.slope === 0 && ph.t < 8) wizHint(st, ph.run, 'Grab the ' + WIZCAUL_NAMES[ph.recipes[0][0]] + '!', { cpu: 'Fetching!' });
-  else if (ph.carry && ph.got < 3) { const rn = G.players[ph.run]; if (Math.hypot(rn.x + rn.w / 2 - ph.cx, rn.y + rn.h / 2 - wizCaulRim(ph)) < K.toss - 20) wizHint(st, ph.run, 'Toss it in! ' + wizKey(ph.run, 'act'), { cpu: 'Tossing!', life: 1.4 }); }
+  if (!wizFree(st, ph.run)) return;
+  if (!ph.carry && ph.got === 0 && ph.slope === 0 && ph.t < 8) wizHint(st, ph.run, 'Grab the ' + WIZCAUL_NAMES[ph.recipes[0][0]] + '!', { live: true, cpu: 'Fetching!' });
+  else if (ph.carry && ph.got < 3 && near) wizHint(st, ph.run, 'Toss it in! ' + wizKey(ph.run, 'act'), { live: true, cpu: 'Tossing!', life: 1.4 });
 }
 function wizCaulCam(st, dt) {
   const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop' || ph.mode === 'done', d0 = wizCaulD0(), k = Math.min(1, (dt || 0) * (drop ? 4 : 3));

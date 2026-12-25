@@ -182,6 +182,8 @@ function wizDuStep(st, dt) {
 function wizDuHints(st) {
   const ph = st.ph;
   if (ph.t > 1 && ph.t < 4 && ph.round === 0) for (const id of [0, 1]) if (!st.hints[id]) wizHint(st, id, 'Tap ' + wizKey(id, 'act') + ' to cast, hold ' + wizKey(id, 'down') + ' to shield', { life: 3 });
+  // (and again to somebody who hasn't touched the wand for a while: two of them would duel for ever)
+  if (ph.mode === 'fight') for (const id of [0, 1]) { const p = G.players[id]; wizNudge(st, id, !p.input.act && !p.input.down, 7, 'Tap ' + wizKey(id, 'act') + ' to cast', { life: 2.4 }); }
 }
 function wizDuCoast(st, dt) {
   const ph = st.ph;
