@@ -1,165 +1,110 @@
 /* Pip & Bo - Level previews for World 36 Movie Studio. Each level's preview sits between
-   its own BEGIN/END lines. */
+   its own BEGIN/END lines.
+   All four show the levels themselves: short pieces of a real run, played by the two computers from a place in the level
+   that is said here, unheard and in a game of its own, and drawn by the level's own painters (at 0.6 of their size). */
 'use strict';
 
+// PW36.show(v, mode, takes, t): takes = [[seconds, start(st, M), ahead, versus], ...], one after the other with a hard cut between them (a card may have to stand still there, so nothing fades to black). start puts
+// the level where the take begins; ahead: seconds that are played before it is seen.
+const PW36 = {
+  films: new Map(), DT: 1 / 120, off: () => {},
+  // the ground of the tram ride and the chase: pieces of their own, small and a few in a frame. (The game keeps 26 of them, as sharp
+  // as the screen: the films would paint theirs again in every round.)
+  land: wipeable(new Map()),
+  piece(q, i, sharp, later) { if (later) return null; if (PV.paced && performance.now() > PV.until && !this.map.has((G.level ? G.level.def.name : '') + '|' + q.id + '|' + i)) { PV.busy = true; return null; } return PW36.dig.call(this, q, i, 0.6); }, dig: Slope.piece,
+  // everything the level may touch while it plays or is drawn, taken away and brought back
+  borrow(f, fn) {
+    const no = this.off, keep = [G, Cam, HUD, CPU].map(q => [q, Object.assign({}, q)]), own = [[Sfx, 'play'], [Lumen, 'lamp'], [Lumen, 'look'], [Lumen, 'flash'], [Lumen, 'mark'], [Slope, 'map'], [Slope, 'max'], [Slope, 'piece']].map(([q, k]) => [q, k, Object.getOwnPropertyDescriptor(q, k)]), chance = Math.random;
+    try {
+      for (const [q, k] of own) q[k] = no; Object.assign(Slope, { map: this.land, max: 60, piece: this.piece }); Math.random = () => { f.dice = (f.dice * 16807) % 2147483647; return f.dice / 2147483647; }; Object.assign(G, f.G); Object.assign(Cam, f.cam); Object.assign(CPU, f.cpu); return fn();
+    } finally {
+      for (const k in f.G) f.G[k] = G[k]; for (const k in f.cam) f.cam[k] = Cam[k]; for (const k in f.cpu) f.cpu[k] = CPU[k]; Math.random = chance; for (const [q, k, d] of own) if (d) Object.defineProperty(q, k, d); else delete q[k]; for (const [q, was] of keep) { for (const k in q) if (!(k in was)) delete q[k]; for (const k in was) if (q[k] !== was[k]) q[k] = was[k]; }
+    }
+  },
+  film(v, mode, n, take) {
+    const def = LEVELS.indexOf(v.level) >= 0 ? v.level : LEVELS.find(l => l.mode === mode), M = MODES[mode], rows = def.map.length, cols = def.map[0].length, players = [0, 1].map(i => Object.assign(makePlayer(i), { anim: heroState(), outfit: OUTFITS[outfitNameFor(def)] || null, input: {} }));
+    const f = { u: 0, dice: 77 + n * 131, M, take, cam: { on: true, x: 0, y: 0, z: 1, _z: 1, cx: 0, cy: 0, lx: 0, kx: 0, ky: 0, roll: 0, shot: null, box: null, _p: 0, cfg: Object.assign({}, CAM_BASE, def.cam) }, cpu: { st: [{}, {}], last: [{}, {}], idle: [0, 0], bubbles: [null, null], quiet: [{}, {}], clock: 0 } };
+    f.G = { level: { cols, rows, def, grid: Array.from({ length: rows }, () => []), plates: [] }, players, mode: 'play', lmode: M, mst: {}, match: take[3] ? { phase: 'live', timeLeft: 90, wins: [0, 0], round: 1 } : null, cpuOn: [true, true], falls: 0, slow: 1, time: 10, clock: 0, introT: 0, particles: [], golf: null, build: null, tickN: 0 };
+    this.borrow(f, () => { const st = G.mst, B = cpuBrainFor(def); if (B && B.reset) players.forEach((p, i) => B.reset(CPU.st[i], p, cpuInfo(p))); M.setup(st, G.level); Cam.reset(); take[1](st, M); this.play(f, take[2] || 0); }); f.u = 0; return f;
+  },
+  play(f, secs) { let left = secs; while (left > 1e-6) { const d = Math.min(left, this.DT / clamp(G.slow || 1, 0.2, 1)); G.time += this.DT; G.clock += this.DT; Cam.step(this.DT); cpuTick(this.DT); f.M.step(this.DT); updateParticles(this.DT); for (const p of G.players) p.pendingAct = p.pendingJump = false; left -= d; } },
+  show(v, mode, takes, t) {
+    let n = 0, u = t; while (n < takes.length - 1 && u >= takes[n][0]) u -= takes[n++][0]; const key = mode + n; let f = this.films.get(key); if (!f || u < f.u - 1e-3) { f = this.film(v, mode, n, takes[n]); this.films.set(key, f); } while (this.films.size > 6) this.films.delete(this.films.keys().next().value);
+    const c = v.ctx, M = f.M, paint = Backdrop.draw, small = FILM.small; c.save();
+    try {
+      this.borrow(f, () => { this.play(f, u - f.u); f.u = u; v.t = G.clock; v.game(() => {
+        ctx.scale(v.W / W, v.W / W); FILM.small = 0.6; Backdrop.draw = name => { ctx.save(); ctx.scale(W / v.W, W / v.W); v.scene(name, Cam.x * Cam.z * v.W / W, { y: Backdrop.spot(0.3, 1e6).oy * v.W / W }); ctx.restore(); }; M.backdrop(); ctx.save(); ctx.scale(Cam.z, Cam.z); ctx.translate(-Cam.x, -Cam.y); M.draw(); drawParticles(); if (M.drawTop) M.drawTop(); ctx.restore();
+      }); });
+    } finally { Backdrop.draw = paint; FILM.small = small; v.t = t; c.restore(); }
+  },
+  // On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the film stands still and
+  // the card shows the last whole picture (first of all a turning reel), never cars without a street. (Like pw37Whole of World 37.)
+  card(name, spec) {
+    const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+    definePreview(name, Object.assign(spec, { draw: (v, t) => {
+      const c = v.ctx, cv = c.canvas, now = performance.now(); if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+      const h = v.pw36 && v.pw36.name === name ? v.pw36 : (v.pw36 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 }); if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries)); // (every waiting card has its turn in each frame, a longer one each time)
+      const u = v.t = h.at >= 0 ? h.at : mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      if (!missing) {
+        h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; h.done = true; } if (h.done) return; // (once round without a gap: no copies any more)
+        if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+        const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+      }
+      h.at = u; h.from = now; h.tries++; h.done = false; c.save(); c.globalAlpha = 1;
+      if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+      else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#4a3a34'); g.addColorStop(1, '#261d1c'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; v.pic('reel', [-26, -26, 26, 26], this.reel, v.W / 2, v.H / 2, 1.1, { rot: now / 900 }); PV.paced = true; }
+      c.restore();
+    } }));
+  },
+  reel(c) { const K = FPEN; K.body(c, K.ell(0, 0, 23, 23), '#b98a4a', { w: 1.8 }); K.flat(c, K.ell(0, 0, 18.6, 18.6), '#a5783e', 1); for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; K.body(c, K.ell(Math.cos(a) * 11.6, Math.sin(a) * 11.6, 4.7, 4.7), '#2c211f', { w: 1.2 }); } K.body(c, K.ell(0, 0, 3.6, 3.6), '#e2c07a', { w: 1.2 }); },
+};
+
 // ----- BEGIN 36-1 Car Chase, Take One -----
-// Two cars after the magpies' laundry van: out through the wall of the studio, through the china on the first floor of a
-// store, squeezing the van on the hill, over the roofs at night, and out of the screen of the cinema.
+// Two cars after the magpies' laundry van: through the painted street and out of the studio, over the hills, through a store and over the roofs.
 {
-  const Z = 0.36, INKY = '#2c1620';
-  const car = (v, id, x, y, o = {}) => { const c = v.ctx, w = v.t * 22 % 6.283, b = o.air ? 0 : Math.sin(v.t * 31 + id * 2) * 1.2; if (!o.air) { c.fillStyle = 'rgba(20,10,34,0.3)'; c.beginPath(); c.ellipse(x + 6, y, 112, 14, 0, 0, 6.3); c.fill(); } c.save(); c.translate(x, y); c.rotate(o.rot || 0); const s = o.s || 1; c.scale(o.flip ? -s : s, s); for (const q of [-50, 66]) { c.fillStyle = '#17131f'; v.circle(q, -22, 17); c.fill(); } c.save(); c.translate(0, b); FILM.put('carB' + id, 0, 0); v.hero(id, o.up ? 0 : -8, o.up ? -76 : -41, { s: 2, face: 1, air: !!o.up, hands: o.up ? [[-13, -30], [14, -31]] : [[13, -14], [21, -17]], mood: o.mood || 'fierce', shadow: false }); FILM.put('carF' + id, 0, 0); c.restore(); for (const q of [-58, 58]) FILM.put('cwheel', q, -19, { rot: w }); c.restore(); };
-  const van = (v, x, y, k, rot = 0) => { const c = v.ctx; c.fillStyle = 'rgba(20,10,34,0.3)'; c.beginPath(); c.ellipse(x + 8, y, 150, 16, 0, 0, 6.3); c.fill(); c.save(); c.translate(x, y); c.rotate(rot); FILM.put('vanS', 0, 0); if (k < 3) FILM.put('vanB', 0, 0, k === 2 ? { sy: 0.72 } : {}); FILM.put('idol', -34, -36); FILM.put('mag0', 86, -78); FILM.put('vanF' + k, 0, 0); FILM.put(Math.sin(v.t * 14) > 0 ? 'mag1a' : 'mag1b', k ? -122 : -150, -96 + Math.sin(v.t * 11) * 3, { flip: true }); for (const q of [-82, 86]) FILM.put('cwheel', q, -22, { rot: v.t * 20 % 6.283, s: 1.2 }); c.restore(); };
-  const road = (c, y, h, col, edge, off, dash) => { c.fillStyle = col; c.fillRect(-10, y, 910, h); c.fillStyle = edge; c.fillRect(-10, y - 6, 910, 8); c.fillRect(-10, y + h, 910, 12); c.fillStyle = dash; for (let i = -1; i < 7; i++) c.fillRect(i * 170 - off % 170, y + h * 0.48, 84, 8); };
-  const spray = (v, x, y, u, n, sp, draw) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * sp * u; ctx.save(); ctx.translate(x + Math.cos(a) * r - u * 120, y + Math.sin(a) * r * 0.7 + 240 * u * u - 90 * u); ctx.rotate(a + u * 9); ctx.globalAlpha = 1 - u * u; draw(i); ctx.restore(); } };
-  const chip = cols => i => { ctx.fillStyle = cols[i % cols.length]; ctx.strokeStyle = INKY; ctx.lineWidth = 2.4; ctx.beginPath(); ctx.moveTo(-15, -9); ctx.lineTo(17, -6); ctx.lineTo(8, 14); ctx.lineTo(-12, 10); ctx.closePath(); ctx.fill(); ctx.stroke(); };
-  const stars = (v, l) => { for (const [x, y] of l) { ctx.save(); ctx.translate(x, y); ctx.scale(0.6 + 0.4 * Math.abs(Math.cos(v.t * 3 + x)), 1); FILM.star(ctx, '#7a4410', null, 23); FILM.star(ctx, '#ffd447', null, 18.5); ctx.restore(); } };
-  definePreview('Car Chase, Take One', {
+  const at = (cp, far) => (st, M) => { st.cp = cp; M.rewind(st); st.veil = 0; st.v = 700; if (far) st.far = far; };
+  PW36.card('Car Chase, Take One', {
     blurb: 'Your own car each: chase the reel robbers out of the studio, through a store and over the roofs, and squeeze their van between you.',
-    loop: 9.6, still: 1.05,
-    draw(v, t) {
-      FILM.scenes(); FILM.chaseScenes(); const c = v.ctx, seg = v.seg, k = t < 2.4 ? 0 : t < 4.6 ? 1 : t < 7.2 ? 2 : 3;
-      v.scene(k === 0 ? 'w36hill' : 'w36roof', t * (k ? 30 : 60), { y: k ? 0 : 6 }); v.game(() => {
-        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
-        if (k === 0) {   // out of the studio, into the street
-          const off = t * 560, hit = seg(t, 0.7, 1.7), wx = 440 - (t - 0.7) * 560; for (let i = 0; i < 7; i++) { const x = 760 + i * 262 - off * 0.94; if (x > -160 && x < 1060) FILM.put('lady' + (i * 5 + 1) % 6, x, 268); } road(c, 262, 160, '#6f6c82', '#f4ead8', off, 'rgba(255,236,190,0.8)'); c.fillStyle = '#d8c8c0'; c.fillRect(-10, 432, 910, 80);
-          if (wx > -700) { c.fillStyle = '#3a2c40'; c.fillRect(-10, 0, wx - 20, 258); blitSprite(MODES.takeone.cloth(), wx - 1650, -290); c.fillStyle = '#5c4038'; c.fillRect(-10, 434, wx + 30, 70); c.save(); c.transform(92 / 240, 172 / 240, 0, 1, wx - 46, 256); if (hit) { c.beginPath(); c.rect(-20, -600, 280, 660); for (const u of [74, 176]) { const m = [-64, 4, -60, -40, -76, -46, -54, -66, -30, -70, -34, -110, -10, -128, 14, -112, 24, -76, 44, -90, 40, -60, 66, -50, 58, -26, 70, 0]; for (let i = m.length - 2; i >= 0; i -= 2) c[i === m.length - 2 ? 'moveTo' : 'lineTo'](u + m[i], m[i + 1]); c.closePath(); } c.clip('evenodd'); } c.fillStyle = '#b8644a'; c.fillRect(0, -600, 240, 600); for (let r = 0; r < 28; r++) for (let q = 0; q < 6; q++) { c.fillStyle = (r * 3 + q * 5) % 4 ? 'rgba(60,14,14,0.16)' : 'rgba(255,220,190,0.2)'; c.fillRect(q * 42 - (r & 1) * 21, -20 - r * 20, 38, 16); } FILM.word(c, 'STAGE', 120, -220, 58, '#fff2d8', '#4a1c14', 9); FILM.word(c, '7', 120, -110, 110, '#ffd447', '#4a1c14', 11); c.restore(); }
-          van(v, 690, 372, 0); const hop = Math.sin(seg(t, 1.35, 2) * 3.14) * 70; car(v, 0, 336 + Math.sin(t) * 10, 318 - hop, { air: hop > 3, rot: hop ? -0.1 : 0 }); car(v, 1, 226, 406 - hop * 0.7, { s: 1.08, air: hop > 3, rot: hop ? -0.08 : 0 }); spray(v, 420, 330, hit, 34, 420, chip(['#c85a40', '#e0b48a', '#fff4dc', '#5ab0dc', '#a84a34'])); FILM.put('op', 1010 - off * 0.7, 520, { s: 1.6 });
-        } else if (k === 1) {   // the store
-          const q = t - 2.4, off = q * 520, hit = seg(q, 0.62, 1.7), px = 470 - (q - 0.62) * 520; for (let i = 0; i < 3; i++) { const x = i * 900 - off * 0.94 - 40; if (x < 900) FILM.put('dept' + [0, 1, 2][i], x, 262); } road(c, 262, 170, '#f4e0cc', '#c8644a', off, 'rgba(200,100,74,0.35)'); c.fillStyle = '#c8987c'; c.fillRect(-10, 444, 910, 70); if (!hit) { FILM.put('china1', px, 312); FILM.put('china0', px + 40, 400); } FILM.put('teddy', px + 620, 330); FILM.put('hats', px + 960, 390); van(v, 700, 372, 1); car(v, 0, 330, 318, { mood: hit ? 'joy' : 'fierce' }); car(v, 1, 220, 408, { s: 1.08, mood: hit ? 'wow' : 'fierce' });
-          spray(v, 440, 320, hit, 34, 460, i => { TAG.E(c, 0, 0, 16, 16 * Math.abs(Math.cos(t * 9 + i)) + 2, '#fffaf0', '#4a5a8a', 2.6); TAG.E(c, 0, 0, 9, 9 * Math.abs(Math.cos(t * 9 + i)) + 1, null, '#6a8ac8', 2); }); for (let i = 0; i < 5; i++) FILM.put('fan' + i + (Math.sin(t * 9 + i * 2) > 0 ? 'a' : 'b'), 120 + i * 170 - off * 0.2, 500 - Math.abs(Math.sin(t * 8 + i)) * 12, { s: 1.6 });
-        } else if (k === 2) {   // from roof to roof, and the squeeze
-          const q = t - 4.6, off = q * 560, e = 620 - off * 1, hop = Math.sin(seg(q, 0.35, 1.15) * 3.14) * 140, sq = seg(q, 1.5, 1.9), cr = seg(q, 1.95, 2.6), wall = (a, b, col) => { c.fillStyle = '#5a5080'; c.beginPath(); c.moveTo(a - 40, 262); c.lineTo(b - 40, 262); c.lineTo(b + 40, 440); c.lineTo(a + 40, 440); c.fill(); c.fillStyle = col; c.fillRect(a + 40, 440, b - a, 90); c.fillStyle = '#e0c0b8'; c.fillRect(a - 44, 256, b - a, 12); c.fillRect(a + 34, 434, b - a + 12, 18); for (let x = a + 70; x < b; x += 120) { c.fillStyle = (Math.round((x - a) / 120) * 3) % 4 ? '#2c2850' : '#ffd98a'; c.fillRect(x, 470, 50, 60); } FILM.stripes(c, b - 40, 436, 74, 15); FILM.stripes(c, a + 40, 436, 74, 15); };
-          FILM.put('neon0', e + 640, 258); FILM.put('stairhut', e + 980, 258); FILM.put('wtank', e - 330, 258); wall(-300, e, '#6a3a4a'); wall(e + 260, e + 2400, '#4a4678'); const vx = v.lerp(700, 420, v.ease.inOut(sq)) + cr * 240, vh = Math.sin(seg(q, -0.25, 0.4) * 3.14) * 60; const K = cr > 0 ? 3 : 2; const a = 324 - sq * 34 - hop, b = 408 + sq * 12 - hop; car(v, 0, 336 + sq * 70, a, { air: hop > 2, rot: hop ? (q < 0.75 ? -0.2 : 0.16) : 0 }); van(v, vx, 366 - vh, K); car(v, 1, 226 + sq * 150, b, { s: 1.08, air: hop > 2, rot: hop ? (q < 0.75 ? -0.2 : 0.16) : 0 }); stars(v, [0, 1, 2, 3].map(i => [e + 10 + i * 80, 160 - Math.sin(i / 3 * 3.14) * 40]).filter(s => s[0] > 420)); spray(v, 430, 280, cr, 30, 460, chip(['#fffaf0', '#c8ced8', '#ffd447', '#e0523a', '#8ac0d4']));
-        } else {   // the cinema: out of the picture
-          const q = t - 7.2, u = seg(q, 0.55, 1.1), up = q > 1.25, R = seg(q, 0.55, 0.75); c.fillStyle = '#4a1c34'; c.fillRect(-10, -10, 920, 530); c.save(); c.beginPath(); c.rect(120, 40, 648, 300); c.clip(); blitSprite(MODES.takeone.film2(), 100 - q * 110, -120); if (R) { c.fillStyle = '#241844'; c.strokeStyle = '#fff4e0'; c.lineWidth = 6; c.beginPath(); for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283, r = (i & 1 ? 0.72 : 1.1) * R; c.lineTo(444 + Math.cos(a) * r * 240, 210 + Math.sin(a) * r * 130); } c.closePath(); c.fill(); c.stroke(); } c.restore(); c.strokeStyle = '#f0b83a'; c.lineWidth = 14; c.strokeRect(120, 40, 648, 300); for (let i = 0; i < 18; i++) { c.fillStyle = (i + (t * 7 | 0)) % 3 ? '#fffbe4' : '#a8601c'; v.circle(126 + i * 37.5, 40, 5); c.fill(); } for (const s of [0, 1]) { const x = s ? 890 : -4, d = s ? -1 : 1; c.fillStyle = '#b8302c'; c.strokeStyle = '#5a0f18'; c.lineWidth = 4; c.beginPath(); c.moveTo(x, -10); c.lineTo(x + d * 130, -10); c.quadraticCurveTo(x + d * 120, 190, x + d * 40, 270); c.lineTo(x + d * 80, 430); c.lineTo(x, 430); c.closePath(); c.fill(); c.stroke(); } c.fillStyle = '#c88a5a'; c.fillRect(-10, 400, 920, 60); c.fillStyle = '#7a3a2c'; c.fillRect(-10, 452, 920, 16);
-          if (q < 0.55) { c.globalAlpha = 0.75; car(v, 0, 300 + q * 240, 240 - Math.sin(q * 3) * 60, { s: 0.5, air: 1, rot: -0.2 }); car(v, 1, 220 + q * 240, 262 - Math.sin(q * 3) * 50, { s: 0.5, air: 1, rot: -0.2 }); c.globalAlpha = 1; c.globalCompositeOperation = 'color'; c.fillStyle = '#b8a080'; c.fillRect(126, 46, 636, 288); c.globalCompositeOperation = 'source-over'; } else { const s = 0.6 + u * 0.6, y = 200 + u * u * 240 - Math.sin(u * 3.14) * 90, J = up ? Math.abs(Math.sin(q * 6)) * 3 : 0; car(v, 0, 444 - 60 - u * 150, y, { s, air: u < 1, up, mood: 'joy' }); car(v, 1, 444 + 60 + u * 150, y, { s, air: u < 1, up, mood: 'joy', flip: 1 }); const f = seg(q, 0.9, 1.35); if (f) FILM.put('idol', 444, -60 + f * f * 420 - J * 6, { s: 1.5, rot: (1 - f) * 4 }); } spray(v, 444, 210, seg(q, 0.55, 1.5), 34, 460, chip(['#fff4dc', '#e8dcc4', '#ffd447', '#5fd0b0', '#e0523a']));
-          for (let i = 0; i < 10; i++) { const x = i * 100 - 10, y = 486 - (up ? Math.abs(Math.sin(t * 8 + i * 2)) * 14 : 0); c.fillStyle = '#1c0a1e'; v.circle(x, y, 27); c.fill(); c.beginPath(); c.ellipse(x, y + 54, 48, 34, 0, 0, 6.3); c.fill(); if (up && i % 2) { c.strokeStyle = '#1c0a1e'; c.lineWidth = 15; c.beginPath(); c.moveTo(x - 32, y + 40); c.lineTo(x - 48, y - 46); c.moveTo(x + 32, y + 40); c.lineTo(x + 48, y - 46); c.stroke(); } }
-        }
-        c.restore();
-      });
-      if (t > 0.75 && t < 1.7) v.label('KA-BLAM!', 160, 32, 18, '#ffe27a'); if (t > 3.1 && t < 4) v.label('Oops!', 170, 34, 15, '#ffffff'); if (t > 6.5 && t < 7.2) v.label('CRUNCH!', 170, 36, 18, '#ffe27a'); if (t > 8.5) v.label('Best picture!', 160, 26, 15, '#ffe27a');
-    },
+    loop: 11.2, still: 1.4,
+    draw(v, t) { PW36.show(v, 'takeone', [[2.8, at(1), 1], [2.8, at(5), 1], [2.8, at(8), 1], [2.8, at(11), 1]], t); },
   });
 }
 // ----- END 36-1 Car Chase, Take One -----
 
 // ----- BEGIN 36-2 Backlot Tram Runaway -----
-// Pip lays the track in front of the runaway tram, Bo throws it forward: through a western, round a loop on the moon, round
-// the head of the robot dinosaur, and home on the wave out of the lagoon. The tram, the track and its legs are the level's.
+// Pip lays the track in front of the runaway tram, Bo hauls it up behind and throws it forward: the western, the moon, the jungle, the little town.
 {
-  const Z = 0.4, line = (f, n0 = -700, n1 = 1000) => { const Q = { x: [], y: [], a: [], k: [], v: [] }; let x = n0, y = f(n0); while (x < n1) { const a = Math.atan2(f(x + 6) - y, 6); Q.x.push(x); Q.y.push(y); Q.a.push(a); Q.k.push(0); Q.v.push(0); x += Math.cos(a) * TR.DS; y = f(x); } return Q; };
-  // the level's own tram on a path: S = how far along, o: carry, d (Bo, behind the front), fly (no rails), low (where the legs end)
-  const tram = (v, Q, S, o = {}) => {
-    const c = v.ctx, n = Math.min(Q.x.length, Math.floor((S + 66) / TR.DS)), cut = {}; for (const k in Q) cut[k] = Q[k].slice(0, n); const st = { Q: o.whirl ? Q : cut, S, HS: S + 66, t: v.t, flow: o.flow || 'drive', look: '', thrill: o.joy ? 1 : 0, box: o.box || 14, boxPop: 0, whirl: o.whirl || null, mix: 0, v: 0, riders: [], hats: [], toss: [], fly: [], b: { d: o.d || 300, h: 0, vh: 0, vd: 0, carry: 0, stun: 0, face: 1, land: 0 } }, M = Object.create(MODES.tramrun), low = o.low;
-    M.pipPic = () => { const C = M.car(st, 0), a = C[2]; c.save(); c.translate(C[0] + Math.cos(a) * 92 + Math.sin(a) * 12, C[1] + Math.sin(a) * 92 - Math.cos(a) * 12); c.rotate(a); TAG.B(c, -22, -3, 44, 9, '#7a4a2a', '#1e1622', 3, 3); const q = Math.abs(Math.sin(v.t * 13)), lay = !o.joy; if (lay) FILM.put('rail1', 42, -34 + q * 26, { rot: -0.7 + q * 0.75, s: 0.55 }); v.hero(0, 0, -3, { s: 1.95, face: 1, shadow: false, hands: lay ? [[11, -20 + q * 9], [18, -18 + q * 10]] : [[-14, -31], [14, -31]], mood: lay ? 'grit' : 'joy' }); c.restore(); };
-    M.boPic = () => { const [x, y, a] = M.roof(st, st.b.d, 0); c.save(); c.translate(x, y - (o.hop || 0)); c.rotate(a); if (o.carry) for (let i = 0; i < o.carry; i++) FILM.put('rail1', (i % 2) * 5 - 2, -76 - i * 12, { s: 0.66 }); v.hero(1, 0, 0, { s: 1.95, face: 1, shadow: false, hands: o.carry ? [[-11, -34], [11, -34]] : [[-15, -28], [15, -28]], mood: o.joy ? 'joy' : o.carry ? 'happy' : 'wow' }); c.restore(); };
-    if (low !== undefined && !o.fly) { const K = cut; c.lineCap = 'butt'; for (let i = 6; i < K.x.length; i += 18) { if (K.x[i] < -40 || K.x[i] > 820 || Math.abs(K.a[i]) > 1) continue; const x = K.x[i], y = K.y[i] + 8, sp = 13 + (low - y) * 0.07; if (low - y < 20) continue; for (const [w, col] of [[10, o.dark || '#5a2c18'], [5.6, o.wood || '#e8b468']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x - 9, y); c.lineTo(x - sp, low); c.moveTo(x + 9, y); c.lineTo(x + sp, low); for (let q = y + 34, k = 0; q < low - 10; q += 74, k++) { const A = 9 + (q - y) * 0.07, B = 9 + (Math.min(low, q + 74) - y) * 0.07; c.moveTo(x - A - 4, q); c.lineTo(x + A + 4, q); c.moveTo(x + (k & 1 ? -A : A), q); c.lineTo(x + (k & 1 ? B : -B), Math.min(low, q + 74)); } c.stroke(); } } c.lineCap = 'round'; }
-    if (!o.fly) M.tracks(st, { x: -60, w: 900 }); M.tram(st, v.t); return [M, st];
-  };
-  const ground = (c, y, q) => { c.fillStyle = q[0]; c.fillRect(-10, y - 46, 830, 60); c.fillStyle = TAG.lg(c, 0, y, 0, y + 140, q[2], q[3]); c.fillRect(-10, y, 830, 180); c.fillStyle = q[1]; c.fillRect(-10, y - 4, 830, 7); };
-  const bits = (v, x, y, u, n, cols) => { if (u <= 0 || u >= 1) return; const c = v.ctx; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * 330 * u; c.save(); c.translate(x + Math.cos(a) * r - u * 60, y + Math.sin(a) * r * 0.7 + 240 * u * u - 90 * u); c.rotate(a + u * 9); c.globalAlpha = 1 - u * u; c.fillStyle = cols[i % cols.length]; c.strokeStyle = '#2c1620'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-15, -9); c.lineTo(17, -6); c.lineTo(8, 14); c.lineTo(-12, 10); c.closePath(); c.fill(); c.stroke(); c.restore(); } };
-  const stars = (v, l) => { const c = v.ctx; for (const [x, y] of l) { c.save(); c.translate(x, y); c.scale(0.6 + 0.4 * Math.abs(Math.cos(v.t * 3 + x)), 1); FILM.star(c, '#7a4410', null, 21); FILM.star(c, '#ffd447', null, 17); c.restore(); } };
-  definePreview('Backlot Tram Runaway', {
+  const at = cp => (st, M) => { st.cp = cp; M.rewind(st); st.veil = 0; };
+  PW36.card('Backlot Tram Runaway', {
     blurb: 'The studio tram has no brakes and no more rails! Pip lays the track in front, Bo hauls it up behind and throws it forward.',
-    loop: 9.8, still: 1.2,
-    draw(v, t) {
-      FILM.scenes(); FILM.tramScenes(); const c = v.ctx, seg = v.seg, LAND = MODES.tramrun.LAND, k = t < 2.6 ? 0 : t < 4.9 ? 1 : t < 7.3 ? 2 : 3;
-      v.scene(['w36west', 'w36moon', 'w36jung', 'w36day'][k], t * 60, { y: 0 }); v.game(() => {
-        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
-        if (k === 0) {   // the western: over the wagon, through the saloon
-          const off = t * 300, g = 372; ground(c, g, LAND.west); FILM.put('b1', 640 - off * 0.7, g - 40, { s: 0.6 }); FILM.put('cact1', 760 - off, g - 6, { s: 0.8 }); const X = 1130 - off, hit = seg(X, 640, 180); if (!hit) FILM.put('saloon', X, g, { s: 0.92 }); else MODES.tramrun.halves({ hit: hit * 1.5 }, 'saloon', X, g, g - 190, {});
-          const f = x => 262 - Math.sin((x + off) / 190) * 26, Q = line(f), i = Q.x.findIndex(x => x > 610); stars(v, [0, 1, 2, 3, 4].map(q => [700 + q * 90 - off % 90 * 1, f(700 + q * 90) - 60]).filter(q => q[0] < X - 170)); const thr = seg(t, 1.1, 1.7); tram(v, Q, i * TR.DS, { low: g, carry: thr > 0 ? 0 : 5, d: 400 - seg(t, 0.3, 1) * 150 }); if (thr > 0 && thr < 1) { c.save(); c.translate(v.lerp(330, 540, thr), 120 - Math.sin(thr * 3.14) * 90); c.rotate(thr * 6.28); for (let q = 0; q < 5; q++) FILM.put('rail1', 0, -q * 12, { s: 0.62 }); c.restore(); } bits(v, 620, 190, hit * 1.05, 26, ['#e8b06a', '#a8623e', '#fff0d0', '#d8843c']); FILM.put('op', 900 - off * 1.3 % 1200, 520, { s: 1.6 });
-        } else if (k === 1) {   // the moon: a loop
-          const q = t - 2.6, g = 420; ground(c, g, LAND.moon); FILM.put('dome0', 130, g - 30, { s: 0.7 }); FILM.put('moonie', 650, g - 8 - Math.abs(Math.sin(t * 3)) * 30, { s: 1.4 }); const Q = { x: [], y: [], a: [], k: [], v: [] }, R = 150, add = (x, y, a) => { Q.x.push(x); Q.y.push(y); Q.a.push(a); Q.k.push(0); Q.v.push(0); }; for (let x = -640; x < 400; x += 8) add(x, 356, 0); for (let i = 1; i < 118; i++) { const a = -i / 118 * 6.283; add(400 + Math.cos(a + 1.571) * R, 356 - R + Math.sin(a + 1.571) * R, a); } for (let x = 400; x < 1300; x += 8) add(x, 356, 0); c.save(); c.translate(400, 356 - R); FILM.put('planet1', 0, 0, { s: 0.8 }); c.restore(); tram(v, Q, 760 + q * 780, { low: g, d: 260, joy: q > 0.5, wood: '#c8d0ec', dark: '#2c2e5a' });
-        } else if (k === 2) {   // the dinosaur has got the last car
-          const q = t - 4.9, g = 420; ground(c, g, LAND.jung); FILM.put('jtree', 640, g - 40, { s: 0.8 }); FILM.put('jtree', 60, g - 50, { s: 0.7 }); const u = v.ease.inOut(seg(q, 0.3, 1.75)), a = -0.1 - u * 6.283 * 1.0 + 0.1, hx = 330, hy = 190, go = seg(q, 1.75, 2.4), n = 5, bx = 170, by = g - 80; for (const [lw, col] of [[13, '#1e1622'], [7, '#f0b040']]) { c.strokeStyle = col; c.lineWidth = lw; c.beginPath(); for (let i = 0; i < n; i++) { const X = z => bx + (hx - 40 - bx) * z / n, Y = z => by + (hy + 40 - by) * z / n; c.moveTo(X(i) - 26, Y(i)); c.lineTo(X(i + 1) + 26, Y(i + 1)); c.moveTo(X(i) + 26, Y(i)); c.lineTo(X(i + 1) - 26, Y(i + 1)); } c.stroke(); } FILM.put('truck', 160, g, { s: 0.95 });
-          const w = { x: hx + go * 620, y: hy - Math.sin(go * 2.6) * 60 + go * go * 90, a: go ? a - go * 0.2 : a, lag: u > 0 && u < 1 ? 0.7 : 0 }; c.save(); c.translate(w.x, w.y); c.scale(0.8, 0.8); c.translate(-w.x, -w.y); tram(v, { x: [0, 1], y: [0, 0], a: [0, 0], k: [1, 1], v: [0, 0] }, 4, { whirl: w, fly: true, joy: true, flow: 'whirl', d: 250 }); c.restore(); c.save(); c.translate(hx, hy); c.rotate(go ? 0 : a); c.save(); c.rotate(0.14 + go * 0.4); FILM.put('rexJ', 0, 12); c.restore(); c.rotate(-go * 0.3); FILM.put('rexT', 0, 0); c.restore();
-        } else {   // home on the wave
-          const q = t - 7.3, off = q * 330; ground(c, 440, LAND.day); FILM.put('palm', 700 - off * 0.8, 410, { s: 0.9 }); FILM.put('bus', 1010 - off, 424, { s: 0.9 }); FILM.put('lampp', 420 - off, 424); const hop = Math.sin(seg(q, 0.7, 1.7) * 3.14) * 110, f = x => 288 - Math.sin((x + off) / 150) * 12 - hop * Math.exp(-(((x - 470) / 330) ** 2)), top = x => 292 - Math.sin((x + off) / 150) * 12 + Math.max(0, x - 690) ** 2 * 0.016; tram(v, line(f), 1240, { fly: true, joy: true, d: 300, flow: 'surf', hop: hop * 0.2 });
-          c.fillStyle = TAG.lg(c, 0, 280, 0, 520, '#7ae0dc', '#2fa0b8', '#165a88'); c.beginPath(); c.moveTo(-10, 540); for (let x = -10; x < 822; x += 16) c.lineTo(x, top(x)); c.lineTo(822, 540); c.fill(); c.strokeStyle = '#f4fffc'; c.lineWidth = 9; c.beginPath(); for (let x = -10; x < 822; x += 16) c.lineTo(x, top(x)); c.stroke(); for (let i = 0; i < 13; i++) { const z = (t * 1.9 + i * 0.37) % 1; TAG.E(c, 748 + (i * 23) % 60 + z * 24, 380 + (i * 31) % 90 - z * 30, 17, 14, i % 3 ? '#ffffff' : '#c8f0f0'); } for (const [n, x, y, s] of [['shark', 210, 430, 0.7], ['boss', 400, 410, 1.4]]) { const X = x + Math.sin(t * 2 + x) * 16; if (n === 'boss') TAG.B(c, X - 64, y - 8, 128, 18, '#c8743a', '#4a2414', 6, 4); FILM.put(n, X, y - 4, { s, rot: Math.sin(t * 3 + x) * 0.12 }); } const j = Math.sin(t * 4) * 150; if (j > 0) FILM.put('fish1', 90 + t * 9 % 60, 340 - j, { s: 1.4, rot: -Math.cos(t * 4) });
-        }
-        c.restore();
-      });
-      if (t > 1.35 && t < 2.4) v.label('CRASH!', 200, 30, 18, '#ffe27a'); if (t > 3.6 && t < 4.7) v.label('LOOP!', 70, 34, 18, '#ffe27a'); if (t > 4.95 && t < 5.6) v.label('GOTCHA!', 230, 30, 16, '#ffffff'); if (t > 6.7 && t < 7.3) v.label('WHEEEE!', 230, 30, 18, '#ffe27a'); if (t > 8.4) v.label('Again!', 160, 28, 16, '#ffe27a');
-    },
+    loop: 11.2, still: 1.4,
+    draw(v, t) { PW36.show(v, 'tramrun', [[2.8, at(1), 1], [2.8, at(3), 1], [2.8, at(5), 1], [2.8, at(7), 1]], t); },
   });
 }
 // ----- END 36-2 Backlot Tram Runaway -----
 
 // ----- BEGIN 36-3 Stunt Double Fall -----
-// Hand in hand through a ballroom and its floor of sugar glass, down the shaft with the lift on their heels, along the
-// front of the toppling tower through a water tank, and into the airbag in the middle of the set.
+// Hand in hand through the roof of the hotel and its floors of sugar glass, down the shaft with the lift on their heels, along the front of
+// the toppling tower, and into the airbag in the middle of the set.
 {
-  const Z = 0.36, STARS = (v, l) => { for (const [x, y] of l) { v.ctx.save(); v.ctx.translate(x, y); v.ctx.scale(0.8 + 0.2 * Math.sin(v.t * 6 + x), 1); FILM.star(v.ctx, '#ffd447', '#7a4410', 17); v.ctx.restore(); } };
-  // the two of them, holding hands (or not: gap), turned by rot round the middle
-  const pair = (v, x, y, o = {}) => { const c = ctx, d = o.gap || 34, w = Math.sin(v.t * 13) * 3; c.save(); c.translate(x, y - 28); c.rotate(o.rot || 0); c.translate(0, 28); if (o.gap > 60) { c.strokeStyle = 'rgba(255,240,200,0.8)'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(-d, -26); c.quadraticCurveTo(0, -12, d, -26); c.stroke(); } for (const id of [0, 1]) { const s = id ? 1 : -1; v.hero(id, s * d, 0, { s: 2, face: -s, air: o.air !== false, hands: o.gap > 60 ? [[-14, -26 + w], [14, -26 - w]] : id ? [[-13, -17], [13, -27 + w]] : [[-13, -27 - w], [13, -17]], mood: o.mood || 'joy', shadow: false }); } c.restore(); };
-  const shards = (v, x, y, u, cols, n = 22, sp = 300) => { if (u <= 0 || u >= 1) return; for (let i = 0; i < n; i++) { const a = v.rand(i) * 6.28, r = (0.3 + v.rand(i + 40)) * sp * u; ctx.save(); ctx.translate(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.7 + 200 * u * u - 60 * u); ctx.rotate(a + u * 9); ctx.globalAlpha = 1 - u * u; ctx.fillStyle = cols[i % cols.length]; ctx.beginPath(); ctx.moveTo(-13, -8); ctx.lineTo(15, -4); ctx.lineTo(-2, 12); ctx.fill(); ctx.restore(); } };
-  const wind = (v, k) => { ctx.strokeStyle = 'rgba(255,255,255,0.4)'; ctx.lineWidth = 3; ctx.beginPath(); for (let i = 0; i < 18; i++) { const x = v.rand(i) * 890, y = 560 - ((v.rand(i + 9) * 560 + v.t * k) % 620); ctx.moveTo(x, y); ctx.lineTo(x, y + 44); } ctx.stroke(); };
-  definePreview('Stunt Double Fall', {
+  const from = y => (st, M) => { st.act = 1; for (const h of st.P) Object.assign(h, { on: null, x: SF.C + (h.id ? 60 : -60), y, vy: 380, safe: 1 }); for (const r of st.rows) if (r.y <= y) { r.done = 3; if (r.name === 'hatch') { r.broke = 0.1; r.hole = [SF.C, 156]; } } void M; }, slope = cp => (st, M) => { st.act = 1; st.cp = cp; M.rewind(st); st.veil = 0; };
+  PW36.card('Stunt Double Fall', {
     blurb: 'One long fall from an airship to an airbag: hold hands to smash the sugar glass, let go to slip through the steel.',
-    loop: 9.4, still: 1.25,
-    draw(v, t) {
-      FILM.scenes(); FILM.fallScenes(); const c = v.ctx, seg = v.seg, WOOD = ['#e8b878', '#a8703e', '#6a4428'];
-      v.scene(t < 4.9 ? 'w36gold' : t < 7.2 ? 'w36blaze' : 'w36night', t < 4.9 ? 30 : t * 30, { y: t < 4.9 ? -8 : 6 }); v.game(() => {
-        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round';
-        if (t < 2.7) { // the ballroom, the glass, the kitchen
-          const y = t * 400, hit = seg(t, 1.12, 2.1), Y = q => q - y + 60, x = 444 - Math.sin(t * 1.3) * 30; for (const [i, n] of [[1, 0], [3, 1], [5, 2]]) { c.fillStyle = '#2c1a24'; c.fillRect(4, Y(n * 640 - 40), 880, 46); FILM.put('room' + i, 4, Y(n * 640)); } for (let i = 0; i < 4; i++) { FILM.put('cut', 4, Y(i * 640 - 44)); FILM.put('cut', 884, Y(i * 640 - 44), { flip: true }); }
-          FILM.slab(4, 884, Y(596), 'g', { seed: 2, hole: hit ? [x, 150] : null }); FILM.slab(4, 330, Y(1236), 's', { seed: 3 }); FILM.slab(560, 884, Y(1236), 's', { seed: 4 }); STARS(v, [[x, Y(300)], [x, Y(420)], [440, Y(860)], [440, Y(980)], [440, Y(1100)]].filter(q => q[1] > 270)); wind(v, 900); pair(v, x, 226 + (hit ? Math.sin(hit * 3.14) * -22 : 0), { rot: Math.sin(t * 2) * 0.08, mood: hit && hit < 1 ? 'joy' : 'wow' }); shards(v, x, Y(596), hit, ['#e8fbff', '#bfeaf6', '#ffffff', '#9adcee'], 30, 420);
-        } else if (t < 4.9) { // the shaft
-          const q = t - 2.7, y = q * 440, Y = n => n - y + 60, w = 1 - seg(q, 1.3, 1.6) + seg(q, 0.1, 0.4) - 1, g = v.lerp(34, 176, v.ease.inOut(w)); for (let i = 0; i < 4; i++) { FILM.put('shaft' + (i & 1), 4, Y(i * 640 - 260)); FILM.put('cut', 4, Y(i * 640 - 260)); FILM.put('cut', 884, Y(i * 640 - 260), { flip: true }); } const b = Y(660), k = seg(q, 1.42, 2.1); for (const [l, r] of [[194, 214], [326, 562], [676, 694]]) FILM.slab(l, r, b, 's', {}); const p = Y(836); FILM.slab(194, 694, p, 'w', { hole: k ? [444, 118] : null }); STARS(v, [[268, Y(480)], [620, Y(480)], [268, Y(590)], [620, Y(590)], [444, Y(980)], [444, Y(1080)]].filter(s => s[1] > 300)); wind(v, 1000); pair(v, 444, 262, { gap: g, mood: q < 0.7 ? 'scared' : 'joy' }); shards(v, 444, p, k, WOOD, 20, 330); const ly = 96 + Math.sin(q * 3) * 34 - (1 - v.ease.out(seg(q, 0, 0.5))) * 260; FILM.put('lift', 444 + Math.sin(t * 60) * 2, ly); for (let i = 0; i < 16; i++) { const u = (t * 3 + v.rand(i)) % 1, s = i & 1 ? 1 : -1; c.fillStyle = `rgba(255,${200 - u * 90 | 0},110,${1 - u})`; v.circle(444 + s * (236 - u * 70 * v.rand(i + 5)), ly - 100 + u * 150, 4 - u * 2); c.fill(); }
-        } else if (t < 7.2) { // down the front of the tower as it falls over
-          const q = t - 4.9, a = 0.52 - q * 0.13, u = q * 620, hit = seg(q, 1.18, 2), hop = Math.sin(seg(q, 0.12, 0.72) * Math.PI) * 120, sn = Math.sin(a), cs = Math.cos(a), at = (d, z) => [350 + d * cs + z * sn, 268 + d * sn - z * cs]; for (let i = -1; i < 4; i++) { const [x, y] = at(i * 640 - u, 0); c.save(); c.transform(sn, -cs, cs, sn, x - 902 * sn, y + 902 * cs); FILM.put('face' + (i * 2 + 4) % 3, 0, 0); c.restore(); } c.save(); c.translate(350, 268); c.rotate(a); c.fillStyle = '#e0b890'; c.strokeStyle = '#3a1c24'; c.lineWidth = 4; c.beginPath(); c.rect(-700, 0, 1800, 34); c.fill(); c.stroke(); c.lineWidth = 2; c.beginPath(); for (let x = -700 - u % 80; x < 1100; x += 80) { c.moveTo(x, 2); c.lineTo(x, 32); } c.stroke(); FILM.put('chim', 260 - u, 2); if (!hit) FILM.put('tank2', 830 - u, 2, { s: 1.06 }); c.restore();
-          pair(v, 350, 266 - hop, { rot: a * 0.6, air: hop > 4, mood: hit && hit < 0.6 ? 'fierce' : 'joy' }); const [x, y] = at(80, 90); shards(v, x, y, hit, [...WOOD, '#bff0ff'], 30, 420); const P = softPuff('rgba(206,150,120,0.8)'); for (let i = 0; i < 14; i++) { const [X, Y] = at(-430 + v.rand(i) * 150 + Math.sin(t * 3 + i) * 20, 180 - i * 46), s = 200 + v.rand(i + 7) * 140; c.drawImage(P, X - s / 2, Y - s / 2, s, s); } STARS(v, [[350 + 620 - q * 420, 250 + 60], [350 + 760 - q * 420, 330]].filter(s => s[0] > 430));
-        } else { // the bag
-          const q = t - 7.2, f = seg(q, 0, 0.72), e = Math.max(0, q - 0.72), sq = e ? Math.exp(-e * 2.6) * Math.cos(e * 11) : 0, hop = e < 0.24 ? 0 : e < 1 ? Math.sin((e - 0.24) / 0.76 * Math.PI) * 130 : Math.max(0, Math.sin(e * 9)) * 18; c.fillStyle = '#2c3458'; c.fillRect(0, 440, 900, 140); c.strokeStyle = '#8a96c0'; c.lineWidth = 4; c.beginPath(); c.moveTo(0, 440); c.lineTo(900, 440); c.stroke(); FILM.stand(-20, 330, 420, t, { rows: 3, joy: 1, view: { x: 0, y: 0, w: 900, h: 560 } }); FILM.stand(560, 910, 420, t, { rows: 3, joy: 1, view: { x: 0, y: 0, w: 900, h: 560 } }); for (const [x, A, col] of [[60, -1.25, '#cfe4ff'], [840, -1.9, '#fff2c8']]) FILM.beam(x, 440, A + Math.sin(t) * 0.16, 700, col, 0.1, 0.24); for (let i = 0; i < 5; i++) { const u = (q * 0.7 + i * 0.2) % 1, X = 90 + (i * 331) % 760, Y = 70 + (i * 97) % 120; for (let k = 0; k < 16; k++) { const A = k * 0.393, R = 110 * Math.sqrt(u); c.strokeStyle = ['#ff8a6a', '#ffe27a', '#8affc8', '#8ad0ff', '#ffa0e0'][i]; c.globalAlpha = 1 - u; c.lineWidth = 4; c.beginPath(); c.moveTo(X + Math.cos(A) * R, Y + Math.sin(A) * R + 40 * u * u); c.lineTo(X + Math.cos(A) * R * 0.8, Y + Math.sin(A) * R * 0.8 + 40 * u * u); c.stroke(); } c.globalAlpha = 1; }
-          FILM.put('op', 130, 500, { s: 1.4 }); FILM.put('boss', 800, 512, { s: 1.6, flip: true }); c.save(); c.translate(444, 524); c.scale(1 + Math.max(0, sq) * 0.07, 1 - Math.max(0, sq) * 0.36); FILM.put('cushion', 0, 0); c.restore(); pair(v, 444, f < 1 ? -80 + f * f * 500 : 424 + Math.max(0, sq) * 40 - hop, { rot: f < 1 ? f * 6.283 : 0, mood: 'joy' });
-        }
-        c.restore();
-      });
-      if (t > 1.15 && t < 2.1) v.label('CRASH!', 160, 32, 17, '#e8fbff'); if (t > 6.1 && t < 6.9) v.label('SMASH!', 176, 40, 17, '#ffffff'); if (t > 8.2) v.label('CUT! That’s a wrap!', 160, 40, 16, '#ffe27a');
-    },
+    loop: 12.6, still: 2.75,
+    draw(v, t) { PW36.show(v, 'stuntfall', [[4, from(SF.ROOF - 900)], [2.6, slope(1), 0.6], [2.4, slope(6), 0.6], [3.6, slope(10), 4.3]], t); },
   });
 }
 // ----- END 36-3 Stunt Double Fall -----
 
 // ----- BEGIN 36-4 Stunt Show Showdown -----
-// Over the buses side by side, Pip through the hoop with a somersault; Bo off the high board, turning, into the bay;
-// then the two of them out of a street that blows up behind them, and the judge's card.
+// Bikes over the buses, turns off the high board, two old planes and their ribbons, and the big trampoline at night.
 {
-  const Z = 0.4, TAU = Math.PI * 2;
-  const rider = (v, id, x, y, s, o = {}) => { const c = v.ctx; c.save(); c.translate(x, y - 24 * s); c.rotate(o.rot || 0); c.scale(s, s); c.translate(0, 24); v.hero(id, -13, -33, { s: 1.75, face: 1, hands: [[12, -13], [15, -11]], mood: o.mood || 'fierce', air: !!o.air, shadow: false }); for (const w of [-27, 28]) FILM.put('wheel', w, -13, { rot: v.t * 30 % TAU, s: 1.04 }); FILM.put('bike' + id, 0, 0); if (o.turbo) for (const [w, l, q] of [[8, 46, 'rgba(255,110,40,0.85)'], [4.6, 30, '#fff0b0']]) { c.fillStyle = q; c.beginPath(); c.moveTo(-48, -12 - w); c.quadraticCurveTo(-60, -12 - w, -48 - l * (0.8 + 0.3 * Math.sin(v.t * 50)), -12); c.quadraticCurveTo(-60, -12 + w, -48, -12 + w); c.fill(); } c.restore(); };
-  // a ramp: x0..x1, going up or down
-  const ramp = (c, x0, x1, h, up) => { const f = x => 400 - h * (up ? ((x - x0) / (x1 - x0)) ** 1.6 : ((x1 - x) / (x1 - x0)) ** 1.3), n = 14; for (let i = 0; i < n; i++) { const a = x0 + (x1 - x0) * i / n, b = x0 + (x1 - x0) * (i + 1) / n; c.fillStyle = i & 1 ? '#d8a468' : '#c89058'; c.beginPath(); c.moveTo(a, f(a) - 84); c.lineTo(b + 1, f(b) - 84); c.lineTo(b + 1, f(b) + 22); c.lineTo(a, f(a) + 22); c.fill(); } c.strokeStyle = '#fff0d8'; c.lineWidth = 4; c.beginPath(); for (let i = 0; i <= n; i++) { const x = x0 + (x1 - x0) * i / n; c.lineTo(x, f(x) - 84); } c.stroke(); FILM.ramp(x0, 0, x1, 0, 426, { f: x => f(x) + 22 }); return f; };
-  const boom = (v, x, y, r, q) => { if (q <= 0 || q >= 1) return; const c = v.ctx, g = c.createRadialGradient(x, y, 0, x, y, r * (0.5 + q)); g.addColorStop(0, `rgba(255,244,190,${1 - q})`); g.addColorStop(0.4, `rgba(255,160,50,${0.95 * (1 - q)})`); g.addColorStop(0.8, `rgba(180,50,30,${0.7 * (1 - q)})`); g.addColorStop(1, 'rgba(60,20,24,0)'); c.fillStyle = g; v.circle(x, y, r * (0.5 + q)); c.fill(); for (let i = 0; i < 9; i++) { const a = i * 0.7 + x, w = r * 2.2 * q; c.fillStyle = ['#ffd447', '#3a2a34', '#e0523a'][i % 3]; c.save(); c.translate(x + Math.cos(a) * w, y + Math.sin(a) * w + 160 * q * q); c.rotate(q * 9 + i); c.fillRect(-7, -4, 14, 8); c.restore(); } };
-  definePreview('Stunt Show Showdown', {
+  const act = n => (st, M) => { M.resetRound(n, { wins: [0, 0], round: n }); M.go(); };
+  PW36.card('Stunt Show Showdown', {
     blurb: 'Five acts, three judges: bikes over buses, a high dive, an air show, a giant trampoline and a finale that blows up.',
-    loop: 8.4, still: 1.5,
-    draw(v, t) {
-      const c = v.ctx, view = { x: 0, y: 0, w: 800, h: 450 }; FILM.scenes();
-      if (t < 3) { // the bus jump
-        v.scene('w36day', t * 60, { y: 6 }); v.game(() => {
-          c.save(); c.scale(Z, Z); const X = t * 470, s = x => x - X; FILM.stand(-20, 820, 286, t, { rows: 4, joy: 1, view }); const g = c.createLinearGradient(0, 300, 0, 450); g.addColorStop(0, '#e0b078'); g.addColorStop(1, '#8a5a34'); c.fillStyle = g; c.fillRect(0, 302, 800, 150);
-          for (const x of [660, 868, 1076]) FILM.put('bus', s(x), 382); ramp(c, s(210), s(510), 120, true); ramp(c, s(1230), s(1500), 96, false); if (t > 0.5 && t < 1.7) for (const [x, y] of [[526, 318], [1214, 318]]) FILM.jet(s(x), y, 170 * Math.sin(v.seg(t, 0.5, 1.7) * Math.PI), t + x, '#ffa03a');
-          const at = (d, turn) => { const x = 250 + d + t * 470, u = (x - 510) / 740; if (u < 0) { const q = Math.max(0, (x - 210) / 300); return { x: s(x), y: 400 - 120 * q ** 1.6, rot: -Math.atan(0.64 * q ** 0.6), turbo: true }; } if (u < 1) return { x: s(x), y: 280 - 660 * u * (1 - u) + 24 * u, rot: -0.55 + u * 0.95 - turn * TAU * v.ease.inOut(v.seg(u, 0.12, 0.88)), air: true, mood: 'joy' }; const q = Math.max(0, 1 - (x - 1250) / 250); return { x: s(x), y: 400 - 96 * q ** 1.3, rot: q > 0 ? 0.42 * q ** 0.3 : 0, mood: 'joy' }; };
-          const b = at(56, 1), p = at(-10, 2); FILM.ring(s(880), 122, 1.34, t, 0); rider(v, 1, b.x, b.y - 70, 1.1, b); rider(v, 0, p.x, p.y + 8, 1.28, p); FILM.ring(s(880), 122, 1.34, t, 1); FILM.put('op', s(980), 470); FILM.put('boss', s(300), 474); c.restore();
-        }); if (t > 2.15) v.label('Double flip! +3', 150, 70 - v.ease.out(v.seg(t, 2.15, 2.5)) * 12, 13, '#ffe27a');
-      } else if (t < 5.2) { // the high dive
-        const q = t - 3, u = v.seg(q, 0.5, 1.7), fall = u * u, up = Math.sin(Math.min(1, u * 2.4) * Math.PI) * 30, cam = v.ease.inOut(v.seg(q, 0.5, 1.6)); v.scene('w36bay', 40, { y: 30 - cam * 34 }); v.game(() => {
-          c.save(); c.scale(Z, Z); c.translate(0, -cam * 560); const wy = 900; FILM.stand(-20, 820, wy - 40, t, { rows: 4, joy: 1, view: { x: 0, y: 300, w: 800, h: 700 } }); const w = c.createLinearGradient(0, wy, 0, wy + 130); w.addColorStop(0, '#6fe0dc'); w.addColorStop(1, '#1a6a98'); c.fillStyle = w; c.fillRect(0, wy - 16, 800, 160); for (const [r, k] of [[110, '#ffffff'], [84, '#4a8af0'], [56, '#ffffff'], [28, '#ffd447']]) { c.fillStyle = k; c.beginPath(); c.ellipse(400, wy + 24, r, r * 0.17, 0, 0, TAU); c.fill(); }
-          for (const X of [610, 726]) { c.lineWidth = 14; c.strokeStyle = '#3a2418'; c.beginPath(); c.moveTo(X, wy + 20); c.lineTo(X, 180); c.stroke(); c.lineWidth = 9; c.strokeStyle = '#c89a5a'; c.stroke(); } for (let y = wy; y > 200; y -= 96) for (const [a, b] of [[610, 726], [726, 610]]) { c.lineWidth = 9; c.strokeStyle = '#3a2418'; c.beginPath(); c.moveTo(a, y); c.lineTo(b, y - 90); c.stroke(); c.lineWidth = 5; c.strokeStyle = '#a87a44'; c.stroke(); } const bend = q < 0.5 ? v.ease.inOut(q * 2) * 26 : Math.sin(q * 40) * 8 * Math.exp(-(q - 0.5) * 4); c.lineCap = 'round'; for (const [k, lw] of [['#2c1620', 15], ['#6aa8ff', 10]]) { c.strokeStyle = k; c.lineWidth = lw; c.beginPath(); c.moveTo(700, 184); c.quadraticCurveTo(600, 184, 500, 184 + bend); c.stroke(); }
-          FILM.put('sparky', 690, 178, { flip: true }); const x = v.lerp(530, 400, u), y = 180 + bend * (q < 0.5 ? 1 : 0) + fall * (wy - 176) - up; for (const [sx, sy] of [[470, 420], [424, 640]]) if (y < sy) { c.save(); c.translate(sx, sy); FILM.star(c, '#ffd447', '#7a4410', 26); c.restore(); } if (u < 1) v.hero(1, x, y, { s: 2, face: -1, air: u > 0, rot: -TAU * 2 * v.seg(u, 0.05, 0.8), hands: u > 0.82 ? [[-9, -36], [9, -36]] : u > 0 ? [[-8, -5], [8, -5]] : [[-14, -12], [14, -12]], mood: u > 0.8 ? 'scared' : 'fierce', shadow: false });
-          else { const k = v.seg(q, 1.7, 2.2); for (let i = 0; i < 16; i++) { const a = -2.6 + i * 0.14; c.fillStyle = i & 1 ? '#ffffff' : '#a8f0f4'; v.circle(400 + Math.cos(a) * 170 * k, wy + 6 + Math.sin(a) * 230 * k + 260 * k * k, 9 * (1 - k * 0.5)); c.fill(); } } c.restore();
-        }); if (q > 1.75) v.label('Like a needle! +3', 160, 74, 13, '#ffe27a');
-      } else { // the grand finale
-        const q = t - 5.2; v.scene('w36blaze', 60 + q * 60, { y: 4 }); v.game(() => {
-          c.save(); c.scale(Z, Z); const X = q * 520, fx = 150 + Math.sin(q * 2) * 24; for (let k = 0; k < 11; k++) { const x = k * 236 - 100 - X; if (x < -300 || x > 1000) continue; const f = v.clamp((fx - x + 60) / 320, 0, 1); c.save(); c.translate(x, 318); if (f) c.transform(1, 0, -f * 0.5, 1 - f * 0.7, 0, 0); FILM.put('front' + k % 6, 0, 0, { s: 1.02 }); c.restore(); } c.fillStyle = '#4a3048'; c.fillRect(0, 306, 800, 150); c.fillStyle = 'rgba(255,220,160,0.7)'; for (let k = 0; k < 20; k++) c.fillRect(k * 130 - X, 380, 66, 5);
-          const g = c.createLinearGradient(0, 0, fx + 90, 0); g.addColorStop(0, 'rgba(240,100,40,0.95)'); g.addColorStop(1, 'rgba(255,190,90,0)'); c.fillStyle = g; c.fillRect(0, 0, fx + 90, 450); for (let i = 0; i < 6; i++) FILM.fire(fx - 170 + i * 46, 460 - (i % 3) * 110, 2.7, t + i, 0.7); for (let i = 0; i < 7; i++) boom(v, 40 + (i * 97) % 240, 120 + (i * 71) % 220, 110, q * 1.6 - i * 0.62); const hop = Math.abs(Math.sin(q * 2.1)) * 20;
-          { const tx = 1150 - X; if (tx > -200 && tx < 900) { const f = v.seg(tx, 420, 100); FILM.put('taxi', tx, 384 - Math.sin(f * Math.PI) * 170, { rot: f * 3 }); boom(v, tx, 370, 130, f * 1.3); } }
-          rider(v, 1, 520 + Math.sin(q * 1.7) * 40, 330 - (q > 1.1 && q < 2.1 ? Math.sin((q - 1.1) * Math.PI) * 120 : 0), 1.1, { turbo: true, mood: 'scared', air: q > 1.1 && q < 2.1, rot: -Math.cos(v.seg(q, 1.1, 2.1) * Math.PI) * (q > 1.1 && q < 2.1 ? 0.4 : 0) }); rider(v, 0, 440 + q * 34, 412 - hop * 0.3, 1.28, { turbo: true, mood: 'fierce' });
-          const j = v.ease.back(v.seg(q, 2.1, 2.5)); if (q > 2.1) { c.translate(664, 620 - j * 210); FILM.put('judge2', 0, 60, { s: 1.2 }); c.fillStyle = '#8a5a34'; c.fillRect(-5, -110, 10, 60); c.fillStyle = '#fffaf0'; c.strokeStyle = '#2c1620'; c.lineWidth = 5; c.fillRect(-46, -186, 92, 86); c.strokeRect(-46, -186, 92, 86); c.fillStyle = '#e0523a'; c.font = '700 66px "Lilita One", sans-serif'; c.textAlign = 'center'; c.fillText('10', 0, -120); } c.restore();
-        });
-      }
-    },
+    loop: 11.6, still: 1.5,
+    draw(v, t) { PW36.show(v, 'stuntshow', [[3.2, act(1), 2.4, 1], [2.8, act(2), 1.6, 1], [2.8, act(3), 3, 1], [2.8, act(4), 5, 1]], t); },
   });
 }
 // ----- END 36-4 Stunt Show Showdown -----
