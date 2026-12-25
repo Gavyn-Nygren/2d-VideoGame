@@ -309,6 +309,11 @@ defineOutfit('submariners', { // Submarine Duo: the captain and the deckhand
   bo: [['sailorhat', { ribbon: '#2f5fc4' }], ['shirt', { col: '#fff', top: -8, stripes: '#2f5fc4' }], ['neckerchief', { col: '#ffd23f' }]],
 });
 
+defineOutfit('dolphinriders', { // Dolphin Race: old-time bathers in their racing stripes
+  pip: [['goggles', { up: true, frame: '#8a5a32', strap: '#4a2f1c', lens: '#ffe0a0' }], ['shirt', { col: '#f4ead2', top: -9, stripes: '#c2492e' }], ['neckerchief', { col: '#ffd23f', dots: '#8a2430' }]],
+  bo: [['bandana', { col: '#1f7f86', dots: '#f4ead2' }], ['shirt', { col: '#f4ead2', top: -9, stripes: '#1f7f86' }], ['belt', { col: '#5a3418' }]],
+});
+
 /* ---------- World 23 Barnyard Fair ---------- */
 defineOutfit('farmers', {
   pip: [['sunhat', { col: '#f2d07a', band: '#e8483a' }], ['overalls', { col: '#3f8a56', patch: '#ffd23f' }]],
@@ -352,9 +357,9 @@ defineOutfit('zombiefort', {
 });
 
 /* ---------- World 26 Circus Big Top ---------- */
-defineOutfit('acrobats', { // Trapeze Catch: spangled leotards in their own colours
+defineOutfit('acrobats', { // Trapeze Catch: spangled leotards in their own colours, gold for Pip and silver for Bo
   pip: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
-  bo: [['headband', { col: '#ffd23f' }], ['shirt', { col: 'own', top: -9, emblem: '#ffd23f', side: '#ffd23f' }]],
+  bo: [['headband', { col: '#eef3f6', stripe: '#9fb4bf' }], ['shirt', { col: 'own', top: -9, emblem: '#eef3f6', side: '#eef3f6' }]],
 });
 defineOutfit('clowns', { // Clown Car Getaway
   pip: [['clownwig', { col: '#7dd89f', hat: '#2b2840' }], ['clownnose', {}], ['ruff', { cols: ['#ffd23f', '#7dd89f'] }]],
@@ -364,28 +369,28 @@ defineOutfit('harlequins', { // Stilt Race: fools with bells
   pip: [['jester', { cols: ['#e8483a', '#ffd23f'] }], ['diamonds', { cols: ['own', '#ffe9a8'] }], ['ruff', { cols: ['#fff', '#ffd23f'] }]],
   bo: [['jester', { cols: ['#3fbf9f', '#b28dff'], two: true }], ['diamonds', { cols: ['own', '#dff3ff'] }], ['ruff', { cols: ['#fff', '#3fbf9f'] }]],
 });
-defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier a helmet, so capes and belts
+defineOutfit('cannonball', { // Human Cannonball Tour: the level gives the flier a helmet; the driver of the net truck wears motoring goggles
   pip: [['cape', { col: '#c8202a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#c8202a' }]],
-  bo: [['cape', { col: '#2b3a8a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#2b3a8a' }]],
+  bo: [['goggles', { up: true, frame: '#6a4a34', lens: '#bfe6e0' }], ['neckerchief', { col: '#f4ead0', dots: '#3f8f84' }], ['cape', { col: '#2b3a8a', lining: '#ffd23f' }], ['belt', { col: '#ffd23f', buckle: '#2b3a8a' }]],
 });
 
 /* ---------- World 27 Robot Factory ---------- */
 defineOutfit('factory', {
-  pip: [['hardhat', { col: '#ffc53d' }], ['goggles', { up: false, frame: '#2b2840', lens: 'rgba(125,255,176,0.35)' }], ['overalls', { col: '#5a6a7a', button: '#ffc53d' }]],
+  pip: [['hardhat', { col: '#ffc53d' }], ['goggles', { up: false, frame: '#2b2840', lens: 'rgba(125,255,176,0.35)' }], ['overalls', { col: '#6e5f48', button: '#ffc53d' }]],
   bo: [['antenna', { col: '#7dffb0' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a6a7a', buckle: '#c9d0da', pouch: '#5a6a7a' }]],
 });
 
 defineOutfit('mechpilots', { // Mech Suit Duo
-  pip: [['helmet', { col: '#f4f7fb', stripe: 'own', visor: '#ffc53d' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#ffc53d', emblem: '#ffc53d' }]],
+  pip: [['helmet', { col: '#f4f7fb', stripe: 'own', visor: '#ffc53d' }], ['shirt', { col: '#4c4036', top: -8, side: 'own', belt: '#ffc53d', emblem: '#ffc53d' }]],
   bo: [['headset', { col: '#39405a', cup: '#ffd23f' }], ['shirt', { col: '#3a4152', top: -8, side: 'own', belt: '#7dffb0', emblem: '#7dffb0' }]],
 });
 defineOutfit('scrappers', { // Magnet Crane Crew: the crane driver and the loader
   pip: [['cap', { col: '#ffc53d', peak: '#2b2840', letter: '★', letterCol: '#2b2840' }], ['vest', { col: '#d6ff3a' }], ['belt', { col: '#5a4a3a', buckle: '#c9d0da', pouch: '#8a5a32' }], ['neckerchief', { col: '#e8483a', dots: '#fff' }]],
-  bo: [['hardhat', { col: '#fff', lamp: true }], ['goggles', { up: true, frame: '#2b2840', lens: '#7dffb0' }], ['apron', { col: '#8a6a4a', pocket: '#5a3a24', trim: '#5a3a24' }]],
+  bo: [['goggles', { up: true, frame: '#2b2840', lens: '#7dffb0' }], ['apron', { col: '#8a6a4a', pocket: '#5a3a24', trim: '#5a3a24' }]],
 });
 defineOutfit('boxrobots', { // Robot Rumble: home-made robot suits
-  pip: [['botbox', { col: '#f0b070', bolt: '#b8763c' }], ['botpanel', { col: '#f0b070' }]],
-  bo: [['botbox', { col: '#c9d6e6', bolt: '#8a94a4' }], ['botpanel', { col: '#c9d6e6' }]],
+  pip: [['boilercap', {}], ['botpanel', { col: '#d2a548' }]],
+  bo: [['botbox', { col: '#c9d6e6', bolt: '#8a94a4', size: 0.74 }], ['botpanel', { col: '#c9d6e6' }]],
 });
 
 /* ---------- World 28 Pyramid Sands ---------- */
@@ -509,7 +514,7 @@ Object.assign(OUTFIT_BY_LEVEL, {
   // levels that draw Pip and Bo their own way, already dressed for the job (or as a ball, a chip, a paddle, a car): none
   'Robo Pong': 'none', 'Sumo Bounce': 'none', 'Bumper Cars': 'crashdrivers', 'Plinko Drop': 'none', 'Broomstick Race': 'none',
   'Raptor Race': 'none', 'Planet Hop Race': 'space', 'Quick-Draw Showdown': 'none',
-  'Paper Plane Race': 'none', 'Dolphin Race': 'none',
+  'Paper Plane Race': 'none', 'Dolphin Race': 'dolphinriders',
 });
 
 /* ---------- each world's look (the title screen's run through the worlds, and any level not named above) ---------- */

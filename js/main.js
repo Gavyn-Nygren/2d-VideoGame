@@ -93,7 +93,7 @@ function loadLevel(i, mode = 'play', opts = {}) {
   // a 3D level: start loading three.js and the kit now (the ready card waits on it); touch players get a thumb stick
   if (L.def.view3d && mode === 'play') K3D.need();
   document.documentElement.classList.toggle('touch-stick', !!(L.def.touch === 'stick' && mode === 'play'));
-  setLegend(mode === 'play' ? LEVELS[i].legend : null);
+  setLegend(mode === 'play' ? levelLegend(LEVELS[i]) : null);
   Movers.reset(); Pickups.reset(); Pools.reset(); Props.reset(); HUD.reset();
   if (G.match) G.match.phase = G.introT > 0 ? 'intro' : 'ready'; // what round 1 starts with (setup may read it)
   Lens.free = false; Lens.cut();

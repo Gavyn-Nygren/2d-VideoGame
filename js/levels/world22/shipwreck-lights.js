@@ -36,12 +36,13 @@ const WRECK = {
     [2160, 2060, 2220, 2190], [2160, 2350, 2220, 2480], [3360, 2060, 3420, 2480], [3500, 1540, 3560, 2000],
     [1920, 980, 1980, 1120], [1920, 1300, 1980, 1690], [1920, 1870, 1980, 2000], [2640, 980, 2700, 1230], [2640, 1410, 2700, 1480], [3300, 980, 3360, 1050], [3300, 1230, 3360, 1480],
     [3900, 360, 3960, 1190], [3900, 1370, 3960, 1480], [4280, 360, 4340, 1540], [3780, 340, 4040, 400], [4200, 340, 4460, 400], [3780, 40, 3840, 400], [4400, 40, 4460, 400], [3780, 20, 4460, 80],
+    [3960, 2060, 4020, 2480], [4240, 1540, 4300, 2000],
   ],
   // what stands or hangs in the rooms and stops a swimmer
   things: [[860, 2356, 984, 2480], [1690, 2060, 1716, 2250], [1870, 2370, 1980, 2480], [2976, 1540, 3006, 1800], [2650, 1540, 2680, 1810], [2520, 2380, 2680, 2480], [2850, 2404, 3000, 2480], [2030, 1920, 2230, 2000]],
   pile: [1200, 2060, 1330, 2480], bulk: [1920, 1690, 1980, 1870], hatch: [3060, 2000, 3240, 2060], updoor: [1920, 1120, 1980, 1300],
   // jars of glow fish: [x, y, how many, hung on a rope?]
-  jars: [[760, 2440, 3], [922, 2316, 3], [1090, 2150, 2, 1], [1420, 2446, 3], [1585, 2180, 2, 1], [1925, 2330, 3], [2100, 2130, 2, 1], [2370, 2210, 3], [2600, 2342, 2], [2925, 2366, 3], [3290, 2446, 3], [3400, 1964, 3], [2820, 1650, 2, 1], [2470, 1964, 3], [2300, 1650, 2, 1], [1820, 1964, 3], [860, 1964, 3], [720, 1500, 3], [1120, 1180, 2, 1], [1500, 1150, 2, 1]],
+  jars: [[760, 2470, 3], [922, 2346, 3], [1090, 2150, 2, 1], [1420, 2470, 3], [1585, 2180, 2, 1], [1925, 2360, 3], [2100, 2130, 2, 1], [2370, 2230, 3], [2600, 2362, 2], [2868, 2394, 3], [3270, 2470, 3], [3400, 1990, 3], [2820, 1650, 2, 1], [2470, 1990, 3], [2300, 1650, 2, 1], [1820, 1990, 3], [860, 1990, 3], [850, 1500, 3, 1], [1120, 1180, 2, 1], [1500, 1150, 2, 1]],
   // the ship's lamps, for Pip to light
   lamps: [[700, 2210], [1040, 2300], [1480, 2200], [1800, 2200], [2110, 2290], [2300, 2300], [2740, 2220], [3130, 2230], [3330, 2160], [3420, 1700], [2830, 1880], [2560, 1700], [2080, 1690], [1720, 1830], [700, 1840], [700, 1260], [1860, 1420], [4010, 1290], [4230, 960], [4010, 620]],
   // where the arms come out: [x, y, which way, the thing they come out of]
@@ -103,7 +104,7 @@ Object.assign(WRECK, {
   fresh() {
     const S = WRECK, fish = []; let n = 0; const jars = S.jars.map(([x, y, k, hang], i) => { for (let j = 0; j < k; j++) fish.push({ i: n++, x, y, vx: 0, vy: 0, st: 'jar', jar: i, t: 0, face: 1, a: 0 }); return { x, y, n: k, hang: !!hang, open: false, t: 0, i }; });
     return {
-      hideMarks: true, stage: 'out', t: 0, stT: 0, roll: 0.02, rollTo: 0.02, rollV: 0, time: 0, bonks: 0, got: 0, wow: 0,
+      hideMarks: true, stage: 'out', t: 0, stT: 0, lost: [0, 0], roll: 0.02, rollTo: 0.02, rollV: 0, time: 0, bonks: 0, got: 0, wow: 0,
       h: [{ x: 200, y: 2170, vx: 0, vy: 0, a: 0, face: 1, stun: 0, kick: 0 }, { x: 130, y: 2240, vx: 0, vy: 0, a: 0, face: 1, stun: 0, kick: 0 }],
       fish, jars, light: { x: 220, y: 2150, r: 150, vx: 0, vy: 0 }, flash: 0, cool: 0, glim: true, dot: 0, claw: { x: 160, y: 2240, on: null, t: 0, miss: 0, busy: 0 }, apart: 0, bubble: null,
       lamps: S.lamps.map(([x, y], i) => ({ x, y, i, room: S.roomAt(x, y), on: false, k: 0, t: 0 })), litOnce: new Set(),
@@ -147,17 +148,42 @@ Object.assign(WRECK, {
   // the one it would take: near Bo, lit, and rather in front than behind
   can(st) {
     const b = st.h[1]; if (b.stun > 0 || st.claw.busy > 0) return null; let best = null, bd = 1e9;
-    for (const q of WRECK.things2(st)) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy), R = WRECK.reach + (q.kind === 'bundle' || q.kind === 'glim' ? 50 : 0); if (d > R || !(q.free || WRECK.lit(st, q.x, q.y))) continue; const w = d - (dx * b.face > 0 ? 24 : 0) - (q.kind === 'arm' || q.kind === 'bundle' ? 60 : q.kind === 'jar' ? 0 : 30); if (w < bd) { bd = w; best = q; } }
+    for (const q of WRECK.things2(st)) { const dx = q.x - b.x, dy = q.y - b.y, d = Math.hypot(dx, dy), R = WRECK.reach + (q.kind === 'bundle' || q.kind === 'glim' ? 50 : 0); if (d > R || !(q.free || WRECK.lit(st, q.x, q.y))) continue; const w = d - (dx * b.face > 0 ? 24 : 0) - (q.kind === 'arm' || q.kind === 'bundle' ? 60 : q.kind === 'jar' ? 40 : 30); if (w < bd) { bd = w; best = q; } }
     return best;
   },
 
+  // the ship in squares of 24 px: 1 where a hero has room. Drawn up again when a door opens or something is cleared away
+  chart(st) {
+    const key = [st.pile.gone, st.gun.done, st.winch.open < 0.8, st.sn.st !== 'gone' && !st.doorOpen].join() + st.grates.map(g => +(g.k < 0.85)).join(''), C = this._chart || (this._chart = {}); if (C.key === key) return C;
+    const w = C.w = Math.ceil(this.W / 24), h = C.h = Math.ceil(this.H / 24), A = C.free = new Uint8Array(w * h).fill(1), m = 25; C.key = key; C.far = new Map();
+    for (const L of this.solids(st)) for (const b of L) for (let y = Math.max(0, Math.ceil((b[1] - m) / 24 - 0.5)); y < h && y * 24 + 12 < b[3] + m; y++) for (let x = Math.max(0, Math.ceil((b[0] - m) / 24 - 0.5)); x < w && x * 24 + 12 < b[2] + m; x++) A[y * w + x] = 0;
+    return C;
+  },
+  // the free square nearest to (x, y)
+  square(C, x, y) { const i = clamp(Math.floor(x / 24), 0, C.w - 1), j = clamp(Math.floor(y / 24), 0, C.h - 1); if (C.free[j * C.w + i]) return j * C.w + i; let b = -1, bd = 1e9; for (let a = -4; a < 5; a++) for (let e = -4; e < 5; e++) { const X = i + a, Y = j + e, d = Math.hypot(X * 24 + 12 - x, Y * 24 + 12 - y); if (X >= 0 && Y >= 0 && X < C.w && Y < C.h && C.free[Y * C.w + X] && d < bd) { bd = d; b = Y * C.w + X; } } return b; },
+  // the next bit of the way from (x, y) to (tx, ty): the target itself when nothing is in between, or as far as one can swim straight
+  route(st, x, y, tx, ty) {
+    const C = this.chart(st), w = C.w, A = C.free, open = (X, Y) => { const dx = X - x, dy = Y - y, d = Math.hypot(dx, dy); for (let q = 20; q < d - 12; q += 12) if (!A[Math.floor((y + dy * q / d) / 24) * w + Math.floor((x + dx * q / d) / 24)]) return false; return true; };
+    if (open(tx, ty)) return [tx, ty]; const to = this.square(C, tx, ty); let at = this.square(C, x, y); if (to < 0 || at < 0) return [tx, ty];
+    // how many squares it is from everywhere to there
+    let D = C.far.get(to); if (!D) { D = new Int16Array(w * C.h).fill(-1); D[to] = 0; const q = [to]; for (let n = 0; n < q.length; n++) for (const e of [1, -1, w, -w]) { const c = q[n] + e; if (c >= 0 && c < D.length && A[c] && D[c] < 0) { D[c] = D[q[n]] + 1; q.push(c); } } if (C.far.size > 60) C.far.clear(); C.far.set(to, D); }
+    if (D[at] < 0) return [tx, ty]; let p = [at % w * 24 + 12, Math.floor(at / w) * 24 + 12];
+    for (let n = 0; n < 40 && D[at] > 0; n++) { let c = -1, d = D[at]; for (const e of [1, -1, w, -w, w + 1, w - 1, -w + 1, -w - 1]) { const z = at + e; if (D[z] >= 0 && D[z] < d && (Math.abs(e) === 1 || Math.abs(e) === w || A[at + (e > 0 ? w : -w)] && A[at + e - (e > 0 ? w : -w)])) { d = D[z]; c = z; } } if (c < 0) break; at = c; const q = [at % w * 24 + 12, Math.floor(at / w) * 24 + 12]; if (n > 1 && !open(q[0], q[1])) break; p = q; }
+    return p;
+  },
+  // the way on for a hero who has been in another room than the job for a while: the next doorway, or null
+  lostWay(st, k) {
+    const S = WRECK, h = st.h[k], q = S.plan(st)[k ? 'bo' : 'pip'], a = S.roomAt(h.x, h.y), b = S.roomAt(q.x, q.y); if (!b || a === b || /theft|finale|out/.test(st.stage)) { st.lost[k] = st.t; return null; }
+    return st.t - st.lost[k] > 5 ? S.route(st, h.x, h.y, q.x, q.y) : null;
+  },
   // what to do next, for the prompts and the computer: pip and bo each { x, y, act?: true | 'hold', why }
   plan(st) {
     const S = WRECK, P = { pip: {}, bo: {} }, set = (k, x, y, why, act) => { P[k] = { x, y, why, act }; }, far = (k, x, y) => Math.hypot(st.h[k].x - x, st.h[k].y - y);
     const jar = (x0, y0, x1, y1) => { let b = null, d = 1e9; for (const j of st.jars) if (!j.open && j.x > x0 && j.x < x1 && j.y > y0 && j.y < y1) { const q = far(1, j.x, j.y); if (q < d) { d = q; b = j; } } return b; };
     const get = j => { set('bo', j.x + (j.x < st.h[1].x ? 34 : -34), j.y - 44, 'jar', true); set('pip', j.x + (j.x < st.h[0].x ? 74 : -74), j.y - 84, 'light'); };
     const arm = () => { for (const a of st.arms) if (a.st === 'reach' || a.st === 'hold' || a.st === 'bo') { set('pip', a.hx + (a.hx < st.h[0].x ? 70 : -70), a.hy, 'arm', true); if (a.st !== 'bo' && !st.claw.on) set('bo', a.hx, a.hy - 40, 'arm', true); return; } };
-    const lampNear = (r, x0 = -1e9) => { if (st.cool > 0) return; const p = st.h[0], room = S.roomAt(p.x, p.y); let b = null, d = r; for (const m of st.lamps) if (!m.on && m.room === room && m.x > x0) { const q = far(0, m.x, m.y); if (q < d) { d = q; b = m; } } if (b) set('pip', b.x, clamp(b.y + 40, b.y - 60, b.y + 60), 'lamp', true); };
+    const bay = x => (x > 2991 ? 2 : x > 2665 ? 1 : 0); // (between the beams of the gun deck: back round a beam for a lamp, and out again, would never end)
+    const lampNear = (r, x0 = -1e9) => { if (st.cool > 0) return; const p = st.h[0], room = S.roomAt(p.x, p.y); let b = null, d = r; for (const m of st.lamps) if (!m.on && m.room === room && m.x > x0 && (room !== 'gun' || bay(m.x) === bay(p.x) && Math.abs(p.x - 2670) > 60 && Math.abs(p.x - 2991) > 60)) { const q = far(0, m.x, m.y); if (q < d) { d = q; b = m; } } if (b) set('pip', b.x, clamp(b.y + 40, b.y - 60, b.y + 60), 'lamp', true); };
     const both = (x, y, why) => { set('pip', x, y, why || 'go'); set('bo', x - 40, y + 34, why || 'go'); };
     const s = st.stage; let j;
     if (s === 'out') both(720, 2300);
@@ -181,7 +207,7 @@ Object.assign(WRECK, {
       if ((j = jar(1700, 1800, 1920, 2010))) get(j); else both(1500, 1800); lampNear(260);
     } else if (s === 'lift') {
       const c = st.chand, y = S.chandY(st); set('bo', S.windlass[0] + 60, S.windlass[1] - 40, 'windlass', 'hold'); set('pip', S.chand[0] + 96, y - 20, c.lit < c.tier ? 'candles' : 'light', c.lit < c.tier);
-      if (!S.lit(st, S.windlass[0], S.windlass[1] - 24)) { const m = st.lamps[13]; if (!m.on) set('pip', 1760, 1850, 'lamp', true); else set('pip', S.windlass[0] - 30, S.windlass[1] - 100, 'light'); } else { if (P.pip.why === 'light') lampNear(420); if (c.lit < c.tier && (j = jar(640, 980, 1920, 2010)) && far(1, j.x, j.y) < 300) set('bo', j.x, j.y - 40, 'jar', true); }
+      if (c.lit >= c.tier && !S.lit(st, S.windlass[0], S.windlass[1] - 24)) { const m = st.lamps[13]; if (!m.on) set('pip', 1760, 1850, 'lamp', true); else set('pip', S.windlass[0] - 30, S.windlass[1] - 100, 'light'); } else { if (P.pip.why === 'light') lampNear(420); if (c.lit < c.tier && (j = jar(640, 980, 1920, 2010)) && far(1, j.x, j.y) < 300) set('bo', j.x, j.y - 40, 'jar', true); }
     } else if (s === 'theft') both(1560, 1500, 'wait');
     else if (s === 'chase' || s === 'tug') {
       const sn = st.sn, me = S.along(st, 1), mp = S.along(st, 0), ahead = (k, d) => { const q = S.onTrack(d); set(k, q[0], q[1], 'go'); };
@@ -221,20 +247,20 @@ Object.assign(WRECK, {
   swim(st, dt) {
     const S = WRECK, end = st.stage === 'finale';
     st.h.forEach((h, k) => {
-      const p = G.players[k]; h.stun = Math.max(0, h.stun - dt); let [ix, iy] = h.stun > 0 || end ? [0, 0] : SEA.stick(p); const go = ix || iy; if (ix) h.face = ix > 0 ? 1 : -1;
+      const p = G.players[k]; h.stun = Math.max(0, h.stun - dt); let [ix, iy] = h.stun > 0 || end ? [0, 0] : SEA.stick(p); const go = ix || iy; if (ix) h.face = ix > 0 ? 1 : -1; if (k && st.claw.on && st.claw.on.kind === 'ball' && Math.hypot(h.x - S.mouth[0], h.y - S.mouth[1]) < 150) h.face = h.x > S.mouth[0] ? -1 : 1; // (at the gun Bo holds the ball to its mouth)
       if (end) { const q = [[4074, 270], [4166, 270]][k]; ix = clamp((q[0] - h.x) / 60, -1, 1); iy = clamp((q[1] + Math.sin(st.t * 2 + k) * 6 - h.y) / 60, -1, 1); h.face = k ? -1 : 1; }
       const [wx, wy] = S.turn(st, ix, iy), slow = h.ink > 0 ? 0.5 : 1; h.ink = Math.max(0, (h.ink || 0) - dt); h.vx += wx * 880 * slow * dt; h.vy += wy * 880 * slow * dt; const f = Math.exp(-dt * (go ? 3.6 : 3)); h.vx *= f; h.vy *= f;
       // the ship on her way down pulls them along a little
       const D = S.down(st); if (st.roll > 0.5) { h.vx += D[0] * 240 * dt; h.vy += D[1] * 240 * dt; }
       h.x += h.vx * dt; h.y += h.vy * dt; if (st.stage === 'out') { h.x = Math.max(60, h.x); h.y = clamp(h.y, 1700, 2560); if (h.x > 470 && (h.y < 2214 || h.y > 2386) && h.x < 640) h.y = clamp(h.y, 2215, 2385); }
-      if (!end) S.push(st, h, S.R); if (st.stage !== 'out') h.x = Math.max(h.x, 640);
+      if (!end && !(st.bubble && st.bubble.k === k)) S.push(st, h, S.R); if (st.stage !== 'out') h.x = Math.max(h.x, 640);
       const u = st.puffer; if (k < 2 && u.st === 'sleep') { const dx = h.x - u.x, dy = h.y - u.y, d = Math.hypot(dx, dy) || 1; if (d < u.r + 12) { h.x = u.x + dx / d * (u.r + 12); h.y = u.y + dy / d * (u.r + 12); h.vx += dx / d * 160; h.vy += dy / d * 160; if (!(u.squish > 0.3)) Sfx.play('wrBoing'); u.squish = 0.6; } }
       if (st.stage === 'tower' || st.stage === 'lamp') for (const q of st.ink) if (q.k > 0.35 && h.y < q.y + 58 && h.y > q.y - 10) { h.y = q.y + 58; h.vy = Math.max(h.vy, 60); }
       h.kick += dt * (4 + Math.hypot(h.vx, h.vy) * 0.05); const sx = h.vx * Math.cos(st.roll) - h.vy * Math.sin(st.roll), sy = h.vx * Math.sin(st.roll) + h.vy * Math.cos(st.roll); const lean2 = h.stun > 0 ? st.t * 9 : clamp(sx / 236, -1, 1) * 0.72 + (Math.abs(sx) > 40 ? clamp(sy / 236, -1, 1) * 0.5 * Math.sign(sx) : 0); h.a += (lean2 - h.a) * (h.stun > 0 ? 1 : Math.min(1, dt * 7)); if (h.stun <= 0 && Math.abs(h.a) > 4) h.a = 0;
       if (Math.hypot(h.vx, h.vy) > 120 && Math.random() < dt * 7) FX.bubbles && FX.bubbles(h.x, h.y - 10, 1);
       p.x = h.x - PW / 2; p.y = h.y - PH / 2; p.vx = p.vy = 0; p.grounded = false; if (k === 0) p.pendAct = 0;
     });
-    // one of them a long way behind: a bubble brings them along
+    // one of them a long way behind: a bubble brings them along, straight through the walls
     const [a, b] = st.h, d = Math.hypot(a.x - b.x, a.y - b.y); st.apart = d > (st.stage === 'chase' ? 640 : 900) && !end ? st.apart + dt : 0;
     if (st.bubble) { const q = st.bubble, h = st.h[q.k], o = st.h[1 - q.k]; q.t += dt; const dx = o.x - h.x, dy = o.y - 40 - h.y, e = Math.hypot(dx, dy) || 1; h.x += dx / e * Math.min(e, 760 * dt); h.y += dy / e * Math.min(e, 760 * dt); h.vx = h.vy = 0; h.stun = 0.1; h.a = 0; if (e < 50) { st.bubble = null; h.stun = 0; FX.bubbles(h.x, h.y, 14); Sfx.play('wrCork'); } }
     else if (st.apart > (st.stage === 'chase' ? 0.8 : 2.5)) { const pl = S.plan(st), da = Math.hypot(a.x - (pl.pip.x || 0), a.y - (pl.pip.y || 0)), db = Math.hypot(b.x - (pl.bo.x || 0), b.y - (pl.bo.y || 0)); st.bubble = { k: da > db ? 0 : 1, t: 0 }; st.apart = 0; if (st.claw.on) S.drop(st); }
@@ -267,16 +293,31 @@ Object.assign(WRECK, {
     // the gun's fuse
     const g = st.gun; if (g.fuse > 0) { g.fuse -= dt; if (Math.random() < dt * 40) FX.sparks(S.fuse[0], S.fuse[1] - 10 + (1 - g.fuse) * 8, 1, '#ffd23f'); if (g.fuse <= 0) S.boom(st); } g.kick = Math.max(0, g.kick - dt);
   },
+  // would a flash from here do this job? (the button shows only where it works)
+  inFlash(st, why) {
+    const S = WRECK, l = st.light, h = st.h[0], near = (x, y, r) => Math.min(Math.hypot(x - l.x, y - l.y), Math.hypot(x - h.x, y - h.y)) < r - 8, room = S.roomAt(h.x, h.y), sn = st.sn;
+    switch (why) {
+      case 'lamp': return st.lamps.some(m => !m.on && m.room === room && near(m.x, m.y, 190));
+      case 'arm': return st.arms.some(a => a.st !== 'in' && a.st !== 'ouch' && near(a.hx, a.hy, 235));
+      case 'puffer': return near(st.puffer.x, st.puffer.y, 260);
+      case 'fuse': return near(...S.fuse, 210);
+      case 'candles': return near(S.chand[0], S.chandY(st), 250);
+      case 'ink': return st.ink.some(q => !q.going && near(q.x, q.y, 250)) || st.puffs.some(q => !q.going && near(q.x, q.y, 220));
+      case 'dazzle': return near(sn.x, sn.y, 280);
+      case 'lens': return near(...S.lens, 120);
+    }
+    return false;
+  },
   flashNow(st) {
     const S = WRECK, l = st.light, room = S.roomAt(st.h[0].x, st.h[0].y), near = (x, y, r) => Math.hypot(x - l.x, y - l.y) < r || Math.hypot(x - st.h[0].x, y - st.h[0].y) < r, dot = !st.glim; st.flash = 1; st.cool = 0.85; Sfx.play('wrFlash'); Lumen.flash && Lumen.flash(dot ? '#bfe8ff' : '#ffe9a8', 0.2); FX.ring(l.x, l.y, 190, dot ? '#bff0ff' : '#ffe9a0'); FX.glint(l.x, l.y, '#ffffff', 16); let hit = false;
     for (const m of st.lamps) if (!m.on && m.room === room && near(m.x, m.y, 190) && st.stage !== 'theft') { m.on = true; m.t = st.t; st.litOnce.add(m.i); Sfx.play('wrLamp'); FX.sparks(m.x, m.y - 6, 8, '#ffd23f'); hit = true; }
     for (const a of st.arms) if (a.st !== 'in' && a.st !== 'ouch' && near(a.hx, a.hy, 235)) { S.ouch(st, a); hit = true; }
     const u = st.puffer; if (u.st === 'sleep' && near(u.x, u.y, 260)) { u.st = 'wake'; u.t = 0; Sfx.play('wrOuch'); hit = true; }
-    if (st.gun.ball && !st.gun.done && st.gun.fuse <= 0 && near(S.fuse[0], S.fuse[1], 170)) { st.gun.fuse = 1.25; Sfx.play('wrFuse'); hit = true; }
+    if (st.gun.ball && !st.gun.done && st.gun.fuse <= 0 && near(S.fuse[0], S.fuse[1], 210)) { st.gun.fuse = 1.25; Sfx.play('wrFuse'); hit = true; }
     const c = st.chand; if (st.stage === 'lift' && c.lit < c.tier && near(S.chand[0], S.chandY(st), 250)) { c.lit++; Sfx.play('wrLamp'); Sfx.play('wrRoom', 1 + c.lit * 0.2); const y = S.chandY(st); for (let i = 0; i < 6; i++) FX.sparks(S.chand[0] + (i - 2.5) * 40, y - 30, 3, '#ffd23f'); hit = true; }
     for (const q of st.ink) if (!q.going && near(q.x, q.y, 250)) { q.going = true; Sfx.play('wrClear'); FX.bubbles(q.x, q.y, 20); hit = true; } for (const q of st.puffs) if (!q.going && near(q.x, q.y, 220)) { q.going = true; Sfx.play('wrClear'); hit = true; }
     const sn = st.sn; if ((st.stage === 'chase' || st.stage === 'tug') && near(sn.x, sn.y, 280) && sn.b.length) { if (sn.b.length === 1 && st.stage === 'tug') { st.tug = Math.min(1, st.tug + 0.14); sn.daz = 1; } else if (sn.imm <= 0) { sn.daz = 1.9; sn.imm = 3.1; Sfx.play('wrDazzle'); FX.word('EEK!', sn.x, sn.y - 90, '#d8b8ff', 20); hitStop(0.05); } hit = true; }
-    if (st.stage === 'lamp' && st.lens.k >= 1 && st.lens.fill >= 1 && near(S.lens[0], S.lens[1], 90)) S.lightUp(st);
+    if (st.stage === 'lamp' && st.lens.k >= 1 && st.lens.fill >= 1 && near(S.lens[0], S.lens[1], 120)) S.lightUp(st);
     void hit;
   },
 
@@ -313,7 +354,7 @@ Object.assign(WRECK, {
   pop(st, j) { j.open = true; j.t = 0; st.wow = 0.6; Sfx.play('wrCork'); FX.bubbles(j.x, j.y - 20, 16); FX.ring(j.x, j.y - 14, 60, '#ffe9a0'); FX.word(j.n === 3 ? 'POP!' : 'PLIP!', j.x, j.y - 46, '#ffe08a', 17); hitStop(0.04); for (const f of st.fish) if (f.st === 'jar' && f.jar === j.i) { const a = -1.57 + (Math.random() - 0.5) * 1.6; f.st = 'free'; f.t = 0.7; f.x = j.x; f.y = j.y - 20; f.vx = Math.cos(a) * 220; f.vy = Math.sin(a) * 220; st.got++; } },
   tumble(st) { const S = WRECK, P = S.pile; st.pile.gone = true; st.claw.on = null; Sfx.play('wrTumble'); fxShake(0.45); hitStop(0.06); FX.word('RUMBLE!', P[0] + 40, 2230, '#ffd23f', 20); FX.dust(P[0] + 60, 2470, 16); for (let i = 0; i < 8; i++) st.loose.push({ k: 'crate', x: P[0] + 32 + (i % 2) * 66, y: 2450 - Math.floor(i / 2) * 104, r: 30, room: 'hold', vx: -40 - Math.random() * 130, vy: 0, rot: 0, i: 40 + i, heavy: true }); st.lurch = 3.2; st.lurchTo = -0.17; Sfx.play('wrGroan'); for (const q of st.loose) if (q.k === 'barrel') q.wait = false; },
   boom(st) {
-    const S = WRECK, g = st.gun; g.done = true; g.kick = 1; g.fuse = 0; Sfx.play('wrBoom'); fxShake(1); hitStop(0.12); Cam.punch(0.1); Cam.kick(16, 0); Lumen.flash && Lumen.flash('#ffd890', 0.7); FX.boom(1950, 1780, 1.6); FX.word('BOOM!', 2060, 1730, '#ffd23f', 34); FX.bubbles(S.mouth[0], S.mouth[1], 40); FX.shards(1950, 1780, 26, ['#8a5a35', '#b5793f', '#5e3a26'], 420); FX.dust(1950, 1860, 14);
+    const S = WRECK, g = st.gun; g.done = true; g.kick = 1; g.fuse = 0; Sfx.play('wrBoom'); fxShake(0.7); hitStop(0.12); Cam.punch(0.1); Cam.kick(16, 0); Lumen.flash && Lumen.flash('#ffd890', 0.7); FX.boom(1950, 1780, 1.6); FX.word('BOOM!', 2060, 1730, '#ffd23f', 34); FX.bubbles(S.mouth[0], S.mouth[1], 40); FX.shards(1950, 1780, 26, ['#8a5a35', '#b5793f', '#5e3a26'], 420); FX.dust(1950, 1860, 14);
     for (const h of st.h) { const d = Math.hypot(h.x - S.mouth[0], h.y - S.mouth[1]); if (d < 420) h.vx += 300 * (1 - d / 420) * (h.x < 2100 ? -0.2 : 1); }
   },
   snatch(st, b, x, y) { const sn = st.sn; sn.b.splice(sn.b.indexOf(b), 1); st.claw.busy = 0.5; sn.daz = Math.min(sn.daz, 0.3); Sfx.play('wrSnatch'); hitStop(0.06); fxShake(0.18); FX.word('GOT THEM!', x, y - 26, '#ffe08a', 17); FX.ring(x, y, 80, '#ffe9a0'); FX.glint(x, y, '#ffffff', 16); for (const f of st.fish) if (f.st === 'snaf' && f.b === b.id) { const a = Math.random() * 6.3; f.st = 'free'; f.t = 0.5; f.vx = Math.cos(a) * 200; f.vy = Math.sin(a) * 200; } },
@@ -396,7 +437,7 @@ Object.assign(WRECK, {
       const c = st.chand; c.sway *= Math.exp(-dt * 0.7); c.glow += ((c.lit / 3) - c.glow) * Math.min(1, dt * 1.5); if (c.lit > 0) { st.wz = (st.wz || 0) - dt; if (st.wz <= 0) { st.wz = 0.42; st.wn = (st.wn || 0) + 1; if (c.lit >= 2) Sfx.play('wrWaltz', st.wn); } }
       if (c.lit >= 3) { st.calm = (st.calm || 0) + dt; if (st.calm > 3) { S.go(st, 'theft'); Sfx.play('wrEyes'); fxShake(0.5); st.claw.on = null; } }
     } else if (s === 'theft') S.theft(st, dt);
-    else if (s === 'chase') { if (st.sn.s >= S.trackEnd - 2 && Math.min(a.x, b.x) > 3440) { S.go(st, 'tug'); st.sn.st = 'stuck'; st.sn.a = 0; Sfx.play('wrCrash'); fxShake(1.6); hitStop(0.16); Cam.punch(0.12); Lumen.flash && Lumen.flash('#c8e8ff', 0.5); for (const h of st.h) { h.vx += 160; h.stun = 0.35; } FX.dust(3700, 1450, 24); FX.bubbles(3650, 1300, 60); for (const q of st.loose) if (q.free) q.heavy = true; } }
+    else if (s === 'chase') { if (st.sn.s >= S.trackEnd - 2 && Math.min(a.x, b.x) > 3440) { S.go(st, 'tug'); st.sn.st = 'stuck'; st.sn.a = 0; Sfx.play('wrCrash'); fxShake(0.8); hitStop(0.16); Cam.punch(0.12); Lumen.flash && Lumen.flash('#c8e8ff', 0.5); for (const h of st.h) { h.vx += 160; h.stun = 0.35; } FX.dust(3700, 1450, 24); FX.bubbles(3650, 1300, 60); for (const q of st.loose) if (q.free) q.heavy = true; } }
     else if (s === 'tug') { if (st.sn.st === 'afraid' || st.sn.st === 'away' && st.sn.t > 1.2) { S.go(st, 'tower'); HUD.chapter('The Lamp Tower'); } }
     else if (s === 'tower') { if (both('lamp')) { S.go(st, 'lamp'); Sfx.play('wrSad'); } }
     else if (s === 'lamp') { const l = st.lens, d = Math.hypot(a.x - S.lens[0], a.y - S.lens[1]); l.fill = clamp(l.fill + (l.k >= 1 && d < 96 ? dt * 0.8 : -dt * 0.4), 0, 1); if (!(st.sob > st.t)) { st.sob = st.t + 2.6; Sfx.play('wrSad'); } }
@@ -431,6 +472,8 @@ Object.assign(WRECK, {
     else if (s === 'chase') { const L = Math.min(sn.s, Math.max(S.along(st, 0), S.along(st, 1)) + 270), q = S.onTrack(L); const x0 = Math.min(a.x, b.x, q[0]), x1 = Math.max(a.x, b.x, q[0]), y0 = Math.min(a.y, b.y, q[1]), y1 = Math.max(a.y, b.y, q[1]); cx = (x0 + x1) / 2; cy = (y0 + y1) / 2; const c = Math.abs(Math.cos(st.roll)), sn2 = Math.abs(Math.sin(st.roll)), bw = (x1 - x0) * c + (y1 - y0) * sn2 + 330, bh = (x1 - x0) * sn2 + (y1 - y0) * c + 250; w = clamp(Math.max(bw, bh * 16 / 9), 820, 1420); inside = false; }
     else if (s === 'tug') { cx = 3700; cy = 1260; w = 900; } else if (s === 'tower') { cx = 4120; cy = Math.min(cy, Math.min(a.y, b.y) + 90) - 20; w = clamp((Math.abs(a.y - b.y) + 330) * 16 / 9, 780, 1300); inside = false; } else if (s === 'lamp') { cx = 4120; cy = 236; w = 740; inside = false; }
     else if (s === 'finale') { const u = clamp((st.stT - 1.1) / 3, 0, 1), e = u * u * (3 - 2 * u); cx = 4120 + (2560 - 4120) * e; cy = 220 + (1400 - 220) * e; w = 700 + (4950 - 700) * e; min = 0.15; inside = false; }
+    if (s !== 'out' && s !== 'chase' && s !== 'finale' && !(s === 'gun' && st.gun.fuse > 0)) { // whatever there is to see, both of them stay in the picture
+      const x0 = Math.min(a.x, b.x) - 60, x1 = Math.max(a.x, b.x) + 60, y0 = Math.min(a.y, b.y) - 50, y1 = Math.max(a.y, b.y) + 50; w = Math.max(w, Math.min(1900, Math.max(x1 - x0, (y1 - y0) * 16 / 9))); if (x1 - x0 <= w) cx = clamp(cx, x1 - w / 2, x0 + w / 2); if ((y1 - y0) * 16 / 9 <= w) cy = clamp(cy, y1 - w * 9 / 32, y0 + w * 9 / 32); }
     if (inside) { // not far past the walls of the room they are in
       const r1 = S.rooms[S.roomAt(a.x, a.y)], r2 = S.rooms[S.roomAt(b.x, b.y)]; if (r1 && r2) { const x0 = Math.min(r1[0], r2[0]) - 90, x1 = Math.max(r1[2], r2[2]) + 90, y0 = Math.min(r1[1], r2[1]) - 60, y1 = Math.max(r1[3], r2[3]) + 60, h = w * 9 / 16; cx = x1 - x0 > w ? clamp(cx, x0 + w / 2, x1 - w / 2) : (x0 + x1) / 2; cy = y1 - y0 > h ? clamp(cy, y0 + h / 2, y1 - h / 2) : (y0 + y1) / 2; } }
     Cam.shot = { x: cx - w / 2, y: cy - w * 9 / 32, w, h: w * 9 / 16, t: 1, min }; if (st.t < 0.05 || s === 'out' && st.stT < 0.1) { Cam.cx = cx; Cam.cy = cy; Cam._z = W / w; } void dt;

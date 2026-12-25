@@ -5,7 +5,7 @@
 const ZF = {
   cols: 48, rows: 26,             // the whole farm, in cells of T px (the camera shows a part of it)
   ground: 14, bedRow: 24, ceilRow: 3,
-  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 },
+  heart: { c0: 23, c1: 24, r0: 12, r1: 13 }, pads: { guns: 21, turret: 26, row: 13 }, footing: [20, 27], // (footing: the first and last column of the old stones under the heart and the stalls, and of the spur of bedrock that carries them)
   lanes: [0, 1, 46, 47],
   // the first solid row of every column: a graveyard hill on the left, the road's bank on the right, flat in between
   surf: [12, 12, 12, 13, 13, 13].concat(new Array(36).fill(14), [13, 13, 13, 12, 12, 12]),
@@ -16,22 +16,22 @@ const ZF = {
   chests: [{ x: 8, y: 21, coins: 30, iron: 4, gem: 1 }, { x: 39, y: 21, turret: 1, iron: 6 }],
   // [col, row, what]: gold is worth coins, iron makes metal, a gem charges the heart
   ores: [[11, 17, 'gold'], [12, 18, 'gold'], [10, 19, 'iron'], [11, 19, 'iron'], [4, 18, 'iron'], [3, 19, 'gold'], [13, 21, 'gem'], [14, 20, 'iron'], [15, 19, 'gold'],
-    [18, 20, 'iron'], [19, 20, 'iron'], [20, 22, 'gem'], [22, 20, 'gold'], [12, 23, 'gold'], [7, 23, 'gem'], [3, 22, 'iron'],
+    [18, 20, 'iron'], [19, 20, 'iron'], [19, 22, 'gem'], [19, 18, 'gold'], [12, 23, 'gold'], [7, 23, 'gem'], [3, 22, 'iron'],
     [36, 17, 'gold'], [35, 18, 'gold'], [37, 19, 'iron'], [36, 19, 'iron'], [43, 18, 'iron'], [44, 19, 'gold'], [34, 21, 'gem'], [33, 20, 'iron'], [32, 19, 'gold'],
-    [29, 20, 'iron'], [28, 20, 'iron'], [27, 22, 'gem'], [25, 20, 'gold'], [35, 23, 'gold'], [41, 23, 'gem'], [44, 22, 'iron'], [30, 23, 'iron'], [17, 23, 'iron']],
+    [29, 20, 'iron'], [28, 20, 'iron'], [28, 22, 'gem'], [28, 18, 'gold'], [35, 23, 'gold'], [41, 23, 'gem'], [44, 22, 'iron'], [30, 23, 'iron'], [17, 23, 'iron']],
   oreGives: { gold: { coins: 5 }, iron: { iron: 1 }, gem: { gem: 1 } },
   trees: [9, 12, 15, 18, 29, 32, 35, 38], treeWood: 5, regrow: 60, chopRep: 0.32,
   grace: 300, breakT: 30, readyHold: 1.6,
   holdBuild: 0.26, buildRep: 0.2, holdBuy: 0.45, stoneHits: 3,
   start: { dirt: 10, wood: 10, stone: 0, iron: 0, coins: 10 },
   kinds: {
-    dirt: { hp: 2, next: 'wood', name: 'Dirt' }, wood: { hp: 5, next: 'stone', name: 'Wood' },
+    dirt: { hp: 2, next: 'wood', name: 'Sandbag' }, wood: { hp: 5, next: 'stone', name: 'Wood' },
     stone: { hp: 10, next: 'metal', name: 'Stone' }, metal: { hp: 20, next: 'crystal', name: 'Metal', coins: 6 },
     crystal: { hp: 40, name: 'Crystal', coins: 14 },
     turret: { hp: 10, name: 'Turret' }, bed: { hp: Infinity, name: 'Bedrock' },
   },
-  heartMax: 100,
-  playerHp: 100, invuln: 0.9, regen: 5, regenAfter: 4, respawn: 4, knockV: 340,
+  heartMax: 100, toughHeart: { waves: 8, hp: 10, more: 2 }, // (up to that wave zombies take at most hp + more * wave HP a second, all of them together)
+  playerHp: 100, invuln: 0.9, regen: 5, regenAfter: 4, respawn: 4, knockV: 340, climbV: 185,
   // arm: extra HP of a bucket that has to go first. air: it flies
   zombies: {
     walker: { hp: 3,  speed: 1.45, dig: 1.0, jump: 2, dps: 4,  hit: 12, coins: 2,  field: 'w', name: 'zombie' },
@@ -83,7 +83,7 @@ ZF.W = ZF.cols * 30; ZF.H = ZF.rows * 30;
 
 // one wave of the endless list: how many of each kind, how much tougher they are (wave n, from 1), and its weather
 function zfWaveSpec(n) {
-  const boss = n % ZF.bossEvery === 0, count = Math.round((4 + 1.75 * n + 0.1 * n * n) * (boss ? 0.6 : 1)), mix = {}, on = k => n >= ZF.first[k];
+  const boss = n % ZF.bossEvery === 0, count = Math.round((4 + 3 * n + 0.14 * n * n) * (boss ? 0.6 : 1)), mix = {}, on = k => n >= ZF.first[k];
   const w = { walker: 1, bucket: on('bucket') ? 0.35 : 0, digger: on('digger') ? 0.3 : 0, leaper: on('leaper') ? 0.28 : 0, crow: on('crow') ? 0.22 : 0, bomber: on('bomber') ? 0.16 : 0,
     brute: on('brute') ? Math.min(0.35, 0.02 + 0.016 * n) : 0, spitter: on('spitter') ? 0.14 : 0 };
   const fresh = Object.keys(ZF.first).find(k => ZF.first[k] === n && n > 1);
@@ -94,10 +94,10 @@ function zfWaveSpec(n) {
   mix.walker = Math.max(1, left);
   let bosses = [];
   if (boss) { const b = n / ZF.bossEvery - 1; bosses = b < 4 ? [ZF.bosses[b]] : [ZF.bosses[b % 4], ZF.bosses[(b + 2) % 4]]; }
-  const up = Math.pow(1.075, Math.max(0, n - 7)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
+  const up = Math.pow(1.12, Math.max(0, n - 9)); // (after the first evenings it grows faster and faster: nobody holds out for ever)
   return {
     mix, bosses, fresh, count: Object.values(mix).reduce((a, b) => a + b, 0) + bosses.length,
-    hpK: (1 + 0.08 * (n - 1)) * up, bossK: (1 + 0.09 * Math.max(0, n - 4)) * up, digK: (1 + 0.06 * (n - 1)) * up, spdK: Math.min(1.6, 1 + 0.03 * (n - 1)), dpsK: 1 + 0.05 * (n - 1),
+    hpK: (1 + 0.16 * (n - 1)) * up, bossK: (1 + 0.09 * Math.max(0, n - 4)) * up, digK: (1 + 0.14 * (n - 1)) * up, spdK: Math.min(1.6, 1 + 0.03 * (n - 1)), dpsK: 1 + 0.05 * (n - 1),
     gap: Math.max(0.3, 2.2 - 0.15 * n),
     sky: boss ? 'blood' : n % 4 === 3 ? 'storm' : 'night',
   };

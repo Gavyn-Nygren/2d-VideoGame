@@ -28,7 +28,7 @@
       const o = st.o, go = (x, tol = 10) => { const d = x - o.rx; if (Math.abs(d) > tol) out[d > 0 ? 'right' : 'left'] = true; }; if (st.haul) { S.n = (S.n || 0) + dt; if (S.n > 0.21) { S.n = 0; out.act = 'tap'; } return out; }
       if (o.ski > 0) { out.right = true; return out; } if (!o.on) out.jump = o.vy < 0; const w = st.wash; if (w && w.t > -0.1 && w.x !== undefined && w.x - o.rx < 74 && w.x > o.rx && o.on && press(p)) { out.jump = true; return out; }
       const c = st.crabs.filter(q => !q.gone && q.on).sort((a, q) => a.rx - q.rx)[0]; if (c && o.draw < 0) { if (Math.abs(c.rx - o.rx) < 46) { S.k = (S.k || 0) - dt; if (S.k <= 0) { S.k = 0.25; out.act = 'tap'; } } else go(c.rx, 20); if (st.jamBy) cpuSay(p, 'Hold still, Pip!', 2); return out; }
-      const a = o.aim; if (o.draw >= 0) { if (!a) { if (o.draw < 0.5) out.act = 'hold'; return out; } if (o.draw < 0.38) out.act = 'hold'; return out; }
+      const a = o.aim; if (o.draw >= 0) { if (!a) { if (o.draw < 0.5) out.act = 'hold'; return out; } if (o.draw < SS.DRAW + 0.05) out.act = 'hold'; return out; }
       if (a && o.cool <= 0 && !st.arrows.some(q => q.ref && q.ref.k === a.ref.k && (q.ref.e === a.ref.e) && q.ref.q === a.ref.q && q.ref.g === a.ref.g)) { out.act = 'hold'; if (a.ref.k === 'mouth') cpuSay(p, 'Open wide!', 4); return out; }
       const f = st.fish.find(q => q.k === 'fish' && q.t > 0 && q.vy > -200), [bx, by] = M().boAt(st); if (f && f.x > bx - 40 && f.x - bx < 260) { go(o.rx + (f.x - bx) * 0.5, 14); if (o.on && Math.abs(f.x - bx) < 120 && f.y < by - 40 && press(p)) out.jump = true; return out; } go(st.s.mode === 'tail' ? 0 : 36, 26); return out;
     },

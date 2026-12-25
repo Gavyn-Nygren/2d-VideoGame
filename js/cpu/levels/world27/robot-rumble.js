@@ -8,11 +8,11 @@
 'use strict';
 
 (() => {
-  const SK = { easy: { see: 0.34, miss: 0.45, rate: 1.1, lag: 0.34, duck: 0.12, big: 0.25, idle: 0.3, part: 0.55 }, normal: { see: 0.62, miss: 0.14, rate: 2.7, lag: 0.17, duck: 0.4, big: 0.6, idle: 0.07, part: 0.9 }, hard: { see: 0.95, miss: 0.03, rate: 5.5, lag: 0.08, duck: 0.78, big: 1, idle: 0, part: 1 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
+  const SK = { easy: { see: 0.28, miss: 0.52, rate: 0.75, lag: 0.38, duck: 0.08, big: 0.15, idle: 0.4, part: 0.45 }, normal: { see: 0.55, miss: 0.22, rate: 1.75, lag: 0.24, duck: 0.28, big: 0.45, idle: 0.14, part: 0.8 }, hard: { see: 0.85, miss: 0.1, rate: 2.9, lag: 0.14, duck: 0.5, big: 0.8, idle: 0, part: 1 } }, skOf = s => (s <= 0.4 ? SK.easy : s < 0.9 ? SK.normal : SK.hard);
   const LIKE = { '': 84, glove: 130, hammer: 116, saw: 96, flame: 160, magnet: 140 }, FAR = { glove: 270, magnet: 420, saw: 400, flame: 430, hammer: 210, '': 210 };
   cpuBrain('robotrumble', {
     think(S, p, o, dt, info) {
-      const st = G.mst, out = {}, M = MODES.robotrumble; if (!st.R || st.over || !G.match || G.match.phase !== 'live') return out; const { RUM } = M.test, B = st.R[p.id], O = st.R[1 - p.id], sk = skOf(info.skill), a = st.a; if (B.m !== 'go') { S.hold = 0; return out; }
+      const st = G.mst, out = {}, M = MODES.robotrumble; if (!st.R || st.over || !G.match || G.match.phase !== 'live') return out; const { RUM } = M.test, B = st.R[p.id], O = st.R[1 - p.id], sk = info.sk || skOf(info.skill), a = st.a; if (B.m !== 'go') { S.hold = 0; return out; }
       if (S.n !== st.n || st.rt < 0.05) { S.n = st.n; S.blind = {}; S.hold = 0; S.idle = 0; S.wait = 0; S.duckT = 0; S.seen = null; S.side = 1; S.sideT = 0; S.jumpT = 0; }
       const go = x => { if (x > B.x + 7) out.right = true; else if (x < B.x - 7) out.left = true; }, floor = B.on || M.under(st, B.x, B.y - 10, 2000) || a.S.reduce((m, s) => Math.abs(s.cx - B.x) < Math.abs(m.cx - B.x) ? s : m), reach = LIKE[B.arm] * M.size(B), d = Math.abs(O.x - B.x), dir = O.x > B.x ? 1 : -1; S.jumpT -= dt; S.duckT -= dt; S.sideT -= dt;
       const hop = () => { if (B.on && S.jumpT <= 0) { out.jump = true; S.jumpT = 0.3; S.up = 0.3; } }; S.up = (S.up || 0) - dt; if (S.up > 0) out.jump = true;

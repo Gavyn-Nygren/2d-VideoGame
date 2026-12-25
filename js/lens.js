@@ -72,7 +72,7 @@ const Lens = {
     const sc = canvas.width / W; if (sc !== this._res) { this._pics.clear(); this._px = 0; this._res = sc; }
     let q = this._pics.get(key); if (q) { this._pics.delete(key); this._pics.set(key, q); q.used = Pictures.frame; return q; }
     if (Loading.unseen && !Pictures.more(this._px / 0.9, this.most)) return { cv: Pictures.blank, n: 0, used: 0 };
-    const r = Math.min(4, sc * k), w = Math.max(1, Math.ceil((box[2] - box[0]) * r)), h = Math.max(1, Math.ceil((box[3] - box[1]) * r)), drawn = Quill.on() && !Quill._whole;
+    const r = Math.min(4, sc * k), w = Math.max(1, Math.ceil((box[2] - box[0]) * r)), h = Math.max(1, Math.ceil((box[3] - box[1]) * r)), drawn = Quill.helped() && !Quill._whole;
     const make = () => { const cv = document.createElement('canvas'); cv.width = w; cv.height = h; const c = cv.getContext('2d'); c.scale(r, r); c.translate(-box[0], -box[1]); c.lineJoin = 'round'; paint(c); return cv; };
     // (a hand-drawn level: a painter in the background has it, js/painters.js)
     let cv = drawn && Painters.ask('N|' + key, make, null, this._soon, w * h); if (cv === true) return { cv: Pictures.blank, n: 0, used: 0 }; if (!cv) cv = drawn ? Quill.whole(make) : make();

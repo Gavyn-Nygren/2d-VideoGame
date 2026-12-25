@@ -2,15 +2,14 @@
 'use strict';
 
 /* ===== 40-1 Part 7: Coming Apart (IRON_PHASES.fall) ================================================================
-   Get out while the drawing is rubbed out behind you. Scrolling right and DOWN: out of the head, down the neck to the
-   shoulder, along the falling arm, down the collapsing leg, off the knee into Sunny Meadow at dawn (the backdrop: the
-   first full, bright colour in the level). Everything they run on is now pencil.
+   Get out while the giant is rubbed out behind you: a stretch ahead of the rubber its colours have already run dry. Scrolling right and DOWN: out of the head, down the neck to the
+   shoulder, along the falling arm, down the collapsing leg, off the knee into Sunny Meadow at sunrise.
    THE ERASER EDGE (ph.ex) sweeps in from the left: a platform it reaches is trimmed, then gone. It waits at the
    launch plates and at the knee until the heroes are through. Overtaken, or a fall, is a Clang: a pop back to the last
    platform that still exists, and the edge backs off `ex.back` px. Some platforms CRUMBLE once both heroes have stood
-   on them: full pencil, then faint (1 s left; gold 2 s), then a dotted outline (gone).
+   on them: whole, then shaking and drained of colour (1 s left; gold 2 s), then a dotted outline (gone).
    TICK: at the start one hero scoops him up (walk into him). He rides on their head shouting directions that are
-   sometimes wrong, for fun only: the gold arrows drawn on the page are always right.
+   sometimes wrong, for fun only: the arrows on the plates and the signposts are always right.
    LAUNCH PLATES (twice): one stands on the spring plate, the partner jumps onto the foot pump: the first is flung over a
    gap too wide to jump. On the far side they throw the chain back (the action, "throw") and the pumper runs across.
    THE ARM SLIDE: the forearm tips and both slide down it fast (hop the loose plates, ▼ to duck the snapped cables).
@@ -25,7 +24,7 @@ const IRONFALL = {
   crumble: { full: 1.0, faint: 1.0, goldFaint: 2.0 },
   slide: { v: 300, goldV: 220, top: [1600, 180] },
   jump: { ready: 1.0, win: 0.5, goldWin: 1.0, rest: 0.6 },
-  meadow: 1300, endX: [4540, 4600], hands: 4990, key: 4710, home: 5260, camEnd: 4430,
+  meadow: 1300, endX: [4524, 4584], hands: 5040, key: 4730, home: 5350, camEnd: 4430,
   rivets: [[580, 46], [790, 106], [1330, 50], [2000, 366], [2200, 474], [2840, 490], [3330, 686], [3540, 536], [3850, 626], [4100, 476]],
 };
 // the course: platforms [id, x0, x1, top y, opts]
@@ -71,16 +70,11 @@ function ironFallSetup(st, L) {
   ph.end = null; ph.meadowOn = false;
   st.cam = { x: -60, y: -330 };
   const sx = [150, 210];
-  G.players.forEach((p, k) => Object.assign(p, { x: sx[k] - p.w / 2 - st.cam.x, y: -p.h - st.cam.y, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
+  G.players.forEach((p, k) => Object.assign(p, { x: sx[k] - p.w / 2, y: -p.h, vx: 0, vy: 0, face: 1, grounded: true, alive: true }));
   ph.lastPos = [{ x: sx[0], y: 0, plat: ph.plats.head }, { x: sx[1], y: 0, plat: ph.plats.head }];
   ironRivetsSetup(st, K.rivets);
   const s = ironStats(st); Object.assign(s, { erased: s.erased || 0, falls: s.falls || 0 });
   Object.assign(st.tick, { hidden: false, ride: -1, x: 330, y: 0, face: -1, pose: 'gasp', s: 1, mood: 'cross' });
-  ph.prep = [];
-  for (let l = 0; l < 3; l++) for (let c = 0; c < 2; c++) ph.prep.push(() => IRON_ART.meadow(l, c));
-  ph.prep.push(() => IRON_ART.fallBody(0), () => IRON_ART.fallBody(1), () => IRON_ART.fallBody(2), () => IRON_ART.fallBody(3), () => IRON_ART.fallBody(4),
-    () => IRON_ART.piston(), () => IRON_ART.legLever(), () => IRON_ART.fallPump(), () => IRON_ART.fallSpring(), () => IRON_ART.fallPost(), () => IRON_ART.fallHands(), () => IRON_ART.fallKey(), () => IRON_ART.fallHome());
-  for (const [, x0, x1, , o] of IRONFALL_PLATS) ph.prep.push(() => IRON_ART.fallPlate(x1 - x0, !!o.wall));
 }
 
 /* --- the step --- */
@@ -110,7 +104,6 @@ function ironFallStep(st, dt) {
   ironFallKnee(st, dt);
   ironFallCamera(st, dt);
   ironRivetsStep(st, dt);
-  ironFallHints(st);
 }
 function ironFallMiss(st) { if (ironMiss(st, 'fall') >= IRON.goldAfter) ironGoldOnce(st, 'fall', 'Gold help! The edge slows down, the platforms warn you longer, and the slide is cleared.'); }
 /* --- the eraser edge --- */
@@ -122,7 +115,7 @@ function ironFallEraser(st, dt) {
   for (const l of ph.launch) if (l.st !== 'done') { cap = l.ex; break; }
   if (cap === Infinity && ph.jump.st === 'off') cap = 4150;
   if (cap === Infinity) cap = 4250;
-  const v = minX - ph.ex > 640 ? K.ex.catchUp : ironFallGold(st) ? K.ex.goldV : K.ex.v;
+  const v = minX - ph.ex > 430 ? K.ex.catchUp : ironFallGold(st) ? K.ex.goldV : K.ex.v;
   if (ph.ex < cap) ph.ex = Math.min(cap, ph.ex + v * dt);
   // the page under the edge is rubbed out: trim what it reached
   for (const r of ph.solids) {
@@ -197,7 +190,7 @@ function ironFallTickRide(st, dt) {
     for (const p of G.players) if (p.alive && Math.abs(p.x + p.w / 2 - T.x) < 20 && Math.abs(p.y + p.h - T.y) < 30) {
       T.ride = p.id; ph.exOn = true; Sfx.play('ironfallScoop');
       ironSay(st, 'Thank you! Now RUN. It is rubbing us out!', 2.4, { caption: false });
-      ironNews(st, 'Follow the gold arrows down to Sunny Meadow!');
+      ironNews(st, 'Follow the arrows down to Sunny Meadow!');
     }
     return;
   }
@@ -221,18 +214,16 @@ function ironFallLaunch(st, dt) {
       }
     } else if (l.st === 'wait') {
       const f = G.players[l.who], tb = ph.plats[l.to];
-      // ran on without throwing the chain: the Colossus's arm swings and sets them back by the post
-      if (f.alive && f.x > tb.x1 + 30) {
-        f.x = l.post + 24 - f.w / 2; f.y = tb.y0 - f.h - 40; f.vx = 0; f.vy = 0; f.grounded = false;
-        ironHint(st, f.id, 'Not yet! Throw the chain back first (' + ironKey(f.id, 'act') + ' at the post).');
-      }
-      if (f.alive && f.grounded && f.ground === tb && Math.abs(f.x + f.w / 2 - l.post) < 40 && f.input.act) {
+      // back on the near side after all (fell off before throwing it): the plate is ready for another go
+      if (f.alive && f.grounded && f.ground && f.x + f.w / 2 < tb.ox0 - 60) { l.st = 'set'; continue; }
+      // (whoever runs on without throwing it drags the chain off its post: nobody is left behind)
+      if (f.alive && (f.x > tb.x1 - 40 || f.grounded && f.ground === tb && Math.abs(f.x + f.w / 2 - l.post) < 40 && f.input.act)) {
         l.st = 'bridge';
         const a = ph.plats[l.from], b = ph.plats[l.to];
         l.bridge = { x0: a.x1 - 4, x1: b.ox0 + 4, y0: a.y0, y1: a.y0 + 8, one: true, kind: 'bridge' };
         ph.solids.push(l.bridge);
         Sfx.play('ironfallChain'); ironWord(st, 'CLANK!', (a.x1 + b.ox0) / 2, a.y0 - 30, 20, { life: 0.9, rise: 10 });
-        ironNews(st, 'The chain is across! ' + NAMES[1 - l.who] + ': run over it.');
+        ironNews(st, 'The chain is across! ' + NAMES[1 - l.who] + ': run over it.', false, 1.8);
       }
     } else if (l.st === 'bridge') {
       const b = ph.plats[l.to];
@@ -249,7 +240,7 @@ function ironFallFlight(st, p, dt) {
   p.x = x - p.w / 2; p.y = y - p.h; p.vx = 0; p.vy = 0; p.grounded = false; p.face = 1;
   if (k >= 1) {
     ph.fly[p.id] = null; p.vy = 0;
-    if (f.l) { f.l.st = 'wait'; ironNews(st, NAMES[p.id] + ': throw the chain back! (' + ironKey(p.id, 'act') + ' at the post)'); }
+    if (f.l) { f.l.st = 'wait'; ph.lastPos[p.id] = { x: f.x1, plat: ph.plats[f.l.to] }; ironNews(st, NAMES[p.id] + ': throw the chain back!'); }
     Sfx.play('land');
   }
 }
@@ -270,13 +261,13 @@ function ironFallSlideHits(st) {
     }
   }
 }
-/* --- the leg's walls: done once both are on top --- */
+/* --- the leg's walls: done once both are on top, and open again when somebody climbs or falls back down in front --- */
 function ironFallWalls(st) {
   const ph = st.ph;
   for (const w of ph.walls) {
-    if (w.done) continue;
     const top = ph.plats[w.plat];
-    if (G.players.every(p => p.alive && ((p.grounded && p.ground === top) || p.x + p.w / 2 > top.x1))) { w.done = true; ironCelebrate(st, 0.3); }
+    if (w.done) { if (G.players.some(p => { const cx = p.x + p.w / 2; return p.alive && p.grounded && p.ground !== top && cx < w.x && cx > w.x - 360 && p.y + p.h > w.top + 4; })) w.done = false; continue; }
+    if (G.players.every(p => p.alive && ((p.grounded && p.ground === top) || p.x + p.w / 2 > top.x1))) { w.done = true; if (!w.won) { w.won = true; ironCelebrate(st, 0.3); } }
   }
 }
 /* --- the last jump off the knee: "ready... JUMP!", both inside the window --- */
@@ -376,158 +367,42 @@ function ironFallPlan(st) {
   for (const id of [0, 1]) out[id] = { why: 'run', x: knee.x1 - 60 - id * 40 };
   return out;
 }
-function ironFallHints(st) {
-  const ph = st.ph, P = ironFallPlan(st);
-  for (const id of [0, 1]) {
-    const s = P[id] && P[id].say;
-    if (s && ph['said' + id] !== s) { ph['said' + id] = s; ironHint(st, id, s, { life: 3, cpu: '' }); }
-    if (!s) ph['said' + id] = null;
-  }
+// the button prompts and pointers of the moment, one a player
+function ironFallAsks(st) {
+  const ph = st.ph, P = ironFallPlan(st), T = st.tick, S = IRONFALL_SLIDE; if (ph.end) return null;
+  return G.players.map((p, id) => {
+    const q = P[id] || {}, w = q.why, cx = p.x + p.w / 2, pt = (x, y, text) => { HUD.point(x, y, { id, text }); return null; };
+    if (!p.alive || ph.fly[id]) return null;
+    if (T.ride < 0) return q.say ? pt(T.x, T.y - 46, 'Pick up Tick') : null;
+    // on the way down the arm: what comes next
+    if (p.grounded && p.ground === ph.slide && !ironFallGold(st)) {
+      const c = S.cables.find(x => x > cx - 14 && x - cx < 210), b = S.plates.find(x => x > cx && x - cx < 170);
+      return b && (!c || b < c) ? ['jump', 'Hop!'] : c ? ['down', 'Duck!'] : null;
+    }
+    if (w === 'plate') return Math.abs(cx - q.x) > 28 ? pt(q.x, p.ground ? p.ground.y0 - 30 : p.y, 'Spring plate') : null;
+    if (w === 'pump') return p.grounded && Math.abs(cx - q.x) < 56 && p.ground !== P.launch.pumpS ? ['jump', 'Onto the pump!'] : pt(q.x, P.launch.y - 40, 'Jump on the pump');
+    if (w === 'throw') return Math.abs(cx - q.x) > 38 ? pt(q.x, P.launch.toY - 96, 'Chain') : ['act', 'Throw the chain'];
+    if (w === 'valve' || w === 'ride' || w === 'off') return IS.liftAsk(st, id, q);
+    if (w === 'knee') { const J = ph.jump; return J.st === 'go' ? ['jump', 'Together!'] : J.st === 'off' && Math.abs(cx - q.x) > 60 ? pt(q.x, ph.plats.knee.y0 - 40 - id * 52, 'To the edge') : null; }
+    return null;
+  });
 }
-
-/* --- drawing: the meadow at dawn behind, the Colossus in pencil, the eraser edge --- */
-function ironFallDrawSky(st) {
-  const cx = st.cam.x, cy = st.cam.y;
-  SKETCH.paper(ctx, 'dawn');
-  const par = [0.06, 0.2, 0.45], vy = [0.04, 0.09, 0.2];
-  for (let l = 0; l < 3; l++) {
-    const off = cx * par[l], c0 = Math.floor(off / 960), dy = -(cy + 330) * vy[l];
-    for (let c = c0; c <= c0 + 1; c++) SKETCH.blit(ctx, IRON_ART.meadow(l, ((c % 2) + 2) % 2), c * 960 - off, dy);
-  }
-  SKETCH.glow(ctx, 700 - cx * 0.06, 300 - (cy + 330) * 0.04, 520, '255,196,120', 0.3);
-}
-function ironFallDrawBack(st) {
-  const ph = st.ph, cx = st.cam.x;
-  // the Colossus's body in pencil behind the course, rubbed out left of the edge
-  ctx.save();
-  ctx.beginPath(); ctx.rect(ph.ex, -2000, 9000, 6000); ctx.clip();
-  for (let k = 0; k < 5; k++) { const x = k * 1000 - 200; if (x > cx + W + 40 || x + 1100 < cx) continue; SKETCH.blit(ctx, IRON_ART.fallBody(k), x, -300); }
-  ctx.restore();
-}
-function ironFallDraw(st) {
-  const ph = st.ph, d = SKETCH.live(ctx, 6170, SKETCH.boil()), cx = st.cam.x, gold = ironFallGold(st);
-  // the meadow ground at the foot of the leg
-  if (cx + W > 4100 && st.cam.y + H > IRONFALL.meadow - 20) {
-    const gy = IRONFALL.meadow, g = [[4100, gy + 4], [4500, gy - 2], [4900, gy + 2], [5300, gy - 1], [5800, gy + 1], [5800, gy + 300], [4100, gy + 300]];
-    d.shape(g, { fill: IRON_P.green, w: 2, col: SKETCH.INK, corner: 30 });
-    for (let x = 4110; x < 5800; x += 26) { d.line(x, gy + 2, x - 3, gy - 8, { w: 1, col: SKETCH.INK, ov: 0 }); if ((x / 26 | 0) % 5 === 0) d.ellipse(x + 6, gy - 9, 2.4, 2.4, { fill: (x / 26 | 0) % 2 ? '#f6ecd4' : IRON_P.core, w: 0.6 }); }
-  }
-  // the platforms: full pencil, faint (flickering), dotted (gone); trimmed at the edge
-  for (const id in ph.plats) {
-    const r = ph.plats[id];
-    if (r.x1 < cx - 40 || r.ox0 > cx + W + 40) continue;
-    const w = r.x1 - r.ox0;
-    if (r.st === 'gone' || r.off) {
-      if (r.x1 > ph.ex) for (let x = Math.max(r.ox0, ph.ex); x < r.x1; x += 14) d.line(x, r.y0, x + 6, r.y0, { w: 1.2, col: SKETCH.INK, ov: 0 });
-      continue;
-    }
-    const a = r.st === 'faint' ? 0.35 + 0.25 * (Math.floor(ph.t * 10) % 2) : 1;
-    ctx.save(); ctx.beginPath(); ctx.rect(Math.max(r.ox0 - 10, ph.ex), r.y0 - 60, w + 20, 400); ctx.clip();
-    SKETCH.blit(ctx, IRON_ART.fallPlate(w, r.wall), r.ox0, r.y0, { alpha: a });
-    ctx.restore();
-    if (r.crumble && r.st === 'full' && r.touched[0] !== r.touched[1]) d.word('?', (r.ox0 + r.x1) / 2, r.y0 + 22, 10, { align: 'center', col: SKETCH.INK, alpha: 0.5 });
-  }
-  // the steam lifts at the leg's walls
-  for (const w of ph.walls) if (Math.abs(w.x - cx - 480) < 640) { w.lift.done = w.done; ironLiftDraw(st, w.lift); }
-  // the arm slide
-  const S = IRONFALL_SLIDE;
-  if (S.x1 > ph.ex && S.x0 < cx + W + 40 && S.x1 > cx - 40) {
-    const x0 = Math.max(S.x0, ph.ex);
-    // the slide's top plate: a strip of clean paper with a firm edge (the forearm's upper plating, in pencil)
-    { const ya = ironFallSlideY(x0), q = [[x0, ya], [S.x1, S.yb], [S.x1, S.yb + 26], [x0, ya + 26]];
-      ctx.save(); ctx.fillStyle = '#efe7d6'; ctx.beginPath(); q.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill(); ctx.restore();
-      for (let x = Math.ceil(x0 / 40) * 40 + 20; x < S.x1; x += 40) { const y = ironFallSlideY(x) + 13; d.ellipse(x, y, 1.6, 1.6, { fill: '#8a8580', w: 0.7, col: '#4c4743' }); }
-      for (let x = Math.ceil(x0 / 9) * 9; x < S.x1; x += 9) d.line(x, ironFallSlideY(x) + 1.5, x + 2, ironFallSlideY(x) + 6, { w: 0.5, col: '#4c4743', ov: 0, alpha: 0.5 }); }
-    d.stroke([[x0, ironFallSlideY(x0)], [S.x1, S.yb]], { w: 3, col: SKETCH.INK });
-    d.stroke([[x0, ironFallSlideY(x0) + 26], [S.x1, S.yb + 26]], { w: 1.6, col: SKETCH.INK, alpha: 0.7 });
-    for (let x = Math.ceil(x0 / 40) * 40; x < S.x1; x += 40) d.line(x, ironFallSlideY(x) + 2, x - 8, ironFallSlideY(x) + 24, { w: 0.8, col: SKETCH.INK, ov: 0, alpha: 0.6 });
-    if (!gold) {
-      for (const b of S.plates) if (b > ph.ex) { const y = ironFallSlideY(b); d.shape([[b - 12, y], [b - 8, y - 12], [b + 10, y - 9], [b + 12, y]], { fill: '#b9b2a4', w: 1.6, col: SKETCH.INK, corner: 30 }); }
-      for (const c of S.cables) if (c > ph.ex) {
-        const y = ironFallSlideY(c), wob = Math.sin(ph.t * 14 + c) * 4;
-        d.stroke([[c - 2, y - 120], [c + wob, y - 60], [c - wob * 0.5, y - 26]], { w: 2.4, col: SKETCH.INK, curve: true });
-        d.stroke([[c - wob * 0.5, y - 26], [c + 14, y - 22]], { w: 1.4, col: SKETCH.INK });
-        d.word('DUCK', c, y - 132, 10, { align: 'center', col: '#c0703a', w: 1.4 });
-      }
-    }
-  }
-  // the launch plates: the pump, the spring, the post, the chain bridge, the flight arc
-  for (const l of ph.launch) {
-    if (l.pump[1] < cx - 40 || l.pump[0] > cx + W + 200) continue;
-    const pc = (l.pump[0] + l.pump[1]) / 2, sc = (l.plate[0] + l.plate[1]) / 2;
-    if (l.pump[0] > ph.ex) SKETCH.blit(ctx, IRON_ART.fallPump(), pc, l.y, { sy: 1 - (G.players.some(p => p.ground === l.pumpS) ? 0.25 : 0) });
-    if (l.plate[0] > ph.ex) SKETCH.blit(ctx, IRON_ART.fallSpring(), sc, l.y, { sy: 1 + l.squash * 0.6 });
-    SKETCH.blit(ctx, IRON_ART.fallPost(), l.post, l.toY);
-    if (l.st === 'set' || l.st === 'fly') for (let i = 0; i < 12; i += 2) {
-      const k0 = i / 12, k1 = (i + 1) / 12, ax = u => sc + (l.land - sc) * u, ay = u => (1 - u) * (1 - u) * l.y + 2 * (1 - u) * u * (Math.min(l.y, l.toY) * 2 - 260 - (l.y + l.toY) / 2) + u * u * l.toY;
-      d.stroke([[ax(k0), ay(k0) - 12], [ax(k1), ay(k1) - 12]], { w: 1.4, col: IRON_P.core, sh: 0, alpha: 0.8 });
-    }
-    if (l.bridge && !l.bridge.off) {
-      const b = l.bridge, x0 = Math.max(b.x0, ph.ex);
-      if (x0 < b.x1) IRON_ART.helpers.ironChain(d, [[x0, b.y0 + 3], [(x0 + b.x1) / 2, b.y0 + 10], [b.x1, b.y0 + 3]], { link: 12 });
-    }
-  }
-  // the gold arrows along the route (always right)
-  const arrows = [[460, 30, 0.35], [890, 150, 0.35], [1260, 120, 0], [1700, 180, 0.5], [2760, 560, 0], [3210, 660, 0.5], [3680, 600, 0.4], [4260, 520, 0.5], [4560, 600, 1.0]];
-  for (const [x, y, a] of arrows) {
-    if (x < ph.ex || Math.abs(x - cx - 480) > 560) continue;
-    const bob = Math.sin(ph.t * 4 + x) * 3;
-    ctx.save(); ctx.translate(x, y - 46 + bob); ctx.rotate(a);
-    d.shape([[-16, -4], [4, -4], [4, -11], [17, 0], [4, 11], [4, 4], [-16, 4]], { fill: IRON_P.core, w: 1.6, col: SKETCH.INK, corner: 30 });
-    ctx.restore();
-  }
-  // the knee's count
-  const J = ph.jump, knee = ph.plats.knee;
-  if (J.st === 'ready') d.word('ready' + '...'.slice(0, 1 + Math.floor(J.t * 3)), knee.x1 - 60, knee.y0 - 70, 22, { align: 'center', col: SKETCH.INK, w: 2.2 });
-  if (J.st === 'go' && !ph.end) d.word('JUMP!', knee.x1 - 60, knee.y0 - 74, 30 + Math.sin(J.t * 30) * 2, { align: 'center', col: '#c0402a', w: 3 });
-  if (IRONFALL.home + 140 > cx && IRONFALL.home - 140 < cx + W) SKETCH.blit(ctx, IRON_ART.fallHome(), IRONFALL.home, IRONFALL.meadow + 2);
-  // the end: the hands and the great key thump down in the grass
-  if (ph.end) {
-    const k = clamp((ph.end.t - 1.6) / 0.6, 0, 1), y = IRONFALL.meadow - (1 - k * k) * 700;
-    const k2 = clamp((ph.end.t - 1.9) / 0.5, 0, 1), y2 = IRONFALL.meadow - (1 - k2 * k2) * 800;
-    SKETCH.blit(ctx, IRON_ART.fallHands(), IRONFALL.hands, y, { rot: 0.1 });
-    SKETCH.blit(ctx, IRON_ART.fallKey(), IRONFALL.key, y2 + 4, { rot: -0.16 });
-  }
-  ironTickDrawAt(st);
-}
-function ironFallDrawTop(st) {
-  const ph = st.ph, cx = st.cam.x, cy = st.cam.y, d = SKETCH.live(ctx, 6180, SKETCH.boil());
-  // the eraser edge: a rubbed-out smear and crumbs, and the big rubber working up and down (it lifts away at the end)
-  const ex = ph.ex, fa = ph.end ? Math.max(0, 1 - ph.end.t * 1.4) : 1;
-  if (ex > cx - 200 && ex < cx + W + 100 && fa > 0) {
-    ctx.save(); ctx.globalAlpha = fa;
-    const g = ctx.createLinearGradient(ex - 90, 0, ex + 30, 0);
-    g.addColorStop(0, 'rgba(250,240,224,0)'); g.addColorStop(0.7, 'rgba(250,240,224,0.5)'); g.addColorStop(1, 'rgba(250,240,224,0)');
-    ctx.fillStyle = g; ctx.fillRect(ex - 90, cy - 20, 120, H + 40);
-    ctx.restore();
-    // dry rubbing strokes along the edge
-    for (let i = 0; i < 7; i++) { const y = cy + ((i * 157 + Math.floor(ph.t * 10) * 61) % 540), x = ex - 30 - (i % 3) * 14; d.stroke([[x, y], [x + 24, y + 30], [x + 4, y + 60]], { w: 1.2, col: '#d9c9b0', alpha: 0.6 * fa, sh: 0, curve: true, p: [0.1, 1, 0.1] }); }
-    // crumbs: little rolled pink curls falling away
-    for (let i = 0; i < 22; i++) {
-      const s = ((i * 97 + ph.t * 40 * (1 + i % 3)) % 300) / 300, x = ex - 8 - (i * 37 % 60), y = cy + ((i * 211) % 520) + s * 120;
-      d.stroke([[x, y], [x + 3, y + 1.5], [x + 4, y + 4]], { w: 2.2, col: '#e3959c', alpha: fa * (1 - s * 0.6), sh: 0, curve: true });
-    }
-    const by = cy + 270 + Math.sin(ph.t * 5) * 140 - (ph.end ? ph.end.t * ph.end.t * 900 : 0);
-    ctx.save(); ctx.translate(ex - 30, by); ctx.rotate(-0.25 + Math.sin(ph.t * 10) * 0.04); ctx.globalAlpha = fa;
-    const body = [[-42, -58], [32, -62], [38, 52], [26, 66], [-30, 66], [-40, 54]];
-    ctx.fillStyle = '#ef9ea4'; ctx.beginPath(); body.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill();
-    d.hatch([[8, -58], [32, -62], [38, 52], [26, 66], [10, 66]], { a: 70, gap: 3.2, w: 0.6, alpha: 0.45, force: true, col: '#a8525a' });
-    d.stroke([[-34, 40], [-22, 58], [18, 60]], { w: 1.2, col: '#fff', alpha: 0.5, sh: 0, curve: true });
-    d.shape(body, { w: 2.4, col: SKETCH.INK, corner: 30 });
-    const sleeve = [[-43, -60], [33, -64], [35, -18], [-41, -14]];
-    ctx.fillStyle = '#5f86b5'; ctx.beginPath(); sleeve.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.fill();
-    d.hatch([[10, -62], [33, -64], [35, -18], [12, -16]], { a: 70, gap: 3, w: 0.6, alpha: 0.5, force: true });
-    d.shape(sleeve, { w: 2.2, col: SKETCH.INK, corner: 30 });
-    d.word('RUB', -4, -32, 13, { align: 'center', col: '#fbf3df', w: 1.8 });
-    ctx.restore();
-  }
+// what the heroes do with their hands
+function ironFallHero(st, p) {
+  const ph = st.ph, cx = p.x + p.w / 2, f = ph.fly[p.id];
+  if (f) return { pose: 'cheer', mood: ph.end ? 'happy' : 'wow', rot: f.l ? 0 : Math.sin(Math.min(1, f.t / f.T) * 6.283) * 0.35 };
+  if (ph.end) return ph.end.t > 2.2 ? { mood: 'wow', gaze: [0.9, -0.3] } : null;
+  if (p.grounded && p.ground === ph.slide) return p.crouch ? { pose: 'crouch', tilt: 0.42 } : { pose: 'sit', tilt: 0.5, mood: 'wow' };
+  const w = ph.walls.find(q => !q.done && p.input.act && ironLiftAt(q.lift, p)); if (w) { const x = (Math.abs(cx - w.lift.low) < Math.abs(cx - w.lift.high) ? w.lift.low : w.lift.high) - cx; return { hands: [[x - 3, -34], [x + 4, -30]], face: x < 0 ? -1 : 1, mood: 'fierce' }; }
+  if (cx < ph.ex + 150) return { mood: 'scared' };
+  return null;
 }
 
 IRON_PHASES.fall = {
   setup(st, L) { ironFallSetup(st, L); },
-  wait(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironCoast(st, dt, ph.solids); },
-  step(st, dt) { const ph = st.ph; if (ph.prep && ph.prep.length) ph.prep.shift()(); ironFallStep(st, dt); },
+  step(st, dt) { ironFallStep(st, dt); },
   plan(st) { return ironFallPlan(st); },
+  pictures() { IC.linkSp(false, 10); IC.linkSp(true, 10); IFA.slat(); },
   busy(st, p) { const ph = st.ph; return !!ph.end || !!(p && ph.fly[p.id]); },
   labels(st) {
     const ph = st && st.ph;
@@ -535,18 +410,20 @@ IRON_PHASES.fall = {
     const P = ironFallPlan(st);
     return [0, 1].map(id => (P[id] && P[id].why === 'valve' ? 'lever' : 'throw'));
   },
-  hudText(st) {
-    const ph = st.ph, ps = G.players, mx = Math.max(...ps.map(p => p.x + p.w / 2 + st.cam.x));
-    if (ph.end) return 'Sunny Meadow!';
-    return 'Down to the meadow  ·  ' + Math.max(0, Math.round((4540 - mx) / 45)) + ' m to go';
+  asks(st) { return ironFallAsks(st); },
+  hero(st, p) { return ironFallHero(st, p); },
+  // both heroes and where they go next; at the end the meadow from the giant's key to the front door
+  eye(st) {
+    const ph = st.ph; if (ph.end) { const y = Math.max(...G.players.map(p => p.y)); return { x: clamp(4620 + ph.end.t * 190, 4620, 4930), y: Math.min(1126, y + 130), z: 0.9, rate: ph.end.t < 1.8 ? 9 : 3.6 }; }
+    const l = ph.launch.find(q => q.st !== 'done'), near = l && G.players.every(p => p.alive && p.x > ph.plats[l.from].ox0 - 60);
+    return { z: 1.18, min: 0.84, pad: [190, 104], dx: 50, keep: near ? [[l.pump[0] - 50, l.y - 150, l.land + 60, l.y + 60]] : [], box: [-240, -420, 5460, 1430], rate: 3.4 };
   },
-  drawSky(st) { ironFallDrawSky(st); },
-  drawBack(st) { ironFallDrawBack(st); },
-  draw(st) { ironFallDraw(st); },
-  drawTop(st) { ironFallDrawTop(st); },
+  sky(st) { IFA.skyAll(st); },
+  back(st) { IFA.back(st); },
+  draw(st) { IFA.draw(st); },
+  top(st) { IFA.top(st); },
   music() { return { song: 'ironfall', amb: 'ironMeadow' }; },
   stat(st) { const s = st.stats.fall; return s ? { label: 'Rubbed out', value: (s.erased || 0) + (s.falls || 0) } : null; },
-  leave() { SKETCH.forget('iron:meadow'); SKETCH.forget('iron:fall'); },
 };
 
 /* --- sounds --- */

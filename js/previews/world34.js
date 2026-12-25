@@ -2,12 +2,41 @@
    and sits between its own BEGIN/END lines. */
 'use strict';
 
+// On the menu a card's pictures are painted a few in each frame. Until all pictures of a moment are there, the card stands still
+// and shows its last whole picture (first of all a turning shield on dark oak), never Pip and Bo in the sky without a ship.
+// (The same as pw37Whole of World 37.)
+const pw34Whole = (name, spec) => {
+  const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+  definePreview(name, Object.assign(spec, { draw(v, t) {
+    const c = v.ctx, cv = c.canvas, now = performance.now();
+    if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+    const h = v.pw34 && v.pw34.name === name ? v.pw34 : (v.pw34 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+    if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+    // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes these 5 ms, nothing would ever be painted)
+    if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries));
+    const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+    if (!missing) {
+      h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+      if (!h.last) h.last = document.createElement('canvas');
+      if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+      const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+    }
+    h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+    if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+    else {
+      const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#5a4636'); g.addColorStop(1, '#33271f'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      PV.paced = false; v.game(() => NORSE.put('shield0', v.W / 2, v.H / 2, { s: 1.5, rot: now / 900 })); PV.paced = true;
+    }
+    c.restore();
+  } }));
+};
+
 // ----- BEGIN 34-1 Sea Serpent Chase -----
 // Down a wave and off the top of the next; the serpent comes up behind, gets an arrow in the gob, is hopped over - and then
 // comes from in front, a good deal bigger. The rest happens inside it.
 {
   const Z = 0.42, h = x => 318 - 40 * Math.sin(x / 105) - 7 * Math.sin(x / 41);   // (in the game's own pixels, like all of this)
-  definePreview('Sea Serpent Chase', {
+  pw34Whole('Sea Serpent Chase', {
     blurb: 'Surf the waves and fire arrows with a sea serpent on your tail. It is hungry, and it is not just any old serpent.',
     loop: 8.4, still: 2.45,
     draw(v, t) {
@@ -29,7 +58,7 @@
           // behind them: up, jaws open, an arrow in the throat, down again
           const r = v.ease.out(v.seg(t, 1.5, 2.1)) * (1 - v.ease.in(v.seg(t, 2.95, 3.5))), ow = v.seg(t, 2.6, 2.75); if (r > 0.01) { const HX = 56 + v.seg(t, 2, 2.6) * 22 - ow * 40, HY = 420 - r * 300 + Math.sin(t * 3) * 6, pts = []; for (let i = 0; i <= 18; i++) { const u = i / 18, w = 1 - u; pts.push([w * w * w * -60 + 3 * w * w * u * -190 + 3 * w * u * u * -110 + u * u * u * (HX - 30), w * w * w * 520 + 3 * w * w * u * 300 + 3 * w * u * u * (HY - 70) + u * u * u * (HY + 12)]); } NORSE.body(pts, 48, {}); NORSE.head(HX, HY, { s: 0.88, rot: -0.06 - ow * 0.5, open: ow ? 0.45 : v.seg(t, 1.95, 2.25), mood: ow ? 'ow' : 'mean', sore: true, look: [0.8, 0.4] }); }
           const a = v.seg(t, 2.42, 2.62); if (a > 0 && a < 1) MODES.serpentchase.arrow(v.lerp(sx + 20, 160, a), v.lerp(y - 80, 150, a), 3.3, false, t);
-          for (let i = 0; i < 5; i++) { const px = 1010 + i * 60 - X, q = i * 0.05; if (px > sx + 60 && px < 800) MODES.serpentchase.pearl(px, 150 - Math.sin((i + 0.5) / 5 * 3.14) * 26 + Math.sin(t * 3 + i) * 3 + q, t + i); }
+          for (let i = 0; i < 5; i++) { const px = 1010 + i * 60 - X, q = i * 0.05; if (px > sx + 60 && px < 800) NORSE.put('pearl', px, 150 - Math.sin((i + 0.5) / 5 * 3.14) * 26 + Math.sin(t * 3 + i) * 3 + q); }
           // and then from in front
           const g = v.ease.out(v.seg(t, 4.5, 5.2)); if (g > 0) { const HX = 880 - v.seg(t, 4.9, 5.75) * 190, HY = 600 - g * 330, shut = v.seg(t, 5.62, 5.8), neck = []; for (let i = 0; i <= 14; i++) neck.push([HX + 420 - i * 26, HY + 460 - i * 32]); NORSE.body(neck, 130, { under: true }); if (!shut) NORSE.head(HX, HY, { flip: true, s: 2.1, open: 1, mood: 'wow', sore: true }); if (leap < 1 || !shut) ship(); if (t > 5.45) NORSE.head(HX, HY, { flip: true, s: 2.1, open: 1 - shut * 0.94, mood: 'mean', look: [0.9, 0.3] }); } else ship();
         } else {
@@ -48,27 +77,25 @@
 // The stone face in the ice wall: Pip's axe tickles its nose, and the sneeze throws them both up to the ramparts. They
 // come down again on the moustache, which closes the loop.
 {
-  definePreview('Ice Fortress Raid', {
+  const Z = 0.42, X = 381, Y = 318, K = 0.8;   // (762 x 428 of the game's own pixels; the moustache, how big the face is)
+  pw34Whole('Ice Fortress Raid', {
     blurb: 'Storm the frost giant’s fortress! Axes make steps, a shield stops the arrows, and a sneeze is as good as a ladder.',
     loop: 6, still: 2.1,
     draw(v, t) {
-      const c = v.ctx, A = FORT.art, sp = (k, b, f) => artSprite('pw34r' + k, b[2] - b[0], b[3] - b[1], -b[0], -b[1], f), art = (s, x, y, k = 1, a = 0, sx = 1) => { const q = _spriteScale * (s.k || 1); c.save(); c.translate(x, y); if (a) c.rotate(a); c.scale(k / q * sx, k / q); c.drawImage(s, -s.px, -s.py); c.restore(); }, g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#071433'); g.addColorStop(0.5, '#16447a'); g.addColorStop(1, '#4fa8a4'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
-      // stars, moon, northern lights, the towers behind
-      for (let i = 0; i < 26; i++) v.fillCircle(v.rand(i) * v.W, v.rand(i + 40) * 80, 0.6 + v.rand(i + 9) * 0.6, 'rgba(255,255,255,0.8)'); v.fillCircle(286, 26, 11, '#e8fbff'); c.globalCompositeOperation = 'lighter'; for (let i = 0; i < 46; i++) { const u = i / 45, ph = t * Math.PI / 3, y = 74 + Math.sin(u * 5 + ph) * 15 + Math.sin(u * 11 - ph * 2) * 6; c.globalAlpha = 0.34 + 0.24 * Math.sin(u * 17 + ph * 2); c.drawImage(FORT.ray(i % 7 === 0 ? 1 : 0), u * 340 - 16, y - 74, 12, 76); } c.globalAlpha = 1; c.globalCompositeOperation = 'source-over';
-      const K = ['#17406a', '#2d6a92', '#6cc4c8', '#dcfaf4', '#ffc06e']; for (const [x, w, h, s, k] of [[20, 70, 260, 3, 0], [64, 56, 190, 5, 1], [262, 60, 210, 7, 1], [304, 76, 270, 9, 0]]) art(sp('t' + s, [-w, -h - w * 1.8, w, 20], q => A.tower(q, 0, 0, w, h, K, s, k)), x, 186, 0.5);
-      // the wall it is carved in
-      c.fillStyle = '#1f5684'; c.fillRect(62, 0, 196, v.H); for (let i = 0; i < 26; i++) { c.fillStyle = i & 1 ? 'rgba(150,226,232,0.13)' : 'rgba(10,30,70,0.2)'; const x = 62 + v.rand(i + 3) * 180, y = v.rand(i + 60) * 170; c.beginPath(); c.moveTo(x, y); c.lineTo(x + 12, y); c.lineTo(x + 6, y + 26); c.lineTo(x - 6, y + 26); c.fill(); } for (const [x, y, w] of [[80, 60, 1], [240, 74, 2], [78, 132, 2], [242, 140, 1]]) art(sp('w' + w, [-22, -60, 22, 12], q => A.win(q, 0, 0, 26, 44, w)), x, y, 0.5);
-      const X = 160, Y = 138, k = 0.37, tick = v.seg(t, 1.15, 2.75), choo = v.seg(t, 2.75, 3.2), boom = t > 2.75 && t < 3.25, w = tick > 0 && tick < 1 ? Math.sin(t * 38) * tick : 0; art(sp('face', [-236, -430, 236, 200], A.face), X, Y, k * (1 + (tick < 1 ? tick : 0) * 0.02));
-      for (const s of [-1, 1]) { const ex = X + s * 82 * k, ey = Y - 172 * k; if ((tick > 0.2 && t < 3.4) || (t > 4.6 && t < 4.72)) { c.strokeStyle = '#8fdfe0'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.moveTo(ex - 13, ey + 2); c.quadraticCurveTo(ex, ey - 6 + (boom ? 10 : 0), ex + 13, ey + 2); c.stroke(); } else { const up = t > 3.4 && t < 5.2 ? -1 : 1; c.fillStyle = '#d8fff0'; c.beginPath(); c.ellipse(ex, ey, 16, 9.4, 0, 0, 6.3); c.fill(); v.fillCircle(ex, ey + up * 3, 6.4, '#1fae8c'); v.fillCircle(ex, ey + up * 3.6, 3.3, '#0b1c40'); v.fillCircle(ex + 2, ey + up * 3 - 2.4, 1.5, '#fff'); } art(sp('brow', [-66, -30, 66, 34], A.brow), ex, Y - 216 * k - (tick > 0.4 && tick < 1 ? 5 : 0) + (boom ? 5 : 0), k, s * (tick > 0 && tick < 1 ? -0.24 : 0.12)); }
-      art(sp('nose', [-70, -110, 70, 56], A.nose), X + w * 4, Y - 86 * k - (tick > 0.4 && tick < 1 ? 3 : 0), k * (1 + (tick > 0.7 && tick < 1 ? 0.1 : 0))); if (boom) { c.fillStyle = '#0b1c40'; c.beginPath(); c.ellipse(X, Y + 12, 22, 14, 0, 0, 6.3); c.fill(); }
-      if (boom) for (let i = 0; i < 13; i++) { const a = -1.571 + (i / 12 - 0.5) * 1.9, r = 20 + choo * 130; c.globalAlpha = 1 - choo; v.line(X + Math.cos(a) * r, Y + Math.sin(a) * r, X + Math.cos(a) * (r + 30), Y + Math.sin(a) * (r + 30), i & 1 ? '#ffffff' : '#bff4ee', 4); c.globalAlpha = 1; }
-      // the two of them on the moustache
-      art(sp('tash', [-214, -30, 214, 80], A.tash), X, Y, k); const fly = v.seg(t, 2.78, 3.7), fall = v.seg(t, 4.9, 5.5), yy = i => fly < 1 ? Y - fly * (2 - fly) * 210 - i * 6 * fly : t < 4.9 ? -80 : Y - (1 - fall * fall) * 210, land = v.hop(v.seg(t, 5.5, 5.8), 7);
-      for (const [id, x] of [[0, 133], [1, 188]]) { const f = id ? -1 : 1, up = t > 2.78 && t < 5.5; v.hero(id, x + (up ? f * -6 * Math.sin(Math.min(1, fly) * 3.1) : 0), (up ? yy(id) : Y) + (t > 5.5 ? land : 0), { s: 0.86, face: f, mood: up ? 'wow' : tick > 0.3 ? 'scared' : 'happy', rot: up ? f * -0.3 * (fly < 1 ? 1 : -0.6) : 0 }); const hy = (up ? yy(id) : Y) - 24; A.helmet(c, x, hy, 7.4, id ? '#9aa6b8' : '#c79a4a', !id); if (id) art(sp('sh', [-28, -28, 28, 28], q => A.roundShield(q, 0, 0, 23, '#c9583f', '#f2dfb4', 0.4)), x - 10, (up ? yy(1) : Y) - 10, 0.42, 0, 0.6); }
-      // the axe: out to the nose and back
-      const th = v.seg(t, 0.75, 1.15), bk = v.seg(t, 1.15, 1.6), ax = sp('axe', [-24, -36, 34, 18], q => A.axe(q, 1.1)); if (th > 0 && bk < 1) { const u = bk > 0 ? 1 - bk : th; art(ax, 143 + (X - 4 - 143) * u, Y - 14 + (-86 * k + 14) * u - Math.sin(u * 3.14) * 10, 0.66, t * 20); } else if (t < 2.78 || t > 5.5) art(ax, 144, Y - 8 + (t > 5.5 ? land : 0), 0.6, 0.32 - v.seg(t, 0.55, 0.75) * 1.4);
-      if (tick > 0.32 && tick < 0.62) v.label('Ah...', 226, 62, 11, '#dff6ff'); if (tick >= 0.62 && tick < 1) v.label('AAH...', 230, 54, 14, '#dff6ff'); if (t > 2.75 && t < 3.6) v.label('CHOO!!', 160, 44, 22, '#ffffff');
-      for (let i = 0; i < 30; i++) { const u = (v.rand(i) + t / 6 * (1 + i % 2)) % 1; v.fillCircle((v.rand(i + 30) * 340 - u * 30 + 340) % 340 - 10, u * 190 - 5, 0.8 + v.rand(i + 7), 'rgba(255,255,255,0.8)'); }
+      FORT.scenes(); const c = v.ctx, F = FORT, D = NordPen; if (!F.P.pvwall) F.pen('pvwall', [-262, -470, 262, 190], g => { F.blocks(g, D.poly([-240, 200, -232, -480, 232, -480, 240, 200]), { row: 46, len: 96, seed: 5, K: F.WALL, dark: 0.5 }); }, 1);
+      v.scene('w34keep', 60 + t * 3, { y: 0 }); v.game(() => {
+        c.save(); c.scale(Z, Z); c.lineCap = c.lineJoin = 'round'; const tick = v.seg(t, 1.15, 2.75), choo = v.seg(t, 2.75, 3.2), boom = t > 2.75 && t < 3.3, on = tick > 0 && tick < 1, w = on ? Math.sin(t * 38) * tick : 0;
+        F.put('pvwall', X, 262); c.save(); c.translate(X, Y); c.scale(K, K); const up = t > 3.3 && t < 5.2, th = v.seg(t, 0.75, 1.15), bk = v.seg(t, 1.15, 1.6), u = bk > 0 ? 1 - bk : th, fl = u > 0 && u < 1;
+        F.stoneface(0, 0, { t, tk: on ? 0.02 + tick * 1.9 : 0, bl: boom, w, look: up ? [0, -900] : [-60, 60] }); c.restore();
+        // the sneeze: a storm of air and snow
+        if (boom) { const r = Quill.raw(c); r.save(); r.lineCap = 'round'; for (let i = 0; i < 15; i++) { const a = -1.571 + (i / 14 - 0.5) * 2, q = 60 + choo * 330, l = 60 + v.rand(i) * 60; r.globalAlpha = (1 - choo) * 0.9; r.strokeStyle = i & 1 ? '#ffffff' : '#cfeef0'; r.lineWidth = 6 + v.rand(i + 9) * 6; r.beginPath(); r.moveTo(X + Math.cos(a) * q, Y + Math.sin(a) * q); r.quadraticCurveTo(X + Math.cos(a + 0.06) * (q + l * 0.5), Y + Math.sin(a + 0.06) * (q + l * 0.5), X + Math.cos(a) * (q + l), Y + Math.sin(a) * (q + l)); r.stroke(); } r.restore(); }
+        // the two of them on the moustache
+        const fly = v.seg(t, 2.78, 3.7), fall = v.seg(t, 4.9, 5.5), yy = i => (fly < 1 ? Y - fly * (2 - fly) * 500 - i * 14 * fly : t < 4.9 ? -190 : Y - (1 - fall * fall) * 500), land = v.hop(v.seg(t, 5.5, 5.8), 16), air = t > 2.78 && t < 5.5;
+        for (const [id, x] of [[0, 316], [1, 448]]) { const f = id ? -1 : 1, y = (air ? yy(id) : Y) + (t > 5.5 ? land : 0), X0 = x + (air ? f * -14 * Math.sin(Math.min(1, fly) * 3.1) : 0), sw = !id && t > 0.6 && t < 0.9; v.hero(id, X0, y, { s: 2.05, face: f, mood: air ? 'wow' : tick > 0.3 ? 'scared' : 'happy', rot: air ? f * -0.3 * (fly < 1 ? 1 : -0.6) : 0, shadow: false }); if (id) F.put('shield', X0 - 34, y - 26, { s: 1.5, sx: 0.95 }); else if (!fl) F.put('axe', X0 + 30, y - 22, { s: 1.6, rot: 0.32 - (sw ? 1.4 : 0) }); }
+        if (fl) F.put('axe', 346 + (X - 10 - 346) * u, Y - 34 + (-78 * K + 34) * u - Math.sin(u * 3.14) * 24, { s: 1.6, rot: t * 20 }); c.restore();
+      });
+      const k = v.seg(t, 1.15, 2.75); if (k > 0.32 && k < 0.62) v.label('Ah...', 236, 62, 11, '#dff6ff'); if (k >= 0.62 && k < 1) v.label('AAH...', 240, 54, 14, '#dff6ff'); if (t > 2.75 && t < 3.6) v.label('CHOO!!', 160, 40, 22, '#ffffff');
+      const r = Quill.raw(c); r.fillStyle = 'rgba(255,255,255,0.8)'; for (let i = 0; i < 30; i++) { const u = (v.rand(i) + t / 6 * (1 + i % 2)) % 1; r.beginPath(); r.arc((v.rand(i + 30) * 340 - u * 30 + 340) % 340 - 10, u * 190 - 5, 0.8 + v.rand(i + 7), 0, 6.3); r.fill(); }
     },
   });
 }
@@ -82,7 +109,7 @@
   const vik = (v, i, m, x, y, o = {}) => HALL.put(`v${i}-${m}`, x, y - (o.up || 0), Object.assign({ s: 0.98 }, o)), cook = (v, id, x, y, food, o = {}) => { v.hero(id, x, y, Object.assign({ s: 2.15, face: 1, shadow: false, hands: food.length ? [[-10, -31], [10, -31]] : [[-9, -14], [13, -20]], mood: 'happy' }, o)); food.forEach((k, i) => HALL.put('fd' + k, x + Math.sin(v.t * 6 + i * 0.8 + id) * (1 + i), y - 92 - i * 23, { s: 0.78, rot: i % 2 ? 0.1 : -0.08 })); };
   const shade = (c, x, y, r) => { c.fillStyle = 'rgba(38,10,20,0.32)'; c.beginPath(); c.ellipse(x, y, r, r * 0.27, 0, 0, 7); c.fill(); }, sing = (v, i, x, y, k = 0, s = 0.9) => vik(v, i, (v.t * 2.3 + k) % 2 < 1 ? 's0' : 's1', x, y, { s, up: Math.abs(Math.sin((v.t * 2.3 + k) * Math.PI)) * 11 });
   const floor = off => { for (let x = -(off % 640); x < 830; x += 640) HALL.put('floor', x, FY, { sy: 0.66 }); };
-  definePreview('Mead Hall Feast Brawl', {
+  pw34Whole('Mead Hall Feast Brawl', {
     blurb: 'Hungry Vikings fight! Throw food into their mouths until the whole hall sings. The last guest is very, very big.',
     loop: 10.4, still: 1.1,
     draw(v, t) {
@@ -100,13 +127,13 @@
           HALL.put('roll', bx, by - 36, { rot: go < 0 ? t * 8 : go * 18, s: 0.9 }); shade(c, 250, Y + 18, 28); const sw = q > hit - 0.12 && q < hit + 0.2; cook(v, 1, 250, Y + 18, [], sw ? { mood: 'grit', hands: [[-8, -12], [16, -18]] } : {}); HALL.put('ladle', 264, Y - 22, { rot: sw ? -1.6 + seg(q, hit - 0.12, hit + 0.06) * 2.4 : -2.3, s: 1.2 }); shade(c, 120, Y - 14, 28); cook(v, 0, 120, Y - 14, q > 1.1 ? [] : [5, 0], q > 1.1 ? { hands: [[-14, -30], [14, -30]], mood: 'joy' } : {});
         } else if (k === 2) {   // down the longest table
           const q = t - 5.1, off = q * 520, g0 = 1010 - off, g1 = 1330 - off; for (let i = 0; i < 24; i++) { const x = i * 84 + 20 - off; if (x > -80 && x < 880 && !(x > g0 - 30 && x < g1 + 30)) sing(v, (i * 5) % 8, x, FY + 6, i * 0.21, 0.88); } c.save(); c.beginPath(); c.rect(-10, FY - 20, g0 + 10, 260); c.rect(g1, FY - 20, 900, 260); c.clip(); for (let x = -(off % 480); x < 830; x += 480) HALL.put('ttop', x, FY - 12, { sy: 0.56 }); c.restore();
-          if (g0 < 820 && g1 > 0) { c.fillStyle = TAG.lg(c, 0, FY, 0, 450, '#2a0a14', '#7a2018', '#e8602c'); c.fillRect(g0, FY - 12, g1 - g0, 200); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) HALL.fire(g0 + 44 + i * 76 + (r & 1) * 14, FY + 56 + r * 56, 0.62 + r * 0.2, t + i * 1.7 + r, 0); HALL.put('wedge', g0 - 98, FY + 74); } HALL.put('candle', 560 - off, FY + 30, { s: 0.86 }); HALL.put('jelly', 1640 - off, FY + 60, { s: 1.1 });
+          if (g0 < 820 && g1 > 0) { { const r = Quill.raw(c), g = r.createLinearGradient(0, FY, 0, 450); g.addColorStop(0, '#2b1a1a'); g.addColorStop(0.5, '#5a2619'); g.addColorStop(1, '#a8481f'); r.fillStyle = g; r.fillRect(g0, FY - 12, g1 - g0, 200); } for (let r = 0; r < 3; r++) for (let i = 0; i < 2; i++) HALL.put('coals', g0 + 80 + i * 160, FY + 64 + r * 56, { s: 0.92 + r * 0.06 }); for (let r = 0; r < 3; r++) for (let i = 0; i < 4; i++) HALL.fire(g0 + 44 + i * 76 + (r & 1) * 14, FY + 56 + r * 56, 0.62 + r * 0.2, t + i * 1.7 + r, 0); HALL.put('wedge', g0 - 98, FY + 74); } HALL.put('candle', 560 - off, FY + 30, { s: 0.86 }); HALL.put('jelly', 1640 - off, FY + 60, { s: 1.1 });
           [[0, 250, FY + 34, [2, 0, 1, 7], 0], [1, 360, FY + 92, [4, 3, 6, 0, 5], 0.1]].forEach(([id, x, y, f, d]) => { const u = seg(q, (g0 + off - x) / 520 - 0.36 + d * 0, (g1 + off - x) / 520 + 0.12), h = Math.sin(u * 3.14) * 120, w = Math.sin(t * 7 + id) * 0.06; if (!h || x < g0) shade(c, x, y, 46); HALL.put('tray', x, y - h, { rot: w - (u > 0 && u < 0.5 ? 0.2 : u > 0.5 && u < 1 ? -0.16 : 0) }); cook(v, id, x, y - h - 6, f, { mood: h > 30 ? 'wow' : 'happy', rot: w }); });
           for (let i = 0; i < 20; i++) { const x = i * 116 + 60 - off * 1.06; if (x > -80 && x < 880) HALL.put('bk' + i % 4, x, 452 - Math.abs(Math.sin(t * 7 + i)) * 7, { s: 0.92 }); }
         } else {   // the last guest
           const q = q3, eat = 0.95, u = seg(q, 0.25, eat), done = q > eat, X = 640, Y = 420; floor(300); HALL.put('tab', 130, FY + 12); HALL.put('sp0', 60, FY - 78, { s: 0.82 }); HALL.put('sp3', 200, FY - 78, { s: 0.82 }); for (let i = 0; i < 4; i++) if (cold > 0.5) vik(v, [0, 6, 3, 1][i], 'ow', 40 + i * 92, FY + 6, { s: 0.88 }); else sing(v, [0, 6, 3, 1][i], 40 + i * 92, FY + 6, i * 0.3, 0.9); if (cold > 0) { c.fillStyle = `rgba(18,40,120,${0.5 * cold})`; c.fillRect(-10, -10, 830, 480); }
-          const joy = q > 1.7, b = joy ? Math.abs(Math.sin(t * 7.2)) * 10 : 0, s = 0.82; HALL.put('trB', X, Y, { s, sy: 1 + Math.sin(t * 2.4) * 0.012 }); HALL.put('trG', X - 36, Y - 170, { s: s * (done ? 1.14 : 0.94) }); HALL.put('trH' + (joy ? 3 : done ? 2 : 1), X - 70, Y - 332 - b, { s, rot: joy ? Math.sin(t * 3.6) * 0.08 : -0.05, sy: done && !joy ? 1 + Math.sin(t * 24) * 0.04 : 1 });
-          const hx = joy ? X - 330 : X - 210, hy = joy ? lerp(410, 250, v.ease.out(seg(q, 1.7, 2.2))) : 392; HALL.limb(X - 136, Y - 206, hx + 20, hy - 20, 1, 0.86); if (joy) { HALL.put('trO', hx, hy + 6, { s: 1.2, sy: 0.42 }); [0, 1].forEach(id => cook(v, id, hx - 32 + id * 62, hy - 4, [], { mood: 'joy', face: id ? -1 : 1, hands: [[-14, -30 - Math.sin(t * 9) * 4], [14, -30 + Math.sin(t * 9) * 4]] })); } else { HALL.put('trF', hx, hy, { s: 0.9 }); [0, 1].forEach(id => { const x = 120 + id * 150; shade(c, x, Y - 10, 28); cook(v, id, x, Y - 10, [], { mood: 'grit', hands: [[-10, -31], [10, -31]] }); }); }
+          const joy = q > 1.7, b = joy ? Math.abs(Math.sin(t * 7.2)) * 10 : 0, s = 0.82; HALL.put('trB', X, Y, { s, sy: 1 + Math.sin(t * 2.4) * 0.012 }); HALL.put('trG', X - 36, Y - 170, { s: s * (done ? 1.14 : 0.94) }); if (joy) HALL.limb(X - 60, Y - 272, X - 222, lerp(410, 250, v.ease.out(seg(q, 1.7, 2.2))) + 14, -1, 0.86); HALL.put('trH' + (joy ? 3 : done ? 2 : 1), X - 70, Y - 332 - b, { s, rot: joy ? Math.sin(t * 3.6) * 0.08 : -0.05, sy: done && !joy ? 1 + Math.sin(t * 24) * 0.04 : 1 });
+          const hx = joy ? X - 330 : X - 210, hy = joy ? lerp(410, 250, v.ease.out(seg(q, 1.7, 2.2))) : 392; if (!joy) HALL.limb(X - 136, Y - 206, hx + 20, hy - 20, 1, 0.86); if (joy) { HALL.put('trP', hx, hy + 4, { s: 0.98 }); [0, 1].forEach(id => cook(v, id, hx - 32 + id * 62, hy - 4, [], { mood: 'joy', face: id ? -1 : 1, hands: [[-14, -30 - Math.sin(t * 9) * 4], [14, -30 + Math.sin(t * 9) * 4]] })); } else { HALL.put('trF', hx, hy, { s: 0.9 }); [0, 1].forEach(id => { const x = 120 + id * 150; shade(c, x, Y - 10, 28); cook(v, id, x, Y - 10, [], { mood: 'grit', hands: [[-10, -31], [10, -31]] }); }); }
           if (!done) HALL.put('boar', lerp(200, X - 130, u), lerp(Y - 60, Y - 270, u) - Math.sin(u * 3.14) * 90, { rot: Math.sin(u * 3) * 0.3 }); if (joy) for (let i = 0; i < 6; i++) sing(v, [4, 2, 7, 5, 0, 3][i], 40 + i * 92, 446, i * 0.27, 1);
         }
         c.restore();
@@ -131,7 +158,7 @@
     NORSE.ship(0, 0, Object.assign({ front: true }, O)); if (o.goose) NORSE.put('goose' + ((v.t * 9 | 0) & 1), -86, D(-86) - 62 + Math.sin(v.t * 21) * 5, { s: 0.95 });
     if (!o.goose) { c.translate(-84, D(-86) - 28); c.lineWidth = 5; c.strokeStyle = 'rgba(255,255,255,0.8)'; v.circle(0, 0, 24); c.stroke(); c.lineWidth = 7; c.strokeStyle = e > 0.88 ? RING : COL[id]; v.circle(0, 0, 24 + (1 - e) * 70); c.stroke(); } c.restore();
   };
-  definePreview('Longship Race', {
+  pw34Whole('Longship Race', {
     blurb: 'Beat the drum and your crew rows! Five seas to race across: a fjord, pack ice, a whirlpool, a storm and a serpent’s back.',
     loop: 8, still: 2.1,
     draw(v, t) {

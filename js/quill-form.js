@@ -38,6 +38,17 @@ const QForm = {
     const ix = (X, Y) => { const i = Math.round((X - x0) * n), j = Math.round((Y - y0) * n); return i < 0 || j < 0 || i >= w || j >= h ? -1 : j * w + i; };
     return { w, h, n, x0, y0, V: V2, I: I2, mean, from: (X, Y) => { const d = W(X, Y), e = W(X - d[0], Y - d[1]); return [X - e[0], Y - e[1]]; }, at: (X, Y) => { const k = ix(X, Y); return k < 0 ? -1 : V2[k]; }, who: (X, Y) => { const k = ix(X, Y); return k < 0 ? -1 : I2[k]; }, own: (X, Y) => { const k = ix(X, Y); return k < 0 ? -1 : I[k]; }, z: (X, Y) => { const k = ix(X, Y); return k < 0 || I[k] < 0 ? -1e9 : Z[k]; } };
   },
+  // only the largest piece of a heap stays: no scrap floats beside it on its own
+  oneOf(H) {
+    const { w, h, V, I } = H, of = new Int32Array(w * h), Q = new Int32Array(w * h), n = [0]; let best = 0;
+    for (let s = 0; s < w * h; s++) {
+      if (V[s] < 0 || of[s]) continue; const id = n.length; let a = 0, b = 0; of[s] = id; Q[b++] = s;
+      while (a < b) { const k = Q[a++], x = k % w; for (const q of [x > 0 ? k - 1 : -1, x < w - 1 ? k + 1 : -1, k - w, k + w]) if (q >= 0 && q < w * h && V[q] >= 0 && !of[q]) { of[q] = id; Q[b++] = q; } }
+      n.push(b); if (b > n[best]) best = id;
+    }
+    for (let k = 0; k < w * h; k++) if (of[k] && of[k] !== best) { V[k] = -1; I[k] = -1; }
+    return H;
+  },
   wash(c, H, ramp, o = {}) {
     const { w, h, V, n } = H, cv = document.createElement('canvas'); cv.width = w; cv.height = h; const g = cv.getContext('2d'), im = g.createImageData(w, h), d = im.data, cols = ramp.map(q => qRgba(hexOf(q))), m = cols.length - 1, rag = o.rag === undefined ? 0.9 : o.rag, soft = o.soft === undefined ? 0.2 : o.soft, s1 = (o.grain || 0.055) / n, s2 = s1 * 3.1, sd = (o.seed || 1) * 5.3;
     for (let y = 0, k = 0; y < h; y++) for (let x = 0; x < w; x++, k++) {

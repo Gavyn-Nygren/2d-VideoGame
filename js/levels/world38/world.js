@@ -16,5 +16,7 @@ WORLDS[37] = { name: 'Operation Midnight', blurb: 'Secret agents at midnight! Cl
   theme: { skyTop: '#061820', skyBot: '#174a58', hillFar: '#0f3440', hillNear: '#0a2a34', sun: 'rgba(246,240,214,0.95)', sunGlow: 'rgba(246,240,214,0.25)',
     stone: '#4e5960', stoneLight: '#8c98a0', stoneEdge: '#2a3236', grass: '#d8a640', grassDark: '#8a6420', plank: '#3a3f46', plankDark: '#1c1e22', rope: '#e8d8a8', ropeDark: '#a89870' } };
 
+WORLDS[37].kits = ['world31/shrunk-kit.js']; // (for the background painters: the frame of all four levels, K.frame, comes from World 31)
+
 // 38-1 Skyscraper Window Climb, 38-2 Laser Vault Heist, 38-3 Air Vent Crawl, 38-4 Speedboat Getaway (Gavyn's order)
 LEVELS.push(...['spyclimb', 'spyvault', 'spyvents', 'spyboat'].map(k => SPY.defs[k]).filter(Boolean));

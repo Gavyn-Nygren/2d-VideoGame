@@ -8,6 +8,7 @@
      BO points the track at a spot a little further along the good way (RAIL.WAY, where the marbles lie), over or under
      the paper dragon, and lays a loop where a ring of marbles hangs. */
   cpuBrain('windtrain', {
+    noIdleStop: true, // (the train rolls on by itself, so it always needs somebody who lays track)
     reset(S) { S.tap = 0; S.jump = 0; S.off = 0; S.hits = 0; S.up = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.truck || info.intro) return out; const R = RAIL, [A, B] = st.plan; S.tap -= dt; S.jump -= dt; const tap = (every = 0.16) => { if (S.tap <= 0) { out.act = 'tap'; S.tap = every; } };

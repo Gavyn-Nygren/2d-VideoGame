@@ -21,6 +21,15 @@ async function open(browser, file, vp) {
   return { page, errors };
 }
 
+// the world map has ten worlds a page: turn to the one world w is on
+async function turnTo(page, w) {
+  for (let i = 0; i < 9 && !(await page.$(`.wtile[data-w="${w}"]`)); i++) {
+    const first = await page.evaluate(() => { const t = document.querySelector('.wtile'); return t ? +t.dataset.w : 0; });
+    if (!await page.evaluate(d => { const b = document.querySelector('.pagearrow.' + d); if (b) b.click(); return !!b; }, first > w ? 'prev' : 'next')) break;
+    await page.waitForTimeout(500);
+  }
+}
+
 (async () => {
   const browser = await chromium.launch();
   let bad = 0;
@@ -30,7 +39,7 @@ async function open(browser, file, vp) {
   {
     const { page, errors } = await open(browser, 'index.html');
     await page.click('[data-act="worlds"]');
-    await page.waitForTimeout(600);
+    await page.waitForTimeout(600); await turnTo(page, 23);
     const tiles = await page.evaluate(() => [...document.querySelectorAll('.wtile')].map(b => ({ w: +b.dataset.w, name: b.querySelector('.wname').textContent, meta: b.querySelector('.wmeta').textContent })));
     const w24 = tiles.find(t => t.w === 23);
     check(!!w24 && /Toy Box Town/.test(w24.name), 'world map has World 24 Toy Box Town: ' + JSON.stringify(w24));
@@ -79,6 +88,7 @@ async function open(browser, file, vp) {
     for (let k = 0; k < 4; k++) {
       const r = await page.evaluate(async () => {
         const P = window.__pipbo, G = P.G;
+        if (G.mode === 'ready') P.readyGo();
         G.manual = true; G.introT = 0; G.cpuOn = [true, true];
         const i = G.levelIndex;
         let n = 0;
@@ -93,6 +103,7 @@ async function open(browser, file, vp) {
       if (k === 3) await shot(page, 'results-24-4');
       await page.click('[data-act="next"]');
       await page.waitForTimeout(900);
+      await page.waitForFunction(() => window.__pipbo.G.mode !== 'loading', null, { timeout: 60000 }); // (a drawn level waits for its first pictures)
       if (k < 3) {
         const now = await page.evaluate(() => window.__pipbo.levelCode(window.__pipbo.G.levelIndex));
         check(now === '24-' + (k + 2), 'next went to ' + now);
@@ -116,7 +127,7 @@ async function open(browser, file, vp) {
       await page.evaluate(w => { const P = window.__pipbo; P.showTitle(); }, w);
       await page.waitForTimeout(150);
       await page.click('[data-act="worlds"]').catch(() => {});
-      await page.waitForTimeout(150);
+      await page.waitForTimeout(150); await turnTo(page, w);
       await page.evaluate(w => { const b = document.querySelector('.wtile[data-w="' + w + '"]'); b && b.click(); }, w);
       await page.waitForTimeout(350);
     }

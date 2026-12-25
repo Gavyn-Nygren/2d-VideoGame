@@ -14,6 +14,7 @@
      stop (CPU.idleStop) waits as well. Team brains always play at full skill. */
   const M = () => MODES.bridge;
   cpuBrain('bridge', {
+    bubblePos: () => null, // (HEROCITY.talk draws what it says, in the comic's own balloons)
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.c || info.intro || st.waiting || HEROCITY.book.busy()) return out;
@@ -43,7 +44,7 @@
       if (!info.partnerCpu) {
         if (str && me.st === 'span' && pl.stage === 'cross') cpuSay(p, 'Walk across me!', 1.2);
         else if (str && pl.stage === 'span' && !pl.str.act) cpuSay(p, 'Bring the bus to the edge!', 1.4);
-        else if (!str && pl.stage === 'walk' && Math.abs(me.x - pl.lift.x) < 20) cpuSay(p, 'Stretch over the gap!', 1.4);
+        else if (!str && pl.stage === 'walk' && Math.abs(me.x - pl.lift.x) < 20) cpuSay(p, pl.str.why === 'wire' ? 'Pull that wire aside!' : pl.str.why === 'over' ? 'Boing over to me!' : 'Stretch over the gap!', 1.4);
         else if (!str && pl.stage === 'get' && Math.abs(me.x - st.bus.x) < 30) cpuSay(p, 'Got the bus!', 1.0);
       }
       return out;

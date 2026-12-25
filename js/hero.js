@@ -16,6 +16,7 @@
      p.gaze   [x, y] -1..1 where the eyes look (otherwise ahead, or at the partner when idle)
      p.noShade  true: no shadow at their feet (flying, falling, swimming)     p.hide  true: not drawn (the level does it)
      p.anim, p.outfit   the walk and the outfit of a hero that is not in the level (the previews' heroes)
+     p.art    a level's own painter for the parts, with the functions of HeroArt (World 32's comic costumes), and behind(p, w, h): a cape, behind everything
      p.rot    turns the whole hero about the middle of the body, in radians (swinging, flipping, upside down); no ground shadow
    heroPose(id, pose) sets the pose on G.players[id] for this frame only. */
 'use strict';
@@ -118,7 +119,7 @@ const HeroArt = {
 
 function heroDraw(p) {
   if (ctx._c) { const g = ctx; ctx = g._c; try { heroDraw(p); } finally { ctx = g; } return; } // (called from inside Quill.live: the heroes have their own pen)
-  const id = p.id, K = heroArt(), s = K.skin[id], a = heroAnim(p), t = G.clock, f = p.face === 0 ? 0 : p.face < 0 ? -1 : 1, fs = f || 1;
+  const id = p.id, K = p.art || heroArt(), s = K.skin[id], a = heroAnim(p), t = G.clock, f = p.face === 0 ? 0 : p.face < 0 ? -1 : 1, fs = f || 1;
   const of = p.outfit === undefined ? outfitNow() : p.outfit, look0 = of && of.looks[id], oo = look0 && { face: p.face, t, vx: p.vx };
   const pose = p.pose && (p._poseT === undefined || t - p._poseT < 0.05) ? p.pose : '';
   const sp = Math.abs(p.vx), air = !p.grounded && !pose, run = p.grounded && sp > 14 && !pose, stun = p.stun > 0;
@@ -163,6 +164,7 @@ function heroDraw(p) {
   const far = fs > 0 ? 0 : 1;
   const drawHand = k => { const q = hand(k), side = k ? 1 : -1; K.limb(side * (w / 2 - 1.2), -h * (q[1] < -h * 0.6 ? 0.4 : 0.32), q[0], q[1], s, 2.8, 2.9); };
   ctx.save();
+  if (K.behind) { ctx.save(); ctx.translate(0, up); ctx.rotate(tilt); K.behind(p, w, h); ctx.restore(); }
   if (legs) { const q = far ? F1 : F0; K.foot(q[0], q[1], q[2], s, fs); }
   ctx.translate(0, up); ctx.rotate(tilt);
   if (look0) outfitLayer(oc, look0, 'back', id, 0, 0, w, h, oo);
