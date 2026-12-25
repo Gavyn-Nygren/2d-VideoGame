@@ -3,21 +3,21 @@
    lead, verdigris, brass and soot; painted panels with the paint worn off along their edges; lamps, gauges and grilles where a
    machine has a face. Every part is bolted to something.
 
-   IW is World 16's metal kit (CQ: metal, pipe, gear, girder, column, window, gauge, tap, brick, plates, chain, steam) with more:
-     IW.pens(kit)                          every painter of a kit gets the plain canvas and its colours as given
-     IW.skin(c, P, col, o)                 a shape of painted sheet metal. o: { vol: 'x' upright round, 'y' lying round, 'ball', else
+   IRW is World 16's metal kit (CQ: metal, pipe, gear, girder, column, window, gauge, tap, brick, plates, chain, steam) with more:
+     IRW.pens(kit)                          every painter of a kit gets the plain canvas and its colours as given
+     IRW.skin(c, P, col, o)                 a shape of painted sheet metal. o: { vol: 'x' upright round, 'y' lying round, 'ball', else
                                            flat, wear: 0..1 bare edges, grime: 0..1, mark: (b, ink) => paint inside, seed }
-     IW.edge(c, P, w, col, o)              the light along the edges that face it (upper right), broken like a worn one
-     IW.plate(c, x, y, w, h, col, o)       a riveted panel. o.rv: how far apart the rivets are (0 = none)
-     IW.rivets(c, x0, y0, x1, y1, n, col, r)   IW.hex(c, x, y, r, col) a nut   IW.streaks(c, box, seed, n) rust that ran down
-     IW.stripes(c, x, y, w, h, s)          warning bars painted by hand, chipped
-     IW.ring(c, x, y, r0, r1, col)   IW.orb(c, x, y, r, col) a ball joint   IW.lens(c, x, y, r, o) a lamp or an eye
-     IW.glass(c, P, o)   IW.rod(c, x0, y0, x1, y1, w, col) a bright piston rod   IW.spring, IW.hose, IW.tyre, IW.spoked, IW.grille
-     IW.tread(c, x, y, w, h, col, seed)    chequered floor plate   IW.word(c, text, x, y, size, col, o) lettering in paint
-     IW.flame(x, y, w, h, t, a) IW.links(x0, y0, x1, y1, s)   drawn every frame: fire, a chain between two points */
+     IRW.edge(c, P, w, col, o)              the light along the edges that face it (upper right), broken like a worn one
+     IRW.plate(c, x, y, w, h, col, o)       a riveted panel. o.rv: how far apart the rivets are (0 = none)
+     IRW.rivets(c, x0, y0, x1, y1, n, col, r)   IRW.hex(c, x, y, r, col) a nut   IRW.streaks(c, box, seed, n) rust that ran down
+     IRW.stripes(c, x, y, w, h, s)          warning bars painted by hand, chipped
+     IRW.ring(c, x, y, r0, r1, col)   IRW.orb(c, x, y, r, col) a ball joint   IRW.lens(c, x, y, r, o) a lamp or an eye
+     IRW.glass(c, P, o)   IRW.rod(c, x0, y0, x1, y1, w, col) a bright piston rod   IRW.spring, IRW.hose, IRW.tyre, IRW.spoked, IRW.grille
+     IRW.tread(c, x, y, w, h, col, seed)    chequered floor plate   IRW.word(c, text, x, y, size, col, o) lettering in paint
+     IRW.flame(x, y, w, h, t, a) IRW.links(x0, y0, x1, y1, s)   drawn every frame: fire, a chain between two points */
 'use strict';
 
-const IW = Object.assign(Object.create(CQ), {
+const IRW = Object.assign(Object.create(CQ), {
   STEEL: '#87908f', GUN: '#4b5359', OXIDE: '#8a4133', LEAD: '#ab5a3a', BRASS: '#b98d42', COPPER: '#a9633f', VERD: '#5b8072', CREAM: '#e0d1ae', OCHRE: '#c79a43', SOOT: '#2b2728', PIP: '#cb642b', BO: '#3e6ea6', NAVY: '#33475c', SLATE: '#5d6a74', LAMP: '#f6d08a', WOOD: '#7a5236',
   // a kit whose painters are written with the pen
   pens(kit, skip = []) { for (const k of Object.keys(kit)) if (typeof kit[k] === 'function' && !skip.includes(k)) Quill.pens(kit, [k]); return kit; },
