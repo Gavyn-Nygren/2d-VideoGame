@@ -33,33 +33,33 @@ SUBD.makeLand = () => {
   F.push([11090, 3300], [11300, 3390], [11700, 3420], [12800, 3416], [13120, 3350], [13230, 3100], [13170, 2600], [13250, 2100], [13180, 1600], [13260, 1100], [13200, 700], [13290, 380], [13420, 190], [13700, 120]);
   isle.push([11060, 3140], [11110, 2960], [11050, 2500], [11130, 2000], [11060, 1600], [11140, 1250], [11070, 900], [11110, 560], [11030, 330], [10800, 236], [9600, 150], [8200, 120], [7000, 150], [6400, 226]);
   const arch = (x, y, w, h, t) => [[x - w / 2 - t, y + 60], [x - w / 2 - t * 0.9, y - h * 0.5], [x - w * 0.3, y - h - t * 0.8], [x + w * 0.1, y - h - t], [x + w * 0.44, y - h * 0.8 - t * 0.4], [x + w / 2 + t * 0.8, y - h * 0.4], [x + w / 2 + t, y + 60], [x + w / 2, y + 50], [x + w * 0.45, y - h * 0.4], [x + w * 0.2, y - h * 0.86], [x - w * 0.2, y - h * 0.9], [x - w * 0.46, y - h * 0.45], [x - w / 2, y + 50]];
-  return Crag.make({
+  // the sea stack in the forest stands on the sea bed; one swims over its top
+  const stack = [[4940, 1090], [4984, 930], [4966, 760], [4998, 632], [5076, 558], [5152, 606], [5172, 730], [5158, 900], [5216, 1090]];
+  return DEEP.ground(Crag.make({
     key: 'subduo', floor: F, wob: 6, zoom: 1.2, seed: 8,
-    rocks: [isle, arch(1560, 890, 210, 250, 52), arch(2250, 890, 230, 280, 60), [[2950, 330], [3040, 262], [3190, 246], [3330, 300], [3360, 420], [3270, 520], [3200, 588], [3110, 590], [3040, 500], [2960, 430]], [[4980, 640], [5070, 560], [5160, 600], [5150, 700], [5060, 740], [4990, 710]]],
-    pal(x, y) {
-      const deep = clamp((y - 1050) / 900, 0, 1), k = clamp((x - 3300) / 400, 0, 1), basin = x > 11050, m = (a, b, u) => tMix(a, b, u), hot = y > 2900 ? clamp(1 - Math.abs(x - 8700) / 900, 0, 1) : 0, col = m(m(m('#b5838c', '#6f8a78', k), basin ? '#4c6684' : '#47508a', deep), '#7a4458', hot);
-      return { col, deep: m('#3a2c4e', '#141a3c', deep), stone: m(m('#e0a898', '#94a886', k), basin ? '#7d9ab0' : '#6d78b8', deep), rim: m(m('#fff2c8', '#a8c8ff', deep), '#ffb07a', hot), top: y < 330 ? '#7fc45a' : m(m('#f2dca2', '#c9d08a', k), basin ? '#b4c4b8' : '#7f8fc8', deep), top2: y < 330 ? '#4f9a48' : m(m('#d8b57a', '#8fa866', k), basin ? '#7f98a0' : '#56639c', deep), cover: y < 330 ? 13 : 10 };
-    },
+    rocks: [isle, arch(1560, 890, 210, 250, 52), arch(2250, 890, 230, 280, 60), [[2950, 330], [3040, 262], [3190, 246], [3330, 300], [3360, 420], [3270, 520], [3200, 588], [3110, 590], [3040, 500], [2960, 430]], stack],
     grow: [
-      SEA.grow(['stag', 'fan', 'brain', 'tube', 'table', 'lettuce', 'anemone'], 46, [26, 72], { to: 3340, y0: 420, y1: 1000 }),
-      SEA.grow(['star', 'shell', 'urchin', 'grass', 'anemone'], 60, [14, 24], { to: 3340, y0: 420 }),
-      SEA.grow(['grass', 'brain', 'fan', 'lettuce', 'shell', 'anemone'], 58, [22, 46], { from: 3340, to: 5560, y1: 1140, y0: 420 }),
-      SEA.grow(['stag', 'tube', 'fan', 'lettuce', 'anemone', 'brain'], 40, [18, 44], { up: -0.25, to: 3380, y0: 420, y1: 1000 }), SEA.grow(['stag', 'tube', 'fan'], 90, [20, 40], { up: 0.05, from: 3380, to: 5500, y0: 420, y1: 1000 }),
-      SEA.grow(['crystal'], 120, [22, 52], { up: 0.1, from: 5500, to: 11000, y0: 1350 }), SEA.grow(['crystal'], 170, [20, 46], { up: -0.5, from: 5500, to: 10900, y0: 1300 }),
-      SEA.grow(['bones', 'barnacle', 'urchin', 'tube'], 150, [20, 44], { from: 5600, to: 11000, y0: 1300 }),
-      SEA.grow(['stag', 'fan', 'table', 'tube', 'grass', 'star', 'anemone'], 74, [22, 56], { from: 11080, y0: 2800, cols: ['#5f9ad0', '#6fb8c4', '#8f8fe0', '#5fc4b0', '#c48fd0'] }),
-      SEA.grow(['stag', 'tube', 'fan', 'brain'], 130, [22, 44], { up: 0.12, from: 11000, y0: 420, y1: 2800 }),
-      { every: 150, up: 0.7, s: [90, 170], box: 1.5, y1: 330, from: 6300, paint(c, s, R) { SUBart.palm(c, s, R); } },
-      { every: 40, up: 0.6, s: [18, 40], box: 1.5, y1: 330, paint(c, s, R) { Brush.bush(c, 0, 4, s, { leaf: R.pick(['#4f9a48', '#6fb84e', '#3f8a52']) }, R.int(1, 99)); } },
+      SEA.grow(['stag', 'fan', 'brain', 'tube', 'table', 'lettuce', 'anemone', 'barrel', 'finger'], 46, [28, 78], { to: 3340, y0: 420, y1: 1000 }),
+      SEA.grow(['star', 'shell', 'urchin', 'grass', 'whip', 'feather'], 60, [16, 28], { to: 3340, y0: 420 }),
+      SEA.grow(['grass', 'weed', 'brain', 'fan', 'lettuce', 'finger', 'shell'], 58, [24, 50], { from: 3340, to: 5560, y1: 1140, y0: 420 }),
+      SEA.grow(['stag', 'tube', 'fan', 'whip', 'finger'], 46, [18, 44], { up: -0.25, to: 3380, y0: 420, y1: 1000 }), SEA.grow(['tube', 'fan', 'whip'], 90, [20, 40], { up: 0.05, from: 3380, to: 5500, y0: 420, y1: 1000 }),
+      SEA.grow(['pen'], 120, [26, 58], { from: 5500, to: 11000, y0: 1350 }), SEA.grow(['whip', 'fan', 'tube'], 210, [20, 46], { up: -0.5, from: 5500, to: 10900, y0: 1300, cols: ['#7f8fc0', '#8a6fa8', '#5f8fa8'] }),
+      SEA.grow(['bones', 'urchin', 'feather', 'barnacle'], 150, [22, 48], { from: 5600, to: 8000, y0: 1300 }), SEA.grow(['vent', 'vent', 'urchin', 'bones'], 96, [22, 52], { from: 8000, to: 9500, y0: 1300 }), SEA.grow(['bones', 'pen', 'barnacle'], 140, [24, 50], { from: 9500, to: 11000, y0: 1300 }),
+      SEA.grow(['stag', 'fan', 'table', 'tube', 'grass', 'star', 'anemone', 'barrel'], 74, [24, 60], { from: 11080, y0: 2800, cols: ['#6f97b4', '#6fa8a4', '#8a86b8', '#5f9a90', '#a884ac'] }),
+      SEA.grow(['stag', 'tube', 'fan', 'brain', 'whip'], 130, [22, 46], { up: 0.12, from: 11000, y0: 420, y1: 2800 }),
+      { every: 150, up: 0.7, s: [100, 180], box: 1.5, y1: 330, from: 6300, stand: true, behind: true, paint(c, s, R) { QB.tree(Quill.raw(c), 0, 8, s, { leaf: R.pick(['#6d8a42', '#7f9648']), trunk: '#7a6048' }, R.int(1, 99), 'palm'); } },
+      { every: 40, up: 0.6, s: [18, 40], box: 1.7, y1: 330, stand: true, paint(c, s, R) { if (R() < 0.6) QB.fern(Quill.raw(c), 0, 3, s, { leaf: R.pick(['#66853c', '#7a9444', '#55763c']) }, R.int(1, 99)); else QB.bush(Quill.raw(c), 0, 4, s, { leaf: R.pick(['#6d8a42', '#5a7a3a']) }, R.int(1, 99)); } },
     ],
-  });
+  }), (x, y) => (y < 326 ? 'islet' : x < 3300 ? 'reef' : x < 5600 && y < 1180 ? 'kelp' : x > 11050 ? 'basin' : y > 2900 && Math.abs(x - 8750) < 760 ? 'hot' : 'trench'));
 };
+// where a weed at x has its foot: on the sea bed, or on the stack
+SUBD.foot = x => { let y = SUBD.land.y(x); if (x > 4984 && x < 5172) for (const e of SUBD.land.edge) if (e.ny < -0.3 && e.y > 500 && e.y < y && Math.abs(e.x - x) < 14) y = e.y; return y; };
 
 (() => {
   const LV = LEVELS.find(l => l.name === 'Submarine Duo');
   for (const k of ['rooms', 'roomWord', 'jobOf', 'jobSwap', 'medals', 'signs']) delete LV[k];
   Object.assign(LV, Land.make(Math.ceil(SUBD.W / T), Math.ceil(SUBD.H / T), m => { m.put(19, 5, '1'); m.put(18, 5, '2'); }), {
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
+    big: true, drawn: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, recordName: 'Submarine Duo 2', loadScene: 'sea-reef', scenes: ['sea-reef', 'sea-kelp', 'sea-trench', 'sea-wreck'],
     cam: { zoom: 1.24, min: 0.6, look: 110, pad: [120, 90], y: 0.5, leash: false },
     jobs: {
       pilot: { title: 'Pilot', act: 'turbo', legend: '<kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> steer the sub', howTo: ['A turbo burst smashes through cracked walls.'] },
@@ -122,7 +122,7 @@ Object.assign(SUBD, {
       clams: [[1880, 0], [2600, 1.2], [3560, 0.4], [4250, 0.9]].map(([x, f]) => ({ x, y: L.y(x) - 4, f, open: 0, pearl: true, snapT: 0 })),
       plug: { kind: 'plug', x: 3158, y: 650, a: 0, strain: 0, need: 1.5, done: false, r: 62, vx: 0, vy: 0, gone: 0 },
       knots: [[3890, 660], [4400, 850], [5110, 500]].map(([x, y], i) => ({ kind: 'knot', x, y, strain: 0, need: 0.75, done: false, open: 0, i, pull: 0 })),
-      eels: [[4660, 772, -1.5], [4240, 992, -1.35], [5060, 742, 1.6], [7330, 0, -1.5], [8960, 0, 1.6]].map(([x, y, a], i) => { const q = S.cave(x); return { x, y: y || (a < 0 ? q.c + q.h + 6 : q.c - q.h + 4), a, out: 0, wait: 1 + i * 0.7, st: 'in', t: 0, hx: x, hy: y }; }),
+      eels: [[4660, 772, -1.5], [4240, 992, -1.35], [4980, 770, 3.1], [7330, 0, -1.5], [8960, 0, 1.6]].map(([x, y, a], i) => { const q = S.cave(x); return { x, y: y || (a < 0 ? q.c + q.h + 6 : q.c - q.h + 4), a, out: 0, wait: 1 + i * 0.7, st: 'in', t: 0, hx: x, hy: y }; }),
       walls: [wall(5835, 1140, 300, true), cw(7900), cw(9560)],
       anglers: [[6030, 1640, -1], [5680, 1960, 1], [6040, 2290, -1], [5680, 2650, 1], [6040, 2930, -1]].map(([x, y, f]) => ({ x, y, x0: x, y0: y, vx: 0, vy: 0, face: f, scare: 0, bite: 0, t: Math.random() * 5, lure: null })),
       things: [thing('barrel', 6900, 0), thing('puffer', 7420, 0), thing('barrel', 8260, 0), thing('puffer', 8700, 0), thing('barrel', 9180, 0), thing('puffer', 9760, 0), thing('barrel', 10130, 0)].map((o, i) => { const q = S.cave(o.x); o.y = o.kind === 'barrel' ? q.c + q.h - 40 : q.c + (i % 3 - 1) * 50; o.home = [o.x, o.y]; return o; }),
@@ -144,19 +144,53 @@ Object.assign(SUBD, {
     if (st.sq.arm.st === 'hold') q.push(near(st.sq.arm, st.sq.arm.x, st.sq.arm.y, 50));
     for (const o of st.things) if (o.live) q.push(near(o, o.x, o.y, 46));
     if (st.sq.mode === 'stuck' && st.sq.t > 0.4 && !st.anchor.done) q.push(near(st.anchor, st.anchor.x, st.anchor.y, 48));
-    for (const b of st.bags) if (b.on < 0) q.push(near(b, b.x, b.y + 16, 50));
+    for (const b of st.bags) if (b.on < 0) q.push(near(b, b.x, b.y, 62));
     return q.filter(Boolean).sort((a, b) => (a[1] === st.sq.arm ? -99 : a[0]) - (b[1] === st.sq.arm ? -99 : b[0])).map(a => a[1])[0] || null;
   },
   ringAt(st, i) { const w = st.wreck, r = st.rings[i], c = Math.cos(w.tilt), s = Math.sin(w.tilt); return [w.x + r[0] * c - r[1] * s, w.y + r[0] * s + r[1] * c]; },
 
+  // is there room for the sub in square (i, j) of the chart? (20 px squares, each looked at once)
+  room(i, j) {
+    const M = this._room || (this._room = new Map()), key = i * 1000 + j; let v = M.get(key); if (v !== undefined) return v; const x = i * 20 + 10, y = j * 20 + 10;
+    v = y > this.sea && x > 60 && y < 3700 && ![[-32, 5, 28], [34, 5, 28], [0, -30, 31]].some(b => this.land.hit(x + b[0], y + b[1], b[2])); M.set(key, v); return v;
+  },
+  // how many squares it is from everywhere around to way point k
+  chart(k) {
+    const C = this._chart || (this._chart = []); if (C[k]) return C[k]; const D = C[k] = new Map(), i0 = Math.floor(this.way[k][0] / 20), j0 = Math.floor(this.way[k][1] / 20); let ring = [];
+    for (let r = 1; r < 8 && !ring.length; r++) for (let a = -r; a <= r; a++) for (let b = -r; b <= r; b++) if (this.room(i0 + a, j0 + b)) { D.set((i0 + a) * 1000 + j0 + b, 0); ring.push([i0 + a, j0 + b]); }
+    for (let n = 1; n < 130 && ring.length; n++) { const next = []; for (const [i, j] of ring) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const key = (i + a) * 1000 + j + b; if (!D.has(key) && this.room(i + a, j + b)) { D.set(key, n); next.push([i + a, j + b]); } } ring = next; }
+    return D;
+  },
+  // where to steer for way point k: there, or round whatever rock is in between (they may have drifted off, or a long way back)
+  toward(st, k) {
+    const s = st.sub, v = st.via; if (v && v.k === k && st.t >= v.t && st.t - v.t < 0.2) return v.p;
+    const open = (x, y) => { const dx = x - s.x, dy = y - s.y, d = Math.hypot(dx, dy); for (let q = 24; q < d; q += 16) if (!this.room(Math.floor((s.x + dx * q / d) / 20), Math.floor((s.y + dy * q / d) / 20))) return false; return true; };
+    let p = this.way[k], i = Math.floor(s.x / 20), j = Math.floor(s.y / 20); if (!open(...p)) {
+      // the chart that knows this place, and the square of it that is nearest
+      let D = null, b = 1e9; const at = (i, j) => { const d = D.get(i * 1000 + j); return d === undefined ? 1e9 : d; };
+      for (let m = k; m >= 0 && b === 1e9; m--) { D = this.chart(m); for (let r = 0; r < 7 && b === 1e9; r++) { let e = 1e9, c = null; for (let x = -r; x <= r; x++) for (let y = -r; y <= r; y++) { const d = at(i + x, j + y) + Math.hypot(x, y) * 3; if (d < e) { e = d; c = [i + x, j + y]; } } if (c) { [i, j] = c; b = at(i, j); p = [i * 20 + 10, j * 20 + 10]; } } }
+      for (let n = 0; n < 40 && b < 1e9 && b > 0; n++) { let to = null, d = b; for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [1, -1], [-1, 1], [-1, -1]]) { const e = at(i + x, j + y); if (e < d) { d = e; to = [i + x, j + y]; } } if (!to) break; [i, j] = to; b = d; const q = [i * 20 + 10, j * 20 + 10]; if (n > 2 && !open(...q)) break; p = q; }
+      const dx = p[0] - s.x, dy = p[1] - s.y, d = Math.hypot(dx, dy); if (d > 1 && d < 150) p = [s.x + dx / d * 150, s.y + dy / d * 150]; // (a direction to hold, not a spot to stop at)
+    }
+    st.via = { k, t: st.t, p }; return p;
+  },
   // what to do next: { sx, sy (where the sub should be), tx, ty (where the claw should be), act: 'grab' | 'drop', turbo, why }
   plan(st) {
+    const out = this.next(st), c = st.claw.hold; // (hands full, and a job to do: away with the barrel first)
+    if (c && (c.kind === 'barrel' || c.kind === 'puffer') && ['plug', 'knot', 'anchor', 'bag'].includes(out.why)) Object.assign(out, { why: 'throw', act: 'drop', tx: st.sub.x - 120, ty: st.sub.y });
+    // beside the wreck, and the job is over it or behind it: up and over
+    const w = st.wreck, s = st.sub, dx = s.x - w.x, side = Math.sign(dx) || 1; if ((out.why === 'bag' || out.why === 'hook') && !w.lift && Math.abs(dx) > 412 && Math.abs(dx) < 620 && (out.sx - w.x) * side < 412) {
+      if (s.y > w.y - 300) { out.sx = w.x + side * 480; out.sy = w.y - 400; } else { out.sx = Math.max(-1, Math.min(1, (out.sx - w.x) / 300)) * 300 + w.x; out.sy = Math.min(out.sy, w.y - 340); }
+    }
+    return out;
+  },
+  next(st) {
     const s = st.sub, S = SUBD, way = S.way, out = { why: 'go' };
     if (st.phase !== 'go') return { why: 'wait' };
     if (!st.plug.done && s.x > 2700) { const h = st.claw.hold === st.plug; return { why: h ? 'pull' : 'plug', sx: h ? 2700 : 2975, sy: h ? 650 : 632, tx: 3104, ty: 655, act: h ? '' : 'grab', turbo: h && st.plug.strain > 0.2 }; }
     for (const k of st.knots) if (!k.done && s.x > k.x - 360 && s.x < k.x + 80) { const h = st.claw.hold === k; return { why: h ? 'pull' : 'knot', sx: h ? k.x - 420 : k.x - 128, sy: k.y - 30, tx: k.x, ty: k.y, act: h ? '' : 'grab' }; }
     const q = st.sq;
-    if (q.mode === 'stuck' && !st.anchor.done) { const h = st.claw.hold === st.anchor; return { why: h ? 'pull' : 'anchor', sx: h ? 11600 : 11210, sy: h ? 3180 : 3150, tx: st.anchor.x, ty: st.anchor.y, act: h ? '' : 'grab', turbo: h }; }
+    if (q.mode === 'stuck' && !st.anchor.done && s.x > 10700) { const h = st.claw.hold === st.anchor; return { why: h ? 'pull' : 'anchor', sx: h ? 11600 : 11210, sy: h ? 3180 : 3150, tx: st.anchor.x, ty: st.anchor.y, act: h ? '' : 'grab', turbo: h }; }
     if (q.arm.st === 'hold') Object.assign(out, { tx: q.arm.x, ty: q.arm.y, act: 'grab', why: 'pinch' });
     const c = st.claw.hold; if (c && (c.kind === 'barrel' || c.kind === 'puffer')) Object.assign(out, { tx: s.x - 120, ty: s.y, act: 'drop', why: 'throw' });
     if (s.x > 11060 && st.anchor.done) {
@@ -166,7 +200,7 @@ Object.assign(SUBD, {
     }
     // along the way, or along the cave
     while (st.k < way.length - 1 && (Math.hypot(way[st.k][0] - s.x, way[st.k][1] - s.y) < 95 || (way[st.k][0] < s.x - 60 && st.k < 16))) st.k++;
-    if (s.x > 6000 && s.y > 2990) { const x = Math.min(11230, s.x + 190); out.sx = x; out.sy = x < 11010 ? S.cave(x).c   : 3150; } else { out.sx = way[st.k][0]; out.sy = way[st.k][1]; }
+    if (s.x > 6000 && s.y > 2990) { const x = Math.min(11230, s.x + 190); out.sx = x; out.sy = x < 11010 ? S.cave(x).c   : 3150; } else { const p = S.toward(st, st.k); out.sx = p[0]; out.sy = p[1]; }
     const w = st.walls.find(v => !v.broken); if (w) { if (w.up) { if (s.x > 5560 && s.y > 830 && s.y < 1130) { out.sx = 5835; out.sy = Math.abs(s.x - 5835) < 60 ? 1300 : 960; out.turbo = Math.abs(s.x - 5835) < 90 && s.y > 860; out.ram = out.turbo ? 'down' : ''; } } else if (s.x > w.x - 420 && s.x < w.x) { out.sx = w.x + 200; out.sy = w.y; out.turbo = s.x > w.x - 260; out.ram = out.turbo ? 'right' : ''; } }
     if (q.mode === 'chase' && q.arm.st === 'aim' && q.arm.t < 0.3) out.turbo = true;
     return out;
@@ -182,7 +216,7 @@ Object.assign(SUBD, {
     if (st.phase === 'hang') {
       st.hangT += dt; const a = Math.sin(st.hangT * 2.1) * 0.12 + (A[0] + B[0]) * 0.05 * Math.sin(st.hangT * 5); s.x = S.crane[0] + Math.sin(a) * 128; s.y = S.crane[1] + Math.cos(a) * 128; s.tilt = -a * 0.6; if (Math.floor(st.hangT * 2.6) !== Math.floor((st.hangT - dt) * 2.6)) Sfx.play('subCreak');
       if (st.hangT > 1.9) { st.phase = 'drop'; Sfx.play('subSnap'); FX.sparks(S.crane[0], S.crane[1] + 60, 12, '#ffe0a0'); s.vx = 40; s.vy = 0; fxShake(0.1); }
-    } else if (st.phase === 'drop') { s.vy += 1100 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.tilt += dt * 0.5; if (s.y > S.sea) { st.phase = 'go'; s.air = false; s.vy = Math.min(s.vy, 460); FX.splash(s.x, S.sea, 3.4, '#e8fbff'); FX.bubbles(s.x, s.y + 20, 34); Sfx.play('subSplash'); fxShake(0.3); Cam.punch(0.07); HUD.chapter('Sunny Reef'); G.introDone = true; } }
+    } else if (st.phase === 'drop') { s.vy += 1100 * dt; s.x += s.vx * dt; s.y += s.vy * dt; s.tilt += dt * 0.5; if (s.y > S.sea) { st.phase = 'go'; s.air = false; s.vy = Math.min(s.vy, 460); DEEP.splash(s.x, S.sea, 3.4); FX.bubbles(s.x, s.y + 20, 34); Sfx.play('subSplash'); fxShake(0.3); Cam.punch(0.07); HUD.chapter('Sunny Reef'); G.introDone = true; } }
     if (st.phase !== 'go') { this.arm(st, dt, [0, 0]); this.seat(st); return; }
 
     // ---- the pilot
@@ -196,7 +230,7 @@ Object.assign(SUBD, {
     this.hug(st, dt);
     s.x += s.vx * dt; s.y += s.vy * dt;
     // in and out of the water
-    if (!s.air && s.y < S.sea - 6) { if (s.vy < -210) { s.air = true; FX.splash(s.x, S.sea, 1.6, '#e8fbff'); Sfx.play('subSplash', 1.4); } else { s.y = S.sea - 6; s.vy = Math.max(0, s.vy); } } else if (s.air && s.y > S.sea && s.vy > 0) { s.air = false; FX.splash(s.x, S.sea, 2, '#e8fbff'); FX.bubbles(s.x, s.y + 20, 14); Sfx.play('subSplash', 1.2); s.vy *= 0.6; }
+    if (!s.air && s.y < S.sea - 6) { if (s.vy < -210) { s.air = true; DEEP.splash(s.x, S.sea, 1.6); Sfx.play('subSplash', 1.4); } else { s.y = S.sea - 6; s.vy = Math.max(0, s.vy); } } else if (s.air && s.y > S.sea && s.vy > 0) { s.air = false; DEEP.splash(s.x, S.sea, 2); FX.bubbles(s.x, s.y + 20, 14); Sfx.play('subSplash', 1.2); s.vy *= 0.6; }
     this.solids(st, dt);
     // which way it looks: turned by holding the stick (never while the squid is behind it, or while pulling)
     const chase = st.sq.mode === 'chase', pulling = c.hold && c.hold.need; s.turn = clamp(s.turn + (chase ? 1 : pulling ? 0 : Math.abs(A[0]) > 0.4 ? Math.sign(A[0]) : 0) * dt * 6, -1, 1); if (Math.abs(s.turn) > 0.2) s.face = Math.sign(s.turn);
@@ -209,7 +243,7 @@ Object.assign(SUBD, {
     const part = st.wreck.lift ? 5 : s.x > 11100 ? 5 : chase || s.x > 6500 ? 4 : s.y > 1190 && s.x > 5400 ? 3 : s.x > 3330 ? 2 : 1;
     if (part > (st.part || 1)) { st.part = part; if (part !== 4) HUD.chapter(['', '', 'Kelp Forest', 'The Trench', '', 'The Old Galleon'][part]); } else if (!st.part) st.part = part;
     // the picture: closer in the reef, wide in the cave and round the wreck
-    const z = [1.24, 1.24, 1.2, 1.2, st.sq.mode === 'chase' || st.sq.mode === 'wake' ? 0.88 : 1.05, st.wreck.lift ? 0.82 : 0.98][st.part || 1], f = Cam.cfg; f.zoom += (z - f.zoom) * Math.min(1, dt * 1.2); f.look = st.part === 4 ? 60 : 110; Cam.lead = chase || st.sq.mode === 'wake' ? { x: s.x - 260, y: s.y } : st.sq.mode === 'ram' || st.sq.mode === 'stuck' || st.sq.mode === 'glad' && st.sq.t < 2.6 ? { x: Math.max(S.gap[0] - 130, s.x - 420), y: S.gap[1] } : st.wreck.lift ? { x: st.wreck.x, y: st.wreck.y - 200 } : null;
+    const z = [1.24, 1.24, 1.2, 1.2, st.sq.mode === 'chase' || st.sq.mode === 'wake' ? 0.88 : 1.05, st.wreck.lift ? 0.82 : 0.98][st.part || 1], f = Cam.cfg; f.zoom += (z - f.zoom) * Math.min(1, dt * 1.2); f.look = st.part === 4 ? 60 : 110; Cam.lead = chase || st.sq.mode === 'wake' ? { x: s.x - 260, y: s.y } : st.sq.mode === 'ram' || st.sq.mode === 'stuck' || st.sq.mode === 'glad' && st.sq.t < 2.6 ? { x: Math.max(S.gap[0] - 130, s.x - 420), y: S.gap[1] } : st.wreck.lift ? { x: st.wreck.x, y: st.wreck.y - 520 } : { x: s.x, y: s.y + Math.sign(st.claw.y - s.y) * Math.max(0, Math.abs(st.claw.y - s.y) - 90) }; // (room for the claw when it reaches far up or down)
   },
   streams: [[3980, 4260, 420, 1010, 0, -300], [4860, 4990, 400, 1000, 260, 0], [5250, 5480, 420, 1000, 220, 120]],
   seat(st) { const s = st.sub; G.players.forEach((p, k) => { p.x = s.x + (k ? -17 : 13) * s.face - PW / 2; p.y = s.y - 48; p.vx = s.vx; p.vy = 0; p.grounded = true; p.face = s.face; }); },
@@ -226,6 +260,7 @@ Object.assign(SUBD, {
     // the wreck: a big box with a soft edge (the hold is at the bottom, the masts are only paint)
     { const dx = s.x - w.x, top = w.y - 176 - (Math.abs(dx) > 250 ? 60 : 0); if (Math.abs(dx) < 420 && s.y > top - 40) { if (Math.abs(dx) > 380 && !w.lift) { s.x = w.x + Math.sign(dx) * 420; nx += Math.sign(dx); } else { s.y = top - 40; ny -= 1; } hit = [s.x, s.y + 30]; } }
     if (s.x < 90) { s.x = 90; s.vx = Math.max(0, s.vx); }
+    if (st.anchor.done && !w.lift && s.x > 11300 && s.y < 2340) s.vy += Math.min(900, (2340 - s.y) * 5) * dt; // (at the wreck a gentle current keeps them from getting lost in the open water above)
     if (!hit) return; const l = Math.hypot(nx, ny) || 1; nx /= l; ny /= l; const v = s.vx * nx + s.vy * ny; if (v < 0) { const hard = -v; s.vx -= v * nx * 1.35; s.vy -= v * ny * 1.35; if (hard > 255) this.bonk(st, hit[0], hit[1], Math.min(1.4, hard / 300)); else if (hard > 90) { FX.bubbles(hit[0], hit[1], 3); if (hard > 140) Sfx.play('subClaw', 0.5); } }
   },
   smash(st, q) { const s = st.sub; q.broken = true; q.t = 0; Sfx.play('subSmash'); FX.hit(q.up ? s.x : q.x, q.up ? q.y : s.y, { k: 1.5, col: '#ffe0a8', dir: q.up ? 1.57 : 0 }); FX.shards(q.up ? s.x : q.x, q.up ? q.y : s.y, 26, ['#8f86b8', '#b8a8c8', '#5f5a90', '#e8d8c0'], 420); FX.bubbles(s.x, s.y, 26); s.vx *= 0.75; s.vy *= 0.75; },
@@ -242,7 +277,9 @@ Object.assign(SUBD, {
       c.shut += (1 - c.shut) * Math.min(1, dt * 20);
     } else {
       if (c.stuck <= 0) { c.ox += B[0] * 440 * dt; c.oy += B[1] * 440 * dt; }
-      let d = Math.hypot(c.ox, c.oy) || 1; if (d > R) { c.ox *= R / d; c.oy *= R / d; } else if (d < 34) { c.ox *= 34 / d; c.oy *= 34 / d; }
+      let d = Math.hypot(c.ox, c.oy) || 1; if (d > R) { c.ox *= R / d; c.oy *= R / d; } else if (d < 34) { // (too close to reach past itself: it swings round the shoulder, underneath when in doubt)
+        let q = Math.atan2(c.oy, c.ox); if ((B[0] || B[1]) && c.stuck <= 0) { let e = Math.atan2(B[1], B[0]) - q; e = Math.atan2(Math.sin(e), Math.cos(e)); if (Math.abs(e) > 2.9) e = c.ox > 0 ? 1 : -1; q += clamp(e, -9 * dt, 9 * dt); } c.ox = Math.cos(q) * 34; c.oy = Math.sin(q) * 34;
+      }
       const tx = ax + c.ox, ty = ay + c.oy, k = Math.min(1, dt * 15), px = c.x, py = c.y; c.x += (tx - c.x) * k + s.vx * dt * 0.7; c.y += (ty - c.y) * k + s.vy * dt * 0.7; d = Math.hypot(c.x - ax, c.y - ay); if (d > R + 22) { c.x = ax + (c.x - ax) / d * (R + 22); c.y = ay + (c.y - ay) / d * (R + 22); }
       const o = { x: c.x, y: c.y }; if (SUBD.land.push(o, 9)) { c.x = o.x; c.y = o.y; const e = Math.hypot(c.x - ax, c.y - ay); if (e <= R) { c.ox += (c.x - ax - c.ox) * Math.min(1, dt * 9); c.oy += (c.y - ay - c.oy) * Math.min(1, dt * 9); } }
       c.vx += ((c.x - px) / dt - c.vx) * Math.min(1, dt * 12); c.vy += ((c.y - py) / dt - c.vy) * Math.min(1, dt * 12); c.shut += ((h ? 1 : c.snap > 0 ? 1 : 0) - c.shut) * Math.min(1, dt * 16);
@@ -346,7 +383,7 @@ Object.assign(SUBD, {
       w.y = S.wreck[1] - 74 * Math.max(0, Math.sin(clamp(w.t / 3.1, 0, 1) * Math.PI)); if (Math.random() < dt * 30) FX.bubbles(w.x + (Math.random() - 0.5) * 700, w.y - 10, 2); if (w.t > 0.3 && !w.g1) { w.g1 = true; Sfx.play('subGroan'); fxShake(0.25); } if (w.t > 3.1) { w.lift = 2; w.t = 0; Sfx.play('subSmash'); FX.smoke(w.x, w.y, 24, 'rgba(190,205,210,0.6)', 22); fxShake(0.35); FX.word('Too heavy!', w.x, w.y - 430, '#ffffff', 34); q.mode = 'help'; q.x = w.x - 900; q.y = 3280; q.t = 0; }
     } else if (w.lift === 2) { const u = clamp(w.t / 2, 0, 1), e = u * u * (3 - 2 * u); q.x = w.x - 900 + 620 * e; q.y = 3300 + Math.sin(u * 3.1) * -120; if (w.t > 0.5 && !w.g2) { w.g2 = true; Sfx.play('subLove'); } if (w.t > 2.3) { w.lift = 3; w.t = 0; Sfx.play('subRoar'); FX.hit(w.x, w.y, { k: 2, col: '#d8f4ff', dir: -1.57 }); fxShake(0.4); } } else if (w.lift === 3) { // up!
       w.up = Math.min(470, w.up + dt * (w.up < 90 ? 60 : 150)); w.y -= w.up * dt; w.vt += Math.sin(st.t * 2.3) * 0.05 * dt; if (Math.random() < dt * 40) FX.bubbles(w.x + (Math.random() - 0.5) * 760, w.y + 10, 3);
-      if (w.coin === undefined) w.coin = 0.6; w.coin -= dt; if (w.coin <= 0 && w.y > 900) { w.coin = 0.22; const a = Math.random(); st.coins.push({ x: w.x + (a - 0.5) * 520, y: w.y - 190, vx: (a - 0.5) * 260, vy: -260 - Math.random() * 160, t: a * 6, k: Math.floor(a * 3) }); } if (w.y < S.floatY + 40) { w.lift = 4; w.t = 0; w.up = 0; FX.splash(w.x - 220, S.sea, 5, '#fff0d8'); FX.splash(w.x + 60, S.sea, 6, '#fff0d8'); FX.splash(w.x + 300, S.sea, 5, '#fff0d8'); Sfx.play('subSplash', 0.6); Sfx.play('subSmash'); fxShake(0.6); Cam.punch(0.08); hitStop(0.09); }
+      if (w.coin === undefined) w.coin = 0.6; w.coin -= dt; if (w.coin <= 0 && w.y > 900) { w.coin = 0.22; const a = Math.random(); st.coins.push({ x: w.x + (a - 0.5) * 520, y: w.y - 190, vx: (a - 0.5) * 260, vy: -260 - Math.random() * 160, t: a * 6, k: Math.floor(a * 3) }); } if (w.y < S.floatY + 40) { w.lift = 4; w.t = 0; w.up = 0; DEEP.splash(w.x - 220, S.sea, 5, SeaPen.P.gold); DEEP.splash(w.x + 60, S.sea, 6, SeaPen.P.gold); DEEP.splash(w.x + 300, S.sea, 5, SeaPen.P.gold); Sfx.play('subSplash', 0.6); Sfx.play('subSmash'); fxShake(0.6); Cam.punch(0.08); hitStop(0.09); }
     } else { w.y = S.floatY + Math.cos(w.t * 2.6) * -46 * Math.exp(-w.t * 0.9); if (w.t > 0.8 && !w.horn) { w.horn = true; Sfx.play('subHorn'); } if (w.t < 2.4 && Math.random() < dt * 34) confetti(w.x + (Math.random() - 0.5) * 760, S.sea - 300); if (w.t > 2.9 && !st.cleared) { st.cleared = true; levelClear(); } }
     if (w.lift === 2 || w.lift === 3) { if (w.lift === 3) { q.x = w.x - 236; q.y = w.y + 96; } } else if (w.lift === 4) { q.x += (w.x - 560 - q.x) * Math.min(1, dt); q.y += (S.sea + 96 - q.y) * Math.min(1, dt); }
     // everything near the ship is carried up with it, and the crew's sub stays over the deck
@@ -364,128 +401,6 @@ MODES.subduo = {
   back() { SUBDraw.back(G.mst); },
   draw() { SEA.veil(true); SUBDraw.draw(G.mst); },
   drawTop() { SEA.veil(false); SUBDraw.top(G.mst); },
+  wetAt(x, y) { return Cam.y + y / Cam.z > SUBD.sea + 12; }, // (js/scenery.js: the little bubbles stay under water)
   hud() { const st = G.mst; SEA.chip('Pearls', `${st.got} / ${st.total}`); },
-};
-
-const SUBDraw = {
-  // the water: which backdrop, how dark
-  backdrop(st) {
-    const s = st.sub, y = Cam.cy, x = Cam.cx, up = st.wreck.lift >= 3 ? clamp((2200 - y) / 1100, 0, 1) : 0; let scene = 'sea-reef', next = null, k = 0;
-    if (x > 11000) { scene = 'sea-wreck'; next = 'sea-reef'; k = up; } else if (x > 8700 && y > 2500) { scene = 'sea-trench'; } else if (y > 1080 && x > 5200) { scene = 'sea-kelp'; next = 'sea-trench'; k = clamp((y - 1080) / 330, 0, 1); if (k >= 1) scene = 'sea-trench'; } else if (x > 2950) { next = 'sea-kelp'; k = clamp((x - 2950) / 560, 0, 1); if (k >= 1) scene = 'sea-kelp'; }
-    st.dk = x > 11000 ? 0.42 * (1 - up) * clamp((12100 - x) / 1000 + 0.6, 0.6, 1) : clamp((y - 1150) / 800, 0, 1) * 0.78; void s;
-    Lumen.look({ caustics: y < 420 ? 0.06 : 0.13, day: 1 }); SEA.back({ surface: SUBD.sea, scene, next, k, dark: x > 11000 ? 0 : clamp((y - 1500) / 1200, 0, 1) * 0.2, sky: (sy, z) => this.sky(sy, z, x > 9000 ? 1 : 0) });
-    if (up > 0) { ctx.globalAlpha = up * 0.34; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#ffb45c'); g.addColorStop(1, 'rgba(255,120,120,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
-  },
-  sky(sy, z, dusk) {
-    const g = ctx.createLinearGradient(0, sy - 560, 0, sy); for (const [a, c] of dusk ? [[0, '#3f3a7a'], [0.4, '#c8588a'], [0.7, '#ff9a5c'], [1, '#ffe08a']] : [[0, '#3f9ce8'], [0.6, '#9ad8f4'], [1, '#e4f7f2']]) g.addColorStop(a, c); ctx.fillStyle = g; ctx.fillRect(0, 0, W, sy + 2); const t = reduceMotion ? 0 : G.clock, cam = Cam.x;
-    const sx = dusk ? 700 : 770, yy = sy - (dusk ? 60 : 190), q = ctx.createRadialGradient(sx, yy, 8, sx, yy, 190); q.addColorStop(0, dusk ? 'rgba(255,250,210,1)' : 'rgba(255,252,220,1)'); q.addColorStop(0.2, dusk ? 'rgba(255,226,130,0.95)' : 'rgba(255,240,170,0.9)'); q.addColorStop(0.24, dusk ? 'rgba(255,190,100,0.4)' : 'rgba(255,240,180,0.3)'); q.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = q; ctx.fillRect(sx - 200, yy - 200, 400, 400);
-    const cl = artSprite('subcloud' + dusk, 260, 120, 130, 100, c => Brush.cloud(c, 0, 0, 200, dusk ? { lite: '#ffe0b0', mid: '#f0987a', dark: '#a85a8a' } : { lite: '#ffffff', mid: '#e8f2fb', dark: '#b4cfe8' }, 5)); for (let i = 0; i < 6; i++) { const x = ((i * 211 + t * (4 + i) - cam * (0.04 + i * 0.01)) % 1300 + 1300) % 1300 - 160, k = 0.6 + (i % 3) * 0.25; ctx.save(); ctx.translate(x, sy - 90 - (i * 67) % 230); ctx.scale(k, k); blitSprite(cl, 0, 0); ctx.restore(); }
-    // islands far off, a sail, gulls
-    ctx.fillStyle = dusk ? '#8a4f86' : '#7fb4c8'; for (const [x0, w, h] of [[120, 150, 34], [520, 210, 46], [980, 130, 26]]) { const x = ((x0 - cam * 0.05) % 1250 + 1250) % 1250 - 130; ctx.beginPath(); ctx.moveTo(x - w, sy + 3); ctx.quadraticCurveTo(x - w * 0.4, sy - h, x, sy - h * 1.2); ctx.quadraticCurveTo(x + w * 0.5, sy - h * 0.8, x + w, sy + 3); ctx.fill(); } BackLife.birds(t, 7, sy - 180, 16, dusk ? 'rgba(70,30,70,0.7)' : 'rgba(60,80,110,0.6)', 1.2);
-    const g2 = ctx.createLinearGradient(0, sy - 8, 0, sy + 2); g2.addColorStop(0, dusk ? 'rgba(255,170,110,0)' : 'rgba(140,220,240,0)'); g2.addColorStop(1, dusk ? '#ffb070' : '#7fd8ec'); ctx.fillStyle = g2; ctx.fillRect(0, sy - 8, W, 10); void z;
-  },
-  // behind the land
-  back(st) {
-    const t = reduceMotion ? 0 : G.clock, S = SUBD, V = Cam.view(), seen = (x, w) => x + w > V.x && x - w < V.x + V.w, L = S.land;
-    if (st.rayT >= 0 && st.rayT < 13) SEA.ray(1700 + st.rayT * 170, 470 + Math.sin(st.rayT * 0.8) * 60, 1.7, t, 1, 0.92);
-    SEA.school(12, 'tang', 700, 640, 1500, 150, 46, 0.62, 3, st.claw); SEA.school(14, 'silver', 1500, 500, 1500, 120, -60, 0.7, 5, st.claw); SEA.school(9, 'pink', 900, 780, 1300, 90, 34, 0.55, 7, st.claw); SEA.school(7, 'stripe', 2300, 720, 800, 110, 30, 0.72, 9, st.claw); SEA.school(6, 'blue', 1300, 700, 1200, 160, -38, 0.6, 11, st.claw);
-    if (V.x < 3000) SEA.turtle(1100 + ((t * 26) % 1500), 470, 0.9, t);
-    // the forest: rows of kelp behind the play space
-    if (V.x + V.w > 3300 && V.x < 5700 && V.y < 1150) for (let i = 0; i < 46; i++) { const x = 3400 + i * 47 + (i * 37) % 23; if (seen(x, 60) && x < 5520) SEA.kelp(x, L.y(x) + 8, 330 + (i * 97) % 300, i, i % 3 ? ['#175a4a', '#2a7f56', '#5faa52'] : ['#1a6258', '#2f8a72', '#7fbf6a'], 1.05); }
-    SEA.school(10, 'green', 3500, 700, 1700, 160, 44, 0.62, 13, st.claw); SEA.school(8, 'coral', 3600, 860, 1500, 110, -36, 0.6, 15, st.claw); SEA.school(9, 'violet', 5300, 1180, 700, 60, 30, 0.5, 17, st.claw); if (V.x < 5500 && V.x + V.w > 3900) SEA.turtle(5300 - ((t * 24) % 1500), 560, 0.8, t, -1);
-    // the big sleeper in its hollow
-    const q = st.sq; if (q.mode === 'sleep' && V.y + V.h > 2000) { ctx.save(); ctx.globalAlpha = 0.85; const s = st.sub, d = Math.hypot(s.x - q.x, s.y - q.y) || 1; ctx.translate(5880, 2340); const r = 92; ctx.fillStyle = '#0b1230'; ctx.beginPath(); ctx.ellipse(0, 0, r * 1.5, r * 1.2, 0, 0, 6.3); ctx.fill(); if (q.eye > 0.02) { ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.74 * q.eye, 0, 0, 6.3); ctx.save(); ctx.clip(); const g = ctx.createRadialGradient(0, 0, 10, 0, 0, r); g.addColorStop(0, '#fff6c0'); g.addColorStop(0.7, '#ffc23a'); g.addColorStop(1, '#c0502a'); ctx.fillStyle = g; ctx.fillRect(-r, -r, r * 2, r * 2); ctx.strokeStyle = 'rgba(160,60,20,0.5)'; ctx.lineWidth = 3; for (let i = 0; i < 18; i++) { const a = i * 0.349; ctx.beginPath(); ctx.moveTo(Math.cos(a) * 40, Math.sin(a) * 40); ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke(); } const lx = (s.x - 5880) / d * 34, ly = (s.y - 2340) / d * 20; ctx.fillStyle = '#120a20'; ctx.beginPath(); ctx.ellipse(lx, ly, 20, 40, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fff'; circle(lx - 8, ly - 16, 7); ctx.fill(); ctx.restore(); ctx.strokeStyle = '#8f2450'; ctx.lineWidth = 12; ctx.beginPath(); ctx.ellipse(0, 0, r + 4, r * 0.74 * q.eye + 6, 0, 0, 6.3); ctx.stroke(); } ctx.restore(); if (q.eye > 0.3) Lumen.lamp(5880, 2340, 240, '#ffb84a', 0.7); }
-    this.cave(V, t);
-    for (const [x, y, s, col] of [[5660, 1290, 18, '#7fd8ff'], [5760, 1640, 24, '#c79bff'], [6060, 2060, 22, '#ff9fe0'], [5640, 2440, 26, '#7fd8ff'], [6080, 2720, 20, '#c79bff'], [6600, 3150, 24, '#7fd8ff'], [7300, 3130, 18, '#ff9fe0'], [8120, 3230, 26, '#c79bff'], [9300, 3120, 22, '#7fd8ff'], [10050, 3230, 24, '#ff9fe0'], [11500, 2900, 26, '#c79bff'], [12960, 2800, 28, '#7fd8ff'], [11420, 2200, 22, '#ff9fe0'], [12900, 1700, 24, '#c79bff'], [11500, 1200, 20, '#7fd8ff']]) if (Cam.see(x, y, 90)) SEA.jelly(x + Math.sin(t * 0.4 + x) * 30, y + Math.sin(t * 0.7 + y) * 24, s, t, col, 4);
-    // the wreck (and the squid that shoves it from behind)
-    if (V.x + V.w > 11300) {
-      SEA.school(12, 'dusk', 11200, 3000, 1800, 200, 38, 0.7, 21, st.claw); SEA.school(10, 'silver', 11200, 1900, 1800, 400, -44, 0.7, 23); SEA.school(9, 'blue', 11200, 1250, 1800, 300, 40, 0.7, 27); SEA.school(9, 'violet', 11200, 800, 1800, 300, 40, 0.6, 25); if (st.wreck.lift) SEA.whale(11900 + (st.t * 20) % 500, 1640, 0.9, 1, -0.05, 0.85);
-      if (q.mode === 'help') SUBart.squid(q.x, q.y, { t: G.clock, s: 1, rot: st.wreck.lift === 3 ? -0.62 : st.wreck.lift === 4 ? -0.4 : -0.1, mood: 'happy', look: [0.6, -0.6], reach: 1 });
-      this.ship(st, 12960, true);
-    }
-    if (V.x < 1100) this.ship(st, S.crane[0] - 176, false);
-  },
-  // the long cave: glow-worms and crystals, then hot vents, then the ribs of something enormous
-  cave(V, t) {
-    if (V.y + V.h < 2900 || V.x > 11000 || V.x + V.w < 6200) return; const S = SUBD, seen = (x, w) => x + w > V.x && x - w < V.x + V.w;
-    for (let i = 0; i < 90; i++) { const x = 6300 + i * 24 + hash(i, 3) % 20, q = S.cave(x); if (!seen(x, 20) || x > 8000) continue; const l = 30 + hash(i, 5) % 90, y = q.c - q.h - 6; ctx.strokeStyle = 'rgba(150,220,255,0.28)'; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); const sw = Math.sin(t + i) * 5; ctx.quadraticCurveTo(x, y + l * 0.6, x + sw, y + l); ctx.stroke(); for (let j = 1; j <= 4; j++) { ctx.fillStyle = j & 1 ? '#8ff0ff' : '#d0b8ff'; ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 2.4 + i + j); circle(x + sw * (j / 4) ** 2, y + l * j / 4, 2.6); ctx.fill(); } ctx.globalAlpha = 1; if (i % 9 === 0) Lumen.lamp(x, y + 50, 130, '#7fd8ff', 0.5); }
-    for (const [x, s] of [[8150, 1], [8420, 1.35], [8640, 0.9], [8900, 1.25], [9180, 1.05], [9330, 1.4]]) { if (!seen(x, 160)) continue; const y = S.land.y(x) + 12, g = ctx.createRadialGradient(x, y - 92 * s, 4, x, y - 92 * s, 150 * s); g.addColorStop(0, 'rgba(255,150,60,0.5)'); g.addColorStop(1, 'rgba(255,90,40,0)'); ctx.fillStyle = g; ctx.fillRect(x - 150 * s, y - 250 * s, 300 * s, 300 * s); for (let i = 0; i < 9; i++) { const u = (t * 0.32 + i / 9) % 1; ctx.fillStyle = `rgba(${40 + u * 60},${30 + u * 40},${50 + u * 40},${0.5 * (1 - u)})`; circle(x + Math.sin(t * 1.3 + u * 6 + x) * 16 * u, y - (96 + u * 190) * s, (9 + u * 26) * s); ctx.fill(); } ctx.save(); ctx.translate(x, y); ctx.scale(s, s); blitSprite(artSprite('subvent', 120, 130, 60, 116, c => { for (const [dx, h, w, sd] of [[-26, 62, 26, 3], [24, 74, 24, 5], [0, 100, 34, 7]]) { const R = Brush.rng(sd), P = []; for (let i = 0; i <= 6; i++) P.push([dx - w * (0.75 - i * 0.05) + R(-3, 3), -h * i / 6]); for (let i = 6; i >= 0; i--) P.push([dx + w * (0.75 - i * 0.05) + R(-3, 3), -h * i / 6]); const q = c.createLinearGradient(dx - w, 0, dx + w, 0); q.addColorStop(0, '#2a1a30'); q.addColorStop(0.6, '#7a4a58'); q.addColorStop(1, '#a86a60'); c.fillStyle = q; c.beginPath(); P.forEach(p => c.lineTo(p[0], p[1])); c.closePath(); c.fill(); c.strokeStyle = '#ff8a3c'; c.lineWidth = 2.2; for (let i = 0; i < 3; i++) { c.beginPath(); let X = dx + R(-w * 0.4, w * 0.4), Y = -h * 0.95; c.moveTo(X, Y); for (let j = 0; j < 4; j++) { X += R(-6, 6); Y += h * 0.16; c.lineTo(X, Y); } c.stroke(); } c.fillStyle = '#ffd070'; c.beginPath(); c.ellipse(dx, -h, w * 0.46, 6, 0, 0, 6.3); c.fill(); c.fillStyle = '#ff7a30'; c.beginPath(); c.ellipse(dx, -h + 1, w * 0.3, 3.6, 0, 0, 6.3); c.fill(); } }, 1.4), 0, 0); ctx.restore(); if (Math.random() < 0.06) FX.bubbles(x, y - 100 * s, 1); Lumen.lamp(x, y - 100 * s, 260 * s, '#ff8a44', 1.1); }
-    for (let i = 0; i < 9; i++) { const x = 9560 + i * 132; if (!seen(x, 190)) continue; const q = S.cave(x), h = q.h * (1.9 - Math.abs(i - 4) * 0.1); ctx.save(); ctx.translate(x, q.c + q.h + 20); ctx.scale(1, h / 340); ctx.globalAlpha = 0.85; blitSprite(artSprite('subrib', 170, 380, 60, 350, c => { c.lineCap = 'round'; for (const [w, col, d] of [[30, '#1f2a50', 0], [22, '#6f82b4', 0], [8, '#b4c4e8', 5]]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-10 + d, 10); c.bezierCurveTo(-54 + d, -120, -10 + d, -290, 86 + d, -330); c.stroke(); } }, 1.1), 0, 0); ctx.restore(); }
-  },
-  ship(st, x, home) { const t = G.clock, y = SUBD.sea + Math.sin(t * 1.3) * 3; if (home && !(st.wreck.lift === 4)) return; ctx.save(); ctx.translate(x, y); ctx.rotate(Math.sin(t * 0.9) * 0.012); if (home) ctx.scale(-1, 1); blitSprite(artSprite('subship', 400, 260, 200, 216, SUBart.ship, 1.25), 0, 0); if (!home) SUBart.pelican(-150, -50, t); ctx.restore(); if (!home) for (let i = 0; i < 6; i++) { const u = (t * 0.2 + i / 6) % 1; ctx.fillStyle = `rgba(245,245,250,${0.5 * (1 - u)})`; circle(x - 107 - u * 50, y - 140 - u * 80, 5 + u * 13); ctx.fill(); } },
-
-  draw(st) {
-    const t = reduceMotion ? 0 : G.clock, S = SUBD, V = Cam.view(), q = st.sq, s = st.sub, c = st.claw;
-    // currents: long bubbles streaming
-    for (const u of S.streams) { if (u[1] < V.x || u[0] > V.x + V.w) continue; ctx.strokeStyle = 'rgba(210,255,235,0.4)'; ctx.lineCap = 'round'; for (let i = 0; i < 22; i++) { const h = hash(i, u[0]), a = (h % 100) / 100, k = (t * 0.5 + (h >>> 8) % 100 / 100) % 1, x = u[4] ? u[0] + k * (u[1] - u[0]) : u[0] + a * (u[1] - u[0]), y = u[4] ? u[2] + a * (u[3] - u[2]) + k * u[5] * 0.6 : u[3] - k * (u[3] - u[2]); ctx.globalAlpha = Math.sin(k * 3.14) * 0.8; ctx.lineWidth = 2 + a * 2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x - u[4] * 0.12, y - u[5] * 0.12); ctx.stroke(); circle(x + u[4] * 0.02, y + u[5] * 0.02, 2.4 + a * 3); ctx.stroke(); } ctx.globalAlpha = 1; }
-    // eels sit behind the edge of their holes
-    for (const e of st.eels) if (Cam.see(e.x, e.y, 260)) { ctx.fillStyle = '#120d22'; ctx.beginPath(); ctx.ellipse(e.x, e.y, 27, 18, e.a + 1.57, 0, 6.3); ctx.fill(); const P = SUBD.eelPath(e), m = e.x > 5500 ? '#c86a9a' : e.x < 4300 ? '#d8a03c' : '#8fb84a', h = SEA.eel(P, 25, m); SUBart.eelHead(h, 21, e.st === 'out' ? 0.9 : e.st === 'warn' ? 0.5 + Math.sin(t * 40) * 0.2 : 0.1, m); }
-    if (q.mode === 'wake' || q.mode === 'chase' || q.mode === 'ram' || q.mode === 'stuck' || q.mode === 'glad') this.squid(st, t);
-    // the wreck
-    const w = st.wreck; if (Cam.see(w.x, w.y - 200, 560)) { ctx.save(); ctx.translate(w.x, w.y); ctx.rotate(w.tilt); blitSprite(artSprite('subgalleon', 960, 520, 440, 474, SUBart.galleon, 1.15), 0, 0); const g = 0.5 + 0.5 * Math.sin(t * 3); ctx.globalAlpha = 0.5 + g * 0.3; for (const [x, y] of [[-20, -52], [30, -60], [8, -44]]) { ctx.fillStyle = '#fff6c0'; ctx.save(); ctx.translate(x, y); ctx.rotate(t + x); ctx.fillRect(-7 * g, -0.8, 14 * g, 1.6); ctx.fillRect(-0.8, -7 * g, 1.6, 14 * g); ctx.restore(); } ctx.globalAlpha = 1; ctx.restore(); Lumen.lamp(w.x - 330, w.y - 240, 170, '#ffb85c', 0.8); Lumen.lamp(w.x, w.y - 60, 120, '#ffd86a', 0.6); if (w.lift < 4) st.rings.forEach((r, i) => { const p = S.ringAt(st, i); SUBart.ring(p[0], p[1], c.hold && c.hold.kind === 'bag' && r[2] < 0); }); }
-    S.land.draw();
-    // the crust and the rotten walls
-    for (const k of st.walls) if (Cam.see(k.x, k.y, 420)) this.wall(k, t);
-    for (const k of st.clams) if (Cam.see(k.x, k.y, 90)) SUBart.clam(k.x, k.y, k.open, k.pearl, t);
-    // the plug
-    if (Cam.see(st.plug.x, st.plug.y, 90)) { const p = st.plug, j = p.pull && c.hold === p ? p.strain : 0; ctx.save(); ctx.translate(p.x + Math.sin(t * 60) * 3 * j - 9 * j, p.y + Math.cos(t * 53) * 2 * j); ctx.rotate(p.a); blitSprite(artSprite('subplug', 190, 190, 95, 100, SUBart.boulder, 1.25), 0, 0); ctx.restore(); if (c.hold === p) HUD.meter(p.x, p.y - 96, 84, p.strain, '#ffd76a'); }
-    for (const p of st.pearls) if (!p.got && Cam.see(p.x, p.y, 20)) blitSprite(artSprite('seapearl', 24, 24, 12, 12, PICKUP_ART.pearl, 1.4), p.x, p.y + Math.sin(t * 2 + p.t) * 3);
-    for (const p of st.loose) { ctx.globalAlpha = p.life < 2 ? 0.4 + 0.6 * Math.abs(Math.sin(t * 9)) : 1; blitSprite(artSprite('seapearl', 24, 24, 12, 12, PICKUP_ART.pearl, 1.4), p.x, p.y); ctx.globalAlpha = 1; }
-    for (const p of st.coins) { const k = Math.cos(p.t * 5); ctx.fillStyle = '#a8690f'; ctx.beginPath(); ctx.ellipse(p.x, p.y, 10 * Math.abs(k) + 1.6, 10.6, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = k > 0 ? '#ffd447' : '#ffb52e'; ctx.beginPath(); ctx.ellipse(p.x, p.y - 0.6, 8.6 * Math.abs(k) + 0.8, 9, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = 'rgba(255,255,255,0.7)'; ctx.beginPath(); ctx.ellipse(p.x - 2 * k, p.y - 3, 2.4 * Math.abs(k), 2.6, 0, 0, 6.3); ctx.fill(); }
-    for (const o of st.things) if (o.live && Cam.see(o.x, o.y, 60)) { if (o.kind === 'puffer') SUBart.puffer(o.x, o.y, 18 + 14 * Math.min(1, o.puff || (Math.abs(o.x - s.x) < 110 ? 0.3 : 0)), t + o.t, o.vx < -10 ? -1 : 1, o.puff > 0.2); else { ctx.save(); ctx.translate(o.x, o.y); ctx.rotate(Math.sin(o.t) * 0.2 + (o.thrown > 0 ? o.t * 9 : 0)); blitSprite(artSprite('subbarrel', 56, 64, 28, 36, SUBart.barrel, 1.25), 0, 0); ctx.restore(); } }
-    for (const r of st.rocks) { ctx.save(); ctx.translate(r.x + (r.wait > 0 ? Math.sin(t * 60) * 2 : 0), r.y); ctx.rotate(r.a); blitSprite(artSprite('subrock' + r.i, 80, 80, 40, 40, k => Brush.rock(k, 0, r.r * 0.8, r.r * 2.1, { rock: '#6d78b8' }, r.i + 3), 1.2), 0, 0); ctx.restore(); }
-    for (const a of st.anglers) if (Cam.see(a.x, a.y, 90)) a.lure = SUBart.angler(a.x, a.y, 1.12, a.face, t + a.t, a.scare > 0, a.bite > 0);
-    if (st.anchor.done || q.mode === 'stuck') this.anchor(st, t);
-    for (const b of st.bags) if (Cam.see(b.x, b.y, 130)) { if (!b.took) { if (b.y > 3000) { ctx.save(); ctx.translate(b.x, b.y + 62); blitSprite(artSprite('subcrate', 60, 60, 30, 52, k => Brush.crate(k, 0, 4, 48, { wood: '#b9844c' }), 1.2), 0, 0); ctx.restore(); } else { ctx.strokeStyle = '#d9c79a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(b.x, b.y + 22); ctx.lineTo(b.x + Math.sin(t) * 6, b.y + 90); ctx.stroke(); SUBart.barrel && blitSprite(artSprite('subbarrel', 56, 64, 28, 36, SUBart.barrel, 1.25), b.x + Math.sin(t) * 6, b.y + 110); } } const k = b.fill * (1 + 0.03 * Math.sin(t * 3 + b.i)); ctx.save(); ctx.translate(b.x, b.y); ctx.rotate(Math.sin(t * 1.4 + b.i) * 0.06 - (c.hold === b ? clamp(s.vx / 900, -0.4, 0.4) : 0)); ctx.scale(k, k); blitSprite(artSprite('subbag', 120, 140, 60, 110, SUBart.bag, 1.3), 0, 0); ctx.restore(); }
-    // the fish that were stuck behind the plug
-    if (st.fishBurst && st.fishBurst.t < 4) { const f = st.fishBurst; for (let i = 0; i < 34; i++) { const h = hash(i, 77), a = -0.9 + (h % 100) / 100 * 1.8, d = f.t * (260 + (h >>> 7) % 220) - (h >>> 12) % 120; if (d < 0) continue; SEA.fish(['tang', 'pink', 'blue', 'coral', 'stripe', 'violet'][i % 6], f.x - Math.cos(a) * d, f.y + Math.sin(a) * d + Math.sin(t * 6 + i) * 9, { s: 0.6 + (h >>> 5) % 10 * 0.03, face: -1 }); } }
-    this.crew(st, t);
-    SEA.surface(S.sea);
-  },
-  crew(st, t) {
-    const s = st.sub, c = st.claw, q = st.sq, S = SUBD, chase = q.mode === 'chase' || q.mode === 'wake', dark = st.dk > 0.2, mood = st.hugT ? 'wow' : s.wob > 0.3 ? 'wow' : chase ? 'scared' : q.eye > 0.3 && q.mode === 'sleep' ? 'scared' : st.wreck.lift >= 3 ? 'happy' : c.hold && c.hold.need ? 'fierce' : st.pop > 0 ? 'happy' : '';
-    if (st.phase === 'hang') { ctx.strokeStyle = '#6b4a2c'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(S.crane[0], S.crane[1]); ctx.lineTo(s.x, s.y - 66); ctx.stroke(); ctx.strokeStyle = '#e0c08a'; ctx.lineWidth = 1.6; ctx.stroke(); }
-    if (st.hugT) SUBart.limb([[q.x - 20, q.y - 60], [s.x - 40, s.y - 92], [s.x + 40, s.y - 88], [s.x + 92, s.y - 10], [s.x + 50, s.y + 40], [s.x - 10, s.y + 50]], 22, 7, SUBart.SQ.m);
-    // the nose lamp's beam
-    if (dark || st.dk > 0.05) { ctx.save(); ctx.translate(s.x, s.y); ctx.rotate(s.tilt); ctx.scale(s.face, 1); const g = ctx.createLinearGradient(60, 0, 330, 0); g.addColorStop(0, `rgba(255,248,200,${0.34 * Math.min(1, st.dk * 2)})`); g.addColorStop(1, 'rgba(255,248,200,0)'); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(68, -12); ctx.lineTo(340, -86); ctx.lineTo(340, 76); ctx.lineTo(68, -2); ctx.fill(); ctx.restore(); }
-    SUBart.sub(s.x, s.y + (s.air ? 0 : Math.sin(t * 1.7) * 2), { tilt: s.tilt, face: s.face, prop: s.prop, wob: s.wob, wheel: (st.A ? st.A[0] * 0.8 + st.A[1] * 0.5 : 0) + s.vx * 0.002, joy: st.B || [0, 0], moods: [mood, mood], gaze: [clamp(c.ox / 100, -1, 1), clamp(c.oy / 100, -1, 1)] });
-    const [ax, ay] = S.shoulder(st), g = st.phase === 'go' ? S.can(st) : null; if (g) { ctx.strokeStyle = 'rgba(255,236,170,' + (0.6 + 0.35 * Math.sin(t * 10)) + ')'; ctx.lineWidth = 3; circle(c.x, c.y, 26 + Math.sin(t * 10) * 2); ctx.stroke(); }
-    SUBart.arm(ax, ay, c.x, c.y, c.shut, { lamp: true, bend: c.bend }); if (c.stuck > 0) { ctx.fillStyle = '#fff'; }
-  },
-  squid(st, t) {
-    const q = st.sq, s = st.sub, a = q.arm, dz = q.stun > 0.3, mood = q.mode === 'stuck' ? 'sad' : q.mode === 'glad' ? (q.t < 0.4 ? 'hurt' : 'happy') : dz ? 'hurt' : 'mad', d = Math.hypot(s.x - q.x, s.y - q.y) || 1;
-    if (a.st !== 'idle' && q.mode === 'chase') { const P = [], x0 = q.x - 40, y0 = q.y - 50; for (let i = 0; i <= 14; i++) { const u = i / 14; P.push([x0 + (a.x - x0) * u, y0 + (a.y - y0) * u - Math.sin(u * 3.14) * (a.st === 'hold' ? 34 + Math.sin(t * 20) * 5 : 66) + Math.sin(t * 7 + u * 8) * 9 * (1 - u) * u * 4]); } if (a.st === 'aim') { const l = P[14]; ctx.fillStyle = `rgba(255,90,70,${0.35 + 0.3 * Math.sin(t * 30)})`; circle(l[0], l[1], 34); ctx.fill(); Lumen.lamp(l[0], l[1], 120, '#ff6a4a', 1); } SUBart.limb(P, 20, 9, '#e8607a', { club: true }); }
-    SUBart.squid(q.x + (dz ? Math.sin(t * 30) * 4 : 0) + (q.mode === 'stuck' ? Math.sin(t * 9) * 3 : 0), q.y + Math.sin(t * 3) * 5, { t: t * (dz ? 0.4 : 1), s: q.mode === 'stuck' || q.mode === 'glad' ? 0.92 : 1.06, mood, look: [(s.x - q.x) / d, (s.y - q.y) / d], reach: q.mode === 'chase' && !dz ? 0.6 + 0.4 * Math.sin(t * 2) : 0.1, rot: q.mode === 'chase' ? clamp((s.y - q.y) / 900, -0.2, 0.2) : 0 });
-    if (dz) for (let i = 0; i < 4; i++) { const k = t * 5 + i * 1.57; ctx.fillStyle = '#ffe27a'; ctx.save(); ctx.translate(q.x - 60 + Math.cos(k) * 66, q.y - 104 + Math.sin(k) * 13); ctx.rotate(k); ctx.beginPath(); for (let j = 0; j < 10; j++) ctx.lineTo(Math.cos(j * 0.628) * (j & 1 ? 4 : 10), Math.sin(j * 0.628) * (j & 1 ? 4 : 10)); ctx.fill(); ctx.restore(); }
-    Lumen.lamp(q.x - 40, q.y - 40, 260, '#ff9a7a', 0.9);
-  },
-  anchor(st, t) {
-    const n = st.anchor, q = st.sq; if (!n.done) { const k = st.claw.hold === n ? n.strain : 0, P = []; for (let i = 0; i <= 12; i++) { const u = i / 12; P.push([q.x + 20 + (n.x + 14 - q.x) * u, q.y + 30 + (n.y + 4 - q.y - 30) * u + Math.sin(t * 5 - u * 4) * 10 * u * (1 - k)]); } SUBart.limb(P, 22, 15, SUBart.SQ.m); }
-    ctx.save(); ctx.translate(n.x + (st.claw.hold === n ? Math.sin(t * 60) * 3 * n.strain + 14 * n.strain : 0), n.y); ctx.rotate(n.done ? n.a : 1.15); ctx.scale(0.8, 0.8); ctx.translate(0, 54); blitSprite(artSprite('subanchor', 110, 140, 55, 80, SUBart.anchor, 1.3), 0, 0); ctx.restore(); if (st.claw.hold === n) HUD.meter(n.x, n.y - 90, 90, n.strain, '#ffd76a');
-  },
-  wall(k, t) {
-    // a crust of dead coral and stones across the way; it flies apart when it breaks
-    const n = Math.round(k.h * 2 / 62); for (let i = 0; i < n; i++) { const h = hash(i, k.x), u = (i + 0.5) / n * 2 - 1; let x = k.up ? k.x + u * k.h : k.x + ((h % 17) - 8), y = k.up ? k.y + ((h % 17) - 8) : k.y + u * k.h, a = (h % 60) / 60, al = 1; if (k.broken) { const q = k.t, d = 160 + h % 200; al = clamp(1.6 - q, 0, 1); if (al <= 0) continue; x += (k.up ? u * 200 : d) * q; y += (k.up ? d : u * 200) * q + 60 * q * q; a += q * ((h % 9) - 4); } ctx.save(); ctx.globalAlpha = al; ctx.translate(x, y); ctx.rotate(a); blitSprite(artSprite('subwall' + i % 5, 100, 100, 50, 50, c => { Brush.rock(c, 0, 30, 84, { rock: ['#a8909c', '#8f86a8', '#9a8a90', '#b49aa0', '#8a80a0'][i % 5] }, i % 5 + 2); c.strokeStyle = '#2a2040'; c.lineWidth = 3.4; c.lineCap = 'round'; c.lineJoin = 'round'; c.beginPath(); c.moveTo(-26, -8); c.lineTo(-8, 2); c.lineTo(-2, -14); c.lineTo(14, -4); c.lineTo(26, 10); c.moveTo(-8, 2); c.lineTo(-12, 20); c.moveTo(14, -4); c.lineTo(18, -22); c.stroke(); c.strokeStyle = 'rgba(255,190,120,0.8)'; c.lineWidth = 1.2; c.stroke(); }, 1.2), 0, 0); ctx.restore(); }
-    if (!k.broken) { ctx.strokeStyle = `rgba(255,210,120,${0.35 + 0.25 * Math.sin(t * 5)})`; ctx.lineWidth = 4; ctx.lineJoin = 'round'; ctx.beginPath(); for (let i = -4; i <= 4; i++) { const u = i / 4 * k.h * 0.7, z = (i & 1 ? 1 : -1) * 9; ctx.lineTo(k.up ? k.x + u : k.x + z, k.up ? k.y + z : k.y + u); } ctx.stroke(); }
-  },
-  // in front: kelp, specks, the dark, and what to press
-  top(st) {
-    const t = reduceMotion ? 0 : G.clock, S = SUBD, V = Cam.view(), s = st.sub, c = st.claw, L = S.land, q = st.sq;
-    for (const k of st.knots) if (Cam.see(k.x, 660, 420)) this.curtain(k, st, t);
-    if (V.y < 1100) for (const [x, h] of [[3620, 360], [3980, 300], [4560, 260], [5290, 330], [5400, 300]]) SEA.kelp(x, L.y(x) + 20, h, x, ['#0f4a3a', '#1d6b48', '#4f9a4a'], 1.5);
-    SEA.specks(st.dk > 0.3 ? 46 : 34, st.dk > 0.3 ? '#a8d8ff' : '#eaffff', st.dk > 0.3 ? 0.55 : 0.4);
-    if (st.dk > 0.01) { const holes = [[c.x, c.y, 250, '#fff3c8', 1.5], [s.x, s.y - 10, 150, '#ffe0a0', 0.9], [s.x + s.face * 170, s.y, 190, '#fff3c8', 0.8]]; for (const a of st.anglers) if (a.lure) holes.push([a.lure[0], a.lure[1], 74, '#9affd0', 1]); if (q.mode !== 'sleep' && q.mode !== 'away') holes.push([q.x - 50, q.y, 250, '#ff9a7a', 0.9]); else if (q.eye > 0.1) holes.push([5880, 2340, 170, '#ffc24a', 0.9]); if (q.arm.st === 'aim') holes.push([q.arm.x, q.arm.y, 100, '#ff6a4a', 1]); for (const o of st.things) if (o.live) holes.push([o.x, o.y, 60, '#ffd08a', 0.6]); for (const b of st.bags) holes.push([b.x, b.y - 40, 130, '#ffb85c', 0.8]); if (V.x > 11000) holes.push([st.wreck.x - 330, st.wreck.y - 240, 210, '#ffb85c', 1], [st.wreck.x, st.wreck.y - 60, 170, '#ffd86a', 0.9]); if (q.mode === 'stuck') holes.push([st.anchor.x, st.anchor.y, 130, '#ffe0a0', 0.9]); if (V.y + V.h > 2900 && V.x < 11000 && !Lumen.on()) for (const x of [8150, 8420, 8640, 8900, 9180, 9330]) holes.push([x, L.y(x) - 100, 240]); SEA.dark(st.dk, holes); }
-    // what to press
-    if (st.phase !== 'go' || G.mode !== 'play') return; const pl = S.plan(st), z = [[s.x + 66, s.y - 64], [s.x - 66, s.y - 64]], say = (id, w, str) => HUD.prompt(id, w, str, { at: z[id] });
-    if (st.t < 9 && st.got === 0) { say(0, ['left', 'right'], 'Steer'); say(1, ['left', 'right'], 'Reach!'); }
-    if (pl.why === 'pull') { say(0, pl.sx < s.x ? 'left' : 'right', 'Pull!'); say(1, pl.sx < s.x ? 'left' : 'right', 'Pull!'); } else if (!c.hold && S.can(st)) say(1, 'act', pl.why === 'pinch' ? 'Pinch it!' : 'Grab'); else if (pl.why === 'throw') say(1, 'act', 'Throw!');
-    if (pl.turbo && pl.why === 'go' && st.walls.some(w => !w.broken && Math.hypot(w.x - s.x, w.y - s.y) < 420)) say(0, 'act', 'Turbo!');
-    if (pl.why === 'plug' && Math.abs(s.x - 2975) < 200) HUD.point(st.plug.x - 54, st.plug.y - 16, { id: 1 }); else if (pl.why === 'knot') HUD.point(pl.tx, pl.ty - 22, { id: 1 }); else if (pl.why === 'anchor') HUD.point(st.anchor.x, st.anchor.y - 40, { id: 1 }); else if (pl.why === 'bag') HUD.point(pl.bag.x, pl.bag.y - 60, { id: 1 }); else if (pl.why === 'hook') HUD.point(pl.tx, pl.ty - 26, { col: C.gold }); else if (pl.why === 'pinch') HUD.point(q.arm.x, q.arm.y - 22, { id: 1 });
-  },
-  // a curtain of kelp, tied with a glowing knot
-  curtain(k, st, t) {
-    const L = SUBD.land, e = k.open * k.open * (3 - 2 * k.open), hold = st.claw.hold === k ? k.strain : 0; for (let i = 0; i < 9; i++) { const u = i - 4, x = k.x + u * 13 * (1 - e) + Math.sign(u || (i & 1 ? 1 : -1)) * e * (110 + Math.abs(u) * 26), y1 = L.y(x) + 12, y0 = SUBD.sea + 12, P = []; for (let j = 0; j <= 16; j++) { const v = j / 16, y = y1 + (y0 - y1) * v, pinch = (1 - e) * Math.exp(-(((y - k.y) / 70) ** 2)); P.push([x + (k.x - x) * pinch * 0.86 - hold * 40 * Math.exp(-(((y - k.y) / 120) ** 2)) + Math.sin(t * 0.9 + i + v * 5) * 7 * (1 - pinch), y]); }
-      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; const pal = [['#174f3a', '#3f9a56', '#a8d862'], ['#1b5a44', '#57ad58', '#c4e27a'], ['#14463e', '#2f8a5c', '#8fce66']][i % 3]; ctx.strokeStyle = pal[0]; ctx.lineWidth = 9; ctx.beginPath(); P.forEach(p => ctx.lineTo(p[0], p[1])); ctx.stroke(); ctx.strokeStyle = pal[1]; ctx.lineWidth = 5.4; ctx.stroke(); ctx.fillStyle = pal[1]; ctx.beginPath(); P.forEach(([a, b], j) => { if (j < 1 || j > 15) return; const d = (j + i) & 1 ? 1 : -1, l = 30 + (i * 7 + j * 5) % 12; ctx.moveTo(a, b); ctx.quadraticCurveTo(a + d * l * 0.5, b - 15, a + d * l, b - 5 + Math.sin(t * 1.4 + j) * 4); ctx.quadraticCurveTo(a + d * l * 0.5, b + 6, a, b + 4); }); ctx.fill(); ctx.strokeStyle = pal[2]; ctx.lineWidth = 1.6; ctx.beginPath(); P.forEach(p => ctx.lineTo(p[0] + 1.4, p[1])); ctx.stroke(); }
-    if (!k.done) { const x = k.x - hold * 40, y = k.y, g = ctx.createRadialGradient(x, y, 4, x, y, 60); g.addColorStop(0, 'rgba(240,255,170,0.7)'); g.addColorStop(1, 'rgba(220,255,140,0)'); ctx.fillStyle = g; ctx.fillRect(x - 60, y - 60, 120, 120); for (const [w, col] of [[17, '#3f5a1c'], [11, '#e8d85a'], [3.4, '#fffbd0']]) { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); ctx.ellipse(x - 11, y - 2, 12, 9, 0.5, 0, 6.3); ctx.moveTo(x + 23, y - 2); ctx.ellipse(x + 11, y - 2, 12, 9, -0.5, 0, 6.3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(x - 24, y + 5); ctx.lineTo(x + 24, y + 5); ctx.stroke(); } if (st.claw.hold === k) HUD.meter(x, y - 44, 70, k.strain, '#ffd76a'); }
-  },
 };
