@@ -158,7 +158,7 @@ const TTHO = (() => {
     // the rail goes round it in one piece, tied with hide; the floor under it
     const rail = [-39, -20, -40, -37, -14, -33, 9, -38, 20, -43, 23, -64]; Q.line(c, rail, 7, INK, { smooth: true, a: 0, b: 0 }); Q.line(c, rail, 4.6, '#b98a5a', { smooth: true, a: 0, b: 0 }); Q.line(c, rail.map((v, i) => v - (i & 1 ? 1.2 : 0)), 1.2, 'rgba(255,232,186,0.75)', { smooth: true, a: 0, b: 0 }); for (const [x, y] of [[-39, -33], [-14, -33], [9, -38], [21, -47]]) T.rope(c, [x - 2, y - 4, x, y, x + 1, y + 4], 2.6, '#7a5236'); T.metal(c, T.oval(23, -67, 5), T.bronze, { w: 1.5 }); T.wood(c, T.box(-40, -22, 74, 7, 2), '#8a6243', { seed: 5, w: 1.7 });
   }, 2.2);
-  const wheelArt = k => sp('oWheel' + k, 46, 46, 23, 23, c => { for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.3, u = Math.cos(a), v = Math.sin(a); T.wood(c, T.poly(u * 3 - v * 2.8, v * 3 + u * 2.8, u * 15 - v * 1.8, v * 15 + u * 1.8, u * 15 + v * 1.8, v * 15 - u * 1.8, u * 3 + v * 2.8, v * 3 - u * 2.8), '#b98a5a', { ang: a, seed: i, w: 1.3 }); } for (const [w, q] of [[7.8, INK], [5, '#8a6243'], [1.8, k === 'h' ? '#c9a050' : '#b0a89c']]) Q.ink(c, T.oval(0, 0, w === 1.8 ? 18 : 16.6), w, q, { wob: 0.15, even: true }); T.metal(c, T.oval(0, 0, 5), T.bronze, { w: 1.4 }); }, 2.3);
+  const wheelArt = k => sp('oWheel' + k, 46, 46, 23, 23, c => { for (let i = 0; i < 4; i++) { const a = i * TAU / 4 + 0.3, u = Math.cos(a), v = Math.sin(a); T.wood(c, T.poly(u * 3 - v * 2.8, v * 3 + u * 2.8, u * 15 - v * 1.8, v * 15 + u * 1.8, u * 15 + v * 1.8, v * 15 - u * 1.8, u * 3 + v * 2.8, v * 3 - u * 2.8), '#b98a5a', { ang: a, seed: i, w: 1.3 }); } for (const [w, q] of [[7.8, INK], [5, '#8a6243'], [1.8, k === 'h' ? '#c9a050' : '#b0a89c']]) { c.lineWidth = w; c.strokeStyle = q; c.beginPath(); c.arc(0, 0, w === 1.8 ? 18 : 16.6, 0, TAU); c.stroke(); } T.metal(c, T.oval(0, 0, 5), T.bronze, { w: 1.4 }); }, 2.3);
   // the back of the car, behind the riders
   const carIn = (p, k) => sp('oCarIn' + k, 80, 62, 42, 60, c => { T.wood(c, T.poly(-38, -20, -39, -36, 12, -37, 24, -56, 30, -20), M(p.car, '#1f1418', 0.62), { w: 1.4 }); }, 2);
   // (x, y): the car's centre on the ground. o: { gal, run, rot, wheel, pal, key, riders(), front(), rear, reins }
@@ -200,7 +200,32 @@ const TTHO = (() => {
   }
   const vase = v => sp('oVase' + v, 62, 76, 31, 67, c => vaseAt(c, 0, 0, 60, v), 1.9);
   // a barrier of rough poles on two trestles, across two lanes
-  const hurdle = () => sp('oHurd', 104, 156, 50, 56, c => { c.fillStyle = 'rgba(50,28,30,0.34)'; c.beginPath(); c.ellipse(8, 34, 22, 62, -0.1, 0, TAU); c.fill(); const leg = (x, y, d) => { for (const [a, b] of [[-15, 4], [15, 2]]) T.wood(c, T.poly(x - 2.6 + d, y - 34, x + 2.6 + d, y - 34, x + a + 3, y + b, x + a - 3, y + b), '#6b4b36', { ang: 1.57 + (a > 0 ? -0.4 : 0.4), seed: a + 20, w: 1.6 }); }; leg(-8, 4, 0); for (const [d, col, s] of [[10, '#7c5a3e', 4], [0, '#a5794c', 6]]) T.wood(c, T.poly(-15 + d * 0.3, -33 + d, -4 + d * 0.3, -36 + d, 19 + d * 0.3, 57 + d, 8 + d * 0.3, 60 + d), col, { ang: 1.33, seed: s, w: 2 }); leg(12, 68, 0); for (const [x, y] of [[-8, -28], [13, 53]]) for (let i = 0; i < 3; i++) T.rope(c, [x - 8, y + i * 4, x, y - 2 + i * 4, x + 8, y - 3 + i * 4], 2.8); for (const [u, k] of [[0.3, 0], [0.62, 1]]) { const x = -9 + u * 23, y = -32 + u * 93; T.cloth(c, T.soft(x - 6, y - 3, x + 7, y - 7, x + 9, y + 3, x + 6, y + 18, x + 1, y + 13, x - 3, y + 20, x - 6, y + 8), k ? '#cdb98f' : '#a8442f', { w: 1.3, seed: k + 3 }); } }, 1.7);
+  // (seen from the side: the far trestle stands in the upper lane, the near one 64 px lower; the poles lie in their forks)
+  const hurdle = () => sp('oHurd', 112, 152, 52, 56, c => {
+    const FX0 = -11, NX = 13, dy = 64, rnd = (x, y, r, col, w) => Q.form(c, T.oval(x, y, r), col, { w, shade: 0.25 });
+    // its shadow lies along the ground to the right, like those of the chariots
+    for (const [g, al] of [[4, 0.07], [2.6, 0.07], [1.3, 0.08], [0, 0.1]]) { c.fillStyle = 'rgba(50,28,30,' + al + ')'; c.beginPath(); c.moveTo(FX0 - 4 - g, 2 - g * 0.4); c.lineTo(FX0 + 17 + g, 1 - g * 0.4); c.lineTo(NX + 21 + g, dy + 5 + g * 0.4); c.lineTo(NX - 5 - g, dy + 6 + g * 0.4); c.closePath(); c.fill(); }
+    // a trestle: two legs that cross at the top, and a rung between them
+    const trestle = (x, y, s, col) => {
+      T.wood(c, T.poly(x - 11 * s, y - 14 * s, x + 11 * s, y - 14 * s, x + 11.5 * s, y - 9.6 * s, x - 11.5 * s, y - 9.6 * s), M(col, '#2a1c1c', 0.18), { ang: 0, seed: 8, w: 1.4 });
+      for (const d of [1, -1]) T.wood(c, T.poly(x + d * 7 * s - 2.6 * s, y - 45 * s, x + d * 7 * s + 2.6 * s, y - 45 * s, x - d * 14 * s + 3.4 * s, y + 3 * s, x - d * 14 * s - 3.4 * s, y + 3 * s), col, { ang: 1.57 + d * 0.42, seed: 20 + d, w: 1.6 });
+    };
+    // a pole from the far trestle to the near one, with its cut end towards us
+    const pole = (y0, y1, r0, r1, col, seed) => { T.wood(c, T.poly(FX0 - r0, y0 - 5, FX0 + r0, y0 - 6, NX + r1, y1, NX - r1, y1 + 1), col, { ang: 1.23, seed, w: 1.9 }); };
+    const end = (y, r, col) => { rnd(NX, y, r, col, 1.8); for (const k of [0.62, 0.3]) Q.line(c, T.oval(NX, y, r * k), 0.9, M(col, '#5a3a24', 0.55), { a: 0, b: 0, wob: 0 }); };
+    trestle(FX0, 0, 0.92, '#6b4b36');
+    pole(-13, dy - 15, 3.4, 4, '#8a6442', 4);
+    pole(-36, dy - 37, 5, 6.4, '#c9a06a', 6);
+    // painted bands on the upper pole: ochre red and lime white
+    for (const [u, v, col] of [[0.13, 0.3, '#b2452f'], [0.3, 0.46, '#efe4cb'], [0.46, 0.63, '#b2452f'], [0.63, 0.8, '#efe4cb']]) {
+      const X = (k, s) => FX0 + (NX - FX0) * k + s * (5 + 1.4 * k), Y = k => -41 + (dy + 4) * k;
+      Q.form(c, T.poly(X(u, -1), Y(u) + 1, X(u, 1), Y(u), X(v, 1), Y(v), X(v, -1), Y(v) + 1), col, { w: 1.3, shade: 0.3, seed: 3 + u * 10 });
+    }
+    end(dy - 15, 4.4, '#d2ad78');
+    trestle(NX, dy, 1.06, '#7a563c');
+    end(dy - 37, 7, '#e0bd88');
+    for (let k = 0; k < 3; k++) T.rope(c, [NX - 8, dy - 28 + k * 3.4, NX, dy - 26.4 + k * 3.4, NX + 8, dy - 28 + k * 3.4], 2.4);
+  }, 1.7);
   const discArt = () => sp('oDisc', 44, 44, 22, 22, c => { T.metal(c, T.oval(0, 0, 17.6), T.bronze, { w: 2.2, seed: 4 }); for (const r of [13, 6.4]) { Q.ink(c, T.oval(0, 0, r), 1.7, 'rgba(56,38,18,0.75)', { wob: 0.2 }); Q.ink(c, T.oval(0, 0.9, r), 0.8, 'rgba(255,236,180,0.6)', { wob: 0.2 }); } const L = []; for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; L.push([Math.cos(a) * 8, Math.sin(a) * 8, Math.cos(a + 0.3) * 10, Math.sin(a + 0.3) * 10, Math.cos(a + 0.55) * 11.4, Math.sin(a + 0.55) * 11.4]); } Q.lines(c, L, 1.6, 'rgba(56,38,18,0.75)', { smooth: true }); }, 2.1);
   const stand = () => sp('oStand', 84, 176, 28, 158, c => { const h = TTHOLY.hookUp; QB.shadow(c, 27, -26, 17, 0.4); const e = [26, -28, 30, -64, 30, -h - 22, 16, -h - 33, 0, -h - 16]; Q.line(c, e, 8.4, INK, { smooth: true, a: 0, b: 0.25, wob: 0.3 }); Q.line(c, e, 5.6, '#94683f', { smooth: true, a: 0, b: 0.25, wob: 0.3 }); Q.line(c, e.map((v, i) => v + (i & 1 ? 0 : 1.2)), 1.3, '#dcb680', { smooth: true, a: 0.05, b: 0.3 }); for (const [x, y, s, z] of [[16, -24, 15, 1], [36, -24, 14, 2], [26, -29, 16, 3]]) QB.rock(c, x, y + 4, s, { mid: '#a8957a' }, z); QB.grass(c, 12, 42, () => -19, 8, ['#5c6a38', '#8a9650', '#a9ae62'], 4); T.cloth(c, T.box(24, -66, 12, 9, 1), '#9c3f2c', { w: 1.2 }); }, 1.8);
   const olive = () => sp('oOlive', 92, 74, 44, 32, c => { const s0 = [-25, 15, -12, 3, 2, 0, 24, 12]; Q.line(c, s0, 5.4, INK, { smooth: true, a: 0, b: 0.4 }); Q.line(c, s0, 3, '#7a5a3a', { smooth: true, a: 0, b: 0.4 }); const R = rng(3); for (let i = 0; i < 24; i++) { const u = i / 23, x = -25 + 49 * u, y = 15 - Math.sin(u * Math.PI) * 14 - u * 3, a = (i & 1 ? 1.1 : -1.2) + (u - 0.5) * 1.2; QB.leaf(c, x, y, R(17, 23), a, R.pick(['#8c9a5c', '#6b7c46', '#a9b06c'])); } for (const [x, y] of [[-11, 14], [-3, 9], [6, 12], [14, 15]]) { Q.form(c, T.oval(x, y, 3.4, 4.4, 0.2), '#4a3448', { w: 1.2, size: [1, 3] }); c.fillStyle = 'rgba(255,248,226,0.85)'; c.beginPath(); c.arc(x + 1, y - 1.6, 0.9, 0, TAU); c.fill(); } }, 2.2);
