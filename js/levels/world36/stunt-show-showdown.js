@@ -31,7 +31,11 @@
   // behind the scoreboard. Where the picture moves fast they ride along with it
   const BODY = { bike: [76, 178, 76, 10], dive: [118, 178, 118, 16], plane: [76, 142, 76, 44], bounce: [66, 178, 66, 10], wet: [58, 104, 58, 10] }; // (left, up, right, down of a performer's feet, with the button tag over the head)
   const SPOTS = [[0, 0], [0, -34], [0, -68], [1, 0], [-1, 0], [1, -36], [-1, -36], [1, 38], [-1, 38], [0, -102], [1, 76], [-1, 76], [1.6, 0], [-1.6, 0], [1.6, 44], [-1.6, 44], [0, -136], [0, -170], [0, -204], [0, 70], [0, 104], [0, -238]];
-  const bodies = st => st.P.map(P => { const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], y = P.y - (P.back && st.act.key === 'bike' ? 84 : 0); return [P.x - B[0], y - B[1], P.x + B[2], y + B[3]]; });
+  // (with the button tag, if one is showing: it keeps its size when the picture draws back. P.tip = [when, how far from the feet, under them])
+  const bodies = st => st.P.map(P => {
+    const B = BODY[P.s === 'wet' ? 'wet' : st.act.key], y = P.y - (P.back && st.act.key === 'bike' ? 84 : 0), b = [P.x - B[0], y - B[1], P.x + B[2], y + B[3]], q = P.tip && Math.abs(st.clock - P.tip[0]) < 0.4 && P.tip, z = 1 / Cam.z; if (!q) return b;
+    return [Math.min(b[0], P.x - 62 * z), Math.min(b[1], P.y + q[1] - 64 * z), Math.max(b[2], P.x + 62 * z), q[2] ? Math.max(b[3], P.y + q[2] + 50 * z) : Math.max(b[3], P.y + q[1] - 24 * z)];
+  });
   const word = (text, x, y, col, size) => {
     const st = G.mst, V = Cam.view(), z = Cam.z, half = F.wide(text, size), top = V.y + 84 / z + size * 0.6, old = G.particles.filter(q => q.kind === 'word' && q.life > 0.1), side = half + 86, body = bodies(st);
     const free = (X, Y) => Y > top && X > V.x + half + 8 && X < V.x + V.w - half - 8 && !body.some(b => X + half > b[0] && X - half < b[2] && Y + size * 0.6 > b[1] && Y - size * 0.6 < b[3]) && !old.some(q => Math.abs(q.x - X) < (q.half || F.wide(q.str, q.size)) + half + 8 && Y - q.y > (q.size + size) * -0.6 && Y - q.y < (q.size + size) * 0.6 + 30);
@@ -153,7 +157,7 @@
       const A = st.a; if (on) { A.goldT -= dt; A.next -= dt; if (A.next <= 0 && A.bal.length < 11) { A.next = 0.7; balloon(st); } } for (const b of A.bal) { b.y -= b.v * dt; b.x += Math.sin(st.clock * 0.9 + b.w) * 14 * dt; if (b.y < SS.AT - 60) b.gone = 1; } A.smash = Math.max(0, A.smash - dt); A.bonk = Math.max(0, (A.bonk || 0) - dt); for (const P of st.P) pilot(st, P, dt, on); A.bal = A.bal.filter(b => !b.gone);
       const [a, b] = st.P; if (on && !st.end && Math.hypot(a.x - b.x, a.y - b.y) < 54 && a.dizzy <= 0 && b.dizzy <= 0 && !(A.bonk > 0)) { const q = Math.atan2(b.y - a.y, b.x - a.x); A.bonk = 1.6; a.dizzy = b.dizzy = 0.7; a.a = q + Math.PI; b.a = q; a.v = b.v = 330; a.kx = -Math.cos(q) * 620; a.ky = -Math.sin(q) * 620; b.kx = -a.kx; b.ky = -a.ky; Sfx.play('shClonk'); FX.hit((a.x + b.x) / 2, (a.y + b.y) / 2, { k: 1.1, col: '#ffe2b0' }); word('BONK!', (a.x + b.x) / 2, (a.y + b.y) / 2 - 60, '#ffffff', 34); fxShake(0.2); }
     },
-    aim(st) { if (st.end && st.end.w >= 0 && st.end.t > 0.3) return { x: barn.x, y: SS.GY + 60 - H / 2 / (st.cam ? st.cam.z : 0.6), z: 0.6, k: 3 }; const [a, b] = st.P, top = Math.min(a.y, b.y) - 64, lo = Math.max(a.y, b.y) + 60, z = clamp((H - 130) / (lo - top), 0.44, 0.655), z1 = st.cam ? st.cam.z : z, vw = Math.min(W / z1, SS.AW + 140), vh = H / z1; return { x: clamp((a.x + b.x) / 2, SS.AX + vw / 2 - 70, SS.AX + SS.AW - vw / 2 + 70), y: Math.min(clamp((a.y + b.y) / 2, SS.GY - vh / 2, SS.GY + 60 - vh / 2), top - 130 / z1 + vh / 2), z }; }, // (130: below the scoreboard)
+    aim(st) { if (st.end && st.end.w >= 0 && st.end.t > 0.3) return { x: barn.x, y: SS.GY + 60 - H / 2 / (st.cam ? st.cam.z : 0.6), z: 0.6, k: 3 }; const [a, b] = st.P, top = Math.min(a.y, b.y) - 64, lo = Math.max(a.y, b.y) + 60, z = clamp(Math.min((H - 130) / (lo - top), W / (Math.abs(a.x - b.x) + 210)), 0.44, 0.655), z1 = st.cam ? st.cam.z : z, vw = Math.min(W / z1, SS.AW + 140), vh = H / z1; return { x: clamp((a.x + b.x) / 2, SS.AX + vw / 2 - 70, SS.AX + SS.AW - vw / 2 + 70), y: Math.min(clamp((a.y + b.y) / 2, SS.GY - vh / 2, SS.GY + 60 - vh / 2), top - 130 / z1 + vh / 2), z }; }, // (130: below the scoreboard, 210: room at both sides when they fly at the two ends of the show)
   };
   function pilot(st, P, dt, on) {
     const A = st.a, p = G.players[P.id], ok = on && !st.end && P.dizzy <= 0, i = ok ? p.input : NOIN, O = st.P[1 - P.id]; P.pop = Math.max(0, P.pop - dt * 3); P.dizzy = Math.max(0, P.dizzy - dt); P.barnT = Math.max(0, P.barnT - dt); P.prop += dt * (P.turbo ? 60 : 36); if (P.cut > 0 && (P.cut -= dt) <= 0) P.rib = [];
@@ -336,10 +340,10 @@
     },
   });
   function hint(st, P) {
-    const A = st.a, k = st.act.key, say = (w, s, y = -120) => HUD.prompt(P.id, w, s, { at: [P.x, P.y + y] });
+    const A = st.a, k = st.act.key, say = (w, s, y = -120) => { const flip = k === 'dive' ? 150 : 0; P.tip = [st.clock, y, flip && Cam.sy(P.y + y) < 170 ? y + flip : 0]; HUD.prompt(P.id, w, s, { at: [P.x, P.y + y], flip }); }; // (a diver high up in the picture: the tag goes under them, not over their face and the number of turns)
     if (k === 'bike') { if (P.done || P.down > 0) return; const dy = P.back ? -170 : -140; if (P.air) { if (P.air.t > 0.12 && P.air.j && P.air.t < 0.8 && st.t < 30) say(['left', 'right'], 'Flip!', dy); return; } const j = A.js.find(q => q.lip > P.x), d = j ? j.lip - P.x : 9999; if (d < 720 && d > 120 && P.hot <= 0) say('act', P.turbo ? '' : 'Turbo!', dy); else if (d <= 120) say('jump', 'Pop!', dy); }
     if (k === 'dive') { if (P.s === 'board' && A.ph === 'go') say('act', P.load > 0.8 ? 'Let go!' : P.load ? '' : 'Hold!'); if (P.s === 'air') { const left = SS.WY - P.y; if (left < 360 + P.vy * 0.2) { if (P.tuck) say('act', 'Let go!'); } else if (!P.tuck) say('act', 'Turn!'); } }
-    if (k === 'plane' && st.t < 9) { const V = Cam.view(), up = P.x > V.x + V.w - 230 && P.y - 96 < V.y + 150 ? 100 : -96; if (st.t < 5) say(['up', 'down'], 'Steer', up); else say('act', 'Turbo', up); } // (up at the right the menu button is in the way)
+    if (k === 'plane' && st.t < 9 && P.dizzy <= 0) { const V = Cam.view(), up = P.x > V.x + V.w - 230 && P.y - 96 < V.y + 150 ? 40 + 64 / Cam.z : -96; if (st.t < 5) say(['up', 'down'], 'Steer', up); else say('act', 'Turbo', up); } // (up at the right the menu button is in the way)
     if (k === 'bounce') { const T = P.vy > 0 ? (SS.BY - P.y) / P.vy : 9; if (T < 0.2 && st.t < 16) say('act', 'Now!'); else if (P.y < SS.BY - 330 && P.vy > 0 && st.P[1 - P.id].y > SS.BY - 200 && st.t < 24) say('down', 'Slam!'); }
   }
 
