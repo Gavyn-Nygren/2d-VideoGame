@@ -102,12 +102,12 @@ function wizPoMove(ph, q) {
 const wizPoOpen = (ph, f) => ph.d.find(d => d.f === f);
 const wizPoHalf = (ph, f) => f.half * (ph.gold ? 1.5 : 1);
 const wizPoWide = f => f.n === 'u' || f.n === 'd';
-// the pendulum's bob, and the clock hand's angle (0 = XII, clockwise; it moves on with every tick)
+// the pendulum's bob, and the clock hand's angle (0 = XII; it moves on with every tick, anticlockwise: they are behind the dial)
 function wizPoBob(ph, t = ph.t) { const K = WIZPO.pend, P = WIZPO_PLACES[1], a = K.amp * Math.sin(t * Math.PI * 2 / K.period); return { a, x: P.x + K.u + Math.sin(a) * K.len, y: P.y - K.v + Math.cos(a) * K.len, px: P.x + K.u, py: P.y - K.v }; }
-function wizPoHand(ph) { const K = WIZPO.hand, n = Math.floor(ph.tick / K.tick), u = Math.min(1, (ph.tick - n * K.tick) / K.move); return { n, a: (n - 1 + (u < 1 ? u + Math.sin(u * Math.PI) * 0.18 : 1)) * Math.PI / 6, u }; }
+function wizPoHand(ph) { const K = WIZPO.hand, n = Math.floor(ph.tick / K.tick), u = Math.min(1, (ph.tick - n * K.tick) / K.move); return { n, a: -(n - 1 + (u < 1 ? u + Math.sin(u * Math.PI) * 0.18 : 1)) * Math.PI / 6, u }; }   // (seen from behind, a clock's hand goes round the other way)
 const wizPoDial = () => { const P = WIZPO_PLACES[3]; return { x: P.x + 360, y: P.y - 330, r: 318 }; };
 // the hour a frame sits at on the dial
-function wizPoHour(f) { const C = wizPoDial(), a = Math.atan2(f.x - C.x, C.y - f.y); return ((Math.round(a / (Math.PI / 6)) % 12) + 12) % 12; }
+function wizPoHour(f) { const C = wizPoDial(), a = Math.atan2(f.x - C.x, C.y - f.y); return ((Math.round(-a / (Math.PI / 6)) % 12) + 12) % 12; }
 // the gargoyle's sneeze: 0 nothing, 1 drawing breath, 2 blowing; and how far along
 function wizPoGust(ph) { const K = WIZPO.gust, q = ph.placeT % K.every, t0 = K.every - K.warn - K.blow; return q < t0 ? { s: 0, u: q / t0 } : q < t0 + K.warn ? { s: 1, u: (q - t0) / K.warn } : { s: 2, u: (q - t0 - K.warn) / K.blow }; }
 // which floor the JUMPER stands on, or will land on
@@ -396,14 +396,14 @@ function wizPoDanger(st) {
   else if (ph.place === 3) {
     const C = wizPoDial(), h = wizPoHand(ph);
     if (ph.ticked) { Sfx.play('wizPoTock', h.n % 2); for (const q of ph.d.slice()) if (q.t > 0.7 && !ph.trans && wizPoHour(q.f) === h.n % 12) { wizPoWipe(ph, q); wizPop(st, q.f.x + q.f.nx * 40, q.f.y + q.f.ny * 40, 'Wiped!', '#ffffff', 16); } }
-    if (h.u < 1) for (const p of [j, d]) { const dx = wizPoCx(p) - C.x, dy = wizPoCy(p) - C.y, ex = Math.sin(h.a), ey = -Math.cos(h.a), al = dx * ex + dy * ey, ac = Math.abs(dx * ey - dy * ex); if (al > 20 && al < WIZPO.hand.len && ac < 20) { if (p === d) wizPoSpin(st, C.x, C.y, 'Tock!'); else if (st.safe[p.id] <= 0 && !ph.trans && !p.grounded) { st.safe[p.id] = 0.6; ph.fling = true; ph.dive = null; p.vx = -ey * 330; p.vy = Math.min(-120, ex * 330); wizPop(st, wizPoCx(p), p.y - 20, 'Tick!', '#ffffff', 18); Sfx.play('wizPoBong'); } } }
+    if (h.u < 1) for (const p of [j, d]) { const dx = wizPoCx(p) - C.x, dy = wizPoCy(p) - C.y, ex = Math.sin(h.a), ey = -Math.cos(h.a), al = dx * ex + dy * ey, ac = Math.abs(dx * ey - dy * ex); if (al > 20 && al < WIZPO.hand.len && ac < 20) { if (p === d) wizPoSpin(st, C.x, C.y, 'Tock!'); else if (st.safe[p.id] <= 0 && !ph.trans && !p.grounded) { st.safe[p.id] = 0.6; ph.fling = true; ph.dive = null; p.vx = ey * 330; p.vy = Math.min(-120, -ex * 330); wizPop(st, wizPoCx(p), p.y - 20, 'Tick!', '#ffffff', 18); Sfx.play('wizPoBong'); } } }
   }
 }
 function wizPoHints(st) {
   const ph = st.ph, Q = wizPoPlan(st), D = Q[ph.dr], J = Q[ph.jp];
   if (ph.place === 0 && ph.woke < 2 || ph.tT > 9 || ph.place === 4) {
-    if (!st.hints[ph.dr] && D.f) { if (ph.pick === D.f) wizHint(st, ph.dr, (D.why === 'fire' ? 'Now! ' : 'Draw a door! ') + wizKey(ph.dr, 'act'), { cpu: D.why === 'fire' ? 'NOW!' : 'Door!', life: 1.2 }); else if (ph.place === 0 && ph.t < 14 || ph.tT > 9) wizHint(st, ph.dr, 'Fly to the glowing frame!', { cpu: 'This one!', life: 1.4 }); }
-    if (!st.hints[ph.jp]) { if (J.why === 'dive' && J.tap && G.players[ph.jp].grounded) wizHint(st, ph.jp, 'Dive in! ' + wizKey(ph.jp, 'act'), { cpu: 'Geronimo!', life: 1.2 }); else if (J.why === 'fall' && J.tap && ph.strikes < 2) wizHint(st, ph.jp, 'Dive for speed! ' + wizKey(ph.jp, 'act'), { cpu: 'Wheee!', life: 0.7 }); }
+    if (wizFree(st, ph.dr) && D.f) { if (ph.pick === D.f) wizHint(st, ph.dr, (D.why === 'fire' ? 'Now! ' : 'Draw a door! ') + wizKey(ph.dr, 'act'), { live: true, cpu: D.why === 'fire' ? 'NOW!' : 'Door!', life: 1.2 }); else if (ph.place === 0 && ph.t < 14 || ph.tT > 9) wizHint(st, ph.dr, 'Fly to the glowing frame!', { live: true, cpu: 'This one!', life: 1.4 }); }
+    if (wizFree(st, ph.jp)) { if (J.why === 'dive' && J.tap && G.players[ph.jp].grounded) wizHint(st, ph.jp, 'Dive in! ' + wizKey(ph.jp, 'act'), { live: true, cpu: 'Geronimo!', life: 1.2 }); else if (J.why === 'fall' && J.tap && ph.strikes < 2) wizHint(st, ph.jp, 'Dive for speed! ' + wizKey(ph.jp, 'act'), { live: true, cpu: 'Wheee!', life: 0.7 }); }
   }
 }
 function wizPoCam(st, dt) {

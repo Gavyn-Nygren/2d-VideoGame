@@ -157,7 +157,7 @@ const WZA = (() => {
   /* ---------- small things every class shares ---------- */
   function shade(x, y, w, a = 0.26) { Quill.bare(() => { ctx.fillStyle = 'rgba(28,18,22,' + a + ')'; ctx.beginPath(); ctx.ellipse(x, y + 1, w / 2, Math.min(9, w * 0.07 + 2), 0, 0, TAU); ctx.fill(); }); }
   // what a sign or a counter stands on: a strip of dark stained card
-  function pill(x, y, w, h) { Quill.bare(() => Quill.tag(x, y, w, h)); }
+  function pill(x, y, w, h) { Quill.bare(() => Quill.tag(x, y, w, h)); wizBoard(x, y, w, h); }
   function pips(x, y, n, full, col) { Quill.bare(() => { for (let q = 0; q < n; q++) { const X = x + (q - (n - 1) / 2) * 13, on = q < full; if (on) glow(X, y, 10, col, 0.35); ctx.fillStyle = on ? WZK.T(col) : 'rgba(40,30,28,0.7)'; circle(X, y, 4.4); ctx.fill(); ctx.strokeStyle = WZK.INK; ctx.lineWidth = 1.5; ctx.stroke(); if (on) { ctx.fillStyle = 'rgba(255,246,220,0.75)'; circle(X + 1.3, y - 1.5, 1.1); ctx.fill(); } } }); }
   // an arched plank door in a stone frame, its foot at (cx, gy)
   function door(cx, gy, w, h, col = '#5a3a2a') { blitSprite(WZK.doorArt(w, h, col), cx, gy); }

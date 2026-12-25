@@ -834,7 +834,7 @@ const WIZEX_BROOM = {
       if ([A, B].every(p => wizExCx(p) > g.mountX - 40)) {
         b.mode = 'wait'; b.modeT = 0; Sfx.play('wizWhoosh');
         wizHint(st, B.id, 'Kick to fly! ' + wizExKey(B.id, 'act') + ', a steady beat', { cpu: 'Hold on, here we go!' });
-        wizHint(st, A.id, 'Steer: ' + wizExKey(A.id, 'up') + ' climbs, ' + wizExKey(A.id, 'down') + ' dives', { cpu: 'I\'ll steer!' });
+        wizHint(st, A.id, 'Steer with ' + wizExKey(A.id, 'up') + ' / ' + wizExKey(A.id, 'down') + '!', { cpu: 'I\'ll steer!' });
       }
       return;
     }
@@ -876,7 +876,7 @@ const WIZEX_BROOM = {
     const b = g.sub;
     if (b.mode === 'mount') return [{ why: 'mount', x: g.mountX - 10 }, { why: 'mount', x: g.mountX + 20 }];
     const t = this.target(g), dy = b.y + b.vy * 0.2 - t.y;
-    return [{ why: 'steer', y: t.y, up: dy > 10, down: dy < -10, say: wizExKey(A.id, 'up') + ' climbs, ' + wizExKey(A.id, 'down') + ' dives: under the ink, over the geysers!' },
+    return [{ why: 'steer', y: t.y, up: dy > 10, down: dy < -10, say: 'Steer with ' + wizExKey(A.id, 'up') + ' / ' + wizExKey(A.id, 'down') + ': under the ink, over the geysers!' },
       { why: 'kick', kick: b.mode === 'wait' || b.mode === 'fly', say: 'Kick! ' + wizExKey(B.id, 'act') + ', a steady beat' }];
   },
   hide(g) { return g.sub.mode === 'mount' ? [false, false] : [true, true]; },
@@ -1069,12 +1069,13 @@ function wizExHints(st, dt) {
   if (!['run', 'attack', 'eye', 'clash'].includes(ph.mode)) return;
   const P = wizExPlan(st);
   for (const id of [0, 1]) {
-    const q = P[id];
+    const q = P[id], h = st.hints[id];
     ph.hintT[id] += dt;
     if (!q || !q.say) { ph.hintSay[id] = null; continue; }
-    if (st.hints[id] || (q.say === ph.hintSay[id] && ph.hintT[id] < 7)) continue;
+    if (h && h.live && h.text === q.say) h.seen = st.phT;   // (done, or something else to do: it goes at once)
+    if (h && !(h.live && h.text !== q.say && h.t > 0.5) || (q.say === ph.hintSay[id] && ph.hintT[id] < 7)) continue;
     ph.hintSay[id] = q.say; ph.hintT[id] = 0;
-    wizHint(st, id, q.say, { life: 2.6 });
+    wizHint(st, id, q.say, { life: 2.6, live: true });
   }
 }
 
@@ -1584,7 +1585,7 @@ function wizExHallPlan(st) {
     else if (!u.rider) P = { why: 'mount', x: u.mode === 'wait' ? u.x : H0 + 260, say: 'Climb on the thunderpuff!' };
     else {
       const arms = H0 + WIZEXAM.puff.arms, win0 = arms - WIZEXAM.puff.win[0] - (ph.goldPepper ? 120 : 0);
-      P = { why: 'ride', x: sx, say: 'At the arms: PEPPER (' + wizExKey(S.id, 'act') + '). At the top of the leap: toss the BREW!' };
+      P = { why: 'ride', x: sx, say: (u.fed || u.mode === 'leap' ? 'At the top of the leap, toss the BREW: ' : 'At the arms, toss the PEPPER: ') + wizExKey(S.id, 'act') };
       if (u.mode === 'run' && !u.fed && u.x >= win0 + 30) P.tap = 'act';
       if (u.mode === 'leap' && u.bottle && ph.eyeOpen && Math.abs(u.vy) < 250) P.tap = 'act';
     }

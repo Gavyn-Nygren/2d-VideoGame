@@ -580,18 +580,18 @@ function wizFFPlant(st, dt, pl) {
 }
 function wizFFHints(st) {
   const ph = st.ph, P = wizFFPlan(st), A = P[ph.frost], B = P[ph.flame];
-  if (!st.hints[ph.frost]) {
-    if (A.why === 'bridge' && A.hold) wizHint(st, ph.frost, 'Hold ' + wizKey(ph.frost, 'act') + ' and walk: an ice bridge!', { cpu: 'Ice bridge coming up!' });
-    else if (A.why === 'freeze' && A.tap) wizHint(st, ph.frost, 'Frost it! ' + wizKey(ph.frost, 'act'), { cpu: 'Freezing it!', life: 1.4 });
-    else if (A.why === 'board' && A.tap) wizHint(st, ph.frost, 'Ice into the globe! ' + wizKey(ph.frost, 'act'), { cpu: 'Ice, coming up!', life: 1 });
-    else if (A.quick) wizHint(st, ph.frost, 'Get off the shadow!', { cpu: 'Yikes!', life: 0.8 });
-    else if (A.ride && A.hold) wizHint(st, ph.frost, 'FROST! Hold ' + wizKey(ph.frost, 'act'), { cpu: 'Freezing it!', life: 0.7 });
+  if (wizFree(st, ph.frost)) {
+    if (A.why === 'bridge' && A.hold) wizHint(st, ph.frost, 'Hold ' + wizKey(ph.frost, 'act') + ' and walk: an ice bridge!', { live: true, cpu: 'Ice bridge coming up!' });
+    else if (A.why === 'freeze' && A.tap) wizHint(st, ph.frost, 'Frost it! ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Freezing it!', life: 1.4 });
+    else if (A.why === 'board' && A.tap) wizHint(st, ph.frost, 'Ice into the globe! ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Ice, coming up!', life: 1 });
+    else if (A.quick) wizHint(st, ph.frost, 'Get off the shadow!', { live: true, cpu: 'Yikes!', life: 0.8 });
+    else if (A.ride && A.hold) wizHint(st, ph.frost, 'FROST! Hold ' + wizKey(ph.frost, 'act'), { live: true, cpu: 'Freezing it!', life: 0.7 });
   }
-  if (!st.hints[ph.flame]) {
-    if (B.why === 'ward') wizHint(st, ph.flame, 'Turn round! Hold ' + wizKey(ph.flame, 'act') + '!', { cpu: 'Back, fish!', life: 1 });
-    else if (B.why === 'burn' && B.hold) wizHint(st, ph.flame, B.pot ? 'Burn the pot! Hold ' + wizKey(ph.flame, 'act') : 'Hold ' + wizKey(ph.flame, 'act') + ': flame!', { cpu: 'Fwoosh!', life: 1.4 });
-    else if (B.quick) wizHint(st, ph.flame, 'Get off the shadow!', { cpu: 'Yikes!', life: 0.8 });
-    else if (B.ride && B.hold) wizHint(st, ph.flame, 'FLAME! Hold ' + wizKey(ph.flame, 'act'), { cpu: 'Fwoosh!', life: 0.7 });
+  if (wizFree(st, ph.flame)) {
+    if (B.why === 'ward') wizHint(st, ph.flame, 'Turn round! Hold ' + wizKey(ph.flame, 'act') + '!', { live: true, cpu: 'Back, fish!', life: 1 });
+    else if (B.why === 'burn' && B.hold) wizHint(st, ph.flame, B.pot ? 'Burn the pot! Hold ' + wizKey(ph.flame, 'act') : 'Hold ' + wizKey(ph.flame, 'act') + ': flame!', { live: true, cpu: 'Fwoosh!', life: 1.4 });
+    else if (B.quick) wizHint(st, ph.flame, 'Get off the shadow!', { live: true, cpu: 'Yikes!', life: 0.8 });
+    else if (B.ride && B.hold) wizHint(st, ph.flame, 'FLAME! Hold ' + wizKey(ph.flame, 'act'), { live: true, cpu: 'Fwoosh!', life: 0.7 });
   }
 }
 function wizFFCam(st, dt) {
@@ -628,6 +628,7 @@ WIZ_PHASES.frostflame = {
   jobKeys(st) { return st.ph.frost === 1 ? ['flame', 'frost'] : ['frost', 'flame']; },
   legend(st) { const ph = st.ph; return { pip: ph.frost === 0 ? 'hold to lay ice' : 'hold to flame', bo: ph.frost === 1 ? 'hold to lay ice' : 'hold to flame', pad: 'hold the action to frost or flame,' }; },
   hudText(st) { const ph = st.ph; return 'Part ' + (Math.min(3, wizFFPc(ph).part) + 1) + ' of 4'; },
+  where: st => ['The Moat', 'The Greenhouse', 'The Ice House', 'The Sled Run'][Math.min(3, wizFFPc(st.ph).part)],
   progress(st) { const ph = st.ph; return { n: Math.min(4, wizFFPc(ph).part + (ph.done ? 1 : 0)), of: 4 }; },
   hide: st => !!(st.ph.run && st.ph.run.on),
   busy: st => !!(st.ph.run && st.ph.run.on),

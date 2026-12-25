@@ -564,22 +564,22 @@ function wizMorphHints(st) {
   const ph = st.ph, P = wizMorphPlan(st), c = P[ph.cast], s = P[ph.shift], a = ph.cast, b = ph.shift;
   if (ph.fl) {
     if (ph.fl.mode !== 'fly') return;
-    if (!st.hints[a] && c.why === 'fire' && (c.k === 'knot' || c.k === 'great' || wizStats(st).lanterns < 2)) { if (c.tap || Math.abs(c.aim) < 0.4) wizHint(st, a, 'Breathe fire! ' + wizKey(a, 'act'), { cpu: 'Fire!', life: 1.2 }); else wizHint(st, a, 'Aim ' + (c.aim < 0 ? 'higher! ' + wizKey(a, 'up') : 'lower! ' + wizKey(a, 'down')), { cpu: 'Aim...', life: 0.8 }); }
-    if (!st.hints[b] && ph.fl.t < 3) wizHint(st, b, 'You are the dragon! Fly up and down', { cpu: 'Hold on tight!', life: 2 });
-    else if (!st.hints[b] && s.why === 'hole' && Math.abs(ph.fl.y - s.y) > 60) wizHint(st, b, 'Fly through the burnt hole!', { cpu: 'Through the hole!', life: 1.2 });
-    else if (!st.hints[b] && s.why === 'snap' && ph.fl.y > 200) wizHint(st, b, 'Snapdragon! Fly high!', { cpu: 'Up we go!', life: 1.2 });
+    if (wizFree(st, a) && c.why === 'fire' && (c.k === 'knot' || c.k === 'great' || wizStats(st).lanterns < 2)) { if (c.tap || Math.abs(c.aim) < 0.4) wizHint(st, a, 'Breathe fire! ' + wizKey(a, 'act'), { live: true, cpu: 'Fire!', life: 1.2 }); else wizHint(st, a, 'Aim ' + (c.aim < 0 ? 'higher! ' + wizKey(a, 'up') : 'lower! ' + wizKey(a, 'down')), { live: true, cpu: 'Aim...', life: 0.8 }); }
+    if (wizFree(st, b) && ph.fl.t < 3) wizHint(st, b, 'You are the dragon! Fly up and down', { cpu: 'Hold on tight!', life: 2 });
+    else if (wizFree(st, b) && s.why === 'hole' && Math.abs(ph.fl.y - s.y) > 60) wizHint(st, b, 'Fly through the burnt hole!', { live: true, cpu: 'Through the hole!', life: 1.2 });
+    else if (wizFree(st, b) && s.why === 'snap' && ph.fl.y > 200) wizHint(st, b, 'Snapdragon! Fly high!', { live: true, cpu: 'Up we go!', life: 1.2 });
     return;
   }
-  if (!st.hints[a]) {
-    if (c.why === 'dial') wizHint(st, a, 'Turn the dial to ' + c.need.toUpperCase() + ': ' + wizKey(a, 'up') + ' / ' + wizKey(a, 'down'), { cpu: c.need[0].toUpperCase() + c.need.slice(1) + ', coming up!' });
-    else if (c.why === 'cast') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { cpu: 'Morph!', life: 1.2 });
-    else if (c.why === 'dragon') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { cpu: 'Here goes nothing!', life: 1.4 });
+  if (wizFree(st, a)) {
+    if (c.why === 'dial') wizHint(st, a, 'Turn the dial to ' + c.need.toUpperCase() + ': ' + wizKey(a, 'up') + ' / ' + wizKey(a, 'down'), { live: true, cpu: c.need[0].toUpperCase() + c.need.slice(1) + ', coming up!' });
+    else if (c.why === 'cast') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { live: true, cpu: 'Morph!', life: 1.2 });
+    else if (c.why === 'dragon') wizHint(st, a, 'Cast it! ' + wizKey(a, 'act'), { live: true, cpu: 'Here goes nothing!', life: 1.4 });
   }
-  if (st.hints[b]) return;
+  if (!wizFree(st, b)) return;
   const o = s.ob;
-  if (s.tap === 'act') wizHint(st, b, 'Ring the bell! ' + wizKey(b, 'act'), { cpu: 'Ding dong!', life: 1.4 });
-  else if (o && o.kind === 'leap' && ph.shape === 'frog' && s.why === 'through') wizHint(st, b, 'Leap at the high hole!', { cpu: 'Get the bat ready!', life: 1.6 });
-  else if (o && o.pike && o.pike.mode === 'hunt' && ph.shape === 'fish' && s.why === 'through') wizHint(st, b, 'Into the fountain, quick!', { cpu: 'It\'s behind me!', life: 1.4 });
+  if (s.tap === 'act') wizHint(st, b, 'Ring the bell! ' + wizKey(b, 'act'), { live: true, cpu: 'Ding dong!', life: 1.4 });
+  else if (o && o.kind === 'leap' && ph.shape === 'frog' && s.why === 'through') wizHint(st, b, 'Leap at the high hole!', { live: true, cpu: 'Get the bat ready!', life: 1.6 });
+  else if (o && o.pike && o.pike.mode === 'hunt' && ph.shape === 'fish' && s.why === 'through') wizHint(st, b, 'Into the fountain, quick!', { live: true, cpu: 'It\'s behind me!', life: 1.4 });
 }
 function wizMorphCam(st, dt) {
   const ph = st.ph, ps = G.players, sh = ps[ph.shift], ca = ps[ph.cast], fl = ph.fl;

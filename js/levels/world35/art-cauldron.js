@@ -249,7 +249,7 @@ const WZCAULDRON = (() => {
   function lamps(x, y, n, col, t, r = 58) { for (let i = 0; i < K.n; i++) { const a = Math.PI * (1.12 + i * 0.76 / (K.n - 1)), X = x + Math.cos(a) * r * 1.78, Y = y + Math.sin(a) * r * 1.52, on = i < n; if (on) glow(X, Y, 15, col, 0.4); blitSprite(bead(on ? col : ''), X, Y); } }
   function door(st, k, front, t) {
     const ph = st.ph, D = ph.doors[k], x = D.x, y = F(x), got = ph.slope > k || D.open ? K.n : ph.slope === k ? ph.got : 0; if (Math.abs(x - st.cam.x - 480) > 900) return;
-    const name = () => text(NEXT[k], x, y - 272, 20, '#2e1a10', 'center', 'body');
+    const name = () => { text(NEXT[k], x, y - 272, 20, '#2e1a10', 'center', 'body'); if (!front) wizBoard(x - 96, y - 304, 192, 50); };   // (words keep clear of the sign)
     if (front) { ctx.save(); ctx.beginPath(); ctx.rect(x + 62, y - 680, 140, 720); ctx.clip(); blitSprite(wallArt(k), x, y); name(); ctx.restore(); return; }
     ctx.fillStyle = k ? '#142a26' : '#18223c'; ctx.fillRect(x - 78, y - 214, 156, 214); glow(x + 20, y - 80, 130, ['#7f9cc8', '#6ac090'][k], 0.3); if (!D.open) { const u = got >= K.n ? Math.sin(t * 40) * 2 : 0; blitSprite(leafArt(k), x + u, y + 1); glow(x, y - 4, 60, ['#7f9cc8', '#6ac090'][k], 0.2); }
     blitSprite(wallArt(k), x, y); lamps(x, y - 134, got, brew(ph).mid === BREW[k].mid || got ? BREW[k].mid : '#ffb43a', t); name(); Lumen.lamp(x, y - 200, 240, ['#ffd08a', '#9ac8ff'][k], 0.8);
@@ -438,7 +438,7 @@ const WZCAULDRON = (() => {
   // the bubbles: they float in from the right, growing, and are ripe when they fill the gold ring over the pot
   function ring(st, t) {
     const ph = st.ph, on = ph.mode === 'roll' || ph.mode === 'park' || (ph.mode === 'drop' && !ph.fly && !ph.last && ph.hopOn <= 0); if (!on || st.cut) return; const x = ph.cx + 6, y = wizCaulRim(ph) - 72, br = brew(ph), r = 19, k0 = wizCaulNearK(ph), gold = ph.gold > 0;
-    Quill.bare(() => { ctx.fillStyle = 'rgba(38,26,24,0.72)'; rr(x - r - 9, y - r - 9, r * 2 + 18 + 62, r * 2 + 18, r + 9); ctx.fill(); ctx.strokeStyle = 'rgba(230,200,140,0.4)'; ctx.lineWidth = 1.2; ctx.stroke(); });
+    Quill.bare(() => { ctx.fillStyle = 'rgba(38,26,24,0.72)'; rr(x - r - 9, y - r - 9, r * 2 + 18 + 62, r * 2 + 18, r + 9); ctx.fill(); ctx.strokeStyle = 'rgba(230,200,140,0.4)'; ctx.lineWidth = 1.2; ctx.stroke(); }); wizBoard(x - r - 11, y - r - 11, r * 2 + 22 + 62, r * 2 + 22);
     // the foam, a band round the ring: it fills up and turns red
     const f = clamp(ph.foam, 0, 1); if (ph.mode !== 'drop') { ctx.lineWidth = 6; ctx.lineCap = 'round'; ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.beginPath(); ctx.arc(x, y, r + 8, 0.7, TAU - 0.7); ctx.stroke(); if (f > 0.03) { ctx.strokeStyle = f > 0.7 ? (Math.sin(t * 16) > 0 ? '#ff6a4a' : '#ffb09a') : f > 0.4 ? '#ffb43a' : '#8af0a0'; ctx.beginPath(); ctx.arc(x, y, r + 8, 0.7, 0.7 + (TAU - 1.4) * f); ctx.stroke(); } }
     else for (let i = 0; i < 3; i++) { const a = Math.PI * (0.72 + i * 0.28); ctx.fillStyle = i < ph.charge ? '#fff2a8' : 'rgba(255,255,255,0.2)'; star(ctx, x + Math.cos(a) * (r + 9), y + Math.sin(a) * (r + 9), 6.4); ctx.fill(); }
@@ -456,7 +456,7 @@ const WZCAULDRON = (() => {
     const rp = G.players[ph.run], sp = G.players[ph.stir];
     // what the runner needs, over their head: the next thing and which way it is
     const it = wizCaulWant(ph); if (it && !ph.carry && !wizCaulRides(ph) && !ph.wash && (ph.mode === 'roll' || ph.mode === 'park')) { const dx = it.x - st.cam.x - rp.x - rp.w / 2; if (Math.abs(dx) > 120) { const x = Cam.sx(rp.x + rp.w / 2), y = Cam.sy(rp.y) - 62 * z; WZA.pill(x - 20 * z, y - 17 * z, 40 * z, 34 * z); put(itemArt(it.type), x, y + 12 * z, 0.62 * z); ctx.fillStyle = '#ffd23f'; const s = Math.sign(dx), q = x + s * (27 + Math.sin(t * 8) * 2.4) * z; poly(ctx, [[q, y - 7 * z], [q + s * 10 * z, y], [q, y + 7 * z]]); ctx.fill(); } }
-    if (ph.gold > 0) text('Gold ladle ' + Math.ceil(ph.gold) + 's', Cam.sx(sp.x) + 10, Cam.sy(sp.y) - 74 * z, 14 * z, C.gold, 'center', 'body');
+    if (ph.gold > 0) text('Gold ladle ' + Math.ceil(ph.gold) + 's', W / 2, H - 22, 14 * z, C.gold, 'center', 'body');
     // the buttons: stir beside the ring (at first, and when it matters), salt beside the bag
     const cx = ph.cx - st.cam.x, ry = wizCaulRim(ph) - st.cam.y, dr = ph.mode === 'drop' && !ph.fly && !ph.last && ph.hopOn <= 0;
     if ((ph.mode === 'roll' && ((ph.slope === 0 && ph.t < 15) || ph.foam > 0.5)) || (dr && !ph.charge)) HUD.prompt(ph.stir, 'act', 'stir', { at: [cx - 66, ry - 30] });

@@ -322,14 +322,14 @@ function wizBroomHints(st) {
   const ph = st.ph, K = WIZBROOM;
   if (ph.mode !== 'fly' || ph.grace > 0) return;
   const P = wizBroomPlan(st), s = P[ph.steer];
-  if (!st.hints[ph.steer]) {
+  if (wizFree(st, ph.steer)) {
     for (const o of wizBroomAhead(ph, 120, 330)) {
-      if (o.kind === 'hedge' && ph.y + K.box.bot > o.g - o.h - 10) { wizHint(st, ph.steer, 'Climb! ' + wizKey(ph.steer, 'up'), { cpu: 'Up and over!' }); break; }
-      if ((o.kind === 'line' || o.kind === 'fall') && ph.y - K.box.top < o.bot + 10) { wizHint(st, ph.steer, 'Dive! ' + wizKey(ph.steer, 'down'), { cpu: 'Ducking under!' }); break; }
-      if ((o.kind === 'vane' || o.kind === 'sheet') && s.tap) { wizHint(st, ph.steer, 'Swat it! ' + wizKey(ph.steer, 'act'), { cpu: 'Swat!' }); break; }
+      if (o.kind === 'hedge' && ph.y + K.box.bot > o.g - o.h - 10) { wizHint(st, ph.steer, 'Climb! ' + wizKey(ph.steer, 'up'), { live: true, cpu: 'Up and over!' }); break; }
+      if ((o.kind === 'line' || o.kind === 'fall') && ph.y - K.box.top < o.bot + 10) { wizHint(st, ph.steer, 'Dive! ' + wizKey(ph.steer, 'down'), { live: true, cpu: 'Ducking under!' }); break; }
+      if ((o.kind === 'vane' || o.kind === 'sheet') && s.tap) { wizHint(st, ph.steer, 'Swat it! ' + wizKey(ph.steer, 'act'), { live: true, cpu: 'Swat!' }); break; }
     }
   }
-  if (!st.hints[ph.kick] && ph.live <= 0 && ph.v < K.kick.droop + 40 && !ph.grounded) wizHint(st, ph.kick, 'Kick! ' + wizKey(ph.kick, 'act'), { cpu: 'Kicking!', life: 1.6 });
+  if (wizFree(st, ph.kick) && ph.live <= 0 && ph.v < K.kick.droop + 40 && !ph.grounded) wizHint(st, ph.kick, 'Kick! ' + wizKey(ph.kick, 'act'), { live: true, cpu: 'Kicking!', life: 1.6 });
 }
 function wizBroomCam(st, dt) {
   const ph = st.ph;
@@ -365,6 +365,7 @@ WIZ_PHASES.broom = {
     return { pip: ph.steer === 0 ? steer(0) : 'kick on a steady beat', bo: ph.steer === 1 ? steer(1) : 'kick on a steady beat', pad: 'steerer: stick up climbs, down dives,' };
   },
   hudText(st) { const ph = st.ph; return 'Stretch ' + (ph.stretch + 1) + ' of 3'; },
+  where: st => WIZBROOM_NEWS[Math.min(2, st.ph.stretch || 0)].split(':')[0],   // (the strip says where they are flying now)
   progress(st) { const ph = st.ph; return { n: ph.stretch + (ph.mode === 'done' ? 1 : 0), of: 3 }; },
   // the pictures: art-broom.js
   backdrop(st) { return WZBROOM.backdrop(st); },

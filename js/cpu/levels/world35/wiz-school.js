@@ -103,8 +103,8 @@ cpuBrain('wizschool', {
   get bubbleHidden() { const S = G.mst, ph = S && WIZ_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
   bubblePos(p) {
     const S = G.mst, ph = S && WIZ_PHASES[S.phase];
-    if (ph && typeof ph.bubblePos === 'function' && !(S.cut && S.cut.kind === 'end')) return ph.bubblePos(S, p);
-    return { x: cpuCx(p), y: p.y - ((S && S.hm && wizHeadLift(S, p)) || 0) };
+    const end = S && S.cut && S.cut.kind === 'end', at = ph && typeof ph.bubblePos === 'function' && !end ? ph.bubblePos(S, p) : { x: cpuCx(p), y: p.y - ((S && S.hm && wizHeadLift(S, p)) || 0) };
+    return at && S && S.hm && !end ? wizCpuBubbleAt(S, p, at) : at;   // (clear of the boards, of Thimblewick's bubble and of the faces)
   },
   think(bst, p, o, dt, info) {
     const S = info.mst;

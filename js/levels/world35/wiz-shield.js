@@ -424,13 +424,12 @@ function wizShShots(st, dt) {
 }
 function wizShHints(st) {
   const ph = st.ph, P = wizShPlan(st), S = P[ph.sh], Z = P[ph.zp];
-  if (!st.hints[ph.sh] && S.hold && !ph.on) wizHint(st, ph.sh, S.up ? 'Hold ' + wizKey(ph.sh, 'act') + ' and ' + wizKey(ph.sh, 'up') + ': shield UP!' : 'Hold ' + wizKey(ph.sh, 'act') + ': shield up!', { cpu: 'Shield up!', life: 1.4 });
-  else if (!st.hints[ph.sh] && S.up && ph.on && ph.tilt !== 'up') wizHint(st, ph.sh, 'Tilt it UP! ' + wizKey(ph.sh, 'up'), { cpu: 'Tilting up!', life: 0.9 });
-  const h = st.hints[ph.zp];
-  if (!h || h.aim && Z.tap !== 'up' && Z.tap !== 'down') {   // (aimed: that hint is over, and does not keep the next one waiting)
-    if (h) st.hints[ph.zp] = null;
-    if (Z.tap === 'up' || Z.tap === 'down') { wizHint(st, ph.zp, (ph.gal === 2 ? 'Aim at the fuse: ' : 'Aim at the gem: ') + wizKey(ph.zp, 'up') + ' / ' + wizKey(ph.zp, 'down'), { cpu: 'Aiming...' }); if (st.hints[ph.zp]) st.hints[ph.zp].aim = true; }
-    else if (Z.tap === 'act') wizHint(st, ph.zp, 'Zap! ' + wizKey(ph.zp, 'act'), { cpu: 'Zap!', life: 1.2 });
+  if (wizFree(st, ph.sh) && S.hold && !ph.on) wizHint(st, ph.sh, S.up ? 'Hold ' + wizKey(ph.sh, 'act') + ' and ' + wizKey(ph.sh, 'up') + ': shield UP!' : 'Hold ' + wizKey(ph.sh, 'act') + ': shield up!', { live: true, cpu: 'Shield up!', life: 1.4 });
+  else if (wizFree(st, ph.sh) && S.up && ph.on && ph.tilt !== 'up') wizHint(st, ph.sh, 'Tilt it UP! ' + wizKey(ph.sh, 'up'), { live: true, cpu: 'Tilting up!', life: 0.9 });
+  else if (S.hold && ph.on && st.hints[ph.sh] && st.hints[ph.sh].live && /^Hold/.test(st.hints[ph.sh].text)) st.hints[ph.sh].seen = st.phT;   // (it says hold, so it stays up for a while when they do)
+  if (wizFree(st, ph.zp)) {
+    if (Z.tap === 'up' || Z.tap === 'down') wizHint(st, ph.zp, (ph.gal === 2 ? 'Aim at the fuse: ' : 'Aim at the gem: ') + wizKey(ph.zp, 'up') + ' / ' + wizKey(ph.zp, 'down'), { live: true, cpu: 'Aiming...' });
+    else if (Z.tap === 'act') wizHint(st, ph.zp, 'Zap! ' + wizKey(ph.zp, 'act'), { live: true, cpu: 'Zap!', life: 1.2 });
   }
 }
 function wizShCam(st, dt) {

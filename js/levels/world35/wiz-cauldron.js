@@ -516,13 +516,13 @@ function wizCaulHints(st) {
   wizNudge(st, ph.run, ph.carry && near, 3, 'Toss it in! ' + wizKey(ph.run, 'act'), { cpu: 'Tossing!', life: 1.4 });
   if (ph.mode === 'drop' && !ph.salted && ph.saltT <= 0 && wizCaulInZone(ph)) wizHint(st, ph.run, 'Salt! ' + wizKey(ph.run, 'act'), { cpu: 'Salt!', life: 0.7 });
   if (ph.mode !== 'roll') return;
-  if (!st.hints[ph.stir]) {
+  if (wizFree(st, ph.stir)) {
     const f = ph.forks[ph.slope];
-    if (f && !f.rail && ph.cx > f.x - 420 && ph.cx < f.x - 40 && ph.lean !== f.good) wizHint(st, ph.stir, (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail! ' + wizKey(ph.stir, f.good === 'hi' ? 'up' : 'down'), { cpu: (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail!', life: 1.6 });
+    if (f && !f.rail && ph.cx > f.x - 420 && ph.cx < f.x - 40 && ph.lean !== f.good) wizHint(st, ph.stir, (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail! ' + wizKey(ph.stir, f.good === 'hi' ? 'up' : 'down'), { live: true, cpu: (f.good === 'hi' ? 'Top' : 'Bottom') + ' rail!', life: 1.6 });
   }
-  if (st.hints[ph.run]) return;
-  if (!ph.carry && ph.got === 0 && ph.slope === 0 && ph.t < 8) wizHint(st, ph.run, 'Grab the ' + WIZCAUL_NAMES[ph.recipes[0][0]] + '!', { cpu: 'Fetching!' });
-  else if (ph.carry && ph.got < 3 && near) wizHint(st, ph.run, 'Toss it in! ' + wizKey(ph.run, 'act'), { cpu: 'Tossing!', life: 1.4 });
+  if (!wizFree(st, ph.run)) return;
+  if (!ph.carry && ph.got === 0 && ph.slope === 0 && ph.t < 8) wizHint(st, ph.run, 'Grab the ' + WIZCAUL_NAMES[ph.recipes[0][0]] + '!', { live: true, cpu: 'Fetching!' });
+  else if (ph.carry && ph.got < 3 && near) wizHint(st, ph.run, 'Toss it in! ' + wizKey(ph.run, 'act'), { live: true, cpu: 'Tossing!', life: 1.4 });
 }
 function wizCaulCam(st, dt) {
   const ph = st.ph, K = WIZCAUL, drop = ph.mode === 'drop' || ph.mode === 'done', d0 = wizCaulD0(), k = Math.min(1, (dt || 0) * (drop ? 4 : 3));

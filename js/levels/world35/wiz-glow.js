@@ -351,13 +351,13 @@ function wizGlowBig(st, dt) {
 function wizGlowHints(st) {
   const ph = st.ph, P = wizGlowPlan(st);
   const l = P[ph.light], f = P[ph.find];
-  if (!st.hints[ph.light]) {
-    if (l.tap) wizHint(st, ph.light, (ph.big.on ? 'Flash it back! ' : 'Flash! ') + wizKey(ph.light, 'act'), { cpu: 'Flash!', life: 1.4 });
-    else if (l.hold === 'up' && ph.raise < 60) wizHint(st, ph.light, 'Raise the light! Hold ' + wizKey(ph.light, 'up'), { cpu: 'Lighting the ledge!' });
+  if (wizFree(st, ph.light)) {
+    if (l.tap) wizHint(st, ph.light, (ph.big.on ? 'Flash it back! ' : 'Flash! ') + wizKey(ph.light, 'act'), { live: true, cpu: 'Flash!', life: 1.4 });
+    else if (l.hold === 'up' && ph.raise < 60) wizHint(st, ph.light, 'Raise the light! Hold ' + wizKey(ph.light, 'up'), { live: true, cpu: 'Lighting the ledge!' });
   }
-  if (!st.hints[ph.find] && f.lever && !f.lever.pulled) {
+  if (wizFree(st, ph.find) && f.lever && !f.lever.pulled) {
     const fd = G.players[ph.find];
-    if (wizGlowReach(fd, f.lever)) wizHint(st, ph.find, 'Pull the lever! ' + wizKey(ph.find, 'act'), { cpu: 'Pulling!', life: 1.4 });
+    if (wizGlowReach(fd, f.lever)) wizHint(st, ph.find, 'Pull the lever! ' + wizKey(ph.find, 'act'), { live: true, cpu: 'Pulling!', life: 1.4 });
   }
 }
 function wizGlowCam(st, dt) {

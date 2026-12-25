@@ -314,15 +314,15 @@ function wizBeastHints(st) {
   const ph = st.ph;
   if (ph.mode !== 'run' || ph.grace > 0) return;
   const P = wizBeastPlan(st), R = P[ph.rider], Fd = P[ph.feeder];
-  if (!st.hints[ph.rider]) {
-    if (R.why === 'jump') wizHint(st, ph.rider, 'Jump! ' + wizKey(ph.rider, 'up'), { cpu: 'Hup, over!', life: 1.2 });
-    else if (R.why === 'duck') wizHint(st, ph.rider, 'Duck! ' + wizKey(ph.rider, 'down'), { cpu: 'Heads down!', life: 1.2 });
-    else if (R.why === 'charge') wizHint(st, ph.rider, 'Charge! ' + wizKey(ph.rider, 'act'), { cpu: 'Hup! Hup!', life: 1.2 });
+  if (wizFree(st, ph.rider)) {
+    if (R.why === 'jump') wizHint(st, ph.rider, 'Jump! ' + wizKey(ph.rider, 'up'), { live: true, cpu: 'Hup, over!', life: 1.2 });
+    else if (R.why === 'duck') wizHint(st, ph.rider, 'Duck! ' + wizKey(ph.rider, 'down'), { live: true, cpu: 'Heads down!', life: 1.2 });
+    else if (R.why === 'charge') wizHint(st, ph.rider, 'Charge! ' + wizKey(ph.rider, 'act'), { live: true, cpu: 'Hup! Hup!', life: 1.2 });
   }
-  if (!st.hints[ph.feeder]) {
-    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! A sneeze! ' + wizKey(ph.feeder, 'act'), { cpu: 'Pepper time!', life: 1.4 });
-    else if (ph.hunger < 40 && Fd.why === 'toss') wizHint(st, ph.feeder, 'It\'s hungry! Toss the snack: ' + wizKey(ph.feeder, 'act'), { cpu: 'Snack time!', life: 1.4 });
-    else if (Fd.why === 'pet' && ph.static > 80) wizHint(st, ph.feeder, 'Too much static! Pet the tail: hold ' + wizKey(ph.feeder, 'down'), { cpu: 'Petting the tail!', life: 1.4 });
+  if (wizFree(st, ph.feeder)) {
+    if (Fd.why === 'pepper') wizHint(st, ph.feeder, 'Pepper! A sneeze! ' + wizKey(ph.feeder, 'act'), { live: true, cpu: 'Pepper time!', life: 1.4 });
+    else if (ph.hunger < 40 && Fd.why === 'toss') wizHint(st, ph.feeder, 'It\'s hungry! Toss the snack: ' + wizKey(ph.feeder, 'act'), { live: true, cpu: 'Snack time!', life: 1.4 });
+    else if (Fd.why === 'pet' && ph.static > 80) wizHint(st, ph.feeder, 'Too much static! Pet the tail: hold ' + wizKey(ph.feeder, 'down'), { live: true, cpu: 'Petting the tail!', life: 1.4 });
   }
 }
 function wizBeastCam(st, dt) {
