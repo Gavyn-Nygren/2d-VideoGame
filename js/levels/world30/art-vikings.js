@@ -335,7 +335,7 @@ const TTHV = (() => {
     lamps(t) { for (const [x, y] of [[4, -97], [240, -58]]) put(lampPic(), x, y, Math.sin(t * 2.4 + x) * 0.12); },
     oars(t) { for (const x of [82, 184]) oar(x, (t * 0.9) % 1, 1); },
     // waves of sea m, their crests near y, from x 0 to w; d: how far they have run
-    sea(m, d, y, w, t) { const s = strip(m), k = fine(s); if (none(s)) return; for (let x = -mod(d, TILE); x < w; x += TILE) for (let u = 0; u < TILE; u += 24) if (x + u > -24 && x + u < w) ctx.drawImage(s, s.px + u * k, 0, 24.8 * k, s.height, x + u, y - 12 + Math.sin((x + u + d) * 0.021 + t * 1.6) * 5, 24.8, STRIP); },
+    sea(m, d, y, w, t) { const s = strip(m), k = fine(s); if (none(s)) return; const at = X => y - 12 + Math.sin((X + d) * 0.021 + t * 1.6) * 5; for (let x = -mod(d, TILE); x < w; x += TILE) for (let u = 0; u < TILE; u += 24) if (x + u > -24 && x + u < w) { const X = x + u, Y = at(X); ctx.save(); ctx.transform(1, (at(X + 24) - Y) / 24, 0, 1, X, Y); ctx.drawImage(s, s.px + u * k, 0, 24.8 * k, s.height, 0, 0, 24.8, STRIP); ctx.restore(); } },   // (each slice leans the way the water does)
     spray(x, y, r, i, a) { foam(x, y, r, i, 1, a); },
   };
   function jets(ph, l) { const m = main(ph), t = ph.t; for (const h of ph.humps) if (h.kind === 'jet' && h.lane === l && h.sx > -130 && h.sx < W + 130) { const y = tthVikLaneY(l), k = h.hit ? 0.7 : 1; put(claw(m), h.sx, y + 2 + Math.sin(t * 9) * 1.5, 0, 1.02, 1.02 * k); for (let i = 0; i < 9; i++) foam(h.sx - 86 + i * 22, y + 21 + Math.sin(t * 6 + i * 2) * 2, 12 - i * 0.7, i + 3, m, 0.95); for (let i = 0; i < 6; i++) { const q = mod(t * 1.6 + i / 6, 1); foam(h.sx - 78 - q * 26 + (i & 1) * 9, y + 6 - Math.sin(q * 3) * 16, 13 * (1 - q * 0.5), i, m, 1 - q); } } }

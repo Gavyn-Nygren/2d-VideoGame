@@ -40,6 +40,7 @@ function pw30Chase(v, ei, e, t) {
   const c = v.ctx, E = v.ease, era = PW30_ERAS[ei], sc = e * 170 + ei * 260, dive = E.in(v.seg(e, 0.86, 1.36)), mood = e < 0.9 ? 'grit' : 'wow';
   pw30Sky(v, era, sc * 1.4);
   if (ei === 0) { const u = e / 1.6; pw30At(v, v.lerp(46, 104, u), v.lerp(26, 48, u), 0.36, () => TTHD.comet(0, 0, 24, t)); pw30Ground(v, 'grass', sc / 0.62, 152); }
+  if (ei === 1) pw30At(v, 0, 0, 0.5, () => TTHV.card.sea(1, sc * 1.5 + 400, 272, v.W / 0.5, t + 2));   // (the waves behind the ship)
   if (ei === 2) pw30Ground(v, 'tiles', sc / 0.62, 164);
   if (ei === 3) pw30Wheels(v, sc - 780);
   // the portal opens ahead, the Thief zooms into it, and they go in after him
