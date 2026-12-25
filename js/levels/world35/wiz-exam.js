@@ -1117,9 +1117,12 @@ function wizExHit(st, p, word) {
       const n = wizMiss(st, 'h' + ph.round);
       wizSay(st, ['Up you get! It\'s only ink.', 'Oof. Again, dears, together!', 'Watch what it does first!'][n % 3], 2.2);
       if (n >= WIZ.goldAfter && wizGoldOnce(st, 'hall' + ph.round, 'Gold tea! The attacks come slower this round.')) ph.slow = ph.round + 1;
+      if (n === WIZ.goldAfter + 2) wizHelp(st, 'The Blot is running out of ink: a shorter round each time!');
     }
   }
 }
+// how long it attacks: less and less after five times both down (two late people without the computer were at it for ten minutes)
+const wizExAttackT = st => Math.max(5, WIZEXAM.attackT - 2 * Math.max(0, wizMissN(st, 'h' + st.ph.round) - WIZ.goldAfter - 1));
 function wizExAttackStart(st, delay) {
   const ph = st.ph;
   Object.assign(ph, { mode: 'attack', modeT: 0, atkT: 0, spawnT: delay, attacks: [], humps: [], shadows: [], flames: [], pies: [], darkT: 0, darkDone: false, eyeOpen: false, castK: [null, null], toss: null, puff: null, inD: null, outD: null });
@@ -1203,7 +1206,7 @@ function wizExAttackStep(st, dt) {
   for (const p of ps) wizBody(p, dt, sol);
   // the attack set
   ph.atkT += dark ? dt * 0.5 : dt; ph.spawnT -= dt;
-  if (ph.spawnT <= 0 && ph.atkT < K.attackT - 1) { ph.spawnT = K.every * (ph.slow === ph.round + 1 ? 1.6 : 1) * (1.1 - ph.round * 0.12) * (dark ? 1.5 : 1); wizExSpawn(st, dark); }
+  if (ph.spawnT <= 0 && ph.atkT < wizExAttackT(st) - 1) { ph.spawnT = K.every * (ph.slow === ph.round + 1 ? 1.6 : 1) * (1.1 - ph.round * 0.12) * (dark ? 1.5 : 1); wizExSpawn(st, dark); }
   for (const a of ph.attacks) {
     a.t -= dt;
     if (a.kind === 'wave') {
@@ -1244,7 +1247,7 @@ function wizExAttackStep(st, dt) {
     }
     ph.shadows = ph.shadows.filter(s => s.die == null || s.die > 0);
   }
-  if (ph.atkT >= K.attackT && !ph.attacks.length && ph.darkT <= 0) wizExEyeStart(st);
+  if (ph.atkT >= wizExAttackT(st) && !ph.attacks.length && ph.darkT <= 0) wizExEyeStart(st);
 }
 const wizExLitHall = (ph, p) => ph.darkT <= 0 || (ph.glowOn && Math.hypot(wizExCx(p) - wizExCx(G.players[wizExRoles(ph).a]), p.y - G.players[wizExRoles(ph).a].y) < WIZEXAM.dark.r * 0.9);
 function wizExSpawn(st, dark) {
