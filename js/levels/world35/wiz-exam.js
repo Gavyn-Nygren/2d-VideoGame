@@ -161,7 +161,8 @@ const WIZEX_FF = {
     let PA, PB;
     const ax = wizExCx(A), bx = wizExCx(B);
     // the RUNNER is still on the near side and the ice in front of them is gone: the WAND comes back and lays it anew
-    const bare = [10, 50, 90, 130].some(d => bx < o.x1 - d && !iced(Math.max(bx, o.x0) + d)), back = !across(B) && bare && ax > Math.max(bx + 90, o.x0 + 44) ? { why: 'frost', x: bx < o.x0 ? o.x0 + 6 : bx + 46, dead: 4, face: 1, hold: true, say: 'Freeze the bridge again: hold ' + wizExKey(A.id, 'act') + '!' } : null;
+    const bare = [10, 50, 90, 130].some(d => bx < o.x1 - d && !iced(Math.max(bx, o.x0) + d)), gap = bx > o.x0 - 4 && ax > bx + 50 && !iced(bx + 26),   // (only the piece between them has melted: a step back for that one)
+      back = !across(B) && bare && (gap || ax > Math.max(bx + 90, o.x0 + 44)) ? { why: 'frost', x: bx < o.x0 ? o.x0 + 6 : bx + 46, dead: 4, face: 1, hold: true, say: 'Freeze the bridge again: hold ' + wizExKey(A.id, 'act') + '!' } : null;
     if (th.off) {
       // (the thorns are gone; whoever is still on the near side crosses on fresh ice: the FROST player lays it)
       const [GA, GB] = wizExGoOn(g);
@@ -243,7 +244,7 @@ const WIZEX_LIFT = {
     let PA = { why: 'wait', x: s.x - 60 }, PB;
     if (bx > w.x1 - 4 && !onWall) PB = { why: 'pull', x: g.lever.x, tap: Math.abs(bx - g.lever.x) < 20 && B.grounded ? 'act' : null, say: 'Pull the lever: ' + wizExKey(B.id, 'act') };
     else if (onWall) PB = { why: 'go', x: w.x1 + 40 };
-    else if (onSlab && s.y <= w.y0 - 2) { PB = { why: 'step', x: w.x0 + 34, say: 'Step onto the wall!' }; PA = { why: 'lift', x: s.x - 60, dead: 40, hold: !g.tired }; }
+    else if (onSlab && s.y <= w.y0 - 2) { PB = { why: 'step', x: w.x0 + 34, say: 'Step onto the wall!' }; PA = { why: 'lift', x: s.x - 60, dead: 40, hold: !g.tired, say: 'Hold ' + wizExKey(A.id, 'act') + ' to lift the slab!' }; }   // (the same words: whoever lets go as they step off drops them again)
     else if (onSlab && (well || s.y < F - 20)) {
       PB = { why: 'ride', x: sc + 10, dead: 20, say: 'Ride the slab up, then step onto the wall!' };
       PA = { why: 'lift', x: s.x - 60, dead: 40, hold: !g.tired, say: 'Hold ' + wizExKey(A.id, 'act') + ' to lift the slab!' };
@@ -404,7 +405,7 @@ const WIZEX_SIZE = {
       if (sub.sizeT < 3 && bx < g.door.x0 - 4 && near) Object.assign(PA, zap('shrink'));
       return [PA, PB];
     }
-    const PB = { why: 'wait', x: g.x + 340 };
+    const PB = { why: 'wait', x: bx > g.x + 325 && bx < g.x + 380 ? bx : g.x + 340 };   // (about there will do: no step to and fro each time their size changes)
     const PA = { why: 'zap', x: g.x + 300, say: 'Press ' + wizExKey(A.id, 'down') + ' to arm Shrink, then zap: ' + wizExKey(A.id, 'act') };
     if (near) Object.assign(PA, zap(sub.size === 'giant' ? 'normal' : 'shrink'));
     return [PA, PB];
@@ -494,7 +495,8 @@ const WIZEX_MORPH = {
     const inW = sx > mx0 && sx < mx1 && wizExFeet(sh) > F - 6;   // (a fish floats at the top)
     let PS;
     if (sx > mx1 + 4 && !inW) PS = sub.shape !== 'plain' ? { why: 'pad', x: (g.pad1.x0 + g.pad1.x1) / 2 } : { why: 'rope', x: g.rope1, tap: Math.abs(sx - g.rope1) < 20 && sh.grounded ? 'act' : null, say: 'Pull the drawbridge rope: ' + wizExKey(sh.id, 'act') };
-    else if (sub.shape === 'fish') PS = inW ? { why: 'swim', x: mx1 + 80, up: sx > mx0 + 30, say: 'Swim across, ' + wizExKey(sh.id, 'up') + ' leaps out!' } : { why: 'flop', x: mx0 + 60 };
+    else if (sub.shape === 'fish') PS = inW ? { why: 'swim', x: mx1 + 80, up: sx > mx0 + 30, say: 'Swim across, ' + wizExKey(sh.id, 'up') + ' leaps out!' }
+      : { why: 'flop', x: sx > mx0 ? mx1 + 80 : mx0 + 60 };   // (in the middle of the leap out: on to the far bank, not back)
     else PS = { why: 'wait', x: mx0 - 40 };
     const PC = sx > mx1 ? { why: 'wait', x: mx0 - 60 } : Object.assign({ why: 'morph', x: mx0 - 110, say: say('fish') }, cast('fish', sx < mx0 + 4 && near));
     return [PC, PS];
@@ -633,7 +635,7 @@ const WIZEX_DOOR = {
     if (g.inD && g.outD) { g.inD = g.outD = null; Sfx.play('wizPoClear'); wizPop(st, wizExCx(A), A.y - 24, 'Wiped!', '#ffffff', 14); return; }
     const q = this.selQ(g, A, this.reach(g, A));
     if (!q) { wizPop(st, wizExCx(A), A.y - 24, 'No plate in reach!', '#ffffff', 14); return; }
-    if (g.inD && g.inD.q === q) return;
+    if (g.inD && g.inD.q === q) { g.inD = null; Sfx.play('wizPoClear'); wizPop(st, q.x, q.y - 56, 'Wiped!', '#ffffff', 14); return; }   // (a lone door on the wrong plate: the same press takes it off again)
     const door = { q, t: life };
     if (!g.inD) g.inD = door; else { g.outD = door; g.inD.t = life; }
     wizStats(st).doors = (wizStats(st).doors || 0) + 1; Sfx.play(g.outD ? 'wizPoOut' : 'wizPoIn'); wizSparks(q.x, q.y - 20, 'door', 10);
@@ -1072,7 +1074,7 @@ function wizExHints(st, dt) {
     const q = P[id], h = st.hints[id];
     ph.hintT[id] += dt;
     if (!q || !q.say) { ph.hintSay[id] = null; continue; }
-    if (h && h.live && h.text === q.say) h.seen = st.phT;   // (done, or something else to do: it goes at once)
+    if (h && h.live && h.text === q.say) { h.seen = st.phT; if (q.hold) h.life = Math.max(h.life, h.t + 0.3); }   // (done, or something else to do: it goes at once; a key to hold is named for as long as it has to be held)
     if (h && !(h.live && h.text !== q.say && h.t > 0.5) || (q.say === ph.hintSay[id] && ph.hintT[id] < 7)) continue;
     ph.hintSay[id] = q.say; ph.hintT[id] = 0;
     wizHint(st, id, q.say, { life: 2.6, live: true });

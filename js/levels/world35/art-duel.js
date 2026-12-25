@@ -111,7 +111,7 @@ const WZDUEL = (() => {
       for (let i = 0; i < n; i++) { const on = i < ph.stars[id], X0 = dx(i), Y = y + 38 * z; bare(() => { ctx.lineJoin = 'round'; star(ctx, X0, Y, 9 * z, 0.48); if (on) { ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 2.4; ctx.stroke(); ctx.fillStyle = i >= K.stars ? '#e89a3e' : '#f3d384'; ctx.fill(); } else { ctx.strokeStyle = 'rgba(255,246,226,0.34)'; ctx.lineWidth = 1.3; ctx.stroke(); } }); }
       text(NAMES[id], id ? x + w - 14 * z : x + 14 * z, y + 15 * z, 14 * z, '#fff6e2', id ? 'right' : 'left', 'body'); bare(() => { for (let i = 0; i < K.wins; i++) { const X0 = id ? x + (16 + i * 16) * z : x + w - (16 + i * 16) * z; circle(X0, y + 15 * z, 5 * z); ctx.fillStyle = i < ph.wins[id] ? GOLD : 'rgba(255,246,226,0.16)'; ctx.fill(); } });
     }
-    const tm = Math.max(0, Math.ceil(ph.time)), s = ph.sd ? 'Next hit wins!' : '' + tm, w = (ph.sd ? 150 : 62) * z; WZA.pill(W / 2 - w / 2, 84, w, 32 * z, 12); text(s, W / 2, 84 + 16.5 * z, (ph.sd ? 17 : 21) * z, ph.sd || tm <= 10 ? '#f4a07c' : '#fff6e2', 'center', 'body');
+    const tm = Math.max(0, Math.ceil(ph.time)), s = ph.sd ? 'Next hit wins!' : '' + tm, w = (ph.sd ? 150 : 62) * z; WZA.pill(W / 2 - w / 2, 93, w, 32 * z, 12); text(s, W / 2, 93 + 16.5 * z, (ph.sd ? 17 : 21) * z, ph.sd || tm <= 10 ? '#f4a07c' : '#fff6e2', 'center', 'body');
   }
 
   /* ---------- graduation night ---------- */

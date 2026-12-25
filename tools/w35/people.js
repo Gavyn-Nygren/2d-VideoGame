@@ -12,7 +12,7 @@
 //   hints   goes where a player would, but presses the wand key only while a hint on the screen names it
 //   tap     waits for a hint, then does once and shortly what it says (0.3 to 0.6 s after it comes up; again after 2 s if it is still there)
 //   hammer  knows where to go, but hammers the action key six times a second for 8 to 20 s at a time
-//   react   sees everything 0.2 s late, all the time
+//   react   does everything 0.2 s late, all the time (but knows it: lets go of a key a little before the place it runs to)
 //   mix     another one of these every 8 to 20 s
 //   idle    presses nothing at all: the class must NOT end, and nobody may be hurt (needs no --max: 60 s are enough)
 // Usage: node tools/w35/people.js [class,class | all (each class by itself) | level (from start to finish)] [--styles=lag,slow] [--as=pip,bo]
@@ -51,11 +51,11 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
       const keys = o.left || o.right || o.jump || o.up || o.down || o.act, tap = o.act === 'tap' || o.jump === 'tap'; if (keys && H.idle > 0.3 && !(H.pause > 0) && !H.keep) H.pause = style === 'good' ? 0.15 + R() * 0.15 : lag * (0.7 + R() * 0.8); H.idle = keys ? 0 : (H.idle || 0) + dt;
       if (H.pause > 0) { H.pause -= dt; if (keys && (tap || !H.keep || !H.keep[2])) H.keep = [o, tap ? 1.5 * dt : o.jump ? 0.28 : 0.08, tap]; return {}; } if (H.keep && (H.keep[2] || !keys) && (H.keep[1] -= dt) > 0) return H.keep[0]; H.keep = null; return o;
     }
-    if (style === 'react') { const Q = H.q; Q.push(o); return Q.length > 24 ? Q.shift() : {}; }   // (24 steps: 0.2 s)
+    if (style === 'react') { const Q = H.q; Q.push(o); const l = Q.length > 24 ? Q.shift() : {}; if (p.grounded) { H.way = l; return l; } const d = o.left || o.right ? o : H.way || l; return Object.assign({}, l, { left: d.left, right: d.right }); }   // (24 steps: 0.2 s; where a jump of their own goes they know before they jump)
     if (style === 'hammer') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 6 + R() * 8 : 8 + R() * 12; } return H.free ? o : Object.assign({}, o, { act: Math.floor(H.t * 12) % 2 === 0 }); }
     if (style === 'tap') {
       const h = st.hints[me], out = Object.assign({}, o, { act: false }); if (!h || !h.text.includes(window.wizKey(me, 'act'))) { H.see = null; return out; } if (H.see !== h.text) { H.see = h.text; H.wait = 0.3 + R() * 0.3; H.press = 0; }
-      if (/hold/i.test(h.text) && (H.wait -= dt) <= 0) { out.act = true; return out; } if (H.press > 0) { H.press -= dt; out.act = true; } else if ((H.wait -= dt) <= 0) { H.press = 0.1; H.wait = 2; } return out;
+      if (/hold/i.test(h.text)) { out.act = (H.wait -= dt) <= 0; return out; } if (H.press > 0) { H.press -= dt; out.act = true; } else if ((H.wait -= dt) <= 0) { H.press = 0.1; H.wait = 2; } return out;
     }
     if (style === 'far') { H.spell -= dt; if (H.spell <= 0) { H.free = !H.free; H.spell = H.free ? 8 + R() * 14 : 4 + R() * 10; } return H.free ? o : { left: true, jump: (Math.abs(p.vx) < 20 || R() < 0.02) && Math.floor(H.t * 4) % 2 === 0, act: R() < 0.01 }; }
     if (style === 'hints') {
@@ -82,7 +82,10 @@ function people({ what, style: name, seat, seed, max, draw, log, expr, at, leaps
   const kb = o => (keyboard && o.up ? Object.assign({}, o, { up: false, jump: o.up === 'tap' && !o.jump ? 'tap' : o.jump || true }) : o);
   P.CPU.filter = (p, o, dt) => { if (p.id === me) return kb(person(p, o, dt)); if (!two) return o; swap(); const r = kb(person(p, o, dt)); swap(); return r; }; P.CPU.skillOf = ['normal', 'normal']; P.CPU.errs.clear(); G.manual = true; G.cpuOn = [true, true];
   // the computer must take the other one for a person; the school counts as in 1-player mode (Thimblewick waits when this person is away)
-  const B = P.CPU.brains.wizschool, O = window.__orig || (window.__orig = { think: B.think, say: window.cpuSay }), think = O.think; B.think = function (s, p, o, dt, info) { if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; return think.call(this, s, p, o, dt, p.id === me && !two ? info : Object.assign({}, info, { partnerCpu: false })); }; window.wizHumanIds = () => (two ? [0, 1] : [me]);
+  const B = P.CPU.brains.wizschool, O = window.__orig || (window.__orig = { think: B.think, say: window.cpuSay }), think = O.think; B.think = function (s, p, o, dt, info) {
+    if (p.id === me && H.pause > 0 && s.sub) s.sub._hopT = 0; const run = () => think.call(this, s, p, o, dt, p.id === me && !two ? info : Object.assign({}, info, { partnerCpu: false })); if (p.id !== me || style !== 'react') return run();
+    H.stop = Math.abs(p.vx) > 20 ? 0 : (H.stop || 0) + dt; if (s.sub && H.stop < 0.4) s.sub._hopT = 0; const x = p.x; if (p.grounded) p.x += p.vx * 0.2; try { return run(); } finally { p.x = x; }
+  }; window.wizHumanIds = () => (two ? [0, 1] : [me]);
   if (window.wizDuEase) { const ease = O.ease || (O.ease = window.wizDuEase); window.wizDuEase = (sk, ph, id) => (id === me || two ? Object.assign({ pause: 0 }, sk) : ease(sk, ph, id)); }   // (a person doesn't ease off when he leads)
   const said = new Set(), say = O.say, asReal = f => { const on = G.cpuOn; G.cpuOn = two ? [false, false] : [me !== 0, me !== 1]; try { return f(); } finally { G.cpuOn = on; } }; window.cpuSay = (p, text, ...a) => asReal(() => { if (p && p.id !== me && !two) say(p, text, ...a); });
   // (the hints of a real game: the computer gets none of its own; and the picture of one, --words)

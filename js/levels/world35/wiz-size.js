@@ -181,8 +181,8 @@ function wizSizePlan(st) {
     let wx = scx;
     if (pc.kind === 'mouse') wx = Math.min(scx, pc.wall.x0 - 30);
     else if (pc.kind === 'cat') wx = scx > pc.zone.x0 - 10 && scx < pc.lever.x - 20 ? scx : Math.min(scx, pc.zone.x0 - 30);
-    else if (pc.kind === 'pet') wx = Math.min(scx, pc.sit.x0 - 60);
-    else if (pc.kind === 'shove') wx = Math.min(scx, pc.book.x0 - 40);
+    else if (pc.kind === 'pet') wx = scx < pc.sit.x0 - 26 ? scx : pc.sit.x0 - 60;   // (where the giant pats her will do: no step to and fro each time the size changes)
+    else if (pc.kind === 'shove') wx = scx < pc.book.x0 - 16 ? scx : pc.book.x0 - 40;
     else if (pc.kind === 'web' && need === 'tiny') wx = Math.min(Math.max(scx, pc.beam.x1 + 20), pc.pit.x0 - 20);
     else if (pc.kind === 'flip') wx = need === 'tiny' ? pc.yarn - 20 : clamp(scx, 3110, pc.low - 60);
     else if (pc.kind === 'junk') wx = Math.min(scx, pc.pit.x0 - 30);
