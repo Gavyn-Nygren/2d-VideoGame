@@ -3,11 +3,12 @@
 
 (() => {
   /* 33-4 Twister Tag (MODES.twistertag): the computer is a twister too, reading MODES.twistertag.plan(st, id). It makes a
-     new choice every reaction time (Easy 0.6 s, Normal 0.28 s, Hard 0.12 s, a little random) and steers there; Easy also
+     new choice every reaction time (Easy 0.75 s, Normal 0.34 s, Hard 0.12 s, a little random) and steers there; Easy also
      drifts off somewhere for a second or two now and then:
      FLEE    the other one can swallow it and is near: away from it, along the storm's edge rather than into it, and out of
              its grip with a dash (Easy often forgets the dash)
-     HUNT    it can swallow the other one: right at it (Hard aims ahead and comes from the middle, so it gets pinned)
+     HUNT    it can swallow the other one: right at it (Hard aims ahead and comes from the middle, so it gets pinned; Easy
+             only when it is near, and it loses interest after a few seconds)
      GROW    otherwise: the best thing for its weight and distance, counting what stands round it and the crops; not what
              the other one reaches first (Hard), not something too heavy (Easy tries anyway)
      THROW   lined up and close with something worth throwing, or a ram when nearly level (Easy seldom does)
@@ -16,11 +17,11 @@
      Versus brains use the Opponent setting (info.skill). */
   const Q = (a, b, u) => a + (b - a) * u;
   cpuBrain('twistertag', {
-    reset(S) { S.t = 0; S.dx = 0; S.dy = 0; S.fire = false; S.goal = null; S.hold = 0; S.drift = 0; },
+    reset(S) { S.t = 0; S.dx = 0; S.dy = 0; S.fire = false; S.goal = null; S.hold = 0; S.drift = 0; S.since = S.shun = null; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst; if (!st || !st.tw || info.frozen) return out;
       const sk = info.skill, easy = sk < 0.5, hard = sk > 0.9, pl = MODES.twistertag.plan(st, p.id), A = pl.me; if (A.eaten || st.end) return out;
-      S.t -= dt; S.hold -= dt; if (S.t <= 0) { S.t = (easy ? 0.6 : hard ? 0.12 : 0.28) * (0.8 + Math.random() * 0.4); decide(S, pl, easy, hard); }
+      S.t -= dt; S.hold -= dt; if (S.t <= 0) { S.t = (easy ? 0.75 : hard ? 0.12 : 0.34) * (0.8 + Math.random() * 0.4); decide(S, pl, easy, hard); }
       if (S.dx > 0.36) out.right = true; else if (S.dx < -0.36) out.left = true; if (S.dy > 0.36) out.down = true; else if (S.dy < -0.36) out.up = true;
       if (S.fire) { out.act = 'tap'; S.fire = false; } return out;
     },
@@ -29,19 +30,23 @@
     const A = pl.me, B = pl.them, Bd = pl.bounds, st = pl.st, mx = (Bd.x0 + Bd.x1) / 2, my = (Bd.y0 + Bd.y1) / 2; let gx = 0, gy = 0;
     const to = (x, y, w) => { const dx = x - A.x, dy = (y - A.y) * 1.2, d = Math.hypot(dx, dy) || 1; gx += dx / d * w; gy += dy / d * w; }, off = (x, y, w) => { const dx = A.x - x, dy = (A.y - y) * 1.2, d = Math.hypot(dx, dy) || 1; gx += dx / d * w; gy += dy / d * w; };
     // Easy forgets what it was doing for a moment
-    if (easy && (S.drift -= 0.6) < -3.4) { S.drift = 1.2 + Math.random(); S.wx = Q(Bd.x0, Bd.x1, Math.random()); S.wy = Q(Bd.y0, Bd.y1, Math.random()); }
+    // (and while it leads it spins on the spot now and then, so that somebody new to it catches up)
+    const lead = easy && G.match.wins[A.id] > G.match.wins[B.id]; if (lead && S.drift > 0 && !pl.threat) { S.drift -= 0.75; S.dx = S.dy = 0; return; }
+    if (easy && (S.drift -= 0.75) < (lead ? -1.5 : -2.8)) { S.drift = 1.4 + Math.random(); S.wx = Q(Bd.x0, Bd.x1, Math.random()); S.wy = Q(Bd.y0, Bd.y1, Math.random()); }
     if (easy && S.drift > 0) to(S.wx, S.wy, 0.8);
     else if (pl.threat && pl.dist < (easy ? 260 : 460) + B.r) {
       off(B.x, B.y, 1.5); // slide along the edge instead of stopping in a corner
       const side = Math.sign((mx - A.x) * -(A.y - B.y) + (my - A.y) * (A.x - B.x)) || 1; gx += -(A.y - B.y) / (pl.dist || 1) * side * 0.7; gy += (A.x - B.x) / (pl.dist || 1) * side * 0.7; to(mx, my, pl.dist < 200 ? 0.15 : 0.5);
       if (pl.ready && pl.dist < B.r + (hard ? 95 : 70) && Math.random() < (easy ? 0.35 : 0.95)) S.fire = 'run';
-    } else if (pl.prey) {
+    } else if (pl.prey && !(easy && (pl.dist > 420 + B.r || (S.bored = (S.bored || 0) + 1) % 7 > 3))) {
       const k = hard ? Math.min(0.6, pl.dist / 500) : 0.15, tx = B.x + B.vx * k, ty = B.y + B.vy * k; if (hard && pl.dist > 240) to(Q(tx, mx, 0.18), Q(ty, my, 0.18), 1.4); else to(tx, ty, 1.4);
       if (pl.ready && pl.dist > B.r + A.r + 40 && pl.dist < 330 && pl.aimed && Math.random() < (easy ? 0.1 : 0.45)) S.fire = 'at';
     } else {
       // what is worth going to: its weight, and what else stands near it
       let best = null, bs = 0; const g = S.goal; const ok = o => (o.st === 'stand' || o.st === 'fly') && (pl.KIND[o.k].need <= A.g || easy && Math.random() < 0.1);
-      const can = pl.items.filter(ok); if (S.hold <= 0 || !g || !can.includes(g)) {
+      // (what it can't get at, at the storm's edge say, it leaves alone for a while and looks for something else)
+      if (g && S.since !== g) { S.since = g; S.at = st.clock; } else if (g && st.clock - S.at > (easy ? 5 : 3.5)) { S.shun = g; S.shunTill = st.clock + 6; S.goal = null; }
+      const can = pl.items.filter(o => ok(o) && !(o === S.shun && st.clock < S.shunTill)); if (S.hold <= 0 || !S.goal || !can.includes(g)) {
         for (const o of can) {
           const d = Math.hypot(o.x - A.x, (o.y - A.y) * 1.3); if (o.x < Bd.x0 + 10 || o.x > Bd.x1 - 10 || o.y < Bd.y0 - 20 || o.y > Bd.y1 + 20) continue; let v = o.m * (o.run ? 0.6 : 1); if (!easy) for (const q of can) if (q !== o && Math.abs(q.x - o.x) < 110 && Math.abs(q.y - o.y) < 80) v += q.m * 0.35;
           if (pl.KIND[o.k].fuel && A.fire <= 0) v += B.g >= A.g - 1 ? 7 : 2; let s = v / (d + (easy ? 60 : hard ? 100 : 130)); const dB = Math.hypot(o.x - B.x, (o.y - B.y) * 1.3); if (!easy && dB < d * (hard ? 0.95 : 0.6)) s *= 0.35; if (!easy && B.g > A.g && dB < B.pull + 130) s *= hard ? 0.15 : 0.4; if (easy) s *= 0.5 + Math.random(); if (s > bs) { bs = s; best = o; } }
@@ -61,6 +66,9 @@
     const w = st.big; if (w && w.on && !w.gone) { const dx = A.x - w.x, dy = A.y - w.y, d = Math.hypot(dx, dy * 1.3); if (A.g >= 4) to(w.x + w.vx * 0.3, w.y, 1.8); else if (d < 330 && (dx * w.vx > 0 || d < 150)) gy += (dy < 0 ? -1 : 1) * (easy ? 1 : 2.4) * (1.2 - d / 330); }
     // inside the edges
     const m = 90; if (A.x < Bd.x0 + m) gx += (Bd.x0 + m - A.x) / 34; if (A.x > Bd.x1 - m) gx -= (A.x - Bd.x1 + m) / 34; if (A.y < Bd.y0 + 50) gy += (Bd.y0 + 50 - A.y) / 24; if (A.y > Bd.y1 - 50) gy -= (A.y - Bd.y1 + 50) / 24;
-    const n = Math.hypot(gx, gy); if (n < 0.05) { S.dx = S.dy = 0; return; } S.dx = gx / n; S.dy = gy / n;
+    const n = Math.hypot(gx, gy); if (n < 0.05) { S.dx = S.dy = 0; return; }
+    // turning right round takes a second thought, or it dithers between two things it wants (running away doesn't)
+    if (!pl.threat && S.fire === false && S.dx * gx + S.dy * gy < 0 && Math.hypot(S.dx, S.dy) > 0.5 && (S.back = (S.back || 0) + 1) < 2) return; S.back = 0;
+    S.dx = gx / n; S.dy = gy / n;
   }
 })();

@@ -11,6 +11,7 @@
        pad: [150, 95],   // px kept between a hero and the edge of the picture before it pulls back
        leash: true,      // past the furthest view, a hero stops at the edge of the picture (sideways) instead of leaving it
        y: 0.56,          // where the pair stands in the picture, from the top (0..1)
+       low: 56,          // px of ground kept under the lower one's feet when they are far apart in height (28-4: they sit on camels)
      }
 
    From a level's mode (all last until changed, cleared by a new level or room):
@@ -36,7 +37,7 @@
    It moves in step() (120 times a second, the same every run), so what depends on it (leash, auto) is fair to test bots. */
 'use strict';
 
-const CAM_BASE = { zoom: 1.4, min: 0.8, look: 90, pad: [150, 95], leash: true, y: 0.56, onLeft: null };
+const CAM_BASE = { zoom: 1.4, min: 0.8, look: 90, pad: [150, 95], leash: true, y: 0.56, low: 56, onLeft: null };
 const Cam = {
   on: false, x: 0, y: 0, z: 1, roll: 0, cfg: CAM_BASE, _art: 1, lead: null, auto: 0,
   cx: 0, cy: 0, _z: 1, lx: 0, foot: [0, 0], shot: null, box: null, _p: 0, kx: 0, ky: 0,
@@ -72,7 +73,7 @@ const Cam = {
     if (this.lead) { x0 = Math.min(x0, this.lead.x); x1 = Math.max(x1, this.lead.x); y0 = Math.min(y0, this.lead.y); y1 = Math.max(y1, this.lead.y); }
     const z = clamp(Math.min(W / (x1 - x0 + f.pad[0] * 2), H / (y1 - y0 + f.pad[1] * 2)), Math.max(f.min, W / W0, H / H0), Math.max(f.zoom, W / W0, H / H0));
     // the pair stands a little below the middle, so there is more to see above them (but far apart, the lower one keeps some ground under the feet)
-    const room = Math.max(0, H / z / 2 - (y1 - y0) / 2 - 56);
+    const room = Math.max(0, H / z / 2 - (y1 - y0) / 2 - f.low);
     return { cx: (x0 + x1) / 2 + this.lx, cy: (y0 + y1) / 2 - Math.min((f.y - 0.5) * H / z, room), z };
   },
   step(dt) {

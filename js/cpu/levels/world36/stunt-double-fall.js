@@ -6,11 +6,13 @@
 'use strict';
 
 cpuBrain('stuntfall', {
+  noIdleStop: true, // (the film rolls on by itself: somebody who only watches for a while is not left alone)
   reset(S) { S.wait = 0; S.was = null; S.held = 0; },
   think(S, p, o, dt, info) {
     const st = info.mst, out = {}; if (!st || !st.P || st.cut || info.frozen) return out; const M = MODES.stuntfall, h = st.P[p.id], q = st.P[1 - p.id], L = st.link, plan = M.plan(st, p.id), r = plan.r; S.wait = Math.max(0, S.wait - dt);
     if (r !== S.was) { S.was = r; S.wait = 0.06 + Math.random() * 0.12; }
-    const go = (x, m = 10) => { if (x > m) out.right = true; else if (x < -m) out.left = true; };
+    // (a new way only after the old one was held for a moment: no trembling in the air)
+    const go = (x, m = 10) => { const w = x > m ? 1 : x < -m ? -1 : 0; if (w && w !== S.way) { if (st.t - (S.wayT || -9) < 0.18) return; S.way = w; S.wayT = st.t; } if (w > 0) out.right = true; else if (w < 0) out.left = true; };
     if (!st.act) { if (st.t > 0.7) out.act = 'hold'; return out; }
 
     if (st.flow === 'slope') {
@@ -22,7 +24,7 @@ cpuBrain('stuntfall', {
 
     // hands: for the glass, or because the other one wants to and it does no harm
     const tight = r && r.k === 's' && plan.d < 520, glass = plan.link && (plan.d < 700 || h.on); if (glass || q.reach && !tight && !(h.on && h.on.k === 's')) { if (S.wait <= 0 || L) out.act = 'hold'; } if (tight || h.on && h.on.k !== 'g') out.act = undefined;
-    let x = plan.x, by = plan.d;
+    let x = plan.x, by = plan.d; if (glass && !L && h.on && h.on === q.on) x = q.x + (h.x < q.x ? -70 : 70); // (on the same sheet of glass: over to the other one)
     // what else is in the way: round the ball, the pole, the flock
     for (const e of st.ob) { const d = e.y - h.y; if (d < -30 || d > 420) continue; if (e.t === 'wreck') { const T = clamp((e.y + 330 - h.y) / 420, 0, 1.4), at = e.x + Math.sin(Math.sin((st.t + T) * 1.5) * 0.95) * e.n; if (d < 420 && Math.abs(at - x) < 170) x = at + (at > SF.C ? -300 : 300); } if (e.t === 'geese' && Math.abs(h.x - e.x) < 240 && !e.hit) { x = h.x + (h.x > e.x ? 200 : -200); } }
     const we = L ? L.x : h.x; let to = x - we;
