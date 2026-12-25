@@ -173,7 +173,7 @@ Object.assign(WRECKart, {
   // one piece, painted by paint(c, V). later: only ahead of time. null: not there yet
   piece(kind, x, y, S, k, paint, later) {
     const id = kind + x + ',' + y + ',' + k, M = this.tiles; let q = M.get(id); if (q) { M.delete(id); M.set(id, q); q.at = Pictures.frame; return q; } const V = [x * S - 1, y * S - 1, x * S + S + 1, y * S + S + 1];
-    const make = () => { const n = Math.round((S + 2) * k), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -V[0] * k, -V[1] * k); paint(c, V); return cv; }, far = Quill._whole ? false : Painters.ask('L|wreck|' + id, make, null, later); if (far === true || !far && (later || PV.paced && Quill.later())) return null; // (on the menus a few a frame)
+    const make = () => { const n = Math.round((S + 2) * k), cv = document.createElement('canvas'); cv.width = cv.height = n; const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -V[0] * k, -V[1] * k); paint(c, V); return cv; }, far = Quill._whole ? false : Painters.ask('L|wreck|' + id, make, null, later); if (far === true || !far && (later || (PV.paced || Quill.scouting) && Quill.later())) return null; // (on the menus a few a frame, and one at a time when the page itself paints ahead of the picture: Quill.ahead)
     let n = 0; for (const v of M.values()) if (v.cv) n++; if (!Pictures.more(n, 16)) { if (Loading.unseen) return null; for (const [o, v] of M) if (v.cv && Pictures.frame - v.at > 1) { Pictures.free(v.cv); M.delete(o); break; } }
     M.set(id, q = { cv: Pictures.still(far || make()), at: Pictures.frame }); return q;
   },
@@ -186,10 +186,11 @@ Object.assign(WRECKart, {
   },
   // Wide views, each kept whole and painted in pieces: the ship at the end, the same from outside (shell), the cliff she hangs
   // over (ledge) and the garden she lands in (bed). now: it is needed; otherwise a piece now and then while they are busy
+  // (slow: the page itself paints ahead, without painters in the background: one piece at a time, whatever now says)
   VIEWS: { ship: [0, 0, 5400, 3060, 840], shell: [0, 0, 5400, 3060, 840], ledge: [0, 2380, 5400, 3060, 900], bed: [0, 2380, 5400, 3060, 900] },
   sheet(name, now) {
     const k = Math.round(Math.max(1, canvas.width / W) * 24) / 100, M = this._sheets || (this._sheets = {}), [X0, Y0, X1, Y1, S] = this.VIEWS[name]; let m = M[name]; if (!m || m.k !== k) { const cv = document.createElement('canvas'); cv.width = Math.ceil((X1 - X0) * k); cv.height = Math.ceil((Y1 - Y0) * k); m = M[name] = { cv, k, left: [], n: 0 }; for (let x = X0; x < X1; x += S) for (let y = Y0; y < Y1; y += S) m.left.push([x, y, Math.min(X1, x + S) + 2, Math.min(Y1, y + S) + 2]); }
-    const all = Quill.scouting && Painters.on; if (!m.left.length || !all && !now && !Painters.on && ++m.n % 10) return m.cv; const g = m.cv.getContext('2d'); let done = 0; m.left = m.left.filter((V, i) => { if (!all && !now && (i > 3 || done && !Painters.on)) return true;
+    const all = Quill.scouting && Painters.on, slow = Quill.scouting && !all; if (!m.left.length || !all && !now && !Painters.on && ++m.n % 10) return m.cv; const g = m.cv.getContext('2d'); let done = 0; m.left = m.left.filter((V, i) => { if (!all && !now && (i > 3 || done && !Painters.on) || slow && Quill.later()) return true;
       const px = Math.round((V[0] - X0) * k), py = Math.round((V[1] - Y0) * k), make = () => { const cv = document.createElement('canvas'); cv.width = Math.ceil((V[2] - V[0]) * k); cv.height = Math.ceil((V[3] - V[1]) * k); const c = cv.getContext('2d'); c.setTransform(k, 0, 0, k, -px - X0 * k, -py - Y0 * k); const p = Quill.pure, a = Quill.air; Quill.pure = true; Quill.air = 0; try { if (name === 'ship') this.paint(c, V); else if (name === 'shell') this.outside(c, V); else this.seabed(c, V, name === 'bed'); } finally { Quill.pure = p; Quill.air = a; } return cv; }, far = Quill._whole ? false : Painters.ask('L|wreck|' + name + V.join() + k, make, null, !now); if (far === true || !far && !now && Painters.on) return true; done++; g.drawImage(far || make(), px, py); return false; });
     if (done && !m.left.length) Pictures.still(m.cv); return m.cv;
   },
