@@ -322,7 +322,7 @@ const WZCAULDRON = (() => {
   const WZW = () => sp('cqwallw', 240, 210, 120, 0, c => { Z.stones(c, -110, 0, 220, 201, '#8d8178', 15, { row: 22 }); c.save(); c.beginPath(); c.rect(-112, 0, 224, 201); c.clip(); rim(c); c.restore(); lines(c, [[-110, 0, -110, 201], [110, 0, 110, 201]], 2.4, INK, { a: 0, b: 0 }); }, 1.2);
   let room = null;
   function classroom(st, L, R, t) {
-    if (R < WX) return; const ph = st.ph, y = CLASSY, sx = D0 + K.stove; if (!room) room = Slope.make({ f: () => CLASSY, x0: WX - 200, x1: Infinity, from: WX + 40, look: { base: 'wood', col: '#a06a40', col2: '#7e4e2e', deep: '#2c1610', stone: '#c08a58', top: 'none' }, depth: 260, id: 'cqroom' });
+    if (R < WX) return; const ph = st.ph, y = CLASSY, sx = D0 + K.stove; if (!room) room = Slope.make({ f: () => CLASSY, x0: WX - 200, x1: sx + 860, from: WX + 40, look: { base: 'wood', col: '#a06a40', col2: '#7e4e2e', deep: '#2c1610', stone: '#c08a58', top: 'none' }, depth: 260, id: 'cqroom' });
     room.draw({ x: Math.max(L, WX + 40), y: st.cam.y, w: R - Math.max(L, WX + 40), h: H }, 1.2); Quill.bare(() => { const X = Math.max(L, WX + 110); ctx.fillStyle = 'rgba(255,232,186,0.5)'; ctx.fillRect(X, y - 0.6, R - X, 1.8); ctx.fillStyle = INK; ctx.fillRect(X, y - 2, R - X, 1.5); });
     // the stove it belongs on: a tiled hearth with a hood
     blitSprite(sp('cqstove', 340, 430, 170, 414, c => {
