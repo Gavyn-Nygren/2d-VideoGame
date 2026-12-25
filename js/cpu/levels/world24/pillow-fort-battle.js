@@ -8,7 +8,7 @@
      it, holds its tower when it leans, hides from the footsteps, and hops from cushion to cushion over the lava. Easy
      misses more, catches little and builds crooked. */
   const SK = {
-    easy: { place: 30, miss: 0.13, catch: 0.12, rest: 1.05, hug: 0.25, hide: 0.55, gift: 0.5, guard: 0.1 },
+    easy: { place: 34, miss: 0.16, catch: 0.08, rest: 1.35, hug: 0.2, hide: 0.55, gift: 0.5, guard: 0.1 },
     normal: { place: 15, miss: 0.065, catch: 0.34, rest: 0.42, hug: 0.6, hide: 0.88, gift: 0.85, guard: 0.34 },
     hard: { place: 6, miss: 0.026, catch: 0.62, rest: 0.1, hug: 0.85, hide: 0.99, gift: 1, guard: 0.6 },
   };
@@ -48,7 +48,10 @@
       if (S.x === null) { const c = F.bx(k); S.x = st.R.k === 'lava' ? F.CX + F.side(k) * F.CUSH[1 + Math.floor(Math.random() * 3)] : c + (Math.random() < 0.55 ? (Math.random() - 0.5) * 60 : (Math.random() - 0.3) * 260 * d); S.x = clamp(S.x, k ? F.CX + 100 : 70, k ? F.CX * 2 - 70 : F.CX - 100); }
       if (!go(S.x, 12)) return out;
       if (S.rest <= 0 && me.cd <= 0 && me.gr) {
-        const W = st.w[1 - k], K = F.king(W); if (!K) return out; const low = Math.random() < 0.25 && W.b.length > 4 ? W.b[W.b.length - 2] : K; let c = F.reach(st, me, low.x + low.vx * 0.5, low.y + (low === K ? 6 : 0), 32); if (c === null) c = F.reach(st, me, K.x, K.y - 30); if (c === null) { S.x = null; S.rest = 0.1; return out; }
+        const W = st.w[1 - k], K = F.king(W); if (!K) return out; const low = Math.random() < 0.25 && W.b.length > 4 ? W.b[W.b.length - 2] : K; let c = F.reach(st, me, low.x + low.vx * 0.5, low.y + (low === K ? 6 : 0), 32); if (c === null) c = F.reach(st, me, K.x, K.y - 30); if (c === null) { // no throw from here gets there: look for a place that does it, or knock away what holds the king up
+          S.x = null; S.rest = 0.1; const lo = k ? F.CX + 100 : 70, hi = k ? F.CX * 2 - 70 : F.CX - 100; if (st.R.k !== 'lava') for (let i = 0; i < 5 && S.x === null; i++) { const x = lo + Math.random() * (hi - lo); if (F.reach(st, Object.assign({}, me, { x }), K.x, K.y + 6, 20) !== null) S.x = x; }
+          if (S.x !== null && !S.lost) { S.lost = 1; return out; } for (let i = W.b.length - 1; i > 1 && c === null; i--) if (W.b[i].im) c = F.reach(st, me, W.b[i].x, W.b[i].y, 20); if (c === null) return out;
+        } S.lost = 0;
         S.goal = clamp(c + gauss() * sk.miss, 0.2, 1); if (me.ch >= 1) S.goal = 0; out.act = true;
       }
       return out;
