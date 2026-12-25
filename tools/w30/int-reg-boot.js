@@ -35,12 +35,16 @@ const ROOT = path.resolve(__dirname, '..', '..');
   console.log('page 2:', p2.tiles.map(t => (t.w + 1) + (t.boss ? 'B' : '')).join(' '), '|', p2.dots, '| next arrow:', p2.next);
   console.log('last tile:', JSON.stringify(p2.tiles[p2.tiles.length - 1]));
   await page.screenshot({ path: path.join(ROOT, 'build/w30/int/reg-map-p2' + (bundle ? '-bundle' : '') + '.png') });
+  for (let n = 0; n < 6 && !(await page.locator('[data-act="openworld"][data-w="29"]').count()); n++) { await page.click('[data-act="wpage"].next'); await page.waitForTimeout(500); }   // (ten worlds a page since November)
   await page.click('[data-act="openworld"][data-w="29"]'); await page.waitForTimeout(600);
   const wp = await page.evaluate(() => ({ h2: document.querySelector('.world-page h2').textContent, eyebrow: document.querySelector('.world-page .eyebrow').textContent, lv: [...document.querySelectorAll('.lvl')].map(b => b.getAttribute('aria-label')), flips: [...document.querySelectorAll('.flips > *')].map(b => b.textContent.trim()) }));
   console.log('world page:', JSON.stringify(wp));
   await page.screenshot({ path: path.join(ROOT, 'build/w30/int/reg-world30' + (bundle ? '-bundle' : '') + '.png') });
   // play it for a moment (real loop), then clear it by the test hook and walk the cards
-  await page.click('[data-act="level"]'); await page.waitForFunction(() => window.__pipbo.G.mode === 'play'); await page.waitForTimeout(1500);
+  await page.click('[data-act="level"]');
+  await page.waitForFunction(() => /ready|play/.test(window.__pipbo.G.mode), null, { timeout: 60000 });   // (the loading screen, then the ready card)
+  await page.evaluate(() => { if (window.__pipbo.G.mode === 'ready') readyGo(); });
+  await page.waitForFunction(() => window.__pipbo.G.mode === 'play'); await page.waitForTimeout(1500);
   const cards = await page.evaluate(async () => {
     const P = window.__pipbo, G = P.G, out = {};
     P.levelClear(); P.showResult();
