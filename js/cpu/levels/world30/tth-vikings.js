@@ -69,9 +69,9 @@ function tthVikBrainRow(bst, p, o, dt, info, S, out) {
     const F = ph.fin;
     if (ph.t < 6) tthBrainSay(bst, p, 'hi', 'I row. You bail!', 60);
     else if (ph.swamped) tthBrainSay(bst, p, 'swamp', 'Too heavy! Bail us out!', 7);
-    else if (ph.water > 0.68 && (L.onMast || Math.abs(L.x - K.bucketX) > K.bucketR)) tthBrainSay(bst, p, 'bail', 'Bail at the bucket, please!', 8);
+    else if (ph.water > 0.68 && !(F && F.gold) && (L.onMast || Math.abs(L.x - K.bucketX) > K.bucketR)) tthBrainSay(bst, p, 'bail', 'Bail at the bucket, please!', 8);
     else if (F && F.wave && !F.wave.got && tthVikAtTop(ph) && F.reach) tthBrainSay(bst, p, 'grab', 'Grab it now!', 4);
-    else if (F && F.wave && !F.wave.got && !tthVikAtTop(ph) && ph.water < 0.7) tthBrainSay(bst, p, 'top', 'Up to the mast top!', 7);
+    else if (F && F.wave && !F.wave.got && !tthVikAtTop(ph) && (ph.water < 0.7 || F.gold)) tthBrainSay(bst, p, 'top', 'Up to the mast top!', 7);
     else if (ph.state === 'sail' && ph.k > 0 && ph.caw && ph.cawT > 1.2 && !L.onMast && ph.water < 0.5) tthBrainSay(bst, p, 'mast', 'Up the mast! I can\'t see!', 9);
     else if (ph.spotT > 0.3) tthBrainSay(bst, p, 'ty', 'I see it! Thanks!', 14);
   }
@@ -84,8 +84,9 @@ function tthVikBrainLook(bst, p, o, dt, info, S, out) {
   if (F) {
     const wv = F.wave, front = wv ? wv.sx - K.fin.plat / 2 - K.fin.ramp : 9999;
     const coming = wv && !wv.got && !wv.broke && front < bow + 540;
-    if (ph.swamped || w > 0.8) mode = 'bail';
+    if (ph.swamped || w > 0.8 && !F.gold) mode = 'bail';
     else if (coming) mode = 'watch';
+    else if (F.gold) mode = 'watch';   // (golden waves: no more water comes in)
     else mode = w > 0.25 || mode === 'bail' && w > 0.04 ? 'bail' : 'watch';   // between waves: bail, or wait up there
   } else if (ph.k === 0) mode = 'bail';
   else {

@@ -59,6 +59,9 @@
                     stops it).
      Golden wave    2 big waves missed: the waves roll slower, lift a slow ship too, the Thief stops pulling away
                     and the hull stops filling (no more bailing: the lookout can stay up the mast).
+     Golden surf    5 big waves missed: every wave now stops under the ship for up to 12 s, so that it rides on top
+                    until the stone is grabbed, and lifts a ship that lies still too. (Somebody who rests now and then
+                    is hardly ever at the mast top in the very second of the crest: 23 waves without it.)
    FAIRNESS: every hazard is telegraphed 0.7 s or more (the fog reveal at the speed cap; about 1 s at rowing speed
    and a lane change takes 0.3 s), usually much longer (the raven,
    the Thief's "!" for jet waves, the cloud flying in, big waves seen from the right edge). No hazard starts in a calm
@@ -103,8 +106,8 @@ const TTHVIK = {
   thief: { x: 836, y: 236, s: 0.7 },
   // the grab
   fin: { intro: 2.6, thiefY: 222, s: 0.62, waveH: 80, ramp: 190, plat: 130, v: 250, goldV: 175, from: W + 330, gap: 0.7, need: 0.45, breakH: 26,
-    reach: 30, tease: 1.4, grabs: 3, water: 0.04, breakWater: 0.16, wonT: 2.8 },
-  goldCrash: 3, goldSwamp: 2, goldTar: 4, goldWave: 2, goldSailT: 85, goldGlide: 0.5,
+    reach: 30, tease: 1.4, grabs: 3, water: 0.04, breakWater: 0.16, wonT: 2.8, surfT: 12, ease: 420 },
+  goldCrash: 3, goldSwamp: 2, goldTar: 4, goldWave: 2, goldSurf: 5, goldSailT: 85, goldGlide: 0.5,
 };
 const TTHVIK_TAUNTS = ['Lost in the fog? Hee hee!', 'Leif who? Finders keepers!', 'Row, row, row! You\'ll never catch me!', 'Splish, splash! Ha!'];
 // the rower's two steering keys as one readable bit of a sentence: 'W / S', '▲ / ▼', 'stick up / down'
@@ -604,7 +607,7 @@ function tthVikFinale(st) {
   const ph = st.ph, K = TTHVIK, row = ph.rower, look = 1 - row;
   tthVikLeg(st);
   ph.state = 'finale'; ph.stT = 0; ph.k = 3; ph.P = K.beat[3]; ph.floor = ph.dist; ph.swellTo = 0.9;
-  ph.fin = { t: 0, wave: null, next: K.fin.intro, grabs: 0, fails: 0, tease: 0, tug: 0, gold: false, n: 0, reach: false };
+  ph.fin = { t: 0, wave: null, next: K.fin.intro, grabs: 0, fails: 0, tease: 0, tug: 0, gold: false, surf: false, surfN: 0, n: 0, reach: false };
   if (ph.lane !== 2) { ph.laneFrom = ph.lanePos; ph.lane = 2; ph.laneK = 0; }
   if (ph.rain && ph.rain.state !== 'out') { ph.rain.state = 'out'; ph.rain.t = 0; }
   ph.jetDue = false;
@@ -621,7 +624,7 @@ function tthVikFin(st, dt) {
   if (!w) {
     F.reach = false;
     if (!tthCalm(st) && !ph.swamped && (F.next -= dt) <= 0) {
-      F.wave = { kind: 'big', sx: KF.from, h: KF.waveH, plat: KF.plat, ramp: KF.ramp, vx: F.gold ? KF.goldV : KF.v, met: false, broke: false, got: false, swiped: false };
+      F.wave = { kind: 'big', sx: KF.from, h: KF.waveH, plat: KF.plat, ramp: KF.ramp, vx: F.gold ? KF.goldV : KF.v, met: false, broke: false, got: false, swiped: false, hold: false, holdT: 0 };
       ph.humps.push(F.wave); F.n++; S.waves++;
       Sfx.play('tthVikRumble'); if (!reduceMotion) G.shake = Math.max(G.shake, 0.12);
       if (F.n % 2 === 1) tthSay(st, F.n === 1 ? 'Wave time! Hold on tight!' : 'Another one! Wheee!', 1.6);
@@ -629,11 +632,17 @@ function tthVikFin(st, dt) {
     }
     return;
   }
+  if (F.surf) {
+    // golden surf: the wave stops with the ship on top of it, until the stone is grabbed (or surfT is over)
+    const hold = !w.got && !w.broke && w.holdT < KF.surfT && w.sx <= K.sternX + K.len / 2 + KF.goldV * KF.goldV / (2 * KF.ease);
+    if (hold) { if (!w.hold && F.surfN++ % 3 === 0) tthSay(st, 'Hey! Why won\'t it roll on?', 1.8); w.holdT += dt; }
+    w.hold = hold; w.vx = approach(w.vx, hold ? 0 : KF.goldV, KF.ease * dt);
+  }
   w.sx -= w.vx * dt;
   const front = w.sx - KF.plat / 2 - KF.ramp;
   if (!w.met && front <= bow) {
     w.met = true;
-    if (ph.v < tthVikCruise(3) * (F.gold ? 0.2 : KF.need)) {
+    if (!F.surf && ph.v < tthVikCruise(3) * (F.gold ? 0.2 : KF.need)) {
       w.broke = true; ph.kick = 1;
       ph.water = Math.min(0.97, ph.water + KF.breakWater);
       tthPop(st, bow, ph.sy - 80, 'Splash! Too slow!', '#dfeceb', 20); tthVikSpray(bow, ph.sy - 20, 20, 'rgba(200,240,255,0.95)', 400); Sfx.play('tthVikSplash');
@@ -643,8 +652,10 @@ function tthVikFin(st, dt) {
   if (w.broke) w.h = approach(w.h, KF.breakH, 240 * dt);
   const was = F.reach;
   F.reach = tthVikInReach(st);
-  if (F.reach && !was) { Sfx.play('tthDing'); tthVikTip(st, look, 'now', 'Now! Grab: ' + tthKey(look, 'act'), 'Now! Grab!', 1.5, { force: true, gold: true, life: 1.4 }); }
-  if (!w.got && !w.met && !tthVikAtTop(ph) && front < bow + 420) tthVikTip(st, look, 'up', 'Up to the mast top: ' + tthKey(look, 'up'), 'Up the mast!', 3, { force: true });
+  if (F.reach && !was) Sfx.play('tthDing');
+  if (F.reach && (!was || w.hold)) tthVikTip(st, look, 'now', 'Now! Grab: ' + tthKey(look, 'act'), 'Now! Grab!', w.hold ? 3 : 1.5, { force: true, gold: true, life: w.hold ? 3.2 : 1.4 });
+  else if (was && !F.reach) tthVikDone(st, look, ['now']);
+  if (!w.got && (!w.met || w.hold) && !tthVikAtTop(ph) && front < bow + 420) tthVikTip(st, look, 'up', 'Up to the mast top: ' + tthKey(look, 'up'), 'Up the mast!', 3, { force: true });
   if (w.sx + KF.plat / 2 + KF.ramp < K.sternX - 30) {
     // the wave has passed
     ph.humps.splice(ph.humps.indexOf(w), 1); F.wave = null; F.next = KF.gap; F.reach = false;
@@ -654,6 +665,9 @@ function tthVikFin(st, dt) {
       if (F.fails >= K.goldWave && !F.gold) {
         F.gold = true; S.gold.push('wave');
         tthHelp(st, 'Golden waves: slower, no more water comes in, and he can\'t pull the stone away!', { id: look, hint: 'On the wave top, grab: ' + tthKey(look, 'act') });
+      } else if (F.fails >= K.goldSurf && !F.surf) {
+        F.surf = true; S.gold.push('surf');
+        tthHelp(st, 'Golden surf: the ship stays on top of the wave until you grab the stone!', { id: look, hint: 'Climb the mast: ' + tthKey(look, 'up') + ', then grab: ' + tthKey(look, 'act') });
       } else if (w.broke) tthNews(st, 'The wave broke over the bow: row on the beat to climb the next one!', false, 3.2);
       else if (!w.swiped) tthNews(st, 'Lookout: be on the mast top and grab on top of the wave!', false, 3.2);
     }
@@ -689,7 +703,7 @@ function tthVikFlow(st, dt) {
 }
 // big waves keep rolling when nobody plays them (the win, cards, the idle wait)
 function tthVikRoll(ph, dt) {
-  for (let i = ph.humps.length - 1; i >= 0; i--) { const h = ph.humps[i]; h.sx -= h.vx * dt; if (h.sx + h.plat / 2 + h.ramp < -40) { ph.humps.splice(i, 1); if (ph.fin && ph.fin.wave === h) { ph.fin.wave = null; ph.fin.next = TTHVIK.fin.gap; } } }
+  for (let i = ph.humps.length - 1; i >= 0; i--) { const h = ph.humps[i]; if (h.hold) h.vx = approach(h.vx, TTHVIK.fin.goldV, TTHVIK.fin.ease * dt); h.sx -= h.vx * dt; if (h.sx + h.plat / 2 + h.ramp < -40) { ph.humps.splice(i, 1); if (ph.fin && ph.fin.wave === h) { ph.fin.wave = null; ph.fin.next = TTHVIK.fin.gap; } } }
 }
 // tips for a pair that seems stuck (twice a second)
 function tthVikCoach(st, dt) {
@@ -700,7 +714,7 @@ function tthVikCoach(st, dt) {
     ph.gold.sail = true; tthStats(st).gold.push('sail');
     tthHelp(st, 'Golden wind: the ship glides on longer after every stroke!', { id: row, hint: 'Row on the beat: ' + tthKey(row, 'act') });
   }
-  if (ph.water > 0.6) {
+  if (ph.water > 0.6 && (ph.swamped || !(ph.fin && ph.fin.gold))) {   // (golden waves: no more bailing, stay up there)
     if (L.onMast && !(ph.fin && ph.fin.wave && !ph.swamped)) tthVikTip(st, look, 'down', 'Lots of water! Slide down: ' + tthKey(look, 'down') + ', then bail', 'I slide down to bail!', 7);
     else if (!L.onMast && Math.abs(L.x - K.bucketX) > K.bucketR) tthVikTip(st, look, 'tobucket', 'Lots of water! Bail at the bucket, near the bow', 'To the bucket!', 7);
     else if (!L.onMast) tthVikTip(st, look, 'bail', 'Bail: ' + tthKey(look, 'act'), 'I bail!', 7);
