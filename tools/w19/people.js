@@ -83,9 +83,10 @@ const styles = opt('styles', all[code] || '').split(','), only = opt('person', '
         me.last = out; return out;
       };
       const run = window.__run = { n: 0, best: -1e9, at: 0, worst: 0, worstAt: '', idle: 0, turn: 0, turns: 0, bad: '', said: {}, falls: [] }; window.__in = false;
+      const keys = o => (o.up ? Object.assign({}, o, { up: false, jump: o.jump || true }) : o); // (at a keyboard up and jump are one key: input.up comes only from a controller's stick)
       window.__go = (steps, stuck, watch) => {
         const P = window.__pipbo; for (let q = 0; q < steps && G.mode === 'play'; q++, run.n++) {
-          window.__in = true; if (!(G.introT > 0)) cpuApply(H, think(P.DT)); P.step(P.DT); G.clock += P.DT; window.__in = false; if (typeof HUD !== 'undefined') for (const w of [HUD.title, HUD.line]) if (w) w.t += P.DT;
+          window.__in = true; if (!(G.introT > 0)) cpuApply(H, keys(think(P.DT))); P.step(P.DT); G.clock += P.DT; window.__in = false; if (typeof HUD !== 'undefined') for (const w of [HUD.title, HUD.line]) if (w) w.t += P.DT;
           if (watch && run.n % 6 === 0 && A.x / T > watch[0] && A.x / T < watch[1]) (run.log = run.log || []).push(`   ${(run.n * P.DT).toFixed(2)} ${(A.x / T).toFixed(2)},${((A.y + A.h) / T).toFixed(2)}${A.grounded ? 'g' : 'a'} v ${Math.round(A.vx)},${Math.round(A.vy)} ${Object.keys(A.input).filter(k => A.input[k]).join('+')} | person ${(H.x / T).toFixed(1)},${((H.y + H.h) / T).toFixed(1)} ${Object.keys(H.input).filter(k => H.input[k]).join('+')} ${G.mst.sack ? `${G.mst.sack.s}${G.mst.sack.who} at ${(G.mst.sack.x / T).toFixed(1)},${(G.mst.sack.y / T).toFixed(1)}` : ''}${G.mst.rex ? ` rex ${G.mst.rex.st} ${(G.mst.rex.x / T).toFixed(1)}` : ''}`);
           const t = run.n * P.DT, f = far(); if (f > run.best + 8) { run.best = f; run.at = t; } else if (t - run.at > run.worst) { run.worst = t - run.at; const st = G.mst; run.worstAt = `${Math.round(run.at)}s part ${st.part ?? st.phase ?? st.ph} person ${Math.round(H.x / T)},${Math.round((H.y + H.h) / T)} computer ${Math.round(A.x / T)},${Math.round((A.y + A.h) / T)}` + (heist ? ` sack ${st.sack.s}${st.sack.who}` : ''); }
           const bub = CPU.bubbles[1 - human]; if (bub && bub.t > 0) run.said[bub.text] = (run.said[bub.text] || 0) + P.DT;
