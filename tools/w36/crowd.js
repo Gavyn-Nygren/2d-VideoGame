@@ -10,6 +10,8 @@
 //   block   steers to where the computer is            alone    never takes hands, never waits, looks after itself only
 //   idle    does nothing at all (the level must not break; it need not be won)
 //
+// In a run with an odd number the person sits at a keyboard, with an even one they hold a controller.
+//
 // A run is clean when the level came to its end, nothing threw, nobody left the world, nobody was out of the picture for
 // long, no word was cut off or lay on another one, and things moved on all the time (`--stuck` seconds of play without
 // getting any further is a fault).
@@ -32,7 +34,7 @@ const styles = opt('styles', 'good,slow,rush,wait,mash,new,wander,prompts,chaos,
     let row = 0, best = 0, clean = 0; const sum = {};
     for (let r = first; r < first + runs; r++) {
       const style = styles[(r - 1) % styles.length], human = only !== '' ? +only : (r + Math.floor((r - 1) / styles.length)) % 2, sk = skill || ['normal', 'easy', 'hard'][(r - 1) % 3]; errs.length = 0;
-      await p.evaluate(({ code, style, human, seed, sk, stuck }) => {
+      await p.evaluate(({ code, style, human, seed, sk, stuck, stick }) => {
         const P = window.__pipbo, G = P.G, i = P.LEVELS.findIndex((l, k) => P.levelCode(k) === code); window.requestAnimationFrame = () => 0; document.getElementById('overlay').style.display = 'none';
         window.__seed(seed * 7919 + human * 31 + style.length * 101 + style.charCodeAt(0) * 17); window.__in = true; G.manual = true; CPU.errs.clear(); CPU.filter = null; CPU.skillOf = [null, null]; CPU.cfg.skill = sk; G.cpuOn = human ? [true, false] : [false, true]; delete G.results[i]; P.loadLevel(i); G.introT = 0;
         const H = G.players[human], A = G.players[1 - human], R = Math.random, S = {}, M = G.lmode, brain = CPU.brains[G.level.def.mode], duel = code === '36-4', KEYS = ['left', 'right', 'up', 'down', 'jump', 'act'], me = { t: 0, next: 2 + R() * 4, stop: 0, q: [], seen: {}, slip: 0, tap: 0, key: KEYS[(seed * 5 + human) % 6], turn: 4 }, info = () => Object.assign(cpuInfo(H), { partnerCpu: false, skill: duel ? { good: 0.8, rush: 0.7 }[style] || 0.45 : 1 });
@@ -52,10 +54,11 @@ const styles = opt('styles', 'good,slow,rush,wait,mash,new,wander,prompts,chaos,
           if (style === 'slow' || style === 'new') { me.q.push(out); out = me.q.length > 26 ? me.q.shift() : {}; }
           if (R() < dt * 0.06) me.slip = 0.15 + R() * 0.3; if (me.slip > 0) { me.slip -= dt; out = me.last || {}; } me.last = out; return out;
         };
+        const hands = o => (stick || !o.up ? o : Object.assign({}, o, { up: false, jump: true })); // (at a keyboard up and jump are one key, input.up comes only from a controller's stick)
         const run = window.__run = { n: 0, best: -1e9, at: 0, worst: 0, worstAt: '', bad: '', out: [0, 0], outMax: [0, 0], outAt: ['', ''], flips: 0, fl: [], dir: 0, dirT: -9, dirU: -9 }; window.__in = false;
         window.__go = steps => {
           for (let q = 0; q < steps && G.mode === 'play'; q++, run.n++) {
-            window.__in = true; if (style === 'prompts' && run.n % 6 === 0) { seen.length = 0; const n = HUD.pts.length; M.hud(); HUD.pts.length = n; me.ask = seen.slice(); } if (!(G.introT > 0)) cpuApply(H, think(P.DT)); P.step(P.DT); G.clock += P.DT; window.__in = false; for (const w of [HUD.title, HUD.line]) if (w) w.t += P.DT; if (run.n % 2 === 0 && P.updateParticles) P.updateParticles(P.DT * 2);
+            window.__in = true; if (style === 'prompts' && run.n % 6 === 0) { seen.length = 0; const n = HUD.pts.length; M.hud(); HUD.pts.length = n; me.ask = seen.slice(); } if (!(G.introT > 0)) cpuApply(H, hands(think(P.DT))); P.step(P.DT); G.clock += P.DT; window.__in = false; for (const w of [HUD.title, HUD.line]) if (w) w.t += P.DT; if (run.n % 2 === 0 && P.updateParticles) P.updateParticles(P.DT * 2);
             const t = run.n * P.DT, f = far(); if (f > run.best + 5) { run.best = f; run.at = t; } else if (t - run.at > run.worst) { run.worst = t - run.at; const st = G.mst; run.worstAt = `${Math.round(run.at)}s far ${Math.round(run.best)} flow ${st.flow || (st.act && st.act.key)} cuts ${G.falls}`; }
             const d = Math.sign(A.input.right - A.input.left); if (d && d !== run.dir) { if (run.dir && t - run.dirT < 0.2 && t - run.dirU < 0.36) { run.flips++; if (run.fl.length < 24) run.fl.push(t.toFixed(1) + ' ' + (G.mst.b ? Math.round(G.mst.b.d) + ' ' + M.plan(G.mst, A.id).k : G.mst.act ? G.mst.act.key || G.mst.flow : G.mst.flow) + ' ' + Math.round(A.x) + ',' + Math.round(A.y)); } run.dir = d; run.dirU = run.dirT; run.dirT = t; }
             if (run.n % 12 === 0) { const V = Cam.view(); for (const z of G.players) { const g = duel && G.match.phase === 'live' && !G.mst.end && M.tagSpot(z.id), o = duel ? g && (g.x + 16 < V.x || g.x + 16 > V.x + V.w || g.y + 50 < V.y || g.y + 50 > V.y + V.h) : z.x + z.w < V.x - 10 || z.x > V.x + V.w + 10 || z.y + z.h < V.y - 10 || z.y > V.y + V.h + 10; if (o && G.mst.flow !== 'show') { run.out[z.id] += 0.1; if (run.out[z.id] > run.outMax[z.id]) { run.outMax[z.id] = run.out[z.id]; run.outAt[z.id] = duel ? `${Math.round(t)}s ${G.mst.act.key} ${Math.round(g.x + 16)},${Math.round(g.y + 50)} beside ${Math.round(V.x)}..${Math.round(V.x + V.w)}, ${Math.round(V.y)}..${Math.round(V.y + V.h)}` : Math.round(t) + 's ' + Math.round(z.x) + ',' + Math.round(z.y); } } else run.out[z.id] = 0; if (!isFinite(z.x + z.y + z.vx + z.vy)) run.bad = 'no number: ' + z.name; } }
@@ -65,7 +68,7 @@ const styles = opt('styles', 'good,slow,rush,wait,mash,new,wander,prompts,chaos,
           return G.mode !== 'play';
         };
         window.__i = i;
-      }, { code, style, human, seed: r, sk, stuck });
+      }, { code, style, human, seed: r, sk, stuck, stick: r % 2 === 0 });
       let done = false, t = 0; const s = trace && blind ? trace : blind ? 20 : 1 / fps, lines = [], seen = new Map(); while (!done && t < maxT) {
         const [d, f] = await p.evaluate(({ s, blind }) => { const P = window.__pipbo, d = window.__go(Math.round(s / P.DT)); if (blind) return [d, []]; __words.length = 0; P.render(s); return [d, __faults()]; }, { s, blind }); done = d; t += s;
         for (const q of new Set(f)) { if (/: \d+  ><|>< {2}\d+$/.test(q)) continue; /* (the number of a storey behind the clock) */ const k = q.replace(/\d+/g, '#'), w = seen.get(k) || { n: 0, t, f: q }; w.n++; seen.set(k, w); }

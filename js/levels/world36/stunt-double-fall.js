@@ -156,7 +156,7 @@ MODES.stuntfall = {
   tick(st) { st.streak++; if (st.streak > 1) Sfx.play('sfClear', (st.streak - 2) % 8); if (st.streak % 8 === 0) { const [x, y] = this.mid(st); this.cry(['Smooth!', 'What a team!', 'Poetry!', 'Not a scratch!'][(st.streak / 8 | 0) % 4], x, y - 120, '#ffe27a', 28); } },
 
   /* ---------- falling ---------- */
-  input(st, h) { const i = G.players[h.id].input, live = !st.cut; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, up: live && i.up, down: live && i.down, act: live && i.act, jump: live && (i.jump || i.up) }; },
+  input(st, h) { const i = G.players[h.id].input, live = !st.cut; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, up: live && (i.up || i.jump) /* (on a keyboard the up key is the jump key, input.up is only a controller's stick) */, down: live && i.down, act: live && i.act }; },
   fall(st, dt) {
     const [a, b] = st.P; for (const h of st.P) { h.in = this.input(st, h); const was = h.reach; h.led = Math.max(0, (h.led || 0) - dt); h.reach = (h.in.act || h.led > 0) && h.stun <= 0 && !h.pole; if (h.reach && !was && !st.link) Sfx.play('sfReach'); h.stun = Math.max(0, h.stun - dt); h.hang = Math.max(0, h.hang - dt * 4); h.cream = Math.max(0, h.cream - dt * 0.4); h.wet = Math.max(0, h.wet - dt * 0.5); h.land = Math.max(0, h.land - dt * 5); }
     for (const r of st.rows) if (r.name) this.move(st, r, dt);

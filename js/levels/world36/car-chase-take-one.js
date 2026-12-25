@@ -127,7 +127,7 @@ MODES.takeone = {
   slow(st, k, secs) { st.slowT = secs * k; G.slow = reduceMotion ? 1 : k; },
   bits(st, list, x, y, vx = 0, vy = -300, w = 50) { for (const [k, n] of list) for (let i = 0; i < n; i++) st.bits.push({ k, x: x + (Math.random() - 0.5) * w * 2, y: y - Math.random() * w, vx: vx + (Math.random() - 0.3) * 460, vy: vy * (0.5 + Math.random() * 0.9), r: Math.random() * 6.3, vr: (Math.random() - 0.5) * 12, s: 0.75 + Math.random() * 0.5, t: 0, i: (Math.random() * 99) | 0, end: 1.5 + Math.random() * 0.5, fl: y + 90 }); if (st.bits.length > 110) st.bits.splice(0, st.bits.length - 110); },
   ground(x, z) { return CH.gap(x) ? 1e5 : CH.road(x) - CH.up(x, z); },
-  input(st, h) { const i = G.players[h.id].input, live = !st.cut && h.stun <= 0 && !h.out; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, z: live ? (i.down ? 1 : 0) - (i.up ? 1 : 0) : 0, act: live && i.act }; },
+  input(st, h) { const i = G.players[h.id].input, live = !st.cut && h.stun <= 0 && !h.out; return { x: live ? (i.right ? 1 : 0) - (i.left ? 1 : 0) : 0, z: live ? (i.down ? 1 : 0) - (i.up || i.jump ? 1 : 0) : 0 /* (on a keyboard the up key is the jump key, input.up is only a controller's stick) */, act: live && i.act }; },
 
   /* ---------- the cars ---------- */
   car(st, h, dt) {
