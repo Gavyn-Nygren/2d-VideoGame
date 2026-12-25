@@ -868,7 +868,8 @@ function tthHeroBoxes(st) {
   });
 }
 // the pop words: on the HUD, so that neither smoke nor the night lies over them (screen coords). The whole word stays in the
-// picture, clear of the heroes, of the bubbles, badges and hints over their heads and of each other
+// picture, clear of the heroes, of the bubbles, badges and hints over their heads and of each other. A word that is clear
+// stays where it is; one that something comes upon goes to the nearest free place (so it never darts up and down)
 function tthDrawPops(st) {
   const z = tthBig() ? 1.4 : 1, V = Cam.view(), B = tthStripBox(), taken = [...(st.taken || []), ...tthHeroBoxes(st), [B.x0, B.y0, B.w, B.h], [0, 0, 290, 74]];   // (the strip, the pills top left)
   for (const q of st.pops) {
@@ -878,10 +879,14 @@ function tthDrawPops(st) {
     const m = Math.min(V.w / 2, q.w * z * 0.6 + 10), x = clamp(q.x, st.cam.x + V.x + m, st.cam.x + V.x + V.w - m);
     const y = Math.max(q.y - k * 30, st.cam.y + V.y + q.size * z * 0.6 + 4);
     const w = q.w * z * 1.2 * cz, h = q.size * z * 1.15 * cz, sx = Cam.sx(x - st.cam.x) - w / 2, sy = Cam.sy(y - st.cam.y) - h / 2;
-    const free = (y0, up) => { for (let n = 0; n < 5; n++) { const r = taken.find(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2); if (!r) break; y0 = up ? r[1] - h - 3 : r[1] + r[3] + 3; } return y0; };
-    let to = free(sy, true);
-    if (to < 4) to = free(sy, false);
-    q.off = q.off == null ? to - sy : q.off + (to - sy - q.off) * (1 - Math.exp((q.offT - q.t) * 18)); q.offT = q.t;   // (it glides there)
+    const hit = y0 => taken.some(r => sx < r[0] + r[2] + 2 && sx + w > r[0] - 2 && y0 < r[1] + r[3] + 2 && y0 + h > r[1] - 2);
+    let to = clamp(sy + (q.to || 0), 4, H - h - 4);
+    if (hit(to)) {
+      let best = null;
+      for (const r of taken) for (const y0 of [r[1] - h - 3, r[1] + r[3] + 3]) if (y0 >= 4 && y0 <= H - h - 4 && (best == null || Math.abs(y0 - to) < Math.abs(best - to)) && !hit(y0)) best = y0;
+      if (best != null) to = best;
+    }
+    q.to = to - sy; q.off = q.t < 0.1 || q.off == null ? q.to : q.off + (q.to - q.off) * (1 - Math.exp((q.offT - q.t) * 40)); q.offT = q.t;   // (it glides there)
     taken.push([sx, sy + q.off, w, h]);
     ctx.save(); ctx.globalAlpha = clamp((1.1 - q.t) / 0.4, 0, 1);
     bigText(q.text, sx + w / 2, sy + q.off + h / 2, q.size * z * cz, q.col, s2);
@@ -931,23 +936,19 @@ function tthSayBox(st) {
   let by = clamp(hy - hr * 0.6, B.y0 + B.h + th / 2 + 10, H - th / 2 - 10);
   const nb = tthTopBox(st);
   if (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 && by - th / 2 < nb.y1 + 6) by = Math.min(H - th / 2 - 10, nb.y1 + th / 2 + 8);
-  // never over a hero: above both, or below where there is no room (it glides there)
-  const s = st.say, lid = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4;
-  if (!c.sayAt) {
-    const over = tthHeroBoxes(st).filter(r => bx + tw / 2 > r[0] - 4 && bx - tw / 2 < r[0] + r[2] + 4), on = y => over.find(r => y + th / 2 > r[1] - 3 && y - th / 2 < r[1] + r[3] + 3);
-    let to = by;
-    for (let n = 0, r; n < 2 && (r = on(to)); n++) to = r[1] - th / 2 - 5;
-    if (to < lid) { to = by; for (let n = 0, r; n < 2 && (r = on(to)); n++) to = r[1] + r[3] + th / 2 + 5; to = Math.min(to, H - th / 2 - 10); }
-    s.dy = s.dy == null ? to - by : s.dy + (to - by - s.dy) * (1 - Math.exp((s.dyT - s.t) * 14)); s.dyT = s.t;
-    by += s.dy;
+  // never over a hero or the computer partner's bubble (under the HUD, it keeps its place): his stays where it is while that
+  // is clear, steps to the nearest free place when it is not, and goes back beside his head once there is plenty of room
+  const v = st.say, lid = (nb && bx + tw / 2 > nb.x0 - 4 && bx - tw / 2 < nb.x1 + 4 ? nb.y1 : B.y0 + B.h) + th / 2 + 4, foot = H - th / 2 - 10;
+  const over = [...(c.sayAt ? [] : tthHeroBoxes(st)), ...G.players.map(p => tthCpuSayBox(p)).filter(Boolean)].filter(r => bx + tw / 2 > r[0] - 4 && bx - tw / 2 < r[0] + r[2] + 4);
+  const on = (y, m) => over.some(r => y + th / 2 > r[1] - m && y - th / 2 < r[1] + r[3] + m);
+  let to = on(by, 24) ? clamp(by + (v.to || 0), lid, foot) : by;
+  if (on(to, 3)) {
+    let best = null;
+    for (const r of over) for (const y of [r[1] - th / 2 - 5, r[1] + r[3] + th / 2 + 5]) if (y >= lid && y <= foot && (best == null || Math.abs(y - to) < Math.abs(best - to)) && !on(y, 3)) best = y;
+    if (best != null) to = best;
   }
-  // the computer partner's bubble (under the HUD) keeps its place: his goes over it, or under it where there is no room
-  for (const p of G.players) {
-    const r = tthCpuSayBox(p);
-    if (!r || bx + tw / 2 < r[0] - 2 || bx - tw / 2 > r[0] + r[2] + 2 || by + th / 2 < r[1] - 2 || by - th / 2 > r[1] + r[3] + 2) continue;
-    const up = r[1] - th / 2 - 4;
-    by = up >= lid ? up : Math.min(H - th / 2 - 10, r[1] + r[3] + th / 2 + 4);
-  }
+  v.to = to - by; v.dy = v.dy == null ? v.to : v.dy + (v.to - v.dy) * (1 - Math.exp((v.dyT - v.t) * 24)); v.dyT = v.t;   // (it glides there)
+  by += v.dy;
   return { fs, tw, th, side, bx, by, mx: clamp(mx, 4, W - 4), my: clamp(my, by - th, by + th * 1.5) };
 }
 function tthNewsBox(st) {
@@ -1015,12 +1016,15 @@ function tthCpuSayBox(p, spot) {
 // the spot for that bubble: over his head, or under him where the strip, the news line or the pills would cover it
 function tthCpuSaySpot(st, p, at) {
   const r = at && !st.cut && tthCpuSayBox(p, at);
+  const low = st.sayLow = st.sayLow || [], was = low[p.id];
+  low[p.id] = false;
   if (!r) return at;
   const B = tthStripBox(), nb = tthTopBox(st);
   let top = r[0] < 290 ? 76 : 0;
   if (r[0] + r[2] > B.x0 && r[0] < B.x0 + B.w) top = Math.max(top, B.y0 + B.h);
   if (nb && r[0] + r[2] > nb.x0 && r[0] < nb.x1) top = Math.max(top, nb.y1);
-  return r[1] < top + 2 ? Object.assign({}, at, { y: p.y, under: true }) : at;
+  low[p.id] = r[1] < top + (was ? 32 : 2);   // (once under him it stays there until there is plenty of room again: no hopping up and down)
+  return low[p.id] ? Object.assign({}, at, { y: p.y, under: true }) : at;
 }
 // the Thief's face behind a piece of the HUD (he dives and swoops up there): it turns see-through for him too
 const tthUnderThief = (st, x0, y0, x1, y1) => { const c = st.thief; if (c.hidden || c.alpha <= 0) return false; const q = tthThiefPts(c).head, x = Cam.sx(q.x - st.cam.x), y = Cam.sy(q.y - st.cam.y); return x > x0 - 12 && x < x1 + 12 && y > y0 - 14 && y < y1 + 14; };
@@ -1081,21 +1085,23 @@ function tthDrawHeads(st, rightBox, newsBox) {
   const placed = [], sb = tthSayBox(st);
   if (sb) placed.push([sb.bx - sb.tw / 2, sb.by - sb.th / 2, sb.tw, sb.th]);
   const hit = (x0, y0, w, h) => placed.find(r => x0 < r[0] + r[2] + 3 && x0 + w > r[0] - 3 && y0 < r[1] + r[3] + 3 && y0 + h > r[1] - 3);
-  const place = (x0, w, h, k) => {
+  const lows = {}, hung = st.low || {};   // (what hangs under a hero stays there until there is plenty of room over the head again)
+  const place = (x0, w, h, k, key) => {
     let y = k.top - h, under = false;
     for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] - h - 4; }
-    if (y < clearTop(x0, x0 + w)) {
+    if (y < clearTop(x0, x0 + w) + (hung[key] ? 30 : 0)) {
       under = true; y = Math.min(k.below, H - h - 4);
       for (let n = 0; n < 4; n++) { const r = hit(x0, y, w, h); if (!r) break; y = r[1] + r[3] + 4; }
       k.below = y + h + 4;
     } else k.top = y - 4;
-    placed.push([x0, y, w, h]);
+    lows[key] = under;
+    placed.push([x0, y, w, h, key]);
     return { y, under };
   };
   // the computer's own bubble (1-player) takes its place first: badges go above it, and its head shows no core hint
   // meanwhile (the bubble is the computer talking; the hint would say the same thing twice)
   const cpuBox = G.players.map(p => tthCpuSayBox(p));
-  for (const r of cpuBox) if (r) placed.push(r);
+  cpuBox.forEach((r, i) => { if (r) placed.push([...r, 'say' + i]); });
   const heads = G.players.filter(p => p.alive).map(p => ({ p, px: Cam.sx(p.x + p.w / 2), top: Cam.sy(p.y - tthHeadLift(st, p)) - 8, below: Cam.sy(p.y + p.h) + 10 }));
   const roles = st.badgeT > 0 && !st.cut ? tthCall(tthPh(st), 'roles', st) : null;
   if (roles) for (const k of heads) {
@@ -1104,7 +1110,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     const fs = big ? 20 : 12, bh = fs + (big ? 10 : 8), a = clamp(st.badgeT / 0.4, 0, 1);
     ctx.font = tthFont(fs);
     const bw = ctx.measureText(word).width + 16, bx = clamp(k.px, bw / 2 + 4, W - bw / 2 - 4), was = [k.top, k.below];
-    const pl = place(bx - bw / 2, bw, bh, k), y0 = pl.y;
+    const pl = place(bx - bw / 2, bw, bh, k, 'role' + k.p.id), y0 = pl.y;
     if (pl.under && st.hints[k.p.id] && !cpuBox[k.p.id]) { placed.pop(); [k.top, k.below] = was; continue; }
     ctx.save(); ctx.globalAlpha = a;
     TTX.badge(bx, y0, bw, bh, PCOL[k.p.id]);
@@ -1117,7 +1123,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
     // dark glass like HUD.prompt, with the key names in the sentence as buttons
     const a = clamp(Math.min(h.t, h.life - h.t) / 0.2, 0, 1), fs = big ? 22 : 14, line = btnLine(k.p.id, h.text, fs);
     const tw = line.w + (big ? 26 : 20), th = fs + (big ? 16 : 13), cx = clamp(k.px, tw / 2 + 4, W - tw / 2 - 4);
-    const pl = place(cx - tw / 2, tw, th + 6, k), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
+    const pl = place(cx - tw / 2, tw, th + 6, k, 'hint' + k.p.id), top = pl.under ? pl.y + 6 : pl.y, my = top + th / 2;
     ctx.save(); ctx.globalAlpha = a;
     TTX.hint(cx - tw / 2, top, tw, th, h.gold ? C.gold : PCOL[k.p.id], k.px, pl.under);
     line.draw(cx - tw / 2 + (big ? 13 : 10), my + 0.5, h.gold ? '#ffe9a8' : '#ffffff');
@@ -1125,6 +1131,7 @@ function tthDrawHeads(st, rightBox, newsBox) {
   }
   if (newsBox) placed.push([newsBox.x0, newsBox.y0, newsBox.x1 - newsBox.x0, newsBox.y1 - newsBox.y0]);
   if (rightBox) placed.push([rightBox[0], 0, W - rightBox[0], rightBox[1]]);
+  st.low = lows;
   st.taken = placed;   // (the pop words keep clear of these)
 }
 // the time warp: everything outside a shrinking (or growing) ring is the time tunnel
