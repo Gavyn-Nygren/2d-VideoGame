@@ -430,7 +430,8 @@ function wizFFPlan(st) {
       const goal = thornUp ? island.x0 + 30 : o.x1 + 70;
       if (fcx < o.x0 - 10 && !near) A = { why: 'wait', x: o.x0 - 20 };
       else A = { why: 'bridge', x: fcx > o.x0 && fcx - lcx > 80 ? fcx : goal, hold: fcx < goal - 10 && fcx > o.x0 - 44 };   // (on the bridge: waits for FLAME to catch up)
-      B = { why: 'follow', x: Math.min(fcx - 34, goal - 34), trail: fcx - 34 < goal - 34 };
+      B = fcx > o.x1 + 4 && !thornUp ? { why: 'follow', x: clamp(fcx - 34, o.x1 + 30, o.x1 + 36) }   // (off the ice: close up, or both stand there a step short of the end of this piece)
+        : { why: 'follow', x: Math.min(fcx - 34, goal - 34), trail: true };
       if (thornUp && fcx > island.x0 + 4 && lcx > island.x0 - 4) B = { why: 'burn', x: island.x0 + 24, hold: true };
       if (thornUp && fcx > island.x0) { A = { why: 'wait', x: island.x0 + 46 }; if (lcx < island.x0 + 4) B = { why: 'follow', x: island.x0 + 24 }; }
       // FLAME left behind (the ice melted under them, or they lagged): FROST comes back for them, laying ice that way

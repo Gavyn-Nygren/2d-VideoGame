@@ -247,7 +247,10 @@ const WIZEX_LIFT = {
     else if (onSlab && (well || s.y < F - 20)) {
       PB = { why: 'ride', x: sc + 10, dead: 20, say: 'Ride the slab up, then step onto the wall!' };
       PA = { why: 'lift', x: s.x - 60, dead: 40, hold: !g.tired, say: 'Hold ' + wizExKey(A.id, 'act') + ' to lift the slab!' };
-    } else PB = { why: 'board', x: sc + 10, dead: 20, say: 'Stand on the stone slab!' };
+    }
+    // (it still hangs over them: out from under it, or it comes to rest on their head and nobody can board)
+    else if (wizExFeet(B) > s.y + 4 && s.y < F - 4) PB = { why: 'wait', x: s.x - 34, say: 'Let the slab come down, then step on it!' };
+    else PB = { why: 'board', x: sc + 10, dead: 20, say: 'Stand on the stone slab!' };
     return [PA, PB];
   },
   hide: () => [false, false],
