@@ -11,7 +11,7 @@ function paintAll({ era, filter }) {
   window.requestAnimationFrame = () => 0; const P = window.__pipbo, T = P.MODES.timethief.test; P.G.manual = true; P.G.cpuOn = [true, true];
   document.getElementById('overlay').style.display = 'none'; T.jump(T.TTH_ORDER.indexOf(era)); window.render = () => {};
   _sprites.clear(); Quill.later = () => false; Painters.ask = () => null;
-  const none = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'length' ? 0 : none), apply: () => none }); Backdrop.get = () => none;
+  const none = new Proxy(function () {}, { get: (t, k) => (k === Symbol.toPrimitive ? () => 0 : k === 'length' ? 0 : none), apply: () => none }); Backdrop.get = () => none; TTX.back = () => {};
   ({ dino: TTHD, henge: TTHE, troy: TTHY, olympics: TTHO, vikings: TTHV, davinci: TTHLEO, wright: TTHKH, moon: TTHMN, finale: TTHFNL, race: TTHRC })[era].pictures(P.G.mst);
   if (era === 'dino') TTX.pictures(); if (era === 'race') TTX.homeArt();
   window.artKeys = [..._sprites.keys()].filter(k => new RegExp(filter).test(k)); return window.artKeys.length;
