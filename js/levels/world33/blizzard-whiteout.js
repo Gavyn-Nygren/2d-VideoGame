@@ -130,8 +130,9 @@ MODES.whiteout = {
     if (!st.lit) out.push({ x: (S + 46) * T, y: (G0 - 12) * T - 76, r: 40, beacon: true, need: () => st.bIce <= 0 || st.iceT > 16 });
     return out.filter(q => !q.need || q.need());
   },
+  // (the yeti is big: it can be hit from further away)
   aim(st, p, reach = 470) {
-    const [x, y] = this.mid(p); let b = null, bd = reach; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y) + (q.yeti || (q.x - x) * p.face > -50 ? 0 : 170); if (d < bd) { bd = d; b = q; } } return b;
+    const [x, y] = this.mid(p); let b = null, bd = reach; for (const q of this.targets(st)) { const d = Math.hypot(q.x - x, q.y - y) + (q.yeti ? -60 : (q.x - x) * p.face > -50 ? 0 : 170); if (d < bd) { bd = d; b = q; } } return b;
   },
   throwFlare(st, p) {
     const [x, y] = this.mid(p), q = this.aim(st, p); let vx = p.face * 440, vy = -270; const g = 760;
@@ -246,11 +247,16 @@ MODES.whiteout = {
   yetiStep(st, dt) {
     const y = st.yeti, ps = G.players, gy = 42 * T, live = ps.filter(p => p.alive); y.t += dt; st.pill.forEach(q => { if (q.fall) q.fall += dt; q.hit = Math.max(0, (q.hit || 0) - dt); });
     if (!st.sled.on) Cam.lead = ['idle', 'throw', 'stomp', 'dazzle', 'shield'].includes(y.mode) && live.some(p => p.x > 124 * T) ? { x: y.x + 50, y: gy - 250 } : null;
+    // the picture stays in the cave, but whoever is still outside its mouth stays in it too
+    if (['wake', 'idle', 'throw', 'stomp', 'dazzle', 'shield', 'end'].includes(y.mode) && !y.woke) {
+      const out = live.some(p => p.x < 121.6 * T); if (out) Cam.lead = null;
+      st.boxL += clamp((out ? 106 : 120.4) * T - st.boxL, -900 * dt, 620 * dt); Cam.lock({ x: st.boxL, y: 25.6 * T, w: 160.8 * T - st.boxL, h: 18.4 * T });
+    }
     const near = live.length ? live.reduce((a, b) => (a.x > b.x ? a : b)) : ps[0], look = v => { y.look += (v - y.look) * Math.min(1, dt * 6); }, arm = (a, b, k = 9) => { y.arm[0] += (a - y.arm[0]) * Math.min(1, dt * k); y.arm[1] += (b - y.arm[1]) * Math.min(1, dt * k); };
     // what it has thrown and what falls from the roof
     for (const b of y.balls) { b.vy += 620 * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.a += dt * 7; const hit = live.find(p => Math.hypot(p.x + p.w / 2 - b.x, p.y + p.h / 2 - b.y) < 30); if (hit || b.y > gy - 14 || b.x < 124 * T) { b.done = true; FX.shards(b.x, b.y, 14, ['#ffffff', '#cfe2f7'], 300); FX.dust(b.x, b.y, 0, 10, '#ffffff'); Sfx.play('stomp'); if (hit) this.bump(hit, b.vx < 0 ? -1 : 1, 330); } } y.balls = y.balls.filter(b => !b.done);
     for (const s of y.ices) { s.t += dt; if (s.t > 0.75) { s.v += 1500 * dt; s.y += s.v * dt; const hit = live.find(p => Math.abs(p.x + p.w / 2 - s.x) < 20 && Math.abs(p.y - s.y) < 34); if (hit || s.y > gy - 10) { s.done = true; FX.shards(s.x, Math.min(s.y, gy), 10, ['#dff3ff', '#8fcaf4', '#ffffff'], 280); Sfx.play('bzPick'); if (hit) this.bump(hit, hit.x < s.x ? -1 : 1, 230); } } else if (Math.random() < dt * 20) FX.dust(s.x, 28 * T + 6, 0, 1, '#ffffff'); } y.ices = y.ices.filter(s => !s.done);
-    if (y.mode === 'sleep') { y.head = Math.sin(G.time * 1.6) * 2; arm(0.15, -0.15); y.jaw = 0; if (live.some(p => p.x > 127 * T)) { y.mode = 'wake'; y.t = 0; Cam.show(125 * T, 25.6 * T, 35.8 * T, 18.4 * T, 1.9); Cam.lock({ x: 120.4 * T, y: 25.6 * T, w: 40.4 * T, h: 18.4 * T }); Sfx.play('bzRoar', 1.3); } return; }
+    if (y.mode === 'sleep') { y.head = Math.sin(G.time * 1.6) * 2; arm(0.15, -0.15); y.jaw = 0; if (live.some(p => p.x > 127 * T)) { y.mode = 'wake'; y.t = 0; Cam.show(125 * T, 25.6 * T, 35.8 * T, 18.4 * T, 1.9); st.boxL = Math.min(Cam.view().x, 120.4 * T); Sfx.play('bzRoar', 1.3); } return; }
     if (y.mode === 'wake') { look(-1); arm(y.t > 0.5 ? 2.5 : 0.3, y.t > 0.5 ? -2.5 : -0.3); y.jaw = y.t > 0.6 && y.t < 1.7 ? 1 : 0; if (y.t > 0.62 && !y.roared) { y.roared = true; Sfx.play('bzRoar'); fxShake(0.4); HUD.chapter('The Yeti’s Cave', 'Dazzle it, then break the ice pillars'); } if (y.t > 1.9) { y.mode = 'idle'; y.t = 0; } return; }
     // too close: a sweep of its arm
     if (!['dazzle', 'end', 'gone'].includes(y.mode)) { const c = live.find(p => p.x + p.w > y.x - (st.pill[1].hp > 0 ? 292 : 150)); y.close = c ? (y.close || 0) + dt : 0; if (y.close > 0.5) { y.close = -0.8; y.swat = 0.5; for (const p of live) if (p.x + p.w > y.x - 310) this.bump(p, -1, 470); fxShake(0.3); Sfx.play('whoosh'); Sfx.play('bzRoar', 1.5); FX.dust(y.x - 150, gy, -1, 14, '#ffffff'); } }

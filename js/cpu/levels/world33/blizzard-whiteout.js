@@ -14,6 +14,11 @@
     if (!w || w.d !== d || (w.x - at) * d < 1.5 || Math.abs(w.x - at) > 13) { w = null; for (let k = 11; k > 1 && !w; k--) { const q = Math.floor(at + d * k), r = standRow(q, near); if (r !== null && Math.abs(r - near) < 7) w = { x: q + 0.5, r, d }; } st.way = w || (w = { x, r: row, d }); }
     return cpuNav(st, p, w.x * T, (w.r + 1) * T, { tol, flow: true, brake: 1 });
   }
+  // a spot to wait at: beside the other one when they stand on it (on top of it, it would hop over them and turn round, to and fro)
+  function rest(st, p, x, tol) {
+    const o = other(p), at = N(p); if (o.alive && o.grounded && Math.abs(N(o) - x) < 1.3 && Math.abs(feet(o) - feet(p)) < 40 && Math.abs(at - N(o)) < 5) { x = N(o) + (at < N(o) ? -1.5 : 1.5); if (Math.abs(at - x) < 0.8) return {}; }
+    return go(st, p, x, tol);
+  }
   const tap = (out, on = true) => { if (on) out.act = 'tap'; return out; };
   const swing = out => tap(out, G.mst.pickT <= 0);   // Bo's pick, once it is ready again
   // Places that are about to be hit, as [middle, half width]: whoever stands in one leaves it by the side it chose first,
@@ -61,6 +66,8 @@
     const iced = q => [-1, 0, 1].every(i => { const c = Math.floor(q) + i; return c < BZ.lake[0] || c > BZ.lake[1] || tile(c, 42) === '%'; });
     return clear(st, p, plan(), zone, free);
     function plan() {
+      // (the picture can't hold them both when the other one goes a long way back: it comes to meet them)
+      if (st.back) { const g = Math.max(57.2, N(o) + 6); cpuSay(p, 'Coming back for you!', 1.6); return iced(g) ? go(st, p, g, 8) : {}; }
       if (p.id === 1) {
         if (!ridge) return go(st, p, 114.5, 8);
         if (Math.abs(cpuCx(p) - (ridge.x * T - 14)) < 16) { out.right = p.face < 0 || p.x + p.w < ridge.x * T - 14; return swing(out); }
@@ -88,15 +95,15 @@
     function plan() {
       if (M.av.on && p.grounded && Math.abs(x - BZ.sledX) < 46) return {};
       if (M.av.on) return go(st, p, BZ.sledX / T + (p.id ? 0.5 : -0.5), 6);
-      if (!pil) return go(st, p, 131 + p.id, 8);
+      if (!pil) return rest(st, p, 131 + p.id, 8);
       if (p.id === 0) {
-        if (y.mode === 'sleep') return go(st, p, 129, 8);
+        if (y.mode === 'sleep') return rest(st, p, 129, 8);
         // (a dazzled yeti is what Bo waits for; one who never comes is shown now and then what to do)
         const q = MODES.whiteout.aim(M, p), wait = cpuFor(st, 'daz', !!(q && q.yeti), dt); if (q && q.yeti && M.shotT <= 0 && p.grounded && (Math.abs(cpuCx(o) - pil.x) < 200 || wait > 4)) { cpuSay(p, 'Now! Hit the ice!', 1.8); return tap(p.face < 0 ? { right: true } : {}); }
-        return go(st, p, pil.i ? 138.5 : 130.6, 10);
+        return rest(st, p, pil.i ? 138.5 : 130.6, 10);
       }
       const safe = y.mode === 'dazzle' || pil.i === 0;
-      if (!safe) { if (y.mode !== 'sleep' && cpuFor(st, 'eyes', true, dt) > 2) cpuSay(p, 'A flare in its eyes!', 2); return go(st, p, 138.6, 8); }
+      if (!safe) { if (y.mode !== 'sleep' && cpuFor(st, 'eyes', true, dt) > 2) cpuSay(p, 'A flare in its eyes!', 2); return rest(st, p, 138.6, 8); }
       if (Math.abs(x - pil.x + 22) < 14) { out.right = p.face < 0; return swing(out); }
       return go(st, p, pil.x / T - 0.75, 5);
     }
@@ -154,7 +161,8 @@
         }
       }
       if (x < 62 && feet(p) > 42 * T + 4) { const c = cliff(st, p, o, dt); if (c) return c; }
-      if (x < 113) {
+      const gone = x - N(o); st.back = o.alive && !M.av.on && x > 62 && x < 145 && gone > (st.back ? 9 : 25);
+      if (x < 113 || st.back) {
         // wait at the top until the other one is up
         if (x < 63 && feet(o) > 42 * T + 4 && o.alive) return go(st, p, 57.2 + p.id * 0.6, 6);
         return lake(st, p, o, dt);
