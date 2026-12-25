@@ -12,9 +12,9 @@
    out = { left, right, jump, down, up, act } as in cpu-core (jump / act: true held, 'tap' a fresh press), plus keep:
    true to go on while the person is away (only for work that clears nothing by itself).
    info is cpu-core's info plus info.vs (the Opponent setting: 0.35 / 0.7 / 1, for the Thumb War) and info.away (the
-   person pressed nothing for IRON.idleAfter s: the giant winds down, and the computer waits too).
+   giant has wound down because nobody is there: the computer waits too).
    Rules: full skill in team parts, take whichever job the person leaves, wait for a slow person, NEVER clear a part
-   alone, read only what a person could see. A part that is still the core's stub is played by the stub brain.
+   alone, read only what a person could see.
    Helpers: ironBrainSay(bst, p, key, text, again)  ironBrainSeek(out, p, x, dead)  ironBrainHop(bst, out, p)
    ironBrainTap(bst, key, every)  ironBrainLate(bst, key, want, delay)  ironBrainJump(bst, out, p, hold) (a held jump). */
 const IRON_BRAINS = {};
@@ -73,19 +73,6 @@ function ironBrainLift(bst, p, o, P, out, dt) {
   return out;
 }
 
-const IRON_STUB_BRAIN = {
-  think(bst, p, o, dt, info, S) {
-    const out = {};
-    if (S.part && S.part.versus) {
-      if ((bst.rest = (bst.rest || 0) - dt) > 0) return out;
-      if (cpuChance((1 - info.vs) * 0.8, dt)) bst.rest = 0.35;
-      out.right = true;
-      return ironBrainHop(bst, out, p);
-    }
-    ironBrainSeek(out, p, S.ph.goal + 40 + p.id * 30, 6);
-    return ironBrainHop(bst, out, p);
-  },
-};
 const IRON_FOLLOW_BRAIN = {
   think(bst, p, o) {
     const out = {};
@@ -97,29 +84,24 @@ const IRON_FOLLOW_BRAIN = {
 };
 
 cpuBrain('colossus', {
+  noIdleStop: true, // (a person who can only wait presses nothing; when they are really away the giant winds down, and the computer with it)
   get bubbleHidden() { const S = G.mst, ph = S && IRON_PHASES[S.phase]; return !!(ph && ph.bubbleHidden); },
   bubblePos(p) {
     const S = G.mst, ph = S && IRON_PHASES[S.phase];
-    if (ph && typeof ph.bubblePos === 'function' && !(S.cut && S.cut.kind === 'end')) return ph.bubblePos(S, p);
-    const y = p.y - ((S && S.tick && ironHeadLift(S, p)) || 0);
-    return S && S.tick ? ironViewPt(S, cpuCx(p), y) : { x: cpuCx(p), y };
+    if (ph && typeof ph.bubblePos === 'function' && !IS.end(S)) return ph.bubblePos(S, p);
+    return { x: cpuCx(p), y: p.y - (S && S.tick ? ironHeadLift(S, p) : 0) };
   },
   think(bst, p, o, dt, info) {
     const S = info.mst;
-    if (!S || !S.tick || info.intro || S.cut || G.introT > IRON.introHold) return {};
-    const ph = IRON_PHASES[S.phase], stub = !!(ph && ph.stub);
-    const B = (stub ? IRON_STUB_BRAIN : IRON_BRAINS[S.phase]) || IRON_FOLLOW_BRAIN;
-    const key = S.phase + (stub ? ':stub' : '') + ':' + (S.phaseNo || 0);
+    if (!S || !S.tick || info.intro || S.cut || G.introT > IRON.introHold || S.arriveT > IRON.pageGo) return {};
+    const B = IRON_BRAINS[S.phase] || IRON_FOLLOW_BRAIN, key = S.phase + ':' + (S.phaseNo || 0);
     info.vs = ironVersusSkill(p);
     info.away = !info.partnerCpu && !!S.idle;
     const fresh = bst.key !== key || bst.S !== S || (S.phT || 0) < (bst.phT || 0) || bst.ph !== S.ph;
     bst.S = S; bst.phT = S.phT || 0; bst.ph = S.ph;
     if (fresh) { bst.key = key; bst.sub = {}; if (typeof B.reset === 'function') B.reset(bst.sub, p, info); }
     if (bst.away && !info.away) { bst.away = false; if (typeof B.back === 'function') B.back(bst.sub, p, info, S); }
-    const c = S.cam || { x: 0, y: 0 }, ps = G.players;
-    for (const q of ps) { q.x += c.x; q.y += c.y; }
-    let out;
-    try { out = B.think(bst.sub, p, o, dt, info, S) || {}; } finally { for (const q of ps) { q.x -= c.x; q.y -= c.y; } }
+    const out = B.think(bst.sub, p, o, dt, info, S) || {};
     if (info.away && !out.keep) { bst.away = true; if (bst.sub.nav) bst.sub.nav = null; return {}; }
     return out;
   },

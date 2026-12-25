@@ -2,24 +2,24 @@
    swells, gouache under it, hatching in the shadow, light from the upper right. This adds what the eras share: things made of
    brass, cloth, wood and stone, and people from any century.
 
-     TPen.sp(key, w, h, ox, oy, paint, k)   a picture that is painted once and kept (artSprite); paint gets the plain context
-     TPen.put(sp, x, y, turn, sx, sy)       laid down at (x, y)
+     TimePen.sp(key, w, h, ox, oy, paint, k)   a picture that is painted once and kept (artSprite); paint gets the plain context
+     TimePen.put(sp, x, y, turn, sx, sy)       laid down at (x, y)
    Shapes (a path of js/quill.js):
-     TPen.poly(x, y, ...)  TPen.soft(x, y, ...)   corners, or a smooth outline through the points      TPen.oval, TPen.box
-     TPen.tube([x, y, ...], w)              a limb along a line: w wide, or w(u) at u = 0..1; its far end is round (cap), the near one
+     TimePen.poly(x, y, ...)  TimePen.soft(x, y, ...)   corners, or a smooth outline through the points      TimePen.oval, TimePen.box
+     TimePen.tube([x, y, ...], w)              a limb along a line: w wide, or w(u) at u = 0..1; its far end is round (cap), the near one
                                             too (round).  .P its outline, .L its middle
    Bodies, finished in one go (o.w: ink, o.seed):
-     TPen.metal(c, P, ramp, o)   ramp: TPen.brass, copper, iron, steel, bronze, silver. o.v: lit from above, o.mark: engraving
-     TPen.cloth(c, P, col, o)    o.folds: [[x, y, ...], ...] creases, o.trim: a hem's colour along these lines [[...], ...]
-     TPen.wood(c, P, col, o)     o.ang: which way the grain runs      TPen.board(c, x, y, w, h, col, seed)  one plank
-     TPen.rock(c, P, col, o)     a stone somebody dressed: o.moss, o.cracks
-     TPen.skin(c, P, col, o)
-   Small things: TPen.rivet, rope, gem, numeral (I V X cut with a chisel), text (a word painted with a brush)
-     TPen.man(c, o)              a person, feet at (0, 0), facing right (see there)
+     TimePen.metal(c, P, ramp, o)   ramp: TimePen.brass, copper, iron, steel, bronze, silver. o.v: lit from above, o.mark: engraving
+     TimePen.cloth(c, P, col, o)    o.folds: [[x, y, ...], ...] creases, o.trim: a hem's colour along these lines [[...], ...]
+     TimePen.wood(c, P, col, o)     o.ang: which way the grain runs      TimePen.board(c, x, y, w, h, col, seed)  one plank
+     TimePen.rock(c, P, col, o)     a stone somebody dressed: o.moss, o.cracks
+     TimePen.skin(c, P, col, o)
+   Small things: TimePen.rivet, rope, gem, numeral (I V X cut with a chisel), text (a word painted with a brush)
+     TimePen.man(c, o)              a person, feet at (0, 0), facing right (see there)
    Fire, smoke, people, portals and clocks: time-art.js */
 'use strict';
 
-const TPen = {
+const TimePen = {
   INK: '#241a1c',
   // dark ... light
   brass: ['#3f2817', '#74502a', '#ab7c38', '#cfa352', '#f0d696'], copper: ['#38170f', '#6e3220', '#a4522f', '#c97a4a', '#f0b98a'], iron: ['#1d1b20', '#3a373c', '#5f5b5e', '#8b8680', '#cfc7b6'], steel: ['#2f333b', '#5a606a', '#8d949a', '#bcc1c0', '#f1efe2'],
@@ -61,7 +61,7 @@ const TPen = {
     Quill.form(c, P, col, Object.assign({ ang, turn: 0.1, per: 90, a: 0.32 }, o, { mark: (b, ink) => {
       const L = [], M = [], n = Math.min(60, Math.round((Math.abs(si) * b[2] + Math.abs(co) * b[3]) / (o.grain || 3.4) * Math.max(1, (Math.abs(co) * b[2] + Math.abs(si) * b[3]) / 90))); for (let i = 0; i < n; i++) { const x = b[0] + R() * b[2], y = b[1] + R() * b[3], l = R(14, 60), q = []; for (let k = 0; k <= 3; k++) { const d = (k / 3 - 0.5) * l, e = R(-0.8, 0.8); q.push(x + co * d - si * e, y + si * d + co * e); } (i % 3 ? L : M).push(q); }
       Quill.lines(c, M, 0.8, rgbaOf(qMix(col, '#ffe9c0', 0.5), 0.4), { smooth: true, seed: sd, a: 0.3, b: 0.4 }); Quill.lines(c, L, 0.6, rgbaOf(ink, 0.45), { smooth: true, seed: sd + 2, a: 0.3, b: 0.4 });
-      if (b[2] * b[3] > 700) for (let i = 0; i < Math.min(5, b[2] * b[3] / 2400); i++) { const x = b[0] + R(0.1, 0.9) * b[2], y = b[1] + R(0.2, 0.8) * b[3], r = R(1.2, 2.4); c.save(); c.translate(x, y); c.rotate(ang); Quill.ink(c, TPen.oval(0, 0, r * 2.1, r), 0.6, rgbaOf(ink, 0.6), { seed: i }); Quill.fill(c, TPen.oval(0, 0, r, r * 0.5), rgbaOf(ink, 0.6)); c.restore(); }
+      if (b[2] * b[3] > 700) for (let i = 0; i < Math.min(5, b[2] * b[3] / 2400); i++) { const x = b[0] + R(0.1, 0.9) * b[2], y = b[1] + R(0.2, 0.8) * b[3], r = R(1.2, 2.4); c.save(); c.translate(x, y); c.rotate(ang); Quill.ink(c, TimePen.oval(0, 0, r * 2.1, r), 0.6, rgbaOf(ink, 0.6), { seed: i }); Quill.fill(c, TimePen.oval(0, 0, r, r * 0.5), rgbaOf(ink, 0.6)); c.restore(); }
       if (o.mark) o.mark(b, ink);
     } })); return P;
   },
@@ -97,12 +97,12 @@ const TPen = {
   shadow(c, x, y, r, a = 0.34) { for (const [k, q] of [[1, 0.4], [0.72, 0.5]]) { c.fillStyle = `rgba(28,20,26,${a * q})`; c.beginPath(); c.ellipse(x, y, r * k, Math.max(2, r * 0.13 * k), 0, 0, 6.3); c.fill(); } },
 };
 
-/* TPen.man(c, o): one of history's people, feet at (0, 0), facing right. o: { s: height in px, skin, hair, top, leg, shoe, sleeve: colour or 0 for a
+/* TimePen.man(c, o): one of history's people, feet at (0, 0), facing right. o: { s: height in px, skin, hair, top, leg, shoe, sleeve: colour or 0 for a
    bare arm, robe: a long one (true) or its length 0..1, trim: a hem's colour, over: a mantle thrown over one shoulder, cloak: down the back, armor: a
-   ramp of TPen, apron, sash, belt, tie, vest, pose: idle cheer up pull point clap sit, step: -1 or 1 mid-stride, sleep, long: long hair, bun, beard,
+   ramp of TimePen, apron, sash, belt, tie, vest, pose: idle cheer up pull point clap sit, step: -1 or 1 mid-stride, sleep, long: long hair, bun, beard,
    stache, old, hat: band laurel helm nose cap beret hood straw bowler felt scarf, hatCol, band, crest, hold: (c) => what the front hand holds } */
-TPen.man = function (c, o) {
-  const T = TPen, s = o.s || 60, q = s / 100, W1 = clamp(0.95 / q, 1.1, 2.3), sk = o.skin || '#d9a27a', top = o.top || '#9a6a44', leg = o.leg || '#5a4636', hair = o.hair || '#4a3024', pose = o.pose || 'idle', I = T.INK, per = clamp(26 / q, 24, 90), up = pose === 'cheer' || pose === 'up';
+TimePen.man = function (c, o) {
+  const T = TimePen, s = o.s || 60, q = s / 100, W1 = clamp(0.95 / q, 1.1, 2.3), sk = o.skin || '#d9a27a', top = o.top || '#9a6a44', leg = o.leg || '#5a4636', hair = o.hair || '#4a3024', pose = o.pose || 'idle', I = T.INK, per = clamp(26 / q, 24, 90), up = pose === 'cheer' || pose === 'up';
   const f = (P, col, m) => Quill.form(c, P, col, Object.assign({ w: W1, per, gap: clamp(2 / q, 2.4, 5), ink: Quill.inkOf(hexOf(col)), a: 0.3 }, m)), ln = (L, w, col, m) => Quill.lines(c, L, w * W1, col, Object.assign({ smooth: true, a: 0.1, b: 0.3, wob: 0.1 }, m)), sk2 = hexOf(qMix(sk, '#6a2c22', 0.25)), far = col => hexOf(qMix(col, '#241c2c', 0.24));
   c.save(); c.scale(q, q); c.lineJoin = c.lineCap = 'round';
   const slv = o.sleeve === undefined ? top : o.sleeve, long = o.robe === true ? 1 : o.robe || 0, hem = -46 + 36 * long, sit = pose === 'sit';

@@ -9,7 +9,7 @@
      air       sun shafts that things block as they pass, drifting mist, heat shimmer, water ripple and caustics
      lens      a soft backdrop, restrained bloom, a colour grade per world, darker corners, a fine grain
    It is paint only: nothing in the game reads it, and with no WebGL (or Settings > Lighting off) the flat picture shows.
-   Worlds 32 (comic print) and 40 (ink and paper) have their own finish and skip it; 3D levels never get here.
+   World 32 (comic print) has its own finish and skips it; 3D levels never get here.
 
    For a level (all in the level's own coordinates, the current ctx transform is applied):
      Lumen.mark()                      everything drawn so far is backdrop. Call it once in draw(), after the sky / wall /
@@ -42,6 +42,7 @@ const LUMEN_BASE = {
   haze: 0.06, hazeCol: '', // air between the backdrop and the play space ('' = the sky's low colour)
   mist: 0, mistCol: '#ffffff', mistY: 380,  // drifting mist from this height down
   caustics: 0,       // dancing light under water
+  netDark: 1,        // how much of it shows on black ground in front (0: none, for big rocks that are dark inside)
   bloom: 0.34, bloomAt: 0.82,
   sat: 1.16, contrast: 1.08, lift: '#000000', shadowTint: '#2b2350', lightTint: '#fff2d8', split: 0.16,
   vignette: 0.26, grain: 0.022,
@@ -56,7 +57,7 @@ const LUMEN_LOOKS = {
   15: { sat: 1.2, bloom: 0.36, lightTint: '#ffeaf4', shadowTint: '#4a1f52' }, 16: { rays: 0.5, sunCol: '#f6ffc0', mist: 0.14, mistCol: '#d8f0c0', shadowTint: '#12382f' },
   17: { rays: 0.4, shadowTint: '#123a5a' }, 18: { sunCol: '#ffd9a0', lightTint: '#ffe6c0', shadowTint: '#4a2030', haze: 0.1, contrast: 1.12 },
   19: { dayCol: '#ffe2d6', sunCol: '#ff9a5c', rays: 0.16, bloom: 0.42, shadowTint: '#3a1028', vignette: 0.38 }, 20: { haze: 0.09, rays: 0.42, mist: 0.16 },
-  21: { dayCol: '#c8ecff', sun: [480, -40], sunCol: '#bff4ff', rays: 0.5, caustics: 0.2, haze: 0.12, hazeCol: '#2a7fb8', shadowTint: '#08304a' }, 22: { lightTint: '#fff0cc' },
+  21: { dayCol: '#c8ecff', sun: [480, -40], sunCol: '#bff4ff', rays: 0.5, caustics: 0.2, netDark: 0, haze: 0.12, hazeCol: '#2a7fb8', shadowTint: '#08304a' }, 22: { lightTint: '#fff0cc' },
   23: { sat: 1.18, shadow: 0.5, rays: 0.2 }, 24: { dayCol: '#d0e0e4', rays: 0.08, mist: 0.36, mistCol: '#7f9c90', bloom: 0.4, vignette: 0.42, shadowTint: '#102030' },
   25: { dayCol: '#ffeadc', bloom: 0.4, vignette: 0.36 }, 26: { dayCol: '#e6eeff', rays: 0.1, bloom: 0.4, shadowTint: '#101c38' }, 27: { sunCol: '#ffd89a', lightTint: '#ffe8bc', shadowTint: '#4a2428', haze: 0.1 },
   28: { dayCol: '#dce2ff', sunCol: '#dfe6ff', rays: 0.14, mist: 0.2, mistCol: '#8a9ad0', bloom: 0.42, vignette: 0.36 }, 29: { bloom: 0.4 }, 30: { rays: 0.5, soft: 0.7, shadowTint: '#17351f' },
@@ -275,7 +276,7 @@ const Lumen = {
       on, sun, lit, clock: reduceMotion ? 0 : G.clock % 1000, cam: (G.camX || 0) / W,
       day: rgb(L.dayCol).map(v => v * L.day), sunCol: rgb(L.sunCol), k1: [L.shadow, L.rim, L.bevel, L.deep], k2: [L.soft, L.haze, L.mist, L.caustics],
       k3: [L.bloom, L.sat, L.contrast, L.split], k4: [L.vignette, L.grain, 1 - L.mistY / H, L.rays * lit],
-      hazeCol: rgb(L.hazeCol), mistCol: rgb(L.mistCol), lift: rgb(L.lift), sTint: rgb(L.shadowTint), lTint: rgb(L.lightTint),
+      netDark: L.netDark, hazeCol: rgb(L.hazeCol), mistCol: rgb(L.mistCol), lift: rgb(L.lift), sTint: rgb(L.shadowTint), lTint: rgb(L.lightTint),
       flash: [...this._flashCol, flash],
     });
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
@@ -320,7 +321,7 @@ void main(){ if(k<=0.){ o=vec4(0.); return; } vec2 d=(sun-v)/28.; float a=0.,w=1
 void main(){ vec2 p=v*vec2(960.,540.); vec3 c=vec3(0.); for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float f=clamp(1.-length(d)/pos[i].z,0.,1.); f=f*f*(.45+.55*f); c+=col[i]*f; } o=vec4(c,1.); }`,
   dirs: `uniform vec3 pos[28]; uniform vec3 col[28]; uniform int n;
 void main(){ vec2 p=v*vec2(960.,540.); vec2 a=vec2(0.); float t=.0001; for(int i=0;i<28;i++){ if(i>=n) break; vec2 d=pos[i].xy-p; float l=length(d); float f=clamp(1.-l/pos[i].z,0.,1.); f=f*f*dot(col[i],vec3(.33)); a+=d/(l+18.)*f; t+=f; } o=vec4(a/t*.5+.5,t,1.); }`,
-  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,G; uniform vec2 sun; uniform float on,lit,clock,cam;
+  final: `uniform sampler2D S,B0,B,M,N,F,R,L,D,G; uniform vec2 sun; uniform float on,lit,clock,cam,netDark;
 uniform vec3 day,sunCol,hazeCol,mistCol,lift,sTint,lTint; uniform vec4 k1,k2,k3,k4,flash; uniform vec4 wr[4]; uniform vec4 wk[4];
 float h2(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
 float ns(vec2 p){ vec2 i=floor(p),f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h2(i),h2(i+vec2(1,0)),f.x),mix(h2(i+vec2(0,1)),h2(i+vec2(1,1)),f.x),f.y); }
@@ -359,7 +360,7 @@ void main(){
  mul+=la*1.35*relief*shade; add=la*.05*relief; }
  c=c*mul+add;
  // caustics under water
- if(k2.w>0.){ vec2 q=uv*vec2(15.,8.5)+vec2(cam*15.,0.); float t=clock*.55; float a=ns(q+vec2(t,t*.7)),b=ns(q*1.31-vec2(t*.8,t*.5)+4.); float w=pow(1.-abs(a-b),14.); c+=w*k2.w*sunCol*(.35+.65*uv.y)*(.5+.5*m); }
+ if(k2.w>0.){ vec2 q=uv*vec2(15.,8.5)+vec2(cam*15.,0.); float t=clock*.55; float a=ns(q+vec2(t,t*.7)),b=ns(q*1.31-vec2(t*.8,t*.5)+4.); float w=pow(1.-abs(a-b),14.); c+=w*k2.w*sunCol*(.35+.65*uv.y)*(.5+.5*m)*mix(1.,mix(smoothstep(.04,.2,lum(s)),1.,netDark),m*on); }
  // sun shafts, mist, spilled light
  float ry=T(R,uv).r; c+=sunCol*ry*k4.w*mix(.62,.34,m*on)*(1.-min(c,vec3(1.))*.86);
  if(k2.z>0.){ float f=fbm(vec2(uv.x*3.4+cam*2.2+clock*.022,uv.y*5.-clock*.01)); float y=smoothstep(k4.z+.22,k4.z-.3,uv.y); c=mix(c,mistCol,clamp(f*1.3-.22,0.,1.)*y*k2.z*mix(1.,.38,m*on)); }

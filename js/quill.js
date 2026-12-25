@@ -83,6 +83,9 @@ const Quill = {
   _force: 0, _stamps: new Map(), _tones: {},
 
   on() { if (this._force) return this._force > 0; const L = G.level; return !!(L && L.def.drawn && G.mode !== 'title'); },
+  // do the painters in the background (js/painters.js) paint this level's pictures? A hand-drawn level's, and those of a level with
+  // a style of its own that asks for them (def.painted: World 32's comic; its look stays as it is, only the work moves)
+  helped() { const L = G.level; return this.on() || !this._force && !!(L && L.def.painted && G.mode !== 'title'); },
   with(fn) { const f = this._force; this._force = 1; try { return fn(); } finally { this._force = f; } },
   without(fn) { const f = this._force; this._force = -1; try { return fn(); } finally { this._force = f; } },
   raw(c) { return c._c || c; },
@@ -105,6 +108,9 @@ const Quill = {
   // picture yet, on a canvas of one pixel, so that they paint what they will need: all the time while the card with the controls
   // is up, one picture every few frames once the two are on their way. render() calls this at its end. (What a hook does
   // besides drawing, such as sparks, it leaves out while Quill.scouting.)
+  // Never the hook pictures() here: it walks through the whole level, later rounds and rooms too, and changes it on the way. The
+  // painters may do that, they have a copy of the game to themselves. Here it was the game somebody was playing: the race in 14-4
+  // started over for ever, 10-1 stood in its last room before it began.
   scouting: false, _spots: null, _sky: false, _n: 0,
   coming(k) { return this.scouting ? 1 : k; },   // how far something has come that fades in later (a dawn): all the way, for a scout
   ahead() {
@@ -115,7 +121,7 @@ const Quill = {
     if (best < 0 || !this._spots.length) return;
     const g = ctx, was = [Cam.x, Cam.y, Cam.z], pen = this._live, [x, y] = this._spots[best]; this._wait = this._made = 0; this._until = performance.now() + (card ? 22 : 0);
     ctx = this.none.getContext('2d'); Cam.x = x; Cam.y = y; Cam.z = Cam.cfg.min; this.scouting = true;
-    try { if (this._sky) { Backdrop.soon(); drawHook('pictures'); } else for (const k of ['back', 'draw', 'drawTop']) drawHook(k); } finally { this.scouting = false; ctx = g; [Cam.x, Cam.y, Cam.z] = was; this._live = pen; this.none.width = 1; } // (none is empty again: a speck of colour on it showed as grey boxes in the sky)
+    try { if (this._sky) Backdrop.soon(); else for (const k of ['back', 'draw', 'drawTop']) drawHook(k); } finally { this.scouting = false; ctx = g; [Cam.x, Cam.y, Cam.z] = was; this._live = pen; this.none.width = 1; } // (none is empty again: a speck of colour on it showed as grey boxes in the sky)
     if (!this._wait) { if (this._sky) this._sky = false; else this._spots.splice(best, 1); }
   },
 

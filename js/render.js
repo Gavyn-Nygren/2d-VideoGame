@@ -14,8 +14,8 @@ function circle(x, y, r) { ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); }
 /* ---------- polished shared art (Nov 2026) ----------
    Gavyn asked for more detail and a more professional look across Worlds 1-39. The shared sky, hills, clouds, stone,
    grass, planks, spikes, water and sand below have shading, outlines and small hashed details. World 32 (comic book)
-   and World 40 (hand-drawn) have their own looks, so they keep the plain versions (artPlain()). */
-const ART_PLAIN_WORLDS = [31, 39];
+   has its own look, so it keeps the plain versions (artPlain()). */
+const ART_PLAIN_WORLDS = [31];
 function artPlain() { const d = G.level && G.level.def; return !!(d && ART_PLAIN_WORLDS.includes(d.world)); }
 // colour helpers: mix two '#rrggbb' colours (anything else comes back as the first colour)
 const _rgbCache = {};
@@ -1370,7 +1370,7 @@ function drawBungee() {
 }
 function drawPlayer(p) {
   if (!p.alive || p.hide) return;
-  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: Worlds 32 and 40, which have their own looks)
+  if (!artPlain()) return heroDraw(p); // (js/hero.js; below: World 32, which has its own look)
   const col = PCOL[p.id], dark = PDARK[p.id];
   const w = p.w * p.sx, h = p.h * p.sy;
   const cx = p.x + p.w / 2, by = p.y + p.h;
@@ -1648,7 +1648,7 @@ function drawHUD() {
   ctx.font = '700 14px "Atkinson Hyperlegible", system-ui, sans-serif';
   const label = `${levelCode(i)} · ${L.def.name}`;
   const lw = ctx.measureText(label).width + 28;
-  // (a level that draws its own level and room pills, World 40's hand-drawn HUD, sets def.ownPills)
+  // (a level that draws its own level and room pills sets def.ownPills)
   // (it steps back a few seconds in: you know where you are)
   if (!L.def.ownPills) { ctx.save(); ctx.globalAlpha = artPlain() ? 1 : 1 - 0.62 * clamp((G.time - 7) / 1.5, 0, 1); pill(14, 12, lw, 28); text(label, 28, 26.5, 14, C.paper, 'left', 'body'); ctx.restore(); }
   if (L.def.rooms && !L.def.golf && !L.def.ownPills && !L.def.flowRooms) {
@@ -1724,25 +1724,28 @@ function drawMatchHUD() {
 // card: the intro card's box [x, y, w, h]. A tag that would sit on it goes under the hero's feet,
 // or under the card when the hero is behind it, and points up
 function drawNameTags(alpha, card) {
+  const own = G.lmode && G.lmode.tagSpot, heroes = own && G.mst ? G.players.map(p => ({ id: p.id, w: p.w, h: p.h, alive: p.alive, ...own.call(G.lmode, p.id) })) : G.players; // (tagSpot: a level whose heroes ride or fly somewhere else than the players' own places says where they are, { x, y })
   // half the tag's width: its words plus 8 px of air each side (12 px bold)
   const tagHw = p => { ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; return Math.max(18, Math.ceil(ctx.measureText(cpuSolo() && cpuOn(p.id) ? NAMES[p.id] + ' · CPU' : NAMES[p.id]).width / 2) + 8); };
   const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
-  const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
+  const { tagLift: lift = 0, tagAside } = LEVELS[G.levelIndex] || {};
   const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
   let was = null, row = 0; // (was: the tag drawn before this one) moved tags share one row, under the lowest of those heroes
-  for (const p of G.players) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
-  for (const p of G.players) {
+  for (const p of heroes) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
+  for (const p of heroes) {
     if (!p.alive) continue;
-    const x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
+    let x = Cam.sx(p.x + p.w / 2), y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
-    const up = moved(p);
+    const up = moved(p), aside = !up && tagAside; // tagAside: [dx, dy], the tag beside the head, on its left: riders abreast would have it in each other's face
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;
+    if (aside) { x -= aside[0] + hw; y = Cam.sy(p.y) + aside[1]; }
     if (was && Math.abs(x - was.x) < hw + was.hw + 2 && Math.abs(y - was.y) < 21) y = up ? was.y + 21 : was.y - 21; // (heroes at one place: one tag above the other)
     was = { x, y, hw };
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.fillStyle = PCOL[p.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
     ctx.beginPath();
     if (up) { ctx.moveTo(x - 4, y - 11); ctx.lineTo(x + 4, y - 11); ctx.lineTo(x, y - 15); }
+    else if (aside) { ctx.moveTo(x + hw - 2, y - 6); ctx.lineTo(x + hw - 2, y + 2); ctx.lineTo(x + hw + 5, y - 2); }
     else { ctx.moveTo(x - 4, y + 7); ctx.lineTo(x + 4, y + 7); ctx.lineTo(x, y + 11); }
     ctx.fill();
     text(cpu ? NAMES[p.id] + ' · CPU' : NAMES[p.id], x, y - 1.5, 12, '#fff', 'center', 'body');
@@ -1785,6 +1788,8 @@ function drawPlaceCard(m, own, subs, ease) {
 function drawMatchOverlay() {
   const m = G.match;
   if (!m || m.phase === 'intro') return;
+  // (a level with cards and name tags of its own draws them in matchCard(), like World 32's printed fight bills)
+  if (G.lmode && G.lmode.matchCard) { drawHook('matchCard'); return; }
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
     if (!(G.mst && G.mst.doorsShut)) drawNameTags(1); // (doorsShut: a level has closed a door over the picture)
@@ -1835,7 +1840,7 @@ function drawMatchOverlay() {
     for (const [t, , sz] of lines) { ctx.font = '700 ' + sz + 'px "Atkinson Hyperlegible", system-ui, sans-serif'; bw = Math.max(bw, ctx.measureText(t).width); }
     bw = Math.min(W - 40, Math.max(380, bw + 64));
     const bh = 78 + lines.length * 24 + 34;
-    ctx.save(); ctx.translate(W / 2, 212); ctx.scale(sc, sc);
+    ctx.save(); ctx.translate(W / 2, G.level.def.match && G.level.def.match.endY || 212); ctx.scale(sc, sc); // (endY: a level says where it hides nobody)
     ctx.fillStyle = 'rgba(23,25,29,0.9)'; rr(-bw / 2, -bh / 2, bw, bh, 20); ctx.fill();
     ctx.strokeStyle = final ? C.gold : (e.winner >= 0 ? PCOL[e.winner] : 'rgba(246,239,223,0.4)'); ctx.lineWidth = 3; rr(-bw / 2, -bh / 2, bw, bh, 20); ctx.stroke();
     let y = -bh / 2 + 40;
@@ -1966,7 +1971,7 @@ function drawIntroJobs(a, def) {
 }
 
 // a level's hints (def.signs: x, y = the middle of the words): wooden boards hung on ropes from the ceiling over them, or
-// standing on posts with { post: true } (then y is the ground)
+// standing on posts with { post: true } (then y is the ground; bare: true = no grass round the feet, on a wooden stage)
 // (over: the signs that a level draws itself, in front of something of its own)
 function drawSigns(L, over) {
   for (const sg of L.def.signs || []) {
@@ -1978,7 +1983,7 @@ function drawSigns(L, over) {
     const w = Math.ceil(Math.max(...lines.map(s => ctx.measureText(s).width)) / 8) * 8 + 30, h = lines.length * (fs + 4) + 15, wood = C.signWood || '#a8703f';
     // (drawn by hand, each post goes down to the ground it stands on: a sign can stand on a step)
     const feet = sg.post && Quill.on() ? [-1, 1].map(s => { const c = Math.floor((sg.x + s * w * 0.34) / T); let r = Math.floor((sg.y + 2) / T), n = 0; while (n < 4 && tile(c, r) !== '#') { r++; n++; } return n < 4 ? n * T : 0; }) : null, low = feet ? Math.max(...feet) : 0;
-    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : '') + (low ? feet : ''), w + 12, h + (sg.post ? 34 : 12) + low, w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0, feet }, w), 2);
+    const sp = artSprite('sign' + w + 'x' + h + wood + (sg.post ? 'p' : '') + (sg.bare ? 'b' : '') + (low ? feet : ''), w + 12, h + (sg.post ? 34 : 12) + low, w / 2 + 6, h / 2 + 6, c => Brush.sign(c, 0, h / 2 + (sg.post ? 24 : 0), w, h, { wood, leg: sg.post ? 24 : 0, feet, bare: sg.bare }, w), 2);
     ctx.save(); ctx.translate(sg.x, sg.post ? sg.y - 24 - h / 2 : sg.y);
     if (!sg.post) {
       // the ropes go up to whatever is over the board
@@ -2063,7 +2068,7 @@ function render(dt) {
   ctx.restore();
   Quill.ahead();
 }
-// Worlds 32 and 40 keep the plain dots and slips of paper (drawParticles is in js/fx.js)
+// World 32 keeps the plain dots and slips of paper (drawParticles is in js/fx.js)
 function drawParticlesPlain() {
   for (const q of G.particles) {
     ctx.globalAlpha = clamp(q.life / q.max, 0, 1);

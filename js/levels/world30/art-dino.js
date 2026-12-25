@@ -13,7 +13,7 @@ Object.assign(DPEN.LOOKS, {
 });
 
 const TTHD = (() => {
-  const { put, glow, flame, puff, INK } = TTX, sp = TPen.sp, TAU = Math.PI * 2, cl = clamp, Q = Quill, K14 = DrawnKit, bare = fn => DPEN.bare(fn);
+  const { put, glow, flame, puff, INK } = TTX, sp = TimePen.sp, TAU = Math.PI * 2, cl = clamp, Q = Quill, K14 = DrawnKit, bare = fn => DPEN.bare(fn);
   const pale = (air, fn) => c => K14.at(air, () => fn(c))(c);
 
   /* ---------- plants ---------- */
@@ -180,7 +180,7 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
   const log = (w, h, k) => sp('dLog' + w + '|' + h + '|' + k, w + 90, h + 70, w / 2 + 45, h + 50, c => { DPEN.log(c, w / 2 - 4, h, k + 3, k === 2 ? { col: '#3f2c2c', moss: 0 } : { moss: k ? '#84823f' : '#6f8c42', ferns: 3 }); if (k === 2) { const R = Brush.rng(4), L = []; for (let i = 0; i < 6; i++) { const x = R(-w * 0.4, w * 0.2), y = -R(8, h - 8); L.push([x, y, x + 10, y + R(-3, 3), x + R(18, 30), y + R(-3, 3)]); } Q.lines(c, L, 3.4, 'rgba(130,34,14,0.8)', { wob: 0.5 }); Q.lines(c, L, 1.5, '#f2a044', { wob: 0.5 }); } }, 1.7);
   const meteorRock = (w, h) => sp('dMet' + w + '|' + h, w + 70, h + 60, w / 2 + 35, h + 34, c => { QB.shadow(c, 0, 2, w * 0.8, 0.4); c.save(); c.translate(0, -h * 0.46); DPEN.fireRock(c, h * 0.56, 4); c.restore(); for (const [x, r] of [[-w * 0.52, 12], [w * 0.5, 15], [w * 0.2, 9]]) { c.save(); c.translate(x, -r * 0.4); DPEN.fireRock(c, r, r); c.restore(); } }, 1.7);
   // where one came down: scorched ground, clods thrown out round it
-  const crater = () => sp('dCrater', 130, 46, 65, 20, c => { const R = Brush.rng(8), E = TPen.oval(0, 3, 48, 8); Q.fill(c, E, 'rgba(26,14,18,0.72)'); Q.shade(c, E, '#120a10', { seed: 2, k: 0.7, a: 0.6 }); Q.lines(c, [[-30, 3, -8, 6, 14, 5, 32, 2], [-18, 0, 4, 2, 24, 0]], 1.8, '#d9702e', { wob: 0.8, a: 0.2, b: 0.4 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; QB.rock(c, Math.cos(a) * 50 * R(0.9, 1.08), 7 + Math.sin(a) * 7, R(5, 10), { mid: '#54383a' }, i); } }, 1.6);
+  const crater = () => sp('dCrater', 130, 46, 65, 20, c => { const R = Brush.rng(8), E = TimePen.oval(0, 3, 48, 8); Q.fill(c, E, 'rgba(26,14,18,0.72)'); Q.shade(c, E, '#120a10', { seed: 2, k: 0.7, a: 0.6 }); Q.lines(c, [[-30, 3, -8, 6, 14, 5, 32, 2], [-18, 0, 4, 2, 24, 0]], 1.8, '#d9702e', { wob: 0.8, a: 0.2, b: 0.4 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; QB.rock(c, Math.cos(a) * 50 * R(0.9, 1.08), 7 + Math.sin(a) * 7, R(5, 10), { mid: '#54383a' }, i); } }, 1.6);
   function cracks(cx, cy, w, h, k) {
     if (k <= 0) return; const n = Math.ceil(k * 6), L = []; for (let q = 0; q < n; q++) { const a = q * 2.4 + 0.6, l = (0.28 + 0.2 * (q % 3)) * Math.min(w, h) * (0.7 + k * 0.6), x = cx + Math.cos(a) * l * 0.5 + 4, y = cy + Math.sin(a) * l * 0.5; L.push([cx, cy, x, y, cx + Math.cos(a + 0.35) * l, cy + Math.sin(a + 0.35) * l], [x, y, cx + Math.cos(a - 0.6) * l * 0.85, cy + Math.sin(a - 0.6) * l * 0.85]); }
     bare(c => { Q.lines(c, L.map(q => q.map(v => v + 1.4)), 2, 'rgba(255,240,206,0.6)', { a: 0, b: 0.7, wob: 0.7, seed: 4 }); Q.lines(c, L, 4.4, 'rgba(20,12,16,0.92)', { a: 0, b: 0.8, wob: 0.7, seed: 4 }); });
@@ -228,7 +228,7 @@ QB.shadow(c, 0, 2, w * 0.72, 0.36); blk(w * 0.34, 2, w * 0.7, h * 0.66, 7, 0.1);
   }, 1.8);
   const leaf = (n, got) => sp('dLeaf' + n + got, 84, 60, 8, 30, c => {   // its number written on it in white clay
     const g1 = got ? '#c98f2e' : '#6f9442', P = Q.path(g => { g.moveTo(0, -11); g.bezierCurveTo(18, -27, 48, -24, 70, 2); g.bezierCurveTo(50, 24, 20, 24, 0, 11); g.quadraticCurveTo(4, 0, 0, -11); g.closePath(); }); Q.form(c, P, g1, { w: 1.6, ang: 0.1, size: [9, 24], shade: hexOf(qMix(g1, '#2a1c1c', 0.6)), k: 0.4, gap: 3, seed: 3, mark: (_, ink) => { const L = []; for (let i = 0; i < 7; i++) { const x = 8 + i * 8.6; L.push([x, 0, x + 6, -7, x + 10, -15], [x, 0, x + 6, 7, x + 10, 15]); } Q.lines(c, L, 1, rgbaOf(hexOf(ink), 0.5), { smooth: true }); Q.line(c, [0, 0, 34, -1, 69, 2], 2.2, hexOf(qMix(g1, '#fff0b0', 0.5)), { smooth: true }); } });
-    TPen.text(c, n, 30, 0, 21, '#fbf4de', { max: 24 });
+    TimePen.text(c, n, 30, 0, 21, '#fbf4de', { max: 24 });
   }, 2);
   function flag(f, t) { put(pole(), f.x, f.y - 4); if (f.got) Lumen.lamp(f.x + 30, f.y - 90, 120, '#ffd888', 0.5); TTX.flutter(leaf(String(f.k + 1), f.got ? 1 : 0), f.x + 4, f.y - 92, t, 5); }
 

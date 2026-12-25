@@ -20,7 +20,7 @@ IRON_BRAINS.chase = {
       if (f.state !== 'tell' || f.t < bst.react) continue;
       const x0 = f.x - IRONCHASE_CPU.margin, x1 = f.x + K.foot.w + IRONCHASE_CPU.margin;
       if (cx > x0 && cx < x1) {
-        const camL = S.cam.x + K.leftPad + 20, camR = S.cam.x + W - K.rightPad - 20;
+        const camL = S.cam.x + (ph.camV || 0) * (f.tell - f.t) + K.leftPad + 14, camR = S.cam.x + W - K.rightPad - 20;
         const L = x0 - 10, R = x1 + 10;
         const okL = L > camL && !ironChaseCpuInZone(ph, L, f), okR = R < camR && !ironChaseCpuInZone(ph, R, f);
         const left = okL && (!okR || cx - L < R - cx);
@@ -44,6 +44,7 @@ IRON_BRAINS.chase = {
       if (r && r.x < x + 60) { x = r.x; if (p.grounded && Math.abs(r.x - cx) < 40 && r.y < p.y) ironBrainJump(bst, out, p, 0.3); }
     }
     // never walk into a shadow or under a pillar about to fall
+    const wish = x;
     if (x != null) {
       for (const f of ph.feet) {
         if (f.state === 'air') continue;
@@ -59,6 +60,12 @@ IRON_BRAINS.chase = {
       }
     }
     if (x != null) ironBrainSeek(out, p, x, 6);
+    // not right on top of the partner for long: it falls back a step (a step aside when they stand still;
+    // but not while a shadow or a pillar keeps it here: it would step to and fro)
+    const gap = cx - cpuCx(o);
+    bst.near = P.why === 'run' && x === wish && o.alive && p.grounded && Math.abs(gap) < (bst.ease ? 40 : 26) ? (bst.near || 0) + dt : 0;
+    bst.ease = bst.near > 0.35 + p.id * 0.3;
+    if (bst.ease) { out.left = out.right = false; if (Math.abs(o.vx) < 40) out[gap < 0 || gap === 0 && p.id ? 'left' : 'right'] = true; }
     if (hold === 'act') out.act = true;
     return ironChaseCpuJumps(bst, p, ph, out, gy);
   },
@@ -88,7 +95,7 @@ function ironChaseCpuTow(bst, p, ph, out, gy) {
   const ahead = tw.stuff.filter(s => s.x - cx > -80 && s.x - cx < 260);
   const arch = ahead.find(s => s.kind === 'arch' && s.x - cx < 150 + 70);
   if (arch && p.grounded) { out.down = true; bst._jh = 0; return out; }
-  const low = ahead.find(s => s.kind !== 'arch' && s.x - cx > 30 && s.x - cx < 80);
+  const low = ahead.find(s => s.kind !== 'arch' && s.x - cx > 40 && s.x - cx < 135);
   if (low && p.grounded) { ironBrainJump(bst, out, p, 0.25); return ironBrainJumpHold(bst, out); }
   if (!p.grounded && !p.whipTop && Math.abs(p.vy) < 150 && p.y + p.h < gy - 90 && !tw.stuff.some(s => s.kind === 'arch' && s.x - cx > -60 && s.x - cx < 420)) out.jump = 'tap';
   return ironBrainJumpHold(bst, out);

@@ -8,7 +8,7 @@
 Object.assign(DPEN.LOOKS, { ttChalk: { base: 'wood', col: '#7a6448', col2: '#b3a37e', deep: '#5c543f', stone: '#54504a', grass: '#7d9246', grass2: '#46582f', flowers: ['#efe6c8', '#d9b45a', '#c9a0a8'] } });
 
 const TTHE = (() => {
-  const { INK, person, crowd, rope, cord, point, want } = TTX, sp = TPen.sp, put = (...a) => TPen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TPen, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t));
+  const { INK, person, crowd, rope, cord, point, want } = TTX, sp = TimePen.sp, put = (...a) => TimePen.put(...a), TAU = Math.PI * 2, cl = clamp, Q = Quill, T = TimePen, K14 = DrawnKit, bare = fn => DPEN.bare(fn), M = (a, b, t) => hexOf(qMix(a, b, t));
   const TURF = ['#35422a', '#55682f', '#7a8c44'];
   const S0 = { sx: 700, sy: 380, d: 0, blaze: 0, cx: 0 };
 

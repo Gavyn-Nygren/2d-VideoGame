@@ -34,7 +34,7 @@
      also a gold pouch (4 stars, one every 0.75 s).
    MODES.starduel.plan(st, id) says what a duelist faces right now (star, lane, seconds away, in the window, which lanes are
      blocked at the middle, posts, edges); prompts, HUD and the brain (js/cpu/levels/world29/throwing-star-duel.js) read it.
-   Heights are scaled by Z because the ninjas are drawn at S = 2 (twice the engine body). Art: js/levels/world29/ninja-art.js.
+   Heights are scaled by Z because the ninjas are drawn at S = 2 (twice the engine body). Art: js/levels/world29/duel-art.js (DUA).
    Look at it with node tools/w29/duel.js (pictures of every place, win rates). */
 (() => {
   const K = NINJA, Z = 2 / 1.5, MID = 660, FL = 710, TAU = Math.PI * 2;
@@ -79,7 +79,7 @@
     if (st.posts) for (const P of st.pl) { P.post = 1; P.x = st.posts[P.k][1].x; }
     G.slow = 1; G.particles.length = 0; K.fx(st);
     applyTheme(28, { scene: c.scene, life: '', motes: c.motes }); C.sceneKey = ''; if (Cam.on) Cam.reset(); Music.cue({ amb: c.amb });
-    Lumen.look({ hall: { day: 0.8, rays: 0.12 }, pond: { day: 0.86, rays: 0.1 }, fest: { day: 0.84, rays: 0.08 }, summit: { day: 0.98, rays: 0.4 }, grove: { day: 1, rays: 0.5 } }[c.kind]);
+    Lumen.look(Object.assign({ deep: 0.12, bevel: 0.24, shadow: 0.2, vignette: 0.16 }, { hall: { day: 0.84, rays: 0 }, pond: { day: 0.88, rays: 0 }, fest: { day: 0.86, rays: 0 }, summit: { day: 1, rays: 0.12 }, grove: { day: 1, rays: 0.16 } }[c.kind]));
     mirror(st);
   }
   const heat = st => 1 + SD.heat * clamp((st.rt - (SD.roundTime - SD.heatT)) / SD.heatT, 0, 1);
@@ -94,7 +94,7 @@
   const drop = (st, P) => { if (!st.posts || P.leap) return 0; return Math.min(1, st.posts[P.k][P.post].sink) * 34; };
   const feet = (st, P) => FL - P.h + drop(st, P);
   const bounds = (st, k) => { const [lo, hi] = SD.side[k], b = st.course.kind === 'summit' ? st.broke * SD.fallW + (st.crack > 0 ? SD.fallW : 0) : 0; return k ? [lo, hi - b] : [lo + b, hi]; };
-  const say = (st, P, word, col, size) => K.pop(st, P.x, feet(st, P) - 96, word, col, size);
+  const say = (st, P, word, col, size) => { st.pops = st.pops.filter(q => q.of !== P.k); K.pop(st, P.x, feet(st, P) - 164, word, col, size); st.pops[st.pops.length - 1].of = P.k; };   // (one word at a time over each of them)
 
   /* ---------- the middle of the arena ---------- */
   const gongH = (st, ahead = 0) => SD.gongMid + SD.gongAmp * Math.cos((st.rt + ahead) / 4.4 * TAU);
@@ -126,7 +126,7 @@
   function tickPlace(st, dt, live) {
     const kind = st.course.kind;
     for (const q of st.culms) { q.t += dt; if (q.grow < 1) q.grow = Math.min(1, q.grow + dt * 2.2); }
-    if (live && kind === 'grove') for (const [at, odd] of [[15, 0], [28, 1]]) if (st.rt >= at && st.rt - dt < at) { for (const q of st.culms) if (q.cut && (q.i === 1 + odd || q.i === 2 - odd || q.i === (odd ? 3 : 0))) { q.cut = 0; q.grow = 0; q.t = 9; FX.dust(q.x, FL, 0, 8); } Sfx.play('starduelSprout'); K.pop(st, MID, FL - 190, 'Sproing!', '#d8f090', 28); }
+    if (live && kind === 'grove') for (const [at, odd] of [[15, 0], [28, 1]]) if (st.rt >= at && st.rt - dt < at) { for (const q of st.culms) if (q.cut && (q.i === 1 + odd || q.i === 2 - odd || q.i === (odd ? 3 : 0))) { q.cut = 0; q.grow = 0; q.t = 9; FX.dust(q.x, FL, 0, 8); } Sfx.play('starduelSprout'); K.pop(st, MID, FL - 90, 'Sproing!', '#d8f090', 28); }
     for (const b of st.bits) b.t += dt; if (st.bits.length && st.bits[0].t > 1.6) st.bits.shift();
     if (st.gongHit > 0) st.gongHit = Math.max(0, st.gongHit - dt * 1.2); st.gongV += (-st.gongA * 34 - st.gongV * 1.7) * dt; st.gongA += st.gongV * dt; if (st.gulp > 0) st.gulp = Math.max(0, st.gulp - dt * 3);
     if (!live || st.res) return;
@@ -226,7 +226,7 @@
       if (!s.passed && live && !st.res) {
         if (T.swing && T.swing.ok && T.swing.star === s && dx <= SD.reach) { T.swing.star = null; deflect(st, T, s, T.swing.perfect); continue; }
         if (dx < SD.hitR) { if (T.inv > 0) s.passed = true; else if (s.lane === 0 ? T.duckA > SD.duckIn : T.h > SD.hopClear) s.under = true; else { bonk(st, T, s); continue; } }
-        else if (ahead < -SD.hitR) { s.passed = true; if (s.under) { st.stat.dodges[T.k]++; K.pop(st, T.x - DIR[T.k] * 60, feet(st, T) - 34, s.lane ? 'Hop!' : 'Whew!', '#d9ffd0', 19); } }
+        else if (ahead < -SD.hitR) { s.passed = true; if (s.under) { st.stat.dodges[T.k]++; st.pops = st.pops.filter(q => q.of !== 'dodge' + T.k); K.pop(st, T.x - DIR[T.k] * 60, feet(st, T) - 34, 'Whew!', '#dfe8c4', 19); st.pops[st.pops.length - 1].of = 'dodge' + T.k; } }
       }
       if (s.x < -60 || s.x > 2 * MID + 60) { s.dead = true; if (st.course.kind === 'hall') Sfx.play('starduelTok'); }
     }
@@ -257,32 +257,10 @@
       grounded: g, lowStance: P.duck, canAct: free && P.lock <= 0 && P.throwT <= 0, canThrow: free && P.lock <= 0 && P.throwT <= 0 && P.thrCd <= 0 && P.pouch > 0 && !(s && t <= SD.zone && g), blocked, cover, post, bounds: bounds(st, id), kind };
   }
 
-  /* ---------- painting: the ground of each place ---------- */
-  const GW = 1560, GX = -120;   // the ground pictures are a little wider than the map
-  const ground = (key, h, up, paint) => artSprite('duel:' + key, GW, h, -GX, up, paint);
-  const GR = {
-    grove: () => ground('grove', 240, 40, c => {
-      const R = Brush.rng(4), x0 = GX, x1 = GX + GW, f = x => Math.sin(x * 0.013) * 1.6; const g = c.createLinearGradient(0, 0, 0, 170); g.addColorStop(0, '#a98a5c'); g.addColorStop(0.25, '#7a5f42'); g.addColorStop(1, '#3a2d2c'); c.fillStyle = g; c.fillRect(x0, 0, GW, 200);
-      for (let i = 0; i < 260; i++) { const x = R(x0, x1), y = R(8, 170); c.fillStyle = R() < 0.5 ? 'rgba(40,26,20,0.26)' : 'rgba(255,230,170,0.13)'; c.beginPath(); c.ellipse(x, y, R(6, 34), R(1.5, 5), R(-0.1, 0.1), 0, 6.3); c.fill(); }
-      for (let i = 0; i < 26; i++) Brush.rock(c, R(x0, x1), R(56, 160), R(12, 34), { mid: '#8f8a78', moss: '#7fa04a' }, i);
-      for (let i = 0; i < 20; i++) { const x = R(x0, x1); c.strokeStyle = 'rgba(60,40,28,0.8)'; c.lineWidth = R(3, 8); c.lineCap = 'round'; c.beginPath(); c.moveTo(x, 24); c.bezierCurveTo(x + R(-30, 30), 60, x + R(-50, 50), 90, x + R(-60, 60), 140); c.stroke(); }
-      for (const [d, col, k] of [[13, '#3f6a34', 1], [8, '#5f9340', 0.9], [3, '#8abb50', 0.6]]) { c.fillStyle = col; c.beginPath(); c.moveTo(x0, -2); for (let x = x0; x <= x1; x += 7) c.lineTo(x, f(x) - 1); c.lineTo(x1, d); for (let x = x1; x >= x0; x -= 9) c.lineTo(x, d + Math.sin(x * 0.31) * 4 * k + Math.sin(x * 0.09) * 5 * k); c.fill(); } c.strokeStyle = 'rgba(236,255,170,0.75)'; c.lineWidth = 2; c.beginPath(); for (let x = x0; x <= x1; x += 8) c.lineTo(x, f(x) - 1); c.stroke();
-      Brush.grass(c, x0, x1, x => f(x) + 1, 9, ['#6fa544', '#8abb50', '#4f8a3a'], 5); for (let i = 0; i < 46; i++) NJA.blade(c, R(x0, x1), R(2, 26), R(12, 22), R(-0.5, 3.6), R.pick(['#d8c070', '#b89a4a', '#e0d48a']));
-    }),
-    hall: () => ground('hall', 220, 20, c => {
-      const x0 = GX, x1 = GX + GW, R = Brush.rng(6), g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#c88a4e'); g.addColorStop(0.35, '#8a4f30'); g.addColorStop(1, '#3a1f20'); c.fillStyle = g; c.fillRect(x0, 0, GW, 200);
-      for (let k = 0, y = 12; k < 8; k++) { const h = 14 + k * 4; c.strokeStyle = 'rgba(40,16,16,0.7)'; c.lineWidth = 2; c.beginPath(); c.moveTo(x0, y); c.lineTo(x1, y); c.stroke(); c.strokeStyle = 'rgba(255,214,150,0.2)'; c.beginPath(); c.moveTo(x0, y + 2); c.lineTo(x1, y + 2); c.stroke(); for (let i = 0; i < 12; i++) { const x = R(x0, x1); c.strokeStyle = 'rgba(40,16,16,0.6)'; c.beginPath(); c.moveTo(x, y); c.lineTo(MID + (x - MID) * (1 + h / 300), y + h); c.stroke(); } y += h; }
-      for (let i = 0; i < 180; i++) { c.strokeStyle = R() < 0.5 ? 'rgba(60,24,18,0.25)' : 'rgba(255,220,160,0.14)'; c.lineWidth = R(0.6, 1.6); const x = R(x0, x1), y = R(8, 180); c.beginPath(); c.moveTo(x, y); c.quadraticCurveTo(x + 40, y + R(-3, 3), x + R(60, 130), y); c.stroke(); }
-      for (let i = 0; i < 12; i++) { const x = x0 + i * 140 + 20, q = c.createLinearGradient(0, 4, 0, 130); q.addColorStop(0, 'rgba(255,220,150,0.34)'); q.addColorStop(1, 'rgba(255,200,120,0)'); c.fillStyle = q; c.beginPath(); c.moveTo(x, 6); c.lineTo(x + 86, 6); c.lineTo(MID + (x + 86 - MID) * 1.14, 130); c.lineTo(MID + (x - MID) * 1.14, 130); c.fill(); }
-      c.fillStyle = '#3a1a1c'; c.fillRect(x0, -4, GW, 5); c.fillStyle = 'rgba(255,232,180,0.8)'; c.fillRect(x0, 1, GW, 2);
-      for (const s of [-1, 1]) { const x = MID + s * 350; c.fillStyle = 'rgba(200,48,44,0.8)'; c.fillRect(x - 210, 3, 420, 5); } c.strokeStyle = '#e8b84a'; c.lineWidth = 3; c.beginPath(); c.ellipse(MID, 40, 120, 22, 0, 0, 6.3); c.stroke();
-    }),
-  };
-  const roofPic = (key, x0, x1, h, col, gold) => artSprite('duel:roof' + key, x1 - x0 + 160, h + 90, 80 - x0, 60, c => { NJA.tiles(c, x0, x1, 0, h, col, key.length * 3 + 2); for (const [x, s] of [[x0 - 4, -1], [x1 + 4, 1]]) { if ((gold & 1 && s < 0) || (gold & 2 && s > 0)) { c.save(); c.translate(x, 2); c.scale(s, 1); const g = c.createLinearGradient(0, -50, 0, 0); g.addColorStop(0, '#fff0b0'); g.addColorStop(1, '#c88a2a'); c.fillStyle = g; c.strokeStyle = '#6a3f16'; c.lineWidth = 2; c.beginPath(); c.moveTo(-14, 0); c.quadraticCurveTo(-18, -26, 6, -30); c.quadraticCurveTo(20, -34, 14, -54); c.quadraticCurveTo(34, -40, 26, -20); c.quadraticCurveTo(22, -4, 10, 0); c.closePath(); c.fill(); c.stroke(); c.strokeStyle = 'rgba(120,70,20,0.6)'; c.lineWidth = 1.3; for (let i = 0; i < 4; i++) { c.beginPath(); c.arc(4 + i * 3, -8 - i * 7, 6, 0.4, 2.4); c.stroke(); } c.fillStyle = '#6a3f16'; circleOn(c, -7, -14, 2); c.fill(); c.restore(); } } }, 1);
-  const postPic = () => artSprite('duel:post', 90, 230, 45, 14, c => { const g = c.createLinearGradient(-26, 0, 26, 0); g.addColorStop(0, '#3a2430'); g.addColorStop(0.45, '#8a5a44'); g.addColorStop(0.75, '#c08a5c'); g.addColorStop(1, '#6a4238'); c.fillStyle = g; rrOn(c, -26, 0, 52, 210, 6); c.fill(); for (let i = 0; i < 9; i++) { c.strokeStyle = 'rgba(40,20,24,0.4)'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-22 + i * 5.4, 8); c.lineTo(-22 + i * 5.4 + (i % 3 - 1) * 2, 200); c.stroke(); } c.fillStyle = '#e0b07a'; c.beginPath(); c.ellipse(0, 0, 27, 7, 0, 0, 6.3); c.fill(); c.strokeStyle = '#6a4238'; c.lineWidth = 1.8; c.stroke(); for (const k of [0.72, 0.44, 0.18]) { c.beginPath(); c.ellipse(1, 0, 27 * k, 7 * k, 0, 0, 6.3); c.stroke(); } c.fillStyle = '#e8dcb8'; for (const y of [26, 36]) { rrOn(c, -28, y, 56, 8, 3); c.fill(); } c.strokeStyle = 'rgba(120,90,60,0.7)'; c.lineWidth = 1.2; for (let i = 0; i < 12; i++) { c.beginPath(); c.moveTo(-26 + i * 4.8, 44); c.lineTo(-22 + i * 4.8, 26); c.stroke(); } c.fillStyle = 'rgba(80,140,90,0.6)'; for (let i = 0; i < 7; i++) { c.beginPath(); c.ellipse(-22 + i * 7.4, 66 + (i % 3) * 7, 7, 12, 0, 0, 6.3); c.fill(); } });
-  const culmPic = i => artSprite('duel:culm' + i, 260, 520, 130, 500, c => NJA.bamboo(c, 0, 0, 480, 24, i & 1 ? '#7fb04a' : '#6fa544', i * 5 + 2, i & 1 ? 14 : -14));
-
-  /* ---------- painting: the world ---------- */
+  /* ---------- painting (the pictures are in js/levels/world29/duel-art.js, DUA) ---------- */
+  const bare = fn => Quill.bare(fn);   // (light, trails and splinters are painted as they are, without an ink line round them)
+  // a part of a picture: the box x, y, w, h of it, counted from its own origin, laid down there
+  function part(sp, x, y, w, h) { const z = _spriteScale * (sp.k || 1), ox = sp.px / z, oy = sp.py / z; ctx.drawImage(sp, (x + ox) * z, (y + oy) * z, w * z, h * z, x, y, w, h); }
   const sil = [null, null];
   function heroOpts(st, P) { // the pose of a duelist this frame, for NJA.hero
     const f = DIR[P.k], air = P.h > 0 || !!P.leap, sw = P.swing, over = !!st.res, o = { s: SD.S, face: f, vx: P.vx, vy: P.leap ? (P.leap.t < SD.leapT / 2 ? -240 : 240) : -P.vy, grounded: !air, tails: clamp(0.25 + Math.abs(P.vx) / 260 + (sw ? 0.5 : 0) + (st.course.kind === 'summit' ? 0.4 : 0), 0, 1), squash: 1 - 0.26 * P.duckA - 0.16 * P.land + (air ? 0.05 : 0) };
@@ -292,73 +270,98 @@
     o.mood = 'fierce';
     if (sw) { const u = clamp(sw.t / 0.12, 0, 1), e = 1 - (1 - u) * (1 - u); o.sword = sw.low ? 1.1 - e * 1.9 : -2.3 + e * 2.9; o.hands = hands(H2(10 + 8 * Math.sin(e * 3.1), sw.low ? -9 : -22 + e * 12), H2(-7, -10)); o.rot = f * (sw.low ? 0.06 : 0.14) * e; o.hot = P.gold ? 1 : 0; o.len = 31; }
     else if (P.throwT > 0) { const u = 1 - P.throwT / SD.throwT; o.hands = hands(u < 0.35 ? H2(-8 + u * 20, -22) : H2(17, -15), H2(-6, -9)); o.rot = f * (u < 0.35 ? -0.12 : 0.2); if (u < 0.35) { o.item = 'star'; o.itemR = 6; } }
-    else if (P.charge > 0) { o.hands = hands(H2(-13, -21 - P.charge * 2), H2(12, -14)); o.hands = [o.hands[0], o.hands[1]]; o.rot = f * -0.1 * P.charge; o.blazing = P.charge; }
+    else if (P.charge > 0) { o.hands = hands(H2(-13, -21 - P.charge * 2), H2(12, -14)); o.rot = f * -0.1 * P.charge; o.blazing = P.charge; }
     else { o.sword = P.duck ? -0.35 : -1.05 + Math.sin(G.clock * 2.4 + P.k) * 0.05 * still(); o.hands = hands(H2(12, P.duck ? -9 : -13), H2(-8, -8)); o.hot = P.gold ? 0.8 : 0; if (P.whiff > 0) o.mood = 'scared'; }
     return o;
   }
   function drawHero(st, P) {
     const o = heroOpts(st, P), y = feet(st, P); if (P.inv > 0 && P.dizzy <= 0 && !st.res && Math.sin(st.t * 40) > 0.3) o.alpha = 0.5; NJA.hero(P.k, P.x, y, o);
-    if (o.blazing) { const q = o.blazing, x = P.x - DIR[P.k] * 26, yy = y - 58 - q * 6, r = 11 + 5 * q; NJA.glow(ctx, x, yy, 60 * q, '#ff9a3a', 0.6 * q); for (let i = 0; i < 5; i++) { const u = (st.t * 2.4 + i * 0.2) % 1; ctx.globalAlpha = (1 - u) * q; ctx.fillStyle = i & 1 ? '#ffd24a' : '#ff7a2a'; circle(x + Math.sin(i * 2.4 + st.t * 9) * 9, yy - u * 34, 6 * (1 - u) + 1); ctx.fill(); } ctx.globalAlpha = 1; NJA.star(x, yy, r, st.t * (6 + 22 * q), P.k, q >= 1 ? 1 : 0); Lumen.lamp(x, yy, 120 + 120 * q, '#ff9a3a', 0.9 * q); }
-    if (P.swing && P.swing.t < 0.17) { const f = DIR[P.k], u = clamp(P.swing.t / 0.12, 0, 1), low = P.swing.low, cx = P.x + f * 8, cy = y - (low ? 22 : 46), a1 = low ? 1.1 - u * 1.9 : -2.1 + u * 2.8, a0 = low ? Math.min(1.1, a1 + 1.4) : Math.max(-2.1, a1 - 1.7), good = P.swing.ok; ctx.save(); ctx.translate(cx, cy); ctx.scale(f, 1); ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(0, 0, 26, 0, 0, 78); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.8, good ? 'rgba(255,244,200,0.75)' : 'rgba(200,214,255,0.4)'); g.addColorStop(1, 'rgba(255,255,255,0.05)'); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, 76, Math.min(a0, a1), Math.max(a0, a1)); ctx.arc(9, 5, 50, Math.max(a0, a1), Math.min(a0, a1), true); ctx.fill(); ctx.restore(); }
+    if (o.blazing) { const q = o.blazing, x = P.x - DIR[P.k] * 26, yy = y - 58 - q * 6; NJA.flame(x, yy + 8, 5 + 9 * q, 16 + 34 * q, st.t, Math.PI); NJA.star(x, yy, 11 + 5 * q, st.t * (6 + 22 * q), P.k, q >= 1 ? 1 : 0); Lumen.lamp(x, yy, 110 + 110 * q, '#e89a4a', 0.8 * q); }
+    if (P.swing && P.swing.t < 0.2) { // the stroke the sword leaves in the air
+      const f = DIR[P.k], u = clamp(P.swing.t / 0.12, 0, 1), low = P.swing.low; ctx.save(); ctx.translate(P.x + f * 8, y - (low ? 24 : 46)); ctx.scale(f, 1); ctx.globalAlpha = clamp((0.2 - P.swing.t) / 0.09, 0, 1) * (P.swing.ok ? 1 : 0.8); ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, 96, -2.3, -2.3 + 3.2 * u); ctx.closePath(); if (low) { ctx.scale(1, -0.8); ctx.rotate(-0.3); } ctx.clip(); blitSprite(DUA.arc(P.swing.ok ? 1 : 0), 0, 0); ctx.restore(); }
   }
+  const TRAIL = [['#d9713e', '#f6dcb0'], ['#5b86ab', '#e2ecea'], ['#c99a3e', '#f6e8bc']];
   function drawStar(st, s) {
-    const y = FL - SD.laneY[s.lane], hot = s.blaze || s.bounces >= 3, col = s.owner === 0 ? '255,150,92' : s.owner === 1 ? '120,176,255' : '255,214,106', r = (s.blaze ? 18 : 13) + Math.min(3, s.bounces), n = s.trail.length;
-    if (n > 2) { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (const [w, a, cl] of hot ? [[r * 1.7, 0.4, '255,110,40'], [r * 0.9, 0.6, '255,210,110']] : [[r * 1.1, 0.34, col], [r * 0.45, 0.5, '255,255,255']]) { const x0 = s.trail[0], g = ctx.createLinearGradient(x0, 0, s.x, 0); g.addColorStop(0, `rgba(${cl},0)`); g.addColorStop(1, `rgba(${cl},${a})`); ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(x0, y); ctx.lineTo(s.x, y - w / 2); ctx.lineTo(s.x, y + w / 2); ctx.fill(); } ctx.restore(); }
-    if (hot) for (let i = 0; i < 4; i++) { const u = (st.t * 3 + i * 0.25) % 1; ctx.globalAlpha = 1 - u; ctx.fillStyle = i & 1 ? '#ffd24a' : '#ff7a2a'; circle(s.x - s.dir * u * 46, y + Math.sin(i * 2 + st.t * 20) * 8, 6 * (1 - u) + 1); ctx.fill(); } ctx.globalAlpha = 1;
-    NJA.star(s.x, y, r, s.spin, s.owner, hot ? 1 : 0); Lumen.lamp(s.x, y, hot ? 190 : 90, hot ? '#ff9a4a' : `#${s.owner === 0 ? 'ffb080' : s.owner === 1 ? '9fc4ff' : 'ffe08a'}`, hot ? 1 : 0.45);
-    const T = st.pl[s.dir > 0 ? 1 : 0]; if (!s.passed && !st.res) { const t = tti(s, T); if (t <= winFor(T, s) && t > -0.02 && T.dizzy <= 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 3; circle(s.x, y, r + 7 + 30 * Math.max(0, t)); ctx.stroke(); } }
+    const y = FL - SD.laneY[s.lane], hot = s.blaze || s.bounces >= 3, r = (s.blaze ? 18 : 13) + Math.min(3, s.bounces), n = s.trail.length, T1 = TRAIL[s.owner === 0 ? 0 : s.owner === 1 ? 1 : 2];
+    if (hot) NJA.flame(s.x, y, r * 0.95, 58 + Math.min(40, s.v * 0.03), st.t, s.dir > 0 ? Math.PI / 2 : -Math.PI / 2, s.blaze ? undefined : ['#7a3a22', '#c98a3c', '#ecd08c', '#fbefc4']);
+    if (n > 2) bare(() => { const x0 = s.trail[0], L = s.x - x0; for (const [dy, w, a, k, col] of [[0, r * 0.95, 0.5, 1, T1[0]], [-r * 0.1, r * 0.4, 0.85, 0.8, T1[1]], [-r * 0.62, 1.5, 0.6, 0.62, T1[1]], [r * 0.58, 1.3, 0.5, 0.74, T1[0]]]) { ctx.globalAlpha = a; ctx.fillStyle = col; const xa = s.x - L * k; ctx.beginPath(); ctx.moveTo(xa, y + dy); ctx.quadraticCurveTo((xa + s.x) / 2, y + dy - w * 0.4, s.x, y + dy - w / 2); ctx.lineTo(s.x, y + dy + w / 2); ctx.quadraticCurveTo((xa + s.x) / 2, y + dy + w * 0.4, xa, y + dy); ctx.fill(); } ctx.globalAlpha = 1; });
+    NJA.star(s.x, y, r, s.spin, s.owner, hot ? 1 : 0); Lumen.lamp(s.x, y, hot ? 170 : 80, hot ? '#e89a4a' : T1[1], hot ? 0.9 : 0.35);
+    const T = st.pl[s.dir > 0 ? 1 : 0]; if (!s.passed && !st.res) { const t = tti(s, T); if (t <= winFor(T, s) && t > -0.02 && T.dizzy <= 0) bare(() => { for (const [w, col] of [[5, 'rgba(24,20,30,0.55)'], [2.8, '#fff6dc']]) { ctx.strokeStyle = col; ctx.lineWidth = w; circle(s.x, y, r + 7 + 30 * Math.max(0, t)); ctx.stroke(); } }); }
   }
-  function drawBack(st) { // behind the play space, in the level's own space
+  // behind the two of them, in the level's own space
+  const BEAM = 304;
+  function drawBack(st) {
     const k = st.course.kind, t = st.t;
-    if (k === 'summit') { const pic = artSprite('duel:branch', 620, 260, 20, 40, c => { const R = Brush.rng(5); c.lineCap = 'round'; for (const [w, col] of [[20, '#2a1424'], [14, '#5a2f34'], [4, '#9a5a48']]) { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(-20, 0); c.bezierCurveTo(120, 20, 240, 70, 420, 60); c.moveTo(170, 36); c.bezierCurveTo(230, 90, 260, 110, 330, 150); c.stroke(); } for (let i = 0; i < 210; i++) { const u = R(0.1, 1), side = R() < 0.35, x = side ? 170 + u * 170 : u * 430, y = side ? 40 + u * 112 : 12 + Math.sin(u * 2.2) * 54; Brush.bush; c.fillStyle = R.pick(['#ff9fb8', '#ffc4d0', '#e8708f', '#ffe0e6', '#d8587c']); circleOn(c, x + R(-34, 34), y + R(-28, 34), R(5, 13)); c.fill(); } }); ctx.save(); ctx.translate(-20, FL - 420 + Math.sin(t * 0.8) * 3); blitSprite(pic, 0, 0); ctx.restore(); ctx.save(); ctx.translate(1340, FL - 450 + Math.sin(t * 0.7 + 1) * 3); ctx.scale(-1, 1); blitSprite(pic, 0, 0); ctx.restore(); }
-    if (k === 'fest') dragonDraw(st, t);
+    if (k === 'fest') dancers(st, t);
+    if (k === 'hall') { // the gantry; two sandbags pull the gong up as they go down
+      blitSprite(DUA.frame(), MID, FL + 1); const h = gongH(st); for (const s of [-1, 1]) { const x = MID + s * 150, y = FL - 205 + h; NJA.cord(MID + s * 20, FL - BEAM - 12, x, FL - BEAM - 12, 3, 2.4); NJA.cord(x + s * 11, FL - BEAM, x + s * 4, y + 4, 0, 2.4); blitSprite(DUA.bag(), x + s * 4, y); for (const X of [MID + s * 20 - s * 11, x]) { ctx.save(); ctx.translate(X, FL - BEAM); ctx.rotate(s * h / 13); blitSprite(DUA.wheel(), 0, 0); ctx.restore(); } } }
   }
   function drawGround(st) {
-    const k = st.course.kind, t = st.t, V = Cam.view();
-    if (k === 'grove' || k === 'hall') blitSprite(GR[k](), 0, FL);
+    const k = st.course.kind, t = st.t;
+    if (k === 'grove' || k === 'hall') blitSprite(DUA[k](), 0, FL);
     if (k === 'grove') {
-      for (const q of st.culms) { const p = culmPic(q.i), sw = Math.sin(t * 1.2 + q.i * 1.7) * 0.008, g = q.grow; const part = (y0, y1) => { const sc = _spriteScale * (p.k || 1); ctx.drawImage(p.cv || p, 0, (500 - y1) * sc, 260 * sc, (y1 - y0) * sc, -130, -y1, 260, y1 - y0); }; ctx.save(); ctx.translate(q.x, FL + 6); if (g < 1) { const e = 1 - Math.pow(1 - g, 3); ctx.scale(1, e * (1 + 0.12 * Math.sin(g * 9) * (1 - g))); } ctx.rotate(q.cut ? 0 : sw); q.pic = p; const top = q.cut === 2 ? SD.laneY[1] + 6 : q.cut === 1 ? SD.laneY[0] + 6 : 500; part(-16, top); if (q.cut) { ctx.fillStyle = '#f2ecb8'; ctx.strokeStyle = '#6a7a34'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.ellipse(0, -top, 11, 3.6, 0, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#b8a860'; ctx.beginPath(); ctx.ellipse(0, -top, 6.5, 2, 0, 0, 6.3); ctx.fill(); } ctx.restore(); }
-      for (const b of st.bits) { const p = culmPic(b.seed), u = b.t, base = b.y - FL, sc = _spriteScale * (p.k || 1), y0 = -base + 6, y1 = b.stump ? SD.laneY[0] + 6 : 500, a = clamp((1.6 - u) / 0.4, 0, 1); ctx.save(); ctx.globalAlpha = a; ctx.translate(b.x + b.dir * (Math.min(u, 0.12) * 80 + Math.max(0, u - 0.12) * 60), b.y + 4 + Math.min(SD.laneY[0], Math.max(0, u - 0.08) * Math.max(0, u - 0.08) * 420)); ctx.rotate(b.dir * Math.min(1.5, Math.max(0, u - 0.06) * Math.max(0, u - 0.06) * 2.6)); ctx.drawImage(p.cv || p, 0, (500 - y1) * sc, 260 * sc, (y1 - y0) * sc, -130, -(y1 - y0), 260, y1 - y0); ctx.restore(); }
+      const CH = DUA.CH, seg = (p, y0, y1) => part(p, -230, -y1, 460, y1 - y0);   // (the stalk between two heights)
+      for (const q of st.culms) { const p = DUA.culm(q.i), g = q.grow, top = q.cut === 2 ? SD.laneY[1] + 6 : q.cut === 1 ? SD.laneY[0] + 6 : CH + 56; ctx.save(); ctx.translate(q.x, FL + 6); if (g < 1) { const e = 1 - Math.pow(1 - g, 3); ctx.scale(1, e * (1 + 0.12 * Math.sin(g * 9) * (1 - g))); } ctx.rotate(q.cut ? 0 : Math.sin(t * 1.2 + q.i * 1.7) * 0.008); seg(p, -8, top); if (q.cut) blitSprite(DUA.stump(), 0, -top); ctx.restore(); }
+      if (st.bits.length) { ctx.save(); ctx.beginPath(); ctx.rect(MID - 1400, FL - 1400, 2800, 1416); ctx.clip(); }   // (its leaves lie on the grass, not in the earth below)
+      for (const b of st.bits) { const u = b.t, y0 = FL - b.y + 6, y1 = b.stump ? SD.laneY[0] + 6 : CH + 56, v = Math.max(0, u - 0.08), w = Math.max(0, u - 0.06); ctx.save(); ctx.globalAlpha = clamp((1.6 - u) / 0.4, 0, 1); ctx.translate(b.x + b.dir * (Math.min(u, 0.12) * 80 + Math.max(0, u - 0.12) * 60), b.y + 4 + Math.min(FL - b.y, v * v * 420)); ctx.rotate(b.dir * Math.min(1.5, w * w * 2.6)); ctx.translate(0, y0); seg(DUA.culm(b.seed), y0, y1); ctx.restore(); }
+      if (st.bits.length) ctx.restore();
     }
-    if (k === 'hall') { // the gong on its chain
-      const h = gongH(st), a = st.gongA * 0.12, y = FL - h, r = 32; ctx.save(); ctx.translate(MID, FL - 600); ctx.rotate(a); const L = y - FL + 600; ctx.strokeStyle = '#3a1f20'; ctx.lineWidth = 5; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 20, -60); ctx.lineTo(s * 20, L - 22); ctx.stroke(); } ctx.strokeStyle = '#d8402f'; ctx.lineWidth = 2.6; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 20, -60); ctx.lineTo(s * 20, L - 22); ctx.stroke(); } ctx.translate(0, L); if (st.gongHit > 0) ctx.translate(Math.sin(t * 90) * 3 * st.gongHit, 0); blitSprite(artSprite('duel:gong', 90, 90, 45, 45, c => NJA.gong(c, 0, 0, 34)), 0, 0); ctx.restore(); Lumen.lamp(MID, y, 150 + 200 * st.gongHit, '#ffd27a', 0.5 + st.gongHit * 0.8);
-      ctx.fillStyle = 'rgba(20,8,14,0.35)'; ctx.beginPath(); ctx.ellipse(MID, FL + 8, 34 - h * 0.1, 6, 0, 0, 6.3); ctx.fill(); void r;
+    if (k === 'hall') { // the gong on its two ropes
+      const h = gongH(st), y = FL - h, L = BEAM - h; ctx.save(); ctx.translate(MID, FL - BEAM); ctx.rotate(st.gongA * 0.12); for (const s of [-1, 1]) NJA.cord(s * 20, 0, s * 20, L - 46, 0, 2.6); ctx.translate(st.gongHit > 0 ? Math.sin(t * 90) * 3 * st.gongHit * still() : 0, L); blitSprite(DUA.gong(), 0, 0); ctx.restore(); Lumen.lamp(MID, y, 130 + 170 * st.gongHit, '#ecc478', 0.4 + st.gongHit * 0.6);
+      bare(() => { ctx.fillStyle = 'rgba(20,12,14,0.36)'; ctx.beginPath(); ctx.ellipse(MID, FL + 9, 34 - h * 0.1, 5, 0, 0, TAU); ctx.fill(); });
     }
     if (k === 'pond') {
-      const S = FL + 34, wf = x => S + Math.sin(x * 0.021 + t * 1.6) * 3 + Math.sin(x * 0.05 - t * 1.1) * 1.6; const g = ctx.createLinearGradient(0, S - 6, 0, S + 130); g.addColorStop(0, 'rgba(110,190,190,0.92)'); g.addColorStop(0.3, 'rgba(38,104,126,0.96)'); g.addColorStop(1, 'rgba(10,38,66,1)');
-      for (const row of st.posts) row.forEach((q, n) => { const y = FL + Math.min(1.2, q.sink) * 34; ctx.save(); ctx.translate(q.x + (q.sink > 0.5 && q.sink < 1 ? Math.sin(t * 34) * 1.6 : 0), y + 2 + Math.sin(q.wob * 9) * 3 * q.wob); ctx.rotate(Math.sin(q.wob * 11) * 0.03 * q.wob); blitSprite(postPic(), 0, 0); ctx.restore(); void n; });
-      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(V.x - 10, FL + 180); for (let x = V.x - 10; x <= V.x + V.w + 12; x += 12) ctx.lineTo(x, wf(x)); ctx.lineTo(V.x + V.w + 12, FL + 180); ctx.fill(); ctx.strokeStyle = 'rgba(220,250,240,0.8)'; ctx.lineWidth = 2.4; ctx.beginPath(); for (let x = V.x - 10; x <= V.x + V.w + 12; x += 12) ctx.lineTo(x, wf(x)); ctx.stroke();
-      for (const row of st.posts) for (const q of row) { const y = wf(q.x) + 3; ctx.strokeStyle = 'rgba(224,250,244,0.5)'; ctx.lineWidth = 1.8; for (let i = 0; i < 2; i++) { const u = (t * 0.5 + i * 0.5 + q.x * 0.01) % 1; ctx.globalAlpha = (1 - u) * 0.7; ctx.beginPath(); ctx.ellipse(q.x, y + 2, 30 + u * 30, 5 + u * 5, 0, 0, 6.3); ctx.stroke(); } ctx.globalAlpha = 1; if (q.sink > 0.35 && q.sink < 1.1) for (let i = 0; i < 5; i++) { const u = (t * 1.6 + i * 0.21) % 1; ctx.globalAlpha = 1 - u; ctx.strokeStyle = '#e6fffa'; ctx.lineWidth = 1.5; circle(q.x + Math.sin(i * 2.5) * 32, y + 14 - u * 18, 2 + u * 4); ctx.stroke(); } ctx.globalAlpha = 1; }
-      const pads = artSprite('duel:pads', 1560, 170, 120, 20, c => { const R = Brush.rng(9); for (const [x, y, r, f] of [[20, 60, 50, 1], [228, 54, 34, 0], [402, 70, 40, 1], [588, 62, 46, 0], [726, 78, 56, 1], [905, 60, 38, 0], [1075, 74, 44, 1], [1270, 64, 52, 0], [640, 118, 64, 0], [300, 122, 60, 0], [1010, 124, 62, 1], [90, 128, 58, 0]]) { NJA.pad(c, x, y, r, R.pick(['#4f9a6a', '#3f8a62', '#5fa870'])); if (f) NJA.lotus(c, x + 6, y - 1, r * 0.6, R.pick(['#ff9fc0', '#ffc8dc', '#ff86b0'])); } }); ctx.save(); ctx.translate(0, S + Math.sin(t * 1.2) * 1.6 - 20); blitSprite(pads, 0, 0); ctx.restore();
-      for (let i = 0; i < 4; i++) { const x = ((i * 370 + t * (18 + i * 5)) % 1500) - 90, y = S + 34 + i * 17, f = 1, s = 1; ctx.save(); ctx.translate(x, y); ctx.scale(f * s, s); ctx.globalAlpha = 0.65; ctx.fillStyle = i & 1 ? '#ff8a4a' : '#fff2e0'; ctx.beginPath(); ctx.ellipse(0, 0, 21, 7, 0, 0, 6.3); ctx.fill(); ctx.beginPath(); ctx.moveTo(-17, 0); ctx.quadraticCurveTo(-30, -10 + Math.sin(t * 7 + i) * 4, -38, -6 + Math.sin(t * 7 + i) * 6); ctx.quadraticCurveTo(-32, 0, -38, 8 + Math.sin(t * 7 + i) * 6); ctx.closePath(); ctx.fill(); ctx.fillStyle = i & 1 ? '#fff2e0' : '#e8562e'; ctx.beginPath(); ctx.ellipse(3, -2, 7, 4, 0.3, 0, 6.3); ctx.fill(); ctx.globalAlpha = 1; ctx.restore(); }
-      Lumen.warp(V.x, S + 4, V.w, 130, 0.8, 'water');
+      const S0 = FL + 34; blitSprite(DUA.near(), Math.sin(t * 0.35) * 14, S0 - 24);
+      for (let i = 0; i < 5; i++) { const x = ((i * 317 + t * (18 + i * 5)) % 1500) - 90; ctx.save(); ctx.translate(x, S0 + 30 + i * 21 + Math.sin(t * 0.8 + i) * 4); ctx.rotate(Math.sin(t * 5 + i) * 0.05); ctx.scale(0.95 + i * 0.1, 0.95 + i * 0.1); ctx.globalAlpha = 0.62; blitSprite(DUA.fish(i % 3), 0, 0); ctx.restore(); }
+      // the posts stand on the bed of the lake: what is below the water stays dark
+      for (const row of st.posts) for (const q of row) {
+        const dy = Math.min(1.2, q.sink) * 34 + 2 + Math.sin(q.wob * 9) * 3 * q.wob, dx = q.sink > 0.5 && q.sink < 1 ? Math.sin(t * 34) * 1.6 * still() : 0, up = 38 - dy; blitSprite(DUA.ripple(), q.x, S0 + 6 + Math.sin(t * 1.4 + q.x) * 0.8); if (up > -14) { ctx.save(); ctx.translate(q.x + dx, FL + dy); part(DUA.post(), -45, -16, 90, 16 + up); ctx.restore(); bare(() => { ctx.strokeStyle = 'rgba(222,232,212,0.75)'; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.ellipse(q.x + dx, S0 + 4, 28, 5, 0, 0.1, 3.04); ctx.stroke(); }); }
+        bare(() => { const u = (t * 0.5 + q.x * 0.01) % 1; ctx.strokeStyle = `rgba(222,232,212,${(1 - u) * 0.55})`; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.ellipse(q.x, S0 + 6, 32 + u * 34, 7 + u * 7, 0, 0, TAU); ctx.stroke(); if (q.sink > 0.35 && q.sink < 1.1) for (let i = 0; i < 6; i++) { const v = (t * 1.6 + i * 0.21) % 1; ctx.strokeStyle = `rgba(232,240,226,${1 - v})`; circle(q.x + Math.sin(i * 2.5) * 34, S0 + 14 - v * 18, 2 + v * 4); ctx.stroke(); } });
+      }
+      blitSprite(DUA.pads(), 0, S0 - 20 + Math.sin(t * 1.2) * 1.6); Lumen.warp(Cam.view().x, S0 + 4, Cam.view().w, 200, 0.5, 'water');
     }
-    if (k === 'fest') {
-      for (const [x0, x1, key] of [[56, 556, 'L'], [764, 1264, 'R']]) { const w = artSprite('duel:wall' + key, 560, 200, 280, 10, c => { NJA.wall(c, -236, 180, 472, 180, { wall: '#d8b494', wood: '#4a2630', bay: 66 }, x0); for (let i = 0; i < 6; i++) NJA.window(c, -196 + i * 78, 128, 46, 60, { lit: '#ffc86a', kind: i & 1 ? 'paper' : 'bars' }); }); blitSprite(w, (x0 + x1) / 2, FL + 88); blitSprite(roofPic(key, x0, x1, 92, '#4a5a94', key === 'L' ? 1 : 2), 0, FL); }
-      for (let i = 0; i < 6; i++) { const x = i < 3 ? 110 + i * 190 : 830 + (i - 3) * 190; NJA.lamp(x, FL + 104, 34, i % 2 ? '#ffc05a' : '#ff7a4a', 1, Math.sin(t * 1.3 + i) * 0.1); }
-    }
+    if (k === 'fest') { for (const s of [0, 1]) { const x = s ? 1014 : 306, f = s ? 1 : -1; blitSprite(DUA.house(s), x, FL); ctx.save(); ctx.translate(x + f * 250, FL - 1); ctx.scale(f, 1); blitSprite(ROOF.fish(), 0, 0); ctx.restore(); for (let i = 0; i < 3; i++) NJA.lamp(x - 176 + i * 176, FL + 104, 34, (i + s) % 2 ? '#e0a04a' : '#d9713e', 1, Math.sin(t * 1.3 + i + s * 3) * 0.1); } }
     if (k === 'summit') {
-      const col = '#3f3a66', piece = (s, i) => roofPic('S' + s + i, 0, 130, 118, col, i === 0 ? (s ? 2 : 1) : 0), x0 = 110 + 260, x1 = 1210 - 260;
-      const seg = (s, i, dy, rot) => { const x = s ? 1210 - (i + 1) * 130 : 110 + i * 130, shake = st.crack > 0 && st.broke === i ? Math.sin(t * 60 + s) * 2.2 : 0; ctx.save(); ctx.translate(x + 65 + shake, FL + dy); ctx.rotate(rot + (shake ? (s ? 1 : -1) * 0.012 : 0)); ctx.translate(-65, 0); blitSprite(piece(s, i), 0, 0); ctx.restore(); };
-      const body = artSprite('duel:keep', 1100, 220, 550, 0, c => { NJA.wall(c, -470, 200, 940, 200, { wall: '#e0a890', wood: '#4a2444', bay: 94 }, 4); for (let i = 0; i < 9; i++) NJA.window(c, -400 + i * 100, 170, 50, 60, { lit: '#ffd98a', kind: 'bars', wood: '#4a2444' }); }); blitSprite(body, MID, FL + 100);
-      for (const s of [0, 1]) for (let i = 0; i < 2; i++) if (st.broke <= i) seg(s, i, 0, 0); for (const f of st.falls) if (f.t < 1.5) seg(f.s, f.i, f.t * f.t * 520, (f.s ? 1 : -1) * f.t * 0.9);
-      blitSprite(roofPic('M', x0, x1, 118, col, 0), 0, FL); blitSprite(artSprite('duel:crest', 120, 90, 60, 80, c => { const g = c.createRadialGradient(8, -44, 2, 0, -36, 34); g.addColorStop(0, '#fff6c8'); g.addColorStop(0.6, '#e8b84a'); g.addColorStop(1, '#8a5a1c'); c.fillStyle = '#5a3212'; rrOn(c, -34, -10, 68, 14, 4); c.fill(); c.fillStyle = g; c.strokeStyle = '#5a3212'; c.lineWidth = 2.4; for (let i = -2; i <= 2; i++) { c.save(); c.translate(0, -8); c.rotate(i * 0.42); c.beginPath(); c.moveTo(-6, 0); c.quadraticCurveTo(-9, -18, 0, -30 + Math.abs(i) * 3); c.quadraticCurveTo(9, -18, 6, 0); c.fill(); c.stroke(); c.restore(); } }), MID, FL + 6);
+      const a = 110 + st.broke * 130, b = 1210 - st.broke * 130, over = st.broke ? 0 : 60, keep = DUA.keep(); blitSprite(DUA.wallK(), MID, FL);
+      const gold = (s, x, y) => { ctx.save(); ctx.translate(x, y); ctx.scale(s ? 1 : -1, 1); blitSprite(ROOF.fish(), 0, 0); ctx.restore(); };
+      // the next piece already trembles
+      const loose = st.crack > 0 ? 130 : 0; ctx.save(); ctx.translate(110, FL); part(keep, a - 110 + loose - (loose ? 0 : over), -74, b - a - loose * 2 + (loose ? 0 : over * 2), 220); ctx.restore();
+      const piece = (s, i, dy, rot, dx) => { const x = s ? 1210 - (i + 1) * 130 : 110 + i * 130, o = i ? 0 : 60; ctx.save(); ctx.translate(x + 65 + dx, FL + dy); ctx.rotate(rot); ctx.translate(-65, 0); part2(keep, x - 110 - (s ? 0 : o), 130 + o, s ? 0 : -o); if (!i) gold(s, s ? 128 : 2, -1); if (dy > 1) { blitSprite(DUA.torn(s), s ? 0 : 130, 0); if (i) blitSprite(DUA.torn(1 - s), s ? 130 : 0, 0); } ctx.restore(); };
+      const part2 = (sp, x, w, at) => { ctx.save(); ctx.translate(at - x, 0); part(sp, x, -74, w, 220); ctx.restore(); };
+      if (loose) for (const s of [0, 1]) { const sh = Math.sin(t * 60 + s) * 2 * still(); piece(s, st.broke, 0, (s ? 1 : -1) * 0.012 * still(), sh); ctx.save(); ctx.globalAlpha = clamp((2 - st.crack) * 2, 0, 1); blitSprite(DUA.crack(), s ? b - 130 : a + 130, FL); ctx.restore(); if (st.broke) blitSprite(DUA.torn(s), (s ? b : a) + sh, FL); }
+      else if (st.broke) for (const s of [0, 1]) blitSprite(DUA.torn(s), s ? b : a, FL); else for (const s of [0, 1]) gold(s, s ? 1208 : 112, FL - 1);
+      for (const f of st.falls) if (f.t < 1.5) piece(f.s, f.i, f.t * f.t * 520 + 2, (f.s ? 1 : -1) * f.t * 0.9, (f.s ? 1 : -1) * f.t * 30);
     }
   }
-  function dragonDraw(st, t) { // the festival dragon: it climbs out of the gap between the houses, coils and looks about
-    const D = st.dragon; if (!D) return; const T = SD.dragonStay, total = 1 + Math.min(3, Math.ceil(D.ate / 2)), out = clamp((D.t - T - total * 0.42) / 1, 0, 1), u = clamp(D.t / 0.6, 0, 1), up = (1 - Math.pow(1 - u, 2)) * (1 - out * out), sneeze = D.t > T - 1.1 && D.t < T ? (D.t - T + 1.1) / 1.1 : 0, blow = D.t >= T && D.t < T + total * 0.42 ? 1 - ((D.t - T) % 0.42) / 0.42 : 0;
-    const hx = MID + Math.sin(t * 1.7) * 14, hy = FL + 190 - up * 330 - sneeze * 26 + Math.sin(t * 2.6) * 6, n = 15; ctx.save(); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const spine = i => { const v = i / n; return [hx + Math.sin(v * 7 - t * 3.2) * 48 * Math.min(1, v * 2.4), hy + 26 + v * 420]; };
-    for (let i = n; i >= 0; i--) { const [x, y] = spine(i), r = 38 - i * 0.7; ctx.fillStyle = i % 3 === 0 ? '#ffd24a' : i % 3 === 1 ? '#e8452e' : '#ff7a3a'; ctx.strokeStyle = '#6a1c1c'; ctx.lineWidth = 3; ctx.beginPath(); ctx.ellipse(x, y, r, 25, 0, 0, 6.3); ctx.fill(); ctx.stroke(); ctx.fillStyle = 'rgba(255,240,190,0.55)'; ctx.beginPath(); ctx.ellipse(x + 9, y - 7, r * 0.5, 7, -0.2, 0, 6.3); ctx.fill(); for (const s of [-1, 1]) { ctx.fillStyle = '#4fae70'; ctx.beginPath(); ctx.moveTo(x + s * r * 0.92, y - 9); ctx.lineTo(x + s * (r + 17 + Math.sin(t * 9 + i) * 3), y + 3); ctx.lineTo(x + s * r * 0.92, y + 9); ctx.fill(); } }
-    const pic = artSprite('duel:dragon', 220, 200, 110, 120, c => { const g = c.createRadialGradient(16, -30, 6, 0, 0, 78); g.addColorStop(0, '#ff9a5a'); g.addColorStop(0.6, '#e2432c'); g.addColorStop(1, '#8a1f1e'); for (let i = 0; i < 13; i++) { const a = -3.5 + i * 0.32; c.fillStyle = i & 1 ? '#ffd24a' : '#4fae70'; c.strokeStyle = '#6a1c1c'; c.lineWidth = 2; c.beginPath(); c.moveTo(Math.cos(a - 0.2) * 48, Math.sin(a - 0.2) * 44); c.quadraticCurveTo(Math.cos(a) * 74, Math.sin(a) * 68, Math.cos(a + 0.1) * 92, Math.sin(a + 0.1) * 82); c.quadraticCurveTo(Math.cos(a + 0.2) * 66, Math.sin(a + 0.2) * 60, Math.cos(a + 0.2) * 48, Math.sin(a + 0.2) * 44); c.fill(); c.stroke(); } for (const s of [-1, 1]) { c.strokeStyle = '#6a3f16'; c.lineWidth = 11; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 26, -40); c.quadraticCurveTo(s * 34, -74, s * 62, -92); c.moveTo(s * 34, -66); c.lineTo(s * 26, -90); c.stroke(); c.strokeStyle = '#ffe6a8'; c.lineWidth = 6; c.stroke(); } c.fillStyle = g; c.strokeStyle = '#6a1c1c'; c.lineWidth = 3.4; c.beginPath(); c.moveTo(-54, -12); c.quadraticCurveTo(-56, -52, 0, -54); c.quadraticCurveTo(56, -52, 54, -12); c.quadraticCurveTo(58, 26, 30, 34); c.lineTo(-30, 34); c.quadraticCurveTo(-58, 26, -54, -12); c.fill(); c.stroke(); c.fillStyle = '#ff8a5a'; c.beginPath(); c.ellipse(0, 16, 34, 20, 0, 0, 6.3); c.fill(); c.stroke(); for (const s of [-1, 1]) { c.fillStyle = '#6a1c1c'; c.beginPath(); c.ellipse(s * 13, 12, 6, 5, s * 0.4, 0, 6.3); c.fill(); c.fillStyle = '#ffd24a'; c.beginPath(); c.moveTo(s * 10, -34); c.quadraticCurveTo(s * 34, -52, s * 48, -30); c.quadraticCurveTo(s * 30, -40, s * 12, -26); c.fill(); } });
-    ctx.save(); ctx.translate(hx, hy); ctx.rotate(Math.sin(t * 1.9) * 0.06 - sneeze * 0.16); const sq = 1 + blow * 0.12 - sneeze * 0.05 + (st.gulp > 0 ? 0.1 * st.gulp : 0); ctx.scale(sq, 2 - sq); const jaw = 8 + st.gulp * 20 + blow * 26 + sneeze * 8; ctx.fillStyle = '#5a1418'; ctx.strokeStyle = '#6a1c1c'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(-34, 26); ctx.lineTo(34, 26); ctx.quadraticCurveTo(30, 38 + jaw, 0, 42 + jaw); ctx.quadraticCurveTo(-30, 38 + jaw, -34, 26); ctx.fill(); ctx.stroke(); ctx.fillStyle = '#ff9fb0'; ctx.beginPath(); ctx.ellipse(0, 34 + jaw * 0.6, 14, 6 + jaw * 0.12, 0, 0, 6.3); ctx.fill(); ctx.fillStyle = '#fffaf0'; for (const s of [-1, 1]) { ctx.beginPath(); ctx.moveTo(s * 30, 27); ctx.lineTo(s * 24, 40); ctx.lineTo(s * 19, 27); ctx.fill(); } blitSprite(pic, 0, 0);
-    for (const s of [-1, 1]) { const shut = sneeze > 0.4 || blow > 0.3; ctx.fillStyle = '#fffaf0'; ctx.strokeStyle = '#6a1c1c'; ctx.lineWidth = 2.6; if (shut) { ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(s * 24, -20, 11, 0.3, 2.8); ctx.stroke(); } else { ctx.beginPath(); ctx.ellipse(s * 24, -20, 14, 15, 0, 0, 6.3); ctx.fill(); ctx.stroke(); const tgt = st.stars.length ? clamp((st.stars[0].x - MID) / 200, -1, 1) : Math.sin(t * 1.3); ctx.fillStyle = '#1a1020'; circle(s * 24 + tgt * 6, -18, 6.4); ctx.fill(); ctx.fillStyle = '#fff'; circle(s * 24 + tgt * 6 + 2, -21, 2.2); ctx.fill(); } ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 3.4; ctx.beginPath(); ctx.moveTo(s * 32, 14); ctx.bezierCurveTo(s * 60, 10 + Math.sin(t * 4) * 8, s * 76, 34 + Math.sin(t * 4 + 1) * 9, s * 98, 20 + Math.sin(t * 4 + 2) * 12); ctx.stroke(); } ctx.restore(); ctx.restore(); Lumen.lamp(hx, hy, 230, '#ff9a5a', 0.55);
+  // the festival dragon: paper over hoops, carried on poles by the people in the street. It climbs out of the gap and looks about
+  function dancers(st, t) {
+    const D = st.dragon, T0 = SD.dragonStay; let head = null, hop = 0;
+    if (D) {
+      const total = 1 + Math.min(3, Math.ceil(D.ate / 2)), out = clamp((D.t - T0 - total * 0.42) / 1, 0, 1), u = clamp(D.t / 0.6, 0, 1), up = (1 - Math.pow(1 - u, 2)) * (1 - out * out), sneeze = D.t > T0 - 1.1 && D.t < T0 ? (D.t - T0 + 1.1) / 1.1 : 0, blow = D.t >= T0 && D.t < T0 + total * 0.42 ? 1 - ((D.t - T0) % 0.42) / 0.42 : 0;
+      const hx = MID + Math.sin(t * 1.7) * 14, hy = FL + 190 - up * 330 - sneeze * 26 + Math.sin(t * 2.6) * 6, n = 16, spine = i => { const v = i / n; return [hx + Math.sin(v * 7 - t * 3.2) * 44 * Math.min(1, v * 2.4), hy + 16 + v * 430]; }; head = { hx, hy, sneeze, blow }; hop = up;
+      for (const i of [15, 11, 7, 3]) { const [x, y] = spine(i); ctx.save(); ctx.translate(x, y); ctx.rotate(clamp((x - MID) * 0.002, -0.12, 0.12)); blitSprite(DUA.pole(), 0, 0); ctx.restore(); }
+      for (let i = n; i >= 1; i--) { const [x, y] = spine(i), [x2] = spine(i - 1), k = 0.96 - i * 0.012; ctx.save(); ctx.translate(x, y); ctx.rotate(clamp((x2 - x) * 0.014, -0.3, 0.3)); ctx.scale(k, k); blitSprite(DUA.hoop(i % 3), 0, 0); ctx.restore(); }
+    }
+    // the people below: arms up, on their toes
+    for (let i = 0; i < 5; i++) { const j = Math.abs(Math.sin(t * (4.2 + i * 0.3) + i * 1.9)) * (5 + 6 * hop) * still(); blitSprite(RIK.pic.folk(i, true), MID - 92 + i * 46, FL + 296 + (i & 1) * 12 - j); }
+    if (!head) return; const { hx, hy, sneeze, blow } = head, shut = sneeze > 0.4 || blow > 0.3, sq = 1 + blow * 0.12 - sneeze * 0.05 + (st.gulp > 0 ? 0.1 * st.gulp : 0), jaw = 3 + st.gulp * 24 + blow * 30 + sneeze * 8;
+    ctx.save(); ctx.translate(hx, hy); ctx.rotate(Math.sin(t * 1.9) * 0.06 - sneeze * 0.16); ctx.scale(sq * 0.94, (2 - sq) * 0.94);
+    bare(() => { ctx.fillStyle = '#4a1418'; ctx.beginPath(); ctx.moveTo(-42, 4); ctx.quadraticCurveTo(-42, 20 + jaw, 0, 34 + jaw); ctx.quadraticCurveTo(42, 20 + jaw, 42, 4); ctx.fill(); }); blitSprite(DUA.jaw(), 0, 14 + jaw); blitSprite(DUA.dragon(shut ? 1 : 0), 0, 0);
+    for (const s of [-1, 1]) { if (!shut) { const tgt = st.stars.length ? clamp((st.stars[0].x - MID) / 200, -1, 1) : Math.sin(t * 1.3); blitSprite(DUA.eye(), s * 32 + tgt * 6, -49); } const w = k => Math.sin(t * 4 + k) * 8, q = [s * 44, 0, s * 76, -12 + w(0), s * 96, 14 + w(1), s * 112, 2 + w(2)]; bare(() => { ctx.lineCap = 'round'; for (const [lw, col] of [[6, '#241a20'], [3.4, '#e0b45a']]) { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(q[0], q[1]); ctx.bezierCurveTo(...q.slice(2)); ctx.stroke(); } }); }
+    ctx.restore(); Lumen.lamp(hx, hy, 210, '#e8a060', 0.45);
   }
-  // the hall's sliding walls, close to the lens: behind them the two are shadows on lit paper
-  const wallX = st => { const p = (st.rt - 7) % 14; if (st.course.kind !== 'hall' || st.rt < 7) return null; const s = p < 1 ? K.smooth(p) : p < 7 ? 1 : p < 8 ? 1 - K.smooth(p - 7) : 0; return s > 0 ? s : null; };
+  // paper walls on wheels, close to the lens: behind them the two are shadows on lit paper. A stagehand in black, whom
+  // nobody is supposed to see, pushes each of them in and pulls it out again
+  const wallP = st => (st.rt - 7) % 14, wallX = st => { const p = wallP(st); if (st.course.kind !== 'hall' || st.rt < 7) return null; const s = p < 1 ? K.smooth(p) : p < 7 ? 1 : p < 8 ? 1 - K.smooth(p - 7) : 0; return s > 0 ? s : null; };
   function drawWalls(st) {
-    const s = wallX(st); if (!s) return; const w = 330, h = 330, pic = artSprite('duel:shoji', w + 20, h + 20, 10, h + 10, c => { NJA.screen(c, 0, 0, w, h, { n: 2, lit: '#ffe0a0', wood: '#4a2420' }); });
-    for (const k of [0, 1]) { const x = k ? 2 * MID + 60 - s * 640 : -390 + s * 640, y = FL + 26; ctx.save(); ctx.globalAlpha = 0.97; blitSprite(pic, x, y); ctx.beginPath(); ctx.rect(x + 5, y - h, w - 10, h - 6); ctx.clip(); ctx.globalAlpha = 0.62; for (const P of st.pl) if (sil[P.k] && Math.abs(P.x - x - w / 2) < w) { const q = sil[P.k]; ctx.drawImage(q.cv, 0, 0, q.cv.width, q.cv.height, P.x - 110, feet(st, P) - 170, 220, 200); } ctx.fillStyle = '#2a1424'; for (const q of st.stars) { ctx.save(); ctx.translate(q.x, FL - SD.laneY[q.lane]); ctx.rotate(q.spin); ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i & 1 ? 5 : 15; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); } ctx.restore(); Lumen.lamp(x + w / 2, y - h / 2, 240, '#ffdf9e', 0.5); }
+    const s = wallX(st); if (!s) return; const w = 330, h = 330, p = wallP(st), go = p < 1 || p > 7, y = FL + 26;
+    for (const k of [0, 1]) {
+      const x = k ? 2 * MID + 60 - s * 640 : -390 + s * 640, f = k ? -1 : 1, ex = k ? x + w : x; ctx.save(); ctx.globalAlpha = 0.97; blitSprite(DUA.shoji(), x, y); ctx.globalAlpha = 1; ctx.beginPath(); ctx.rect(x + 6, y - h + 6, w - 12, h - 14); ctx.clip();
+      ctx.save(); ctx.globalAlpha = 0.26; ctx.translate(ex + f * 48, y - 2); ctx.scale(-f * (p > 7 ? -1 : 1) * -1, 1); blitSprite(DUA.kuroko(go ? 1 + Math.floor(st.rt * 7) % 2 : 0), 0, 0); ctx.restore();
+      ctx.globalAlpha = 0.66; for (const P of st.pl) if (sil[P.k] && Math.abs(P.x - x - w / 2) < w) { const q = sil[P.k]; ctx.drawImage(q.cv, 0, 0, q.cv.width, q.cv.height, P.x - 110, feet(st, P) - 170, 220, 200); }
+      bare(() => { ctx.fillStyle = '#2a1a20'; for (const q of st.stars) { ctx.save(); ctx.translate(q.x, FL - SD.laneY[q.lane]); ctx.rotate(q.spin); ctx.beginPath(); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4, r = i & 1 ? 5 : 15; ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); } ctx.fill(); ctx.restore(); } }); ctx.restore();
+      for (const gy of [104, 138]) { ctx.save(); ctx.translate(ex, y - gy + (go ? 0 : 34)); ctx.scale(f, 1); blitSprite(DUA.glove(), 0, 0); ctx.restore(); } Lumen.lamp(x + w / 2, y - h / 2, 220, '#ecd09a', 0.4);
+    }
   }
   // shadows of the two, taken before the scenery is painted over them
   function shadow(st, P, col) {
@@ -368,20 +371,23 @@
   }
   // the last bonk of a round: one second in ink. Paper, a red sun, two shadows and the line of the star
   function inkPage(st) {
-    const q = st.ink; if (!q || q.t >= q.T || reduceMotion) return; const u = q.t / q.T, loser = q.hit, dir = loser ? 1 : -1, z = 1 + u * 0.08; ctx.save();
-    if (u < 0.05) { ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, W, H); ctx.restore(); return; }
-    const pg = artSprite('duel:ink', W, H, 0, 0, c => { const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#f6ead2'); g.addColorStop(1, '#e8cfa8'); c.fillStyle = g; c.fillRect(0, 0, W, H); const R = Brush.rng(3); for (let i = 0; i < 700; i++) { c.fillStyle = 'rgba(120,80,40,' + R(0.02, 0.07) + ')'; c.fillRect(R(0, W), R(0, H), R(10, 60), 1); } c.fillStyle = '#d8301f'; circleOn(c, W / 2, 236, 172); c.fill(); for (let i = 0; i < 26; i++) { c.strokeStyle = 'rgba(246,234,210,' + R(0.1, 0.35) + ')'; c.lineWidth = R(1, 5); const y = R(80, 400); c.beginPath(); c.moveTo(W / 2 - 180, y); c.lineTo(W / 2 + 180, y + R(-8, 8)); c.stroke(); } c.fillStyle = '#17121c'; c.beginPath(); c.moveTo(0, 424); for (let x = 0; x <= W; x += 14) c.lineTo(x, 420 + Math.sin(x * 0.03) * 5 + R(-4, 4)); c.lineTo(W, H); c.lineTo(0, H); c.fill(); for (let i = 0; i < 60; i++) { c.strokeStyle = 'rgba(23,18,28,0.8)'; c.lineWidth = R(2, 9); const x = R(0, W); c.beginPath(); c.moveTo(x, 424 + R(-4, 6)); c.lineTo(x + R(-60, 60), 416 + R(-8, 4)); c.stroke(); } for (const [x, s] of [[40, 1], [W - 40, -1]]) for (let i = 0; i < 5; i++) { c.strokeStyle = 'rgba(23,18,28,' + (0.9 - i * 0.12) + ')'; c.lineWidth = 12 - i * 1.6; c.beginPath(); c.moveTo(x + s * i * 26, 430); c.lineTo(x + s * (i * 26 + 10), 20 + i * 44); c.stroke(); } });
-    ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); blitSprite(pg, 0, 0);
+    const q = st.ink; if (!q || q.t >= q.T || reduceMotion) return; const u = q.t / q.T, loser = q.hit, dir = loser ? 1 : -1, z = 1 + u * 0.08;
+    if (u < 0.05) { bare(() => { ctx.fillStyle = '#f4ead2'; ctx.fillRect(0, 0, W, H); }); return; }
+    ctx.save(); ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.translate(-W / 2, -H / 2); blitSprite(DUA.ink(), 0, 0);
     for (const P of st.pl) if (sil[P.k]) { const x = P.k ? 690 : 270, hit = P.k === loser, dx = hit ? dir * u * 70 : -dir * u * 20; ctx.save(); ctx.translate(x + dx, 424 - (hit ? Math.sin(u * 3.1) * 46 : 0)); if (hit) ctx.rotate(dir * u * 0.9); ctx.drawImage(sil[P.k].cv, -165, -255, 330, 300); ctx.restore(); }
-    const v = clamp((u - 0.05) / 0.12, 0, 1), y0 = 330, a = clamp((1 - u) / 0.3, 0, 1); ctx.globalAlpha = a; ctx.fillStyle = '#ffffff'; ctx.beginPath(); const xa = loser ? 0 : W, xb = xa + (loser ? 1 : -1) * W * v; ctx.moveTo(xa, y0 - 26); ctx.quadraticCurveTo((xa + xb) / 2, y0 - 20, xb, y0 + 2); ctx.quadraticCurveTo((xa + xb) / 2, y0 - 2, xa, y0 + 6); ctx.fill(); ctx.globalAlpha = 1;
-    if (u > 0.1) for (let i = 0; i < 26; i++) { const an = i * 2.4, d = (u - 0.1) * 380 * (0.4 + K.hash(i)); ctx.fillStyle = i % 4 ? '#17121c' : '#d8301f'; ctx.beginPath(); ctx.ellipse((loser ? 690 : 270) + Math.cos(an) * d, 350 + Math.sin(an) * d * 0.7, 9 * (1 - u) + 2, 5 * (1 - u) + 1, an, 0, 6.3); ctx.fill(); }
+    bare(() => {
+      // the star's line: a stroke of white that runs dry
+      const v = clamp((u - 0.05) / 0.12, 0, 1), xa = loser ? 0 : W, xb = xa + dir * W * v; ctx.globalAlpha = clamp((1 - u) / 0.3, 0, 1); const N = 13; for (let i = 0; i < N; i++) { const d = Math.abs(i - 6), y0 = 308 + i * 3.9, a = xa + dir * W * v * ((i * 7) % 5) * 0.012 * d, e = xb - dir * W * v * (d * 0.035 + ((i * 3) % 4) * 0.03); ctx.fillStyle = i % 6 === 4 ? '#ddcca8' : '#fbf5e4'; ctx.beginPath(); ctx.moveTo(a, y0 - 2); ctx.quadraticCurveTo((a + e) / 2, y0 - 4 + (6 - i) * 0.8, e, 331 + (i - 6) * 1.1); ctx.quadraticCurveTo((a + e) / 2, y0 + 4 + (6 - i) * 0.8, a, y0 + (d > 4 ? 1.4 : 3.6)); ctx.fill(); } ctx.globalAlpha = 1;
+      if (u > 0.1) for (let i = 0; i < 34; i++) { const an = i * 2.4, d = (u - 0.1) * 400 * (0.3 + K.hash(i)), k = 1 - u; ctx.fillStyle = i % 4 ? '#1f1b22' : '#b53a28'; ctx.beginPath(); ctx.ellipse((loser ? 690 : 270) + Math.cos(an) * d, 350 + Math.sin(an) * d * 0.7, (10 * k + 2) * (0.5 + K.hash(i + 40)), (4 * k + 1) * (0.6 + K.hash(i + 70) * 0.6), an, 0, TAU); ctx.fill(); }
+    });
     ctx.restore();
   }
 
   /* ---------- the HUD: lanterns, pouch, one line of help ---------- */
+  const life = (k, on, z) => artSprite('duel:life' + k + (on ? 1 : 0) + z, 34 * z, 40 * z, 17 * z, 8 * z, c => NJA.chochin(c, 0, 0, 22 * z, on ? (k ? '#3f78c0' : '#d9713e') : '#6a6258', on));
   function hudBox(st, P) {
     const z = hudBig() ? 1.35 : 1, left = !P.k, w = 172 * z, h = 34 * z, x = left ? 14 : W - HUD.right - w, y = 44, dir = left ? 1 : -1; pill(x, y, w, h, 'left'); let q = left ? x + 20 * z : x + w - 20 * z;
-    for (let n = 0; n < st.need; n++) { const on = n < st.need - P.bonks, sp = artSprite('duel:life' + P.k + (on ? 1 : 0) + z, 34 * z, 40 * z, 17 * z, 8 * z, c => NJA.chochin(c, 0, 0, 22 * z, on ? (P.k ? '#5b95ff' : '#ff8a3d') : '#5a5a6a', on)); blitSprite(sp, q, y + 4.5 * z); q += dir * 23 * z; } q += dir * 8 * z;
+    for (let n = 0; n < st.need; n++) { const on = n < st.need - P.bonks, sp = life(P.k, on, z); blitSprite(sp, q, y + 4.5 * z); q += dir * 23 * z; } q += dir * 8 * z;
     for (let n = 0; n < P.cap; n++) { const on = n < P.pouch; ctx.globalAlpha = on ? 1 : 0.28; NJA.star(q, y + h / 2, 8 * z, on ? 0.4 : 0, P.k, P.gold >= 2 ? 1 : 0); ctx.globalAlpha = 1; if (n === P.pouch && P.refT > 0) { ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2 * z; ctx.beginPath(); ctx.arc(q, y + h / 2, 9 * z, -1.57, -1.57 + TAU * P.refT / P.refill); ctx.stroke(); } q += dir * 21 * z; }
   }
   function hud(st) {
@@ -396,7 +402,7 @@
   }
 
   MODES.starduel = {
-    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, act: { label: 'throw' },
+    plan, test: { SD, COURSES, tti, threat, gongH, dragonIn }, show: { newRound, back: drawBack, ground: drawGround, hero: drawHero, star: drawStar }, softOf: q => NJA.soft(q), pictures() { NJA.puffs(); NJA.bags(); NJA.flakes('#b9b768', '#8fa858', '#cfc67e', '#d8a8ac', '#e6c8c0', '#e2b0a8', '#f0d4c4', '#d8989a'); for (const k of [0, 1]) for (const on of [true, false]) for (const z of [1, 1.35]) life(k, on, z); DUA.album(); NJA.ahead(...G.level.def.scenes.slice(1)); }, act: { label: 'throw' },
     setup(st) { st.t = 0; st.inT = [0, 0]; st.personT = 0; st.stat = { wins: [0, 0], bonks: [0, 0], throws: [0, 0], deflects: [0, 0], perfects: [0, 0], dodges: [0, 0], whiffs: [0, 0], blazes: [0, 0], splash: [0, 0], cuts: [0, 0], gongs: 0, rally: 0 }; st.stats = { helps: 0 }; K.fx(st); newRound(st, 1, { wins: [0, 0] }); },
     resetRound(n, info) { const st = G.mst; newRound(st, n, info); HUD.chapter(st.course.name, info.suddenDeath ? 'The first bonk wins' : st.course.sub); },
     go() { const st = G.mst, g = st.pl.filter(P => P.gold); if (g.length) K.goldHelp(st, (g[0].gold >= 2 ? 'Gold sword and pouch for ' : 'Gold sword for ') + NAMES[g[0].k] + ': easier deflects!'); },
@@ -405,7 +411,7 @@
     tiebreak() { const s = G.mst.stat; for (const [k, r] of [['bonks', 'More bonks landed wins the tiebreak!'], ['deflects', 'More deflects wins the tiebreak!']]) if (s[k][0] !== s[k][1]) return { winner: s[k][0] > s[k][1] ? 0 : 1, reason: r }; return -1; },
     backdrop() { const st = G.mst; if (!st.pl) return; if (wallX(st)) for (const P of st.pl) shadow(st, P, '#2a1424'); else if (st.ink && st.ink.t < st.ink.T) for (const P of st.pl) shadow(st, P, '#17121c'); },
     back() { const st = G.mst; if (st.pl) drawBack(st); },
-    draw() { const st = G.mst; if (!st.pl) return; drawGround(st); for (const P of st.pl) { ctx.fillStyle = 'rgba(16,8,24,0.34)'; ctx.beginPath(); if (st.course.kind !== 'pond') { ctx.ellipse(P.x, FL + 6, 30 - Math.min(14, P.h * 0.12), 5.5, 0, 0, 6.3); ctx.fill(); } } const o = st.pl.slice().sort((a, b) => (a.dizzy > 0) - (b.dizzy > 0)); for (const P of o) drawHero(st, P); for (const s of st.stars) drawStar(st, s); K.hide(st); },
+    draw() { const st = G.mst; if (!st.pl) return; drawGround(st); if (st.course.kind !== 'pond') bare(() => { ctx.fillStyle = 'rgba(16,14,24,0.34)'; for (const P of st.pl) { ctx.beginPath(); ctx.ellipse(P.x, FL + 6, 30 - Math.min(14, P.h * 0.12), 5.5, 0, 0, TAU); ctx.fill(); } }); const o = st.pl.slice().sort((a, b) => (a.dizzy > 0) - (b.dizzy > 0)); for (const P of o) drawHero(st, P); for (const s of st.stars) drawStar(st, s); K.hide(st); },
     drawTop() { const st = G.mst; K.unhide(st); if (!st.pl) return; K.drawParts(st); drawWalls(st); for (const q of st.pops) wordPop(q, 1.3, 34, 0.35, 0.14); },
     printPage() { const st = G.mst; if (st.pl) inkPage(st); },
     hud() { const st = G.mst; if (st.pl && G.match) hud(st); },
@@ -437,13 +443,13 @@
   });
 
   /* ---------- the level ---------- */
-  NINJA.defs.starduel = {
+  NINJA.defs.starduel = { drawn: true,
     name: 'Throwing Star Duel', world: 28, kind: 'versus', mode: 'starduel', ownStep: true, big: true,
     cam: { zoom: 1.24, min: 0.727, look: 0, pad: [205, 190], y: 0.66, leash: false },
     match: { bestOf: 5, roundTime: SD.roundTime }, act: { label: 'throw' }, tagLift: 30,
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> step <kbd>W</kbd> hop <kbd>S</kbd> duck', bo: '<kbd>←</kbd><kbd>→</kbd> step <kbd>↑</kbd> hop <kbd>↓</kbd> duck', pad: 'stick steps and ducks, <span data-glyph="a"></span> hops,' },
     tip: 'Duck ▼ high stars, hop ▲ low ones, or swing at the last moment to bat one back. Hold to throw fire!',
-    theme: { scene: 'njaGrove', life: '' }, scenes: ['njaGrove', 'njaHall', 'njaPond', 'njaFest', 'njaSummit'], switches: {}, signs: [],
-    map: (() => { const r = '.'.repeat(44), m = Array(28).fill(r); m[22] = '............1...................2' + r.slice(32); return m; })(),
+    theme: { scene: 'njaGrove', life: '' }, loadScene: 'njaGrove', scenes: ['njaGrove', 'njaHall', 'njaPond', 'njaFest', 'njaSummit'], switches: {}, signs: [],
+    map: (() => { const r = '.'.repeat(44), m = Array(28).fill(r); m[22] = '............1...................2' + r.slice(33); return m; })(),
   };
 })();
