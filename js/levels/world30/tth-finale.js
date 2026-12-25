@@ -85,7 +85,7 @@ const TTHFIN = {
   hand: { sweep: [22, 20, 19, 18, 15, 13], startK: 0.02, warnK: 0.78, goldK: 1.6 },
   kick: { warn: 0.9, grace: 0.45 },                   // the hand fights back (climbs 5-6): the lever kicks after warn s
 
-  lift: { down: 240, up: 140, board: 0.25, again: 0.6 },
+  lift: { down: 240, up: 140, board: 0.25, again: 0.6, wait: 4 },
   bub: { fly: 1.5, goldFly: 2.2, rx: 30, ry: 40, freeze: 1.0, first: 4.2 },
   rewind: { t: 0.95, safe: 1.6, every: 0.08, catchT: 0.3 },
   button: { reach: 24 },
@@ -387,6 +387,11 @@ function tthFinJobs(st, dt) {
     } else if (L.state === 'top') {
       L.t += dt;
       if (below.length && !aboard.length && L.t >= K.lift.again) { L.state = 'down'; Sfx.play('tthFinLift'); }
+      // somebody stands on it up there while the other one waits below: a word, and after a while it goes down with them
+      else if (below.length && aboard.length) {
+        if (L.t >= 1.2) for (const p of aboard) tthFinTip(st, p.id, 'liftoff', 'Step off the lift! ' + (L.x < 400 ? '▶' : '◀'), 5, { cpu: null });
+        if (L.t >= K.lift.wait) { L.state = 'down'; Sfx.play('tthFinLift'); }
+      }
     }
   }
 }

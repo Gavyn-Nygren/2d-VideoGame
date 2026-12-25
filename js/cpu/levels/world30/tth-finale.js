@@ -276,7 +276,8 @@ function tthFinBrainClimb(bst, p, o, dt, info, S, out) {
 function tthFinBrainLift(bst, p, o, dt, info, S, out) {
   const ph = S.ph, sec = ph.sec, L = sec.lift, cx = cpuCx(p), lx = L.x + L.w / 2;
   bst.plan = null;
-  if (tthFinBrainFeet(p) > L.yTop + 30 || ph.P[p.id].on === L) {     // still below (or riding): into the lift column
+  const top = ph.P[p.id].on === L && L.state === 'top';             // (up there: off it, or it can't fetch the other one)
+  if (!top && (tthFinBrainFeet(p) > L.yTop + 30 || ph.P[p.id].on === L)) {     // still below (or riding): into the lift column
     if (ph.P[p.id].on !== L || Math.abs(cx - lx) > 14) tthFinBrainWalk(bst, out, p, lx, 6, dt);
     if (ph.P[p.id].on === L) tthBrainSay(bst, p, 'lift', 'Going up!', 20);
     return out;

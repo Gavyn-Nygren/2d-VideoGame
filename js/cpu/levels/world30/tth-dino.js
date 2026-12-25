@@ -95,6 +95,14 @@ TTH_BRAINS.dino = {
         if ((cx - far) * d < 6) return false;
         break;
       }
+      // a log, a boulder, a rock or a sleeper between me and where I want to go (I ran on past it): clear it away
+      if (!carry && p.grounded) for (const q of ph.c.obs) {
+        if (q.gone || !tthDinoBlocker(q)) continue;
+        const near = d > 0 ? q.x0 : q.x1, gap = (near - lead) * d;
+        if (gap < -6 || gap > K.hit.reach - 10 || (x - near) * d <= 0 || feet < q.top - 12 || feet > q.base + 40) continue;
+        if (p.face !== d) { out.left = d < 0; out.right = d > 0; } else if (tap('hit')) out.act = 'tap';
+        return false;
+      }
       // a step up right ahead that I want to get over: jump (free hands only; the egg is too heavy)
       if (!carry && p.grounded) {
         for (let q = 6; q <= 40; q += 6) {
@@ -229,7 +237,7 @@ TTH_BRAINS.dino = {
     if (iPast && !oPast && !behind) {
       const edge = gate.kind === 'ledge' ? gate.x0 : gate.x1;
       const at = cx >= edge + 12 && cx <= edge + 64;
-      if (cx < edge + 12) travel(edge + 36, 8); else if (!at) creep(edge + 44);   // (back toward the edge: carefully)
+      if (cx < edge + 12) travel(edge + 36, 8); else if (cx > edge + 150) travel(edge + 120, 8); else if (!at) creep(edge + 44);   // (back toward the edge: carefully)
       if (solo && at && Math.abs(ocx - gate.x0) < 120) { b.waitT += dt; if (b.waitT > 2.5) say('toss', gate.kind === 'ledge' ? 'Toss it up to me!' : 'Toss it over to me!', 9); } else b.waitT = 0;
       return out;
     }
