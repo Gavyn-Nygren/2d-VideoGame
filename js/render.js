@@ -1788,6 +1788,8 @@ function drawPlaceCard(m, own, subs, ease) {
 function drawMatchOverlay() {
   const m = G.match;
   if (!m || m.phase === 'intro') return;
+  // (a level with cards and name tags of its own draws them in matchCard(), like World 32's printed fight bills)
+  if (G.lmode && G.lmode.matchCard) { drawHook('matchCard'); return; }
   const easeBack = t => { const c = 1.7; t = clamp(t, 0, 1) - 1; return 1 + (c + 1) * t * t * t + c * t * t; };
   if (m.phase === 'ready' || m.phase === 'count') {
     if (!(G.mst && G.mst.doorsShut)) drawNameTags(1); // (doorsShut: a level has closed a door over the picture)

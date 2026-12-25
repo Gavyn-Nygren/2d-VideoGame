@@ -39,7 +39,7 @@ const Backdrop = {
     const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name); this.last = name;
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
-    if (Painters.on && Quill.on() && this.sent(n)) return n.b;
+    if (Painters.on && Quill.helped() && this.sent(n)) return n.b;
     if (Quill.opens) { this.job = n; let done = false; do done = n.steps.next().done; while (!done && !Quill.over()); if (done) return this.finish(n); Quill.waits(); return n.b; } // (a drawn level that opens: a layer or two a frame)
     while (!n.steps.next().done);
     return this.finish(n);
