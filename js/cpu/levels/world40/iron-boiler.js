@@ -21,6 +21,8 @@ IRON_BRAINS.boiler = {
     }
     if (w === 'hold') {
       const v = ph.valves[ph.n], dash = G.players[1 - p.id];
+      if (Math.abs(cx - v.x) > 90) return ironBoilerGo(bst, out, p, S, v.x);   // (out in the steam: from shelter to shelter)
+      bst.run = null;
       if (Math.abs(cx - v.x) > 12) { bst.bleed = false; ironLegNear(bst, out, p, v.x, 8); return ironBrainHop(bst, out, p); }
       const dx = cpuCx(dash), safe = !dash.alive || (dash.grounded && (ironBoilerInAlcove(dx) || ironBoilerStretchAt(dx) < 0));
       if (!ironHasGold(S, 'boiler') && !bst.bleed && (v.p >= 0.95 || (v.p >= 0.8 && safe))) { bst.bleed = true; ironBrainSay(bst, p, 'bleed', 'Bleeding!', 8); }
@@ -28,33 +30,33 @@ IRON_BRAINS.boiler = {
       if (!bst.bleed && v.kick <= 0) out.act = true;
       return out;
     }
-    if (w === 'dash') {
-      bst.bleed = false;
-      // mid-hop: keep going to the spot it picked
-      // caught out in a stretch with its valve let go: the steam is coming, get to the nearest safe spot
-      const jHere = ironBoilerStretchAt(cx);
-      if (jHere >= 0 && !ironBoilerInAlcove(cx) && ph.valves[ph.n].held < 0) {
-        const s = ironBoilerStretch(jHere), spots = [s.a - 24, s.b + 24, ...s.alc];
-        bst.run = spots.reduce((a, c) => (Math.abs(c - cx) < Math.abs(a - cx) ? c : a));
-      }
-      if (bst.run != null) {
-        if (Math.abs(cx - bst.run) < 8 || !p.alive) bst.run = null;
-        else { if (Math.abs(cx - bst.run) > 40) ironBrainSeek(out, p, bst.run, 4); else ironLegNear(bst, out, p, bst.run, 6); return ironBrainHop(bst, out, p); }
-      }
-      const next = ironBoilerNextSafe(cx, P.x);
-      if (next == null) return out;
-      const j = ironBoilerStretchAt((cx + next) / 2);
-      if (j < 0) { bst.run = next; return out; }   // no steam between here and there
-      const J = ph.jets[j], v = ph.valves[ph.n];
-      const left = ironHasGold(S, 'boiler') ? 99 : (0.8 - v.p) * ironBoilerRedT(S) + 0.3, need = Math.abs(next - cx) / 200 + 0.2;
-      if (!J.on && v.held >= 0 && v.kick <= 0 && left > need && p.grounded) bst.run = next;
-      else if (Math.abs(cx - (bst.wait != null ? bst.wait : cx)) > 6) ironLegNear(bst, out, p, bst.wait, 5);
-      if (bst.run == null) bst.wait = ironBoilerInAlcove(cx) ? ironBoilerAlcoveAt(cx) : cx;
-      return out;
-    }
+    if (w === 'dash') { bst.bleed = false; return ironBoilerGo(bst, out, p, S, P.x); }
     return out;
   },
 };
+// along the corridor to x, from safe spot to safe spot, each hop while its stretch is quiet for long enough
+function ironBoilerGo(bst, out, p, S, x) {
+  const ph = S.ph, cx = cpuCx(p), jHere = ironBoilerStretchAt(cx);
+  // caught out in a stretch that is about to blow: to the nearest safe spot
+  if (jHere >= 0 && !ironBoilerInAlcove(cx) && ironBoilerQuiet(S, jHere) < 1) {
+    const s = ironBoilerStretch(jHere), spots = [s.a - 24, s.b + 24, ...s.alc];
+    if (bst.run == null || Math.abs(bst.run - cx) / 200 > ironBoilerQuiet(S, jHere)) bst.run = spots.reduce((a, c) => (Math.abs(c - cx) < Math.abs(a - cx) ? c : a));
+  }
+  // mid-hop: keep going to the spot it picked
+  if (bst.run != null) {
+    // (there, or held up by the picture's edge: in a shelter, or anywhere when the spot has long gone out of the picture)
+    bst.heldT = Math.abs(cx - bst.heldX) < 0.3 ? (bst.heldT || 0) + DT : 0; bst.heldX = cx;
+    if (Math.abs(cx - bst.run) < 8 || bst.heldT > (ironBoilerInAlcove(cx) ? 0.4 : 0.8) || bst.run < S.cam.x - 20 || bst.run > S.cam.x + W + 20) bst.run = null;
+    else { if (Math.abs(cx - bst.run) > 40) ironBrainSeek(out, p, bst.run, 4); else ironLegNear(bst, out, p, bst.run, 6); return ironBrainHop(bst, out, p); }
+  }
+  const next = ironBoilerNextSafe(cx, x);
+  if (next == null) return out;
+  const j = ironBoilerStretchAt((cx + next) / 2);
+  if (j < 0 || ironBoilerQuiet(S, j) > Math.abs(next - cx) / 200 + 0.2 && p.grounded) { bst.run = next; bst.heldT = 0; return out; }   // (j < 0: no steam between here and there)
+  if (Math.abs(cx - (bst.wait != null ? bst.wait : cx)) > 6) ironLegNear(bst, out, p, bst.wait, 5);
+  bst.wait = ironBoilerInAlcove(cx) ? ironBoilerAlcoveAt(cx) : cx;
+  return out;
+}
 // the next safe spot (an arch centre or just inside a valve zone) from x on the way to the goal
 function ironBoilerNextSafe(x, goal) {
   const K = IRONBOILER, dir = Math.sign(goal - x) || 1, pts = [goal];

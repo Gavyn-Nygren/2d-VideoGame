@@ -9,7 +9,7 @@
      air       sun shafts that things block as they pass, drifting mist, heat shimmer, water ripple and caustics
      lens      a soft backdrop, restrained bloom, a colour grade per world, darker corners, a fine grain
    It is paint only: nothing in the game reads it, and with no WebGL (or Settings > Lighting off) the flat picture shows.
-   Worlds 32 (comic print) and 40 (ink and paper) have their own finish and skip it; 3D levels never get here.
+   World 32 (comic print) has its own finish and skips it; 3D levels never get here.
 
    For a level (all in the level's own coordinates, the current ctx transform is applied):
      Lumen.mark()                      everything drawn so far is backdrop. Call it once in draw(), after the sky / wall /
