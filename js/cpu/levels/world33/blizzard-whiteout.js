@@ -71,8 +71,12 @@
       // Pip: a flare on the ice behind them keeps the narwhal busy
       st.threw = (st.threw || 0) - dt; if (!lure && st.threw <= 0 && M.shotT <= 0 && p.grounded && Math.abs(p.vx) < 90 && x > 66 && N(o) > ridge.x - 12) { if (p.face > 0) return { left: true }; cpuSay(p, 'Look, a light! Over here!', 1.6); st.threw = 2.4; return tap({}); }
       // without a light it comes for whoever stands still: from one spot to the other, a short wait at each
-      st.spotT = (st.spotT || 0) - dt; if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20 && st.spotT <= 0) { st.spot = !st.spot; st.spotT = 1; }
-      const a = ridge.x - (st.spot ? 7.4 : 4.6), b = ridge.x - (st.spot ? 4.6 : 7.4); if (x < ridge.x - 11) return go(st, p, a, 6); if (iced(a)) return go(st, p, a, 6); if (iced(b)) st.spot = !st.spot; return {};
+      // (never where the other one stands: it would hop over them and turn round in the air, again and again)
+      const spots = [4.6, 7.4, 10.2].map(v => ridge.x - v), open = v => iced(v) && !(o.alive && Math.abs(N(o) - v) < 1.7);
+      st.spot = st.spot || 0; st.spotT = (st.spotT || 0) - dt; if (!lure && M.still[0] > 0.45 && Math.abs(p.vx) < 20 && st.spotT <= 0) { st.spot = st.spot ? 0 : 1; st.spotT = 1; }
+      if (x < ridge.x - 13) return go(st, p, spots[2], 6);
+      if (!open(spots[st.spot])) { const k = [0, 1, 2].filter(i => open(spots[i])).sort((q, r) => Math.abs(spots[q] - x) - Math.abs(spots[r] - x))[0]; if (k === undefined) return {}; st.spot = k; }
+      return go(st, p, spots[st.spot], 6);
     }
   }
 

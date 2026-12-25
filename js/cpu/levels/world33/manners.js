@@ -14,7 +14,7 @@ function stormManners(st, p, o, out, dt) {
   const d = Math.abs(p.vx) > 60 ? Math.sign(p.vx) : dir(), gap = d > 0 ? o.x - p.x - p.w : p.x - o.x - o.w, there = d && !out.jump && o.alive && (p.grounded || p.onMover) && Math.abs(o.y - p.y) < 22 && gap < 3 && gap > -8;
   st.lean = there ? (st.lean || 0) + dt : Math.max(0, (st.lean || 0) - dt);
   if (there && st.lean >= 0.1) { delete out.left; delete out.right; if (st.lean > 1.2 && !st.easy) { st.lean = 0; st.hopT = 0.45; st.hopD = d; } }
-  // turning round again at once: rather stand
-  st.turnT = (st.turnT || 0) + dt; const n = dir(); if (n && n !== st.turnD) { if (st.turnD && st.turnT < (p.grounded ? 0.26 : 0.13)) { delete out.left; delete out.right; } else { st.turnD = n; st.turnT = 0; } }
+  // turning round again at once: rather stand (longer on a spot it hasn't left since the last time: it would only shake its head)
+  st.turnT = (st.turnT || 0) + dt; const n = dir(); if (n && n !== st.turnD) { if (st.turnD && st.turnT < (!p.grounded ? 0.13 : !out.jump && Math.abs(p.x - st.turnX) < 3 ? 0.9 : 0.26)) { delete out.left; delete out.right; } else { st.turnD = n; st.turnT = 0; st.turnX = p.x; } }
   return out;
 }
