@@ -6,13 +6,13 @@
      MODES.antheist.plan(st), the same plan the prompts read. It runs the guards' own lights a moment ahead, so the
      computer hides (▼) before a light comes over the crumb, waits while one is in the way, and carries ▶ when it is clear.
      With a person it never carries alone (that drags, and the scrape wakes the guards): it walks only while the person
-     walks, or tapped ▶ in the last 0.35 s, and asks for company. In front of a root it answers the person's hop at once,
-     and hops by itself now and then so a person who presses will meet it. On the slide and the lake it hops and ducks by
+     walks, or tapped ▶ in the last 0.35 s, and asks for company. In front of a root or a hole it stops and answers the
+     person's hop at once; if none comes it hops by itself now and then, and the person has until it lands to join in. On the slide and the lake it hops and ducks by
      itself (one hop clears everything there), so a person who is slow never sinks the crumb.
      It can't finish alone: the crumb only moves with two carrying. Team brains always play at full skill. */
   const M = () => MODES.antheist;
   cpuBrain('antheist', {
-    reset(S) { S.hopT = 0; S.since = 9; S.hold = 0; },
+    reset(S) { S.hopT = 0; S.since = 9; S.hold = 0; S.at = 0; },
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst;
       if (!st || !st.c || info.intro || st.state !== 'go' || st.waiting || st.grab || st.fall) return out;
@@ -27,7 +27,11 @@
       if (pl.act === 'freeze') { out.down = true; if (human && !cr.frozen[o.id]) cpuSay(p, 'Hide! Hold ▼!', 1.2); return out; }
       if (pl.act === 'wait') { S.hold = 0.15; if (human && mate) cpuSay(p, 'Wait for the light!', 1.2); return out; }
       if (S.hold > 0) { S.hold -= dt; return out; }
-      if (pl.act === 'hop') { if (pl.hop && S.hopT <= 0 && (!human || S.since > 0.3 || mate > 0)) { out.jump = 'tap'; S.hopT = human ? 1 : 0.7; if (human) cpuSay(p, 'Hop with me! ▲', 1.2); } if (mate > 0 || !human) out.right = true; return out; }
+      if (pl.act === 'hop' && human) { // it stops there and lets the person begin; after a moment it shows how, again and again
+        S.at += dt; if (!cr.air) cpuSay(p, 'Hop with me! ▲', 1.2); if (pl.hop && S.hopT <= 0 && S.at > 1.1) { out.jump = 'tap'; S.hopT = 1.2; }
+        if (mate > 0 && (cr.air || pl.what.k !== 'G')) out.right = true; return out;
+      }
+      S.at = 0; if (pl.act === 'hop') { if (pl.hop && S.hopT <= 0) { out.jump = 'tap'; S.hopT = 0.7; } out.right = true; return out; }
       walk(); return out;
     },
   });

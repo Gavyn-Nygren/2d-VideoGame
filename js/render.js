@@ -1728,22 +1728,24 @@ function drawNameTags(alpha, card) {
   // half the tag's width: its words plus 8 px of air each side (12 px bold)
   const tagHw = p => { ctx.font = '700 12px "Atkinson Hyperlegible", system-ui, sans-serif'; return Math.max(18, Math.ceil(ctx.measureText(cpuSolo() && cpuOn(p.id) ? NAMES[p.id] + ' · CPU' : NAMES[p.id]).width / 2) + 8); };
   const onCard = (p, y0, y1) => card && Cam.sx(p.x + p.w / 2) + tagHw(p) > card[0] && Cam.sx(p.x + p.w / 2) - tagHw(p) < card[0] + card[2] && y1 > card[1] && y0 < card[1] + card[3];
-  const lift = (LEVELS[G.levelIndex] || {}).tagLift || 0;
+  const { tagLift: lift = 0, tagAside } = LEVELS[G.levelIndex] || {};
   const moved = p => onCard(p, Cam.sy(p.y) - 27 - lift, Cam.sy(p.y) - 5 - lift) || onCard(p, Cam.sy(p.y), Cam.sy(p.y + p.h)); // the tag, or the hero, is on the card
   let was = null, row = 0; // (was: the tag drawn before this one) moved tags share one row, under the lowest of those heroes
   for (const p of heroes) if (p.alive && moved(p)) row = Math.max(row, Cam.sy(p.y + p.h) + 18);
   for (const p of heroes) {
     if (!p.alive) continue;
-    const x = Cam.sx(p.x + p.w / 2); let y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
+    let x = Cam.sx(p.x + p.w / 2), y = Cam.sy(p.y) - 16 - lift; // (on the screen: a wide level scrolls) // tagLift: a level that carries things overhead
     const cpu = cpuSolo() && cpuOn(p.id), hw = tagHw(p); // the computer's tag says so
-    const up = moved(p);
+    const up = moved(p), aside = !up && tagAside; // tagAside: [dx, dy], the tag beside the head, on its left: riders abreast would have it in each other's face
     if (up) y = onCard(p, row - 15, row + 7) ? card[1] + card[3] + 20 : row;
+    if (aside) { x -= aside[0] + hw; y = Cam.sy(p.y) + aside[1]; }
     if (was && Math.abs(x - was.x) < hw + was.hw + 2 && Math.abs(y - was.y) < 21) y = up ? was.y + 21 : was.y - 21; // (heroes at one place: one tag above the other)
     was = { x, y, hw };
     ctx.save(); ctx.globalAlpha = alpha;
     ctx.fillStyle = PCOL[p.id]; rr(x - hw, y - 11, hw * 2, 18, 9); ctx.fill();
     ctx.beginPath();
     if (up) { ctx.moveTo(x - 4, y - 11); ctx.lineTo(x + 4, y - 11); ctx.lineTo(x, y - 15); }
+    else if (aside) { ctx.moveTo(x + hw - 2, y - 6); ctx.lineTo(x + hw - 2, y + 2); ctx.lineTo(x + hw + 5, y - 2); }
     else { ctx.moveTo(x - 4, y + 7); ctx.lineTo(x + 4, y + 7); ctx.lineTo(x, y + 11); }
     ctx.fill();
     text(cpu ? NAMES[p.id] + ' · CPU' : NAMES[p.id], x, y - 1.5, 12, '#fff', 'center', 'body');
