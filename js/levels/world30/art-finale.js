@@ -103,7 +103,7 @@ const TTHFNL = (() => {
     c => {
       for (const [x, y] of [[24, 196], [46, 226], [614, 218], [638, 188], [146, 306], [520, 300]]) { const long = x < 60 || x > 600; if (long) T.rope(c, [x, 26, x + 1, y - 40], 3, '#c0a878'); else T.rope(c, [x, y + 6, x, y + 7], 3, '#c0a878'); if (long) { const G1 = T.tube([x + 1, y - 42, x, y, x + 1, y + 30], 9, 1, 1); T.cloth(c, G1.P, '#a4402f', { w: 1.3 }); const L = []; for (let i = 0; i < 9; i++) L.push([x - 4, y - 36 + i * 8, x + 5, y - 32 + i * 8]); Q.lines(c, L, 2.6, '#ecdcb8', still); T.rope(c, [x + 1, y + 32, x + 6, y + 58, x + 1, y + 70, x - 4, y + 58, x, y + 36], 3, '#c0a878'); } }
       for (const x of [146, 514]) { box(c, x - 26, 336, 52, 8, '#7a5034'); for (const d of [-20, 20]) box(c, x + d - 3, 344, 6, 40, '#6b4a34'); } box(c, 0, 26, WD, 8, '#7a5034');
-      T.text(c, 'TEMPUS FUGIT', 146, 322, 11, '#6b4a34', { max: 74 }); T.text(c, 'CARPE DIEM', 514, 322, 11, '#6b4a34', { max: 66 });
+      T.text(c, 'TEMPUS FUGIT', 126, 318, 12, '#6b4a34', { max: 84 }); T.text(c, 'CARPE DIEM', 534, 318, 12, '#6b4a34', { max: 76 });   // (clear of the ring of stones round the glass)
     },
   ];
   const wall = k => sp('fnWall' + k, WD + 4, 384, 0, 0, c => {   // floor k: from the upper deck (y 0) down to its own deck (y 380)
@@ -276,7 +276,7 @@ const TTHFNL = (() => {
   }
 
   /* ---------- the small clock on the left: the same sweep as the great hand; at the top: the hits ---------- */
-  const watch = r => sp('fnWatch' + r, r * 2 + 24, r * 2 + 24, r + 12, r + 12, c => { T.metal(c, T.oval(0, 0, r + 5), T.brass, { w: 2 }); Q.fill(c, T.oval(0, 0, r), '#ecdfc0'); Q.fill(c, T.poly(...arc(0, 0, r, -Math.PI / 2 + K.hand.warnK * TAU, Math.PI * 1.5, 14), 0, 0), 'rgba(190,64,46,0.72)'); const L = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; L.push([Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82, Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97]); } Q.lines(c, L, 1.8, INK, still); Q.ink(c, T.oval(0, 0, r), 1.6, INK); }, 2.4);
+  const watch = r => sp('fnWatch' + r, r * 2 + 24, r * 2 + 24, r + 12, r + 12, c => { T.metal(c, T.oval(0, 0, r + 5), T.brass, { w: 0.01 }); Q.fill(c, T.oval(0, 0, r), '#ecdfc0'); Q.fill(c, T.poly(...arc(0, 0, r, -Math.PI / 2 + K.hand.warnK * TAU, Math.PI * 1.5, 14), 0, 0), 'rgba(190,64,46,0.72)'); const L = []; for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; L.push([Math.cos(a) * r * 0.82, Math.sin(a) * r * 0.82, Math.cos(a) * r * 0.97, Math.sin(a) * r * 0.97]); } Q.lines(c, L, 1.8, INK, still); c.strokeStyle = INK; for (const [d, w] of [[0.4, 1.5], [5.3, 1.9]]) { c.lineWidth = w; c.beginPath(); c.arc(0, 0, r + d, 0, TAU); c.stroke(); } c.lineWidth = 1.6; c.beginPath(); c.arc(0.7, 0.9, r + 5.3, -0.66, 2.48); c.stroke(); }, 2.4);
   function hud(st) {
     const ph = st.ph, big = tthBig(), t = G.clock; if (!ph.c || G.introT > 0.3 || st.cut) return; const x = big ? 70 : 60, y = big ? 192 : 168, r = big ? 36 : 28, word = (s, Y, col, fs) => { ctx.font = tthFont(fs); ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = col; ctx.fillText(s, x, Y); }; ctx.save();
     if (ph.stage === 'climb' || ph.stage === 'lift') {
