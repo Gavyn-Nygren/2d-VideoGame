@@ -215,8 +215,11 @@ MODES.floodclimb = {
       if (Math.random() < dt * 26) GALE.splash(W.front - 10, this.surf(st, W.front - 8) + 10, 0.8); if (W.front > 80.8 * T) { W.mode = 'rise'; W.v = 0; W.y = FF.y(2.2); Sfx.play('ffWave'); fxShake(0.4); GALE.splash(81 * T, FF.y(4), 3.4); GALE.splash(78 * T, FF.y(3), 2.6); } return; }
     if (W.mode === 'valley') return;
     // rising: quick while it is far below the lower one of them, slow when it is close
-    let cap = -1e9; if (!st.roofGo && st.cp >= 3) cap = FF.y(23) + 8; if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1 || st.cp >= 6) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
-    let v = clamp((W.y - low - 165) * 0.6, 17, 300) * this.mercy(st); if (st.roofGo && W.y > FF.y(44) + 26) v = W.y > st.roof.y + 36 ? 340 : 112; if (st.gey.on) v = 900; W.v += (v - W.v) * Math.min(1, dt * 3); W.y = Math.max(W.y - W.v * dt, cap); if (W.y <= cap) W.v = 0;
+    // (as long as somebody has still to come over on the first swing it stays below that, and falls back below it when they fell behind:
+    // the rope would drag them through the water, again and again)
+    const over = p => p.x < 73.4 * T && p.y + p.h < FF.y(22.8) && !st.sw[p.id];
+    let cap = -1e9; if (!st.roofGo && st.cp < 4) cap = st.cp >= 3 && ps.every(p => !p.alive || over(p)) ? FF.y(23) + 8 : FF.y(20); if (st.roofGo && st.cp < 5) cap = FF.y(44) + 24; if (st.lift.y <= FF.y(72) + 1 || st.cp >= 6) cap = FF.y(69); if (st.gey.on) cap = st.tub.y + 128;
+    let v = clamp((W.y - low - 165) * 0.6, 17, 300) * this.mercy(st); if (st.roofGo && W.y > FF.y(44) + 26) v = W.y > st.roof.y + 36 ? 340 : 112; if (st.gey.on) v = 900; W.v += (v - W.v) * Math.min(1, dt * 3); W.y = W.y < cap ? Math.min(cap, W.y + 90 * dt) : Math.max(W.y - W.v * dt, cap); if (W.y <= cap) W.v = 0;
   },
   // a tub has a rim: on the geyser nobody walks or hops out of it (in the shaft there is nowhere else to be)
   rim(st) { const t = st.tub; for (const p of G.players) { const on = p.alive && p.onMover === t; if (!st.gey.on || !p.alive || (!on && p.y + p.h > t.y + 24)) st.aboard[p.id] = false; else if (on) st.aboard[p.id] = true; if (!st.aboard[p.id]) continue; const x = clamp(p.x, t.x + 3, t.x + t.w - p.w - 3); if (x !== p.x) { p.x = x; p.vx = 0; } } },
