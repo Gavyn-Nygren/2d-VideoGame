@@ -53,13 +53,13 @@ function pvGame(v, fn, theme) {
   ctx = v.ctx; G.clock = v.t; if (theme) applyTheme(v.world, v.level && v.level.theme);
   try { return fn(); } finally { ctx = g; G.clock = t; if (theme) { for (const k in C) delete C[k]; Object.assign(C, c); THEME_W = w; } }
 }
-// a level's backdrop, painted small and kept (the eight used last). On the menus it is painted a step at a time (PV.busy:
+// a level's backdrop, painted small and kept (the sixteen used last: a world's page may show four in each of its four cards). On the menus it is painted a step at a time (PV.busy:
 // not all there yet), everywhere else at once
 const pvBacks = wipeable(new Map());
 function pvBack(v, name) {
   const k = (Quill.on() ? 'Q|' : '') + name + (name === 'hills' ? '|' + [v.c.skyTop, v.c.skyBot, v.c.hillFar, v.c.hillNear, v.world].join() : '');
   let q = pvBacks.get(k); if (q) pvBacks.delete(k);
-  else { while (pvBacks.size >= 8) pvBacks.delete(pvBacks.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
+  else { while (pvBacks.size >= 16) pvBacks.delete(pvBacks.keys().next().value); q = { sky: null, clouds: [], layers: [], front: [], done: false }; }
   pvBacks.set(k, q);
   if (!q.done) pvGame(v, () => {
     if (!q.steps) q.steps = Backdrop.build(q, Backdrop.def(name), 0.62);

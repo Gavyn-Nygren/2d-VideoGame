@@ -29,25 +29,25 @@ const seeds = opt('seeds', '1,2,3').split(',').map(Number), maxT = +opt('max', 6
       G.manual = true; G.cpuOn = [true, true]; P.CPU.skillOf = ['normal', 'normal'];
       delete G.results[i];
       P.loadLevel(i);
-      const flips = [[], []], last = [null, null];
+      const flips = [[], []], which = [[], []], last = [null, null];
       let n = 0; const steps = Math.round(maxT / P.DT);
       while (n < steps && G.mode === 'play') {
         for (let k = 0; k < 240 && G.mode === 'play'; k++, n++) {
           P.step(P.DT);
           for (const p of G.players) {
             const i2 = p.input, key = [i2.left, i2.right, i2.down, i2.jump, i2.act].map(Number).join('');
-            if (last[p.id] !== null && key !== last[p.id]) flips[p.id].push(n * P.DT);
+            if (last[p.id] !== null && key !== last[p.id]) { flips[p.id].push(n * P.DT); for (let q = 0; q < 5; q++) if (key[q] !== last[p.id][q]) which[p.id].push([n * P.DT, 'LRDJA'[q], Math.round(p.x / T), Math.round((p.y + p.h) / T)]); }
             last[p.id] = key;
           }
         }
         await new Promise(r => setTimeout(r, 0));
       }
       // the most flips inside any 1 s window
-      const worst = fl => { let b = 0, j = 0, at = 0; for (let k = 0; k < fl.length; k++) { while (fl[k] - fl[j] > 1) j++; if (k - j + 1 > b) { b = k - j + 1; at = fl[j]; } } return b + (b >= 12 ? ' (at ' + at.toFixed(1) + 's)' : ''); };
+      const worst = (fl, wh) => { let b = 0, j = 0, at = 0; for (let k = 0; k < fl.length; k++) { while (fl[k] - fl[j] > 1) j++; if (k - j + 1 > b) { b = k - j + 1; at = fl[j]; } } return b + (b >= 12 ? ' (at ' + at.toFixed(1) + 's: ' + ['L', 'R', 'D', 'J', 'A'].map(c => [c, wh.filter(q => q[1] === c && q[0] >= at && q[0] <= at + 1).length]).filter(q => q[1]).map(q => q.join('')).join(' ') + ', tile ' + wh.find(q => q[0] >= at).slice(2) + ')' : ''); };
       const res = G.results[i];
       let stats = '';
-      try { stats = (P.MODES[mode].stats() || []).map(s => (typeof s === 'string' ? s : s.label + ': ' + (s.value || (s.values || []).join('/')))).join(' | '); } catch (e) { stats = 'ERR ' + e.message; }
-      return { done: !!res, time: res ? Math.round(res.time) : null, room: G.room, stats, flips: [worst(flips[0]), worst(flips[1])], raw: JSON.stringify(G.mst.stats || {}) };
+      try { stats = (P.MODES[mode].stats() || []).map(s => (typeof s === 'string' ? s : Array.isArray(s) ? s.join(': ') : s.label + ': ' + [].concat(s.value || s.values || '').join('/'))).join(' | '); } catch (e) { stats = 'ERR ' + e.message; }
+      return { done: !!res, time: res ? Math.round(res.time) : null, room: G.room, stats, flips: [worst(flips[0], which[0]), worst(flips[1], which[1])], raw: JSON.stringify(G.mst.stats || {}) };
     }, { mode, seed, maxT });
     console.log(`${mode.padEnd(10)} s${seed}: ${r.done ? 'CLEARED ' + r.time + 's' : 'NOT done, room ' + (r.room + 1)}  flips/s Pip ${r.flips[0]} Bo ${r.flips[1]}${errs.length ? '  ERR ' + errs[0] : ''}`);
     console.log('   ' + r.stats);

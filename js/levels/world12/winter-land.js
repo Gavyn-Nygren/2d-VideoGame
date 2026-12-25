@@ -4,6 +4,7 @@
      const land = WINTER.land(id, { f, depth, ice, gaps, x0, x1 })     once, in setup: ground under deep snow along the curve
          f     x => y, the snow the two of them stand on          depth   how far down it is painted
          ice   [[from, to], ...] where the body of it is blue ice instead of rock
+         cut, cutting   another cut of stone than World 12's (QRock[cut] and its options, js/quill-rock.js)
          gaps  [{ x, w }, ...] cracks in it, w to each side of x, painted open; { x, w, deep } how far one can look down
      land.draw()                          in draw(): kept pieces (js/slope.js), over a plain fill that is there at once
      WINTER.bank(id, { f, depth, tone })  a snow bank behind or in front of the way, in kept pieces: bank.draw(). tone 0..1 bluer
@@ -30,7 +31,7 @@ Object.assign(WINTER, {
   paintLand(c, a, b, lo, hi, q) {
     const f = q.f, t = q.t, L = Math.max(a, q.x0), R = Math.min(b, q.x1), n1 = Quill.n1.bind(Quill), h = this._h, line = this.line; if (R <= L) return; c.save(); c.lineCap = c.lineJoin = 'round'; const mx = (L + R) / 2;
     // the body: rock in broken beds, or blue ice
-    const kinds = (q.ice || []).filter(([p, s]) => s > L - 40 && p < R + 40), all = kinds.some(([p, s]) => p <= L - 40 && s >= R + 40); if (!all) for (const _ of QRock.cliff(c, t, L, lo, R, hi, { B: 116, W: 92, seed: 12, tuft: 'snow' })) void _;
+    const kinds = (q.ice || []).filter(([p, s]) => s > L - 40 && p < R + 40), all = kinds.some(([p, s]) => p <= L - 40 && s >= R + 40); if (!all) for (const _ of QRock[q.cut || 'cliff'](c, t, L, lo, R, hi, q.cutting || { B: 116, W: 92, seed: 12, tuft: 'snow' })) void _;
     for (const [p, s] of kinds) { const edge = (X, d) => X + n1(3, d * 0.021) * 34 + n1(7, d * 0.09) * 9, P = Quill.path(g => { g.moveTo(edge(p, lo), lo); for (let y = lo; y <= hi + 20; y += 14) g._add(Math.max(L - 30, edge(p, y)), y, 0); for (let y = hi + 20; y >= lo; y -= 14) g._add(Math.min(R + 30, edge(s, y)), y, 0); g.closePath(); }); if (all) this.iceBody(c, L, lo, R, hi, f); else { const c2 = Quill.cut(c, P); this.iceBody(c2, L, lo, R, hi, f); Quill.glue(c2); Quill.ink(c, P, 1.6, '#2c4258', { seed: 5 }); } }
     QLand.sink(c, f, all ? Object.assign({}, t, { deep: '#1c3048' }) : t, L, R, hi);
     // old snow lies on it, thick in the hollows of the rock, in the layers of the winter

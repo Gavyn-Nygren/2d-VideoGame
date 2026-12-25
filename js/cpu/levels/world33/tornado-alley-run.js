@@ -6,6 +6,8 @@
 (() => {
   const M = () => MODES.tornadorun, press = p => !CPU.last[p.id].jump;
   cpuBrain('tornadorun', {
+    bubblePos: p => STORMCHASE.bubble(p),   // (what it says goes over the person's button, not across it)
+    noIdleStop: true,   // the road never waits: a driver that dozes off beside a person who only looks on would miss every hole
     think(S, p, o, dt) {
       const st = G.mst, out = {}; if (!st || !st.b || st.win || st.lost || st.flow === 'up') return out; const b = st.b, v = Math.max(200, b.vx), next = (t, d = 1400) => st.ev.find(e => e.t === t && !e.done && e.x > b.x - 20 && e.x - b.x < d);
       return p.id ? this.bo(S, p, st, dt, out) : this.pip(S, p, st, b, v, next, out);
@@ -26,14 +28,14 @@
     },
     bo(S, p, st, dt, out) {
       const o = st.o, b = st.b, [bx, by] = M().boAt(st), go = (x, tol = 9) => { const d = x - o.rx; if (Math.abs(d) > tol) out[d > 0 ? 'right' : 'left'] = true; };
-      if (st.flow === 'eye') { const q = st.eye.orb; if (!q) { go(-56, 20); return out; } go(q.rx, 16); if (o.cd <= 0 && q.t > 0.35 && Math.hypot(q.x - bx, q.y - by) < 74) out.act = 'tap'; return out; }
+      if (st.flow === 'eye') { const q = st.eye.orb; if (!q) { go(-56, 20); return out; } go(q.rx, 16); if (o.cd <= 0 && !o.wait && (q.t > 0.35 && Math.hypot(q.x - bx, q.y - by) < 74 || q.t > 0.95 && Math.abs(q.x - bx) < 40)) out.act = 'tap'; return out; }
       if (st.flow === 'sky') { if (o.on && press(p)) out.jump = true; else if (!o.on) out.jump = o.vy < 0; return out; }
       const s = st.ev.find(e => e.t === 's' && !e.done && e.x + 80 > bx && e.x - bx < 600);
       if (!o.on) out.jump = o.vy < b.vy + 100;
       if (s) { const W = { light: -79, wash: 0, branch: -85, banner: 0 }[s.k] || 0, d = s.x + W - bx; if (d < Math.max(200, b.vx) * 0.36 && d > 0 && o.on && press(p)) { out.jump = true; return out; } }
       const q = st.air.filter(a => !a.bat).sort((a, c) => (a.T - a.t) - (c.T - c.t))[0]; if (!q) { go(-56, 24); return out; }
       if (q.kind === 'pet') { go(q.rx, 6); if (q.t < 0.6) cpuSay(p, 'I’ve got it!', 1.6); return out; }
-      go(clamp(q.rx - 14, -120, 8), 14); if (o.cd <= 0 && q.t / q.T > 0.66 && Math.hypot(q.x - bx, q.y - by) < (q.s < 1 ? 92 : 74)) out.act = 'tap'; return out;
+      go(clamp(q.rx - 14, -120, 8), 14); if (o.cd <= 0 && !o.wait && q.t / q.T > 0.68 && Math.abs(q.rx - o.rx) < 46) out.act = 'tap'; return out;   // (a little early is fine: the swing waits for it)
     },
   });
 })();

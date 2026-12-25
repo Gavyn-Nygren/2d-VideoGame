@@ -110,7 +110,7 @@ const Loading = {
 
   // ----- the screen. Its stage is 960 x 540 like the game's, and covers the window
   // the scenery for a world whose levels paint a sky of their own (any other world: hills in its colours)
-  SCENE: { 2: 'blocktown', 5: 'pizza1', 6: 'feedgarden', 7: 'siegenoon', 8: 'slotalley', 13: 'spooktown', 17: 'w17jungle', 28: 'w28dusk', 29: 'njaGrove', 32: 'w32dusk', 33: 'w33farm', 37: 'castledusk', 38: 'ptfNightCity', 42: 'fair-night' },
+  SCENE: { 2: 'blocktown', 5: 'pizza1', 6: 'feedgarden', 7: 'siegenoon', 8: 'slotalley', 13: 'spooktown', 17: 'w17jungle', 28: 'cmdusk', 29: 'njaGrove', 32: 'w32dusk', 33: 'w33farm', 37: 'castledusk', 38: 'ptfNightCity', 42: 'fair-night' },
   RUN: 266, LAP: 2.6, S: 2.15,   // stage px a second, seconds from one log to the next, how big the two are
   show(i) {
     const l = LEVELS[i], T1 = Object.assign({}, BASE_C, WORLDS[l.world].theme, l.theme), z = Math.max(innerWidth / W, innerHeight / H), res = z * Math.min(2, window.devicePixelRatio || 1);
