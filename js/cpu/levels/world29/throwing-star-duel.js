@@ -3,7 +3,7 @@
 
 (() => {
   /* 29-4 Throwing Star Duel (MODES.starduel): the computer duels like a person: it sees a star only a moment after it
-     is thrown or batted back (Easy about 0.42 s, Normal 0.26 s, Hard 0.13 s), then makes up its mind once per star:
+     is thrown or batted back (Easy about 0.5 s, Normal 0.41 s, Hard 0.23 s), then makes up its mind once per star:
      deflect it (Hard mostly, Easy hardly ever), dodge it (duck under a high star, hop a low one), or blunder (stand
      there, or make the wrong move). It reads everything through MODES.starduel.plan(st, id), the same summary the
      prompts and panels use, and presses the same buttons a person would: ▼ to duck, ▲ to hop, the action to throw or
@@ -11,23 +11,35 @@
      comes too early (a whiff).
      How to out-think it (on purpose, so Hard is beatable): two stars close together in different lanes muddle it, a
      quick duck-then-stand feint before a high throw makes it expect a low one, long rallies get harder for it too, and
-     it can't swing while it is in the air or in the middle of its own throw.
-     Its own throws: it waits a beat between stars (Hard 0.9-1.7 s, Normal about 1.1-2.1 s, Easy 1.6-3.2 s), mixes high and
+     it can't swing while it is in the air or in the middle of its own throw. What does not help: always the same lane.
+     After three stars in a row through one lane it knows what comes, so somebody who only hammers the button loses to it.
+     Its own throws: it waits a beat between stars (Hard 1.2-2.3 s, Normal about 1.9-3.6 s, Easy 2.2-4.3 s), mixes high and
      low (Easy mostly high), sometimes follows a star with one in the other lane, throws low at a ducking foe and high
      at a hopping one, and looks where the middle lantern
      will be before throwing (Hard nearly always, Easy seldom). It shuffles along its half now and then. Against a foe
      who camps in a duck, Normal and Hard often send two low stars close together (the second lands as the hop ends).
-     Skill: u = 0 Easy .. 1 Hard sets the lag and how often it parries (Easy 6%, Normal 42%, Hard 72% of the stars it
-     reads right); a bent u2 = u^0.45 (Normal about 0.76) sets blunders (Easy 34%, Normal 12%, Hard 5% a star, more in
-     long rallies) and throw pace, so Normal is a fair fight for an everyday player who dodges but rarely parries.
+     Skill: all its numbers are in ways() below. It parries 3 % (Easy), 17 % (Normal), 42 % (Hard) of the stars it reads
+     right and blunders at 50 %, 41 %, 24 % of them, a little more while it leads in rounds. Counted in December 2026 with
+     simulated people (tools/w29/people.js 29-4, styles lead = attentive, mixed = often distracted, good = skilled): on
+     Easy the attentive one always wins and the distracted one more than half, on Normal about four in five and two in
+     five, on Hard the skilled one wins one match in four. Count again after any change here.
      The five places (December 2026): in the bamboo it throws low while stalks stand in the way (a low star clears both
      lanes); on the lake it hops to the best free post before its own goes under (Easy leaves it late); it waits while the
      dragon is up; on the castle roof it keeps inside plan().bounds. Fire stars: when nothing is coming and its pouch is
      full it sometimes keeps the action held (Hard 30%, Normal 18%, Easy 5% of its throws), and it parries them less often.
      It never touches level state: it only reads st and plan(). Both sides run the same code, mirrored. */
   const lerp = (a, b, u) => a + (b - a) * u;
+  // How well a duelist plays, in numbers. u: 0 Easy, about 0.35 Normal, 1 Hard; lead = by how many rounds it is ahead
+  // (the one ahead gets a little careless, less so on Hard, so that a match isn't over before one has found one's feet).
+  //   lag s until a star is noticed · blunder, parry shares of the stars · aim s by which a swing may come early · pace,
+  //   spread s between its throws (at least, and up to so much more) · tricks 0..1 how often it plays the clever things
+  const ways = (sk, lead = 0) => {
+    const u = Math.pow(clamp((sk - 0.35) / 0.65, 0, 1), 1.7), L = Math.max(0, lead), slow = 1 + L * lerp(0.22, 0.05, u);
+    return { lag: lerp(0.5, 0.23, u), blunder: lerp(0.5, 0.24, u) + L * lerp(0.08, 0.03, u), parry: lerp(0.03, 0.42, u), aim: lerp(0.2, 0.13, u), pace: lerp(2.2, 1.2, u) * slow, spread: lerp(2.1, 1.05, u) * slow, tricks: u };
+  };
   cpuBrain('starduel', {
-    reset(S) { S.seen = {}; S.next = 1 + Math.random(); S.pend = null; S.goal = null; S.goalT = 0; S.foeDuck = -9; S.fire = 0; S.hopAt = 0; S.camp = 0; S.said = 0; S.round = 0; },
+    ways,
+    reset(S) { S.seen = {}; S.next = 1 + Math.random(); S.pend = null; S.goal = null; S.goalT = 0; S.foeDuck = -9; S.fire = 0; S.hopAt = 0; S.camp = 0; S.said = 0; S.round = 0; S.lane = -1; S.same = 0; },
     bubblePos(p) { return { x: cpuCx(p), y: p.y - 28 }; },   // the ninjas are drawn at twice the engine size
     think(S, p, o, dt, info) {
       const out = {}, st = info.mst, M = MODES.starduel;
@@ -41,33 +53,31 @@
         if (G.match.phase !== 'live') return out;
       }
       if (st.res) return out;
-      const sk = info.skill, u = clamp((sk - 0.35) / 0.65, 0, 1);   // 0 Easy, about 0.54 Normal, 1 Hard
-      const u2 = Math.pow(u, 0.45);                                  // the same, bent so Normal sits nearer Hard (about 0.76)
+      const W = info.ways || ways(info.skill, G.match.wins[id] - G.match.wins[1 - id]), u = W.tricks;   // (info.ways: a simulated person's own numbers, tools/w29/people.js)
       const pl = M.plan(st, id);
       if (foe.duck) S.foeDuck = G.time;
       S.camp = foe.duck ? (S.camp || 0) + dt : 0;                    // how long the foe has sat in a duck
       if (me.dizzy > 0) { S.pend = null; S.fire = 0; return out; }
-      const lag = lerp(0.42, 0.13, u);
       // notice the stars flying at me and decide, once per star (and again when it has been batted back)
       const coming = [];
       for (const s of st.stars) {
         if (s.dead || s.passed || s.dir !== -dir) continue;
         const key = s.id + ':' + s.bounces;
         let m = S.seen[key];
-        if (!m) m = S.seen[key] = { at: G.time, plan: null, done: false };
+        if (!m) { m = S.seen[key] = { at: G.time, plan: null, done: false }; if (!s.bounces) { S.same = s.lane === S.lane ? S.same + 1 : 1; S.lane = s.lane; } }
         coming.push({ s, m, t: M.test.tti(s, me) });
       }
       coming.sort((a, b) => a.t - b.t);
       for (const c of coming) {
-        if (c.m.plan || G.time - c.m.at < lag) continue;
-        let blunder = lerp(0.34, 0.05, u2) + 0.035 * c.s.bounces;
+        if (c.m.plan || G.time - c.m.at < W.lag) continue;
+        let blunder = (W.blunder + 0.035 * c.s.bounces) * (c.s.lane === S.lane ? Math.max(0.3, 1.15 - 0.17 * S.same) : 1); // (always the same lane: it soon knows)
         // muddled by a second star in the other lane close behind (or ahead of) this one
         if (coming.some(q => q !== c && q.s.lane !== c.s.lane && Math.abs(q.t - c.t) < 0.42)) blunder += lerp(0.3, 0.2, u);
         // fooled by a feint: the foe was ducking a moment before a fresh HIGH star
         if (c.s.lane === 0 && c.s.bounces === 0 && G.time - S.foeDuck < c.s.age + 0.3 && c.s.age < 0.6) blunder += lerp(0.32, 0.2, u);
-        const parry = lerp(0.06, 0.72, u) * (c.s.blaze ? 0.55 : 1), r = Math.random();
+        const parry = W.parry * (c.s.blaze ? 0.55 : 1), r = Math.random();
         if (r < blunder) c.m.plan = Math.random() < 0.5 ? 'none' : 'wrong';
-        else if (r < blunder + (1 - blunder) * parry) { c.m.plan = 'parry'; c.m.aim = 0.035 + Math.random() * lerp(0.2, 0.085, u); }
+        else if (r < blunder + (1 - blunder) * parry) { c.m.plan = 'parry'; c.m.aim = 0.035 + Math.random() * W.aim; }
         else c.m.plan = 'dodge';
         if (c.m.plan === 'parry' && cpuSolo() && Math.random() < 0.15) cpuSay(p, 'Hi-yah!', 0.9);
       }
@@ -90,7 +100,7 @@
         return out;
       }
       // the lake: off this post before it goes under, towards the higher free one (and not into a high star)
-      if (pl.post && !pl.post.leap && pl.post.free.length && pl.post.sink > lerp(0.72, S.hopAt, u2) && !(pl.star && pl.lane === 0 && pl.tti < 0.6)) {
+      if (pl.post && !pl.post.leap && pl.post.free.length && pl.post.sink > lerp(0.72, S.hopAt, u) && !(pl.star && pl.lane === 0 && pl.tti < 0.6)) {
         const row = st.posts[id], best = pl.post.free.slice().sort((a, b) => row[pl.post.n + a * (id ? -1 : 1)].sink - row[pl.post.n + b * (id ? -1 : 1)].sink)[0];
         if (!CPU.last[id].left && !CPU.last[id].right) { if (best < 0) out.left = true; else out.right = true; S.hopAt = 0.25 + Math.random() * 0.45; } S.pend = null; S.fire = 0; return out;
       }
@@ -105,7 +115,7 @@
         const q = S.pend;
         q.t += dt;
         out.down = q.low;
-        if (q.t > 0.07 && me.duck === q.low && pl.grounded) { if (pl.canThrow) { out.act = 'tap'; if (!CPU.last[id].act) { S.pend = null; S.next = lerp(1.6, 0.9, u2) + Math.random() * lerp(1.6, 0.8, u2); if (S.combo) { S.combo = false; } else if (q.low && S.camp > 1 && Math.random() < 0.15 + 0.5 * u) { S.combo = true; S.next = 0.3; S.comboLow = true; } else if (Math.random() < 0.3 * u) { S.combo = true; S.next = 0.36; S.comboLow = !q.low; } } } }
+        if (q.t > 0.07 && me.duck === q.low && pl.grounded) { if (pl.canThrow) { out.act = 'tap'; if (!CPU.last[id].act) { S.pend = null; S.next = W.pace + Math.random() * W.spread; if (S.combo) { S.combo = false; } else if (q.low && S.camp > 1 && Math.random() < 0.15 + 0.5 * u) { S.combo = true; S.next = 0.3; S.comboLow = true; } else if (Math.random() < 0.3 * u) { S.combo = true; S.next = 0.36; S.comboLow = !q.low; } } } }
         if (q.t > 0.8) S.pend = null;
         return out;
       }

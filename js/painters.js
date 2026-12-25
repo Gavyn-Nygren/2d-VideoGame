@@ -52,11 +52,11 @@ const Painters = {
 
   // Quill.opening() calls this at the start of every frame
   tick() {
-    const now = performance.now(), want = this.can && !this.broken && !G.manual && Quill.on();
+    const now = performance.now(), want = this.can && !this.broken && !G.manual && Quill.helped();
     if (!want) { this.on = false; if (this.hands.length && now - this._idle > 20000) this.stop(); return; }
     // (the laptop slept, or the page was away: that is not the painters' fault)
     const gap = now - this._idle; if (gap > 1000 && this.hands.length) { this._from += gap; for (const h of this.hands) h.at += gap; }
-    this._idle = now; const d = G.level.def, sig = [d.world, d.name, G.lmode && G.lmode.pictures && (d.flowRooms || G.lmode.allRooms) ? 0 : d.roomIndex || 0, canvas.width, canvas.height].join('|');   // (one long adventure in several rooms, whose pictures() names those of all of them, is one job)
+    this._idle = now; const d = G.level.def, sig = [d.world, d.name, G.lmode && G.lmode.pictures && (d.flowRooms || d.painted || G.lmode.allRooms) ? 0 : d.roomIndex || 0, canvas.width, canvas.height].join('|');   // (one long adventure in several rooms, whose pictures() names those of all of them, is one job)
     if (sig !== this._sig || !this.hands.length) this.begin(d, sig);
     if (!this.listed && now - this._from > 9000 || this.hands.some(h => h.jobs.length && now - h.at > 45000)) { this.fail('no answer'); return; } // (one big picture can take a slow computer 15 seconds during play)
     const room = this.room(); if (this._room !== room) this.past(this._room = room); this.spare = this.SPARE; this.take(); this.give();

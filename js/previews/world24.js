@@ -1,13 +1,38 @@
 /* Pip & Bo - Level previews for World 24 Toy Box Town (see js/previews/preview-core.js for how to write one).
    Every top-level name starts with pw24. The whole file is skipped when the preview engine isn't loaded yet.
-   Each level's preview sits between its own BEGIN/END lines (helpers pw24w = train, pw24j = jack-in-the-box,
-   pw24p = pillow fort). */
+   Each level's preview sits between its own BEGIN/END lines (helpers pw24w = train, pw24j = jack-in-the-box, pw24s = slinky,
+   pw24f = pillow fort). All of it is the levels' own art (RAILdraw, JACKDraw, SLKDraw, FORTDraw), posed here by the clock. */
 'use strict';
 
 if (typeof definePreview === 'function') {
-  // a painting from the levels' own art files, kept as a picture
-  const pw24pics = wipeable(new Map());
-  const pw24pic = (c, key, w, h, ox, oy, x, y, s, paint, rot) => { let cv = pw24pics.get(key); if (!cv) { cv = document.createElement('canvas'); cv.width = w * 2; cv.height = h * 2; const q = cv.getContext('2d'); q.scale(2, 2); q.translate(ox, oy); paint(q); pw24pics.set(key, cv); } if (rot) { c.save(); c.translate(x, y); c.rotate(rot); c.drawImage(cv, -ox * s, -oy * s, w * s, h * s); c.restore(); } else c.drawImage(cv, x - ox * s, y - oy * s, w * s, h * s); };
+  // the level's painters at their own size: k card px to a game px, (x, y) of the game at (X, Y) of the card
+  const pw24own = (v, k, x, y, X, Y, fn) => { const c = v.ctx; c.save(); c.translate(X, Y); c.scale(k, k); c.translate(-x, -y); try { v.game(() => Quill.bare(fn)); } finally { c.restore(); } };
+  const pw24pure = paint => c => { const u = Quill.pure; Quill.pure = true; try { paint(Quill.raw(c)); } finally { Quill.pure = u; } };
+  const pw24star = (v, x, y, r, a) => v.pic('star', [-20, -20, 20, 20], pw24pure(c => TOY.star(c, 14, '#d6a848')), x, y, r / 14, { rot: a });
+  // While pictures of a card are still being painted (a slow computer, the first time a page is opened) the card stands
+  // still, with a turning star or its last whole picture, so that nobody sees a cat of eyes and whiskers or a room without
+  // beds. From World 27's cards, with World 37's cure for
+  // cards that waited for good.
+  const pw24Whole = (name, spec) => {
+    const draw = spec.draw, loop = spec.loop, mod = t => ((t % loop) + loop) % loop;
+    definePreview(name, Object.assign(spec, { draw(v, t) {
+      const c = v.ctx, cv = c.canvas, now = performance.now();
+      if (!PV.paced || !cv.dataset || !/^level:/.test(cv.dataset.pv || '')) return draw(v, t);
+      const h = v.pw24 && v.pw24.name === name ? v.pw24 : (v.pw24 = { name, lag: 0, at: -1, last: null, from: now, tries: 0 });
+      if (h.at >= 0) h.lag = mod(t - h.at); // (the clock stood still at h.at)
+      if (h.at >= 0 || !h.last) PV.until = Math.max(PV.until, now + 5 + Math.min(40, h.tries)); // (every waiting card has its turn in each frame, a longer one each time: where drawing alone takes 5 ms, nothing would ever be painted)
+      const u = v.t = mod(t - h.lag), was = PV.busy; PV.busy = false; draw(v, u); const missing = PV.busy; PV.busy = was || missing;
+      if (!missing) {
+        h.at = -1; h.tries = 0; if (now - h.from > loop * 1000) { h.last = null; return; } // (once round without a gap: no copies any more)
+        if (!h.last) h.last = document.createElement('canvas'); if (h.last.width !== cv.width || h.last.height !== cv.height) { h.last.width = cv.width; h.last.height = cv.height; }
+        const q = h.last.getContext('2d'); q.clearRect(0, 0, cv.width, cv.height); q.drawImage(cv, 0, 0); return;
+      }
+      h.at = u; h.from = now; h.tries++; c.save(); c.globalAlpha = 1;
+      if (h.last) { c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(h.last, 0, 0, cv.width, cv.height); }
+      else { const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, '#59605d'); g.addColorStop(1, '#343836'); c.fillStyle = g; c.fillRect(0, 0, v.W, v.H); PV.paced = false; pw24star(v, v.W / 2, v.H / 2, 17, now / 900); PV.paced = true; }
+      c.restore();
+    } }));
+  };
   // ----- BEGIN 24-1 Wind-Up Train Ride preview -----
   // Bo's track layer runs ahead over the rug hills, planks fly out and the rails grow behind it, Pip rides on the roof of
   // the train; round the loop everybody goes. Then it is night and a very big puppy wants to play. The way repeats after
@@ -20,7 +45,7 @@ if (typeof definePreview === 'function') {
     while (x < pw24wP) { if (!looped && x >= L) { looped = true; const n = Math.round(6.2832 * pw24wR / 6); for (let i = 0; i < n; i++) { const a = a0 - i / n * 6.2832; T.push([L + pw24wR * (Math.sin(a0) - Math.sin(a)) + i / n * 10, y0 - pw24wR * (Math.cos(a0) - Math.cos(a)), a]); } x = L + 10; } const y = pw24wY(x), a = Math.atan2(pw24wY(x + 2) - y, 2); T.push([x, y, a]); x += 6 * Math.cos(a); } return pw24wT = T;
   };
   const pw24wAt = s => { const T = pw24wWay(), n = T.length, q = s / 6, i = Math.floor(q), u = q - i, g = k => { const m = ((k % n) + n) % n; return [T[m][0] + Math.floor(k / n) * pw24wP, T[m][1], T[m][2]]; }, a = g(i), b = g(i + 1); let d = b[2] - a[2]; d -= Math.round(d / 6.2832) * 6.2832; return [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, a[2] + d * u]; };
-  definePreview('Wind-Up Train Ride', {
+  pw24Whole('Wind-Up Train Ride', {
     blurb: 'Bo builds the railway right in front of the train while Pip winds the key: over the rug, round the loops and away from a very big puppy.',
     loop: 6, still: 1.75,
     draw(v, t) {
@@ -34,69 +59,65 @@ if (typeof definePreview === 'function') {
         if (dog > 0) { c.save(); c.translate(cx - 60 + dog * 150, -150 - Math.abs(Math.sin(t * 8)) * 16); D.face(t, { s: 1.2, open: 0.5 + 0.3 * Math.sin(t * 9), ear: 0.35 + 0.25 * Math.sin(t * 16), look: [0.9, 0.3] }); c.restore(); }
         // toys that hold the track up
         for (let i = Math.floor(x0 / 125); i <= x1 / 125; i++) { const x = i * 125 + 40, q = ((x % pw24wP) + pw24wP) % pw24wP, y = pw24wY(q) + 6, g = pw24wG(q) + 6, bx = pw24wAt(bs - 30)[0], u = v.seg(bx, x, x + 60), n = Math.max(1, Math.round((g - y) / 48)), kind = ((i % 4) + 4) % 4; if (u <= 0 || g - y < 16) continue; c.save(); c.translate(x, g); c.scale(1, v.ease.out(u)); for (let j = 0; j < n; j++) { c.save(); c.translate(0, -j * (g - y) / n); c.scale(1, (g - y) / n / 48); D.pic('pl' + kind + (kind * 3 + j) % 8, 64, 56, 32, 52, 0, 0, z => D.post(z, kind, (kind * 3 + j) % 8)); c.restore(); } c.restore(); }
-        // the rug, striped, with flowers in it
-        const hill = o => { c.beginPath(); c.moveTo(x0, 400); for (let x = x0; x <= x1; x += 14) c.lineTo(x, pw24wG(x) + o); c.lineTo(x1, 400); c.closePath(); }; c.fillStyle = '#1f4a30'; hill(0); c.fill(); ['#5fbf5a', '#3f9a4c', '#55b254', '#38904a', '#4ca850', '#2f8244'].forEach((m, i) => { c.fillStyle = m; hill(4 + i * 24); c.fill(); }); c.strokeStyle = '#a8e08a'; c.lineWidth = 3; c.beginPath(); for (let x = Math.floor(x0 / 12) * 12; x < x1; x += 12) { const y = pw24wG(x); c.moveTo(x, y + 4); c.lineTo(x - 3, y - 6); } c.stroke(); for (let i = Math.floor(x0 / 90); i < x1 / 90; i++) v.fillCircle(i * 90 + 30, pw24wG(i * 90 + 30) + 40 + (i & 1) * 24, 5, i % 3 ? '#fff6d8' : '#ffd23f'); if (night > 0) { c.fillStyle = `rgba(26,24,90,${0.42 * night})`; hill(-8); c.fill(); }
+        // the rug: hills of old carpet, one picture for the whole way round
+        for (let i = Math.floor(x0 / pw24wP); i * pw24wP < x1; i++) v.pic('hill', [-8, -40, pw24wP + 8, 300], pw24pure(z => RAILbg.cloth(z, pw24wP, 300, pw24wG, { pat: 'rug', cols: ['#5a6e4c', '#8a9468', '#a8503c', '#d9c18a', '#44583f'], size: 60, seed: 4, rim: '#efe0a8', n: 1 })), i * pw24wP, 0, 1);
+        if (night > 0) { c.fillStyle = `rgba(24,28,58,${0.5 * night})`; c.beginPath(); c.moveTo(x0, 400); for (let x = x0; x <= x1; x += 14) c.lineTo(x, pw24wG(x) - 7); c.lineTo(x1, 400); c.fill(); }
         // the rails, up to the layer
         const seg = (w, m, o, on) => { c.strokeStyle = m; c.lineWidth = w; c.beginPath(); for (let k = Math.ceil((s - 620) / 6); k * 6 < bs + 14; k++) { const [x, y, a] = pw24wAt(k * 6), X = x - Math.sin(a) * o, Y = y + Math.cos(a) * o; if (on(k)) c.lineTo(X, Y); else c.moveTo(X, Y); } c.stroke(); };
-        c.lineCap = 'round'; c.lineJoin = 'round'; for (let k = Math.ceil((s - 620) / 24); k * 24 < bs; k++) { const [x, y, a] = pw24wAt(k * 24); c.strokeStyle = '#3a2238'; c.lineWidth = 8; c.beginPath(); c.moveTo(x - Math.sin(a) * 6, y + Math.cos(a) * 6); c.lineTo(x - Math.sin(a) * 13, y + Math.cos(a) * 13); c.stroke(); } seg(12.6, '#3a2238', 5, () => 1); seg(8, '#e8b878', 5, () => 1); c.lineCap = 'butt'; seg(8, '#c88a50', 5, k => ((Math.floor(k / 8) % 2) + 2) % 2); seg(1.8, '#fffaf0', 2.4, () => 1);
+        c.lineCap = 'round'; c.lineJoin = 'round'; for (let k = Math.ceil((s - 620) / 24); k * 24 < bs; k++) { const [x, y, a] = pw24wAt(k * 24); c.strokeStyle = TOY.I; c.lineWidth = 8; c.beginPath(); c.moveTo(x - Math.sin(a) * 6, y + Math.cos(a) * 6); c.lineTo(x - Math.sin(a) * 13, y + Math.cos(a) * 13); c.stroke(); } seg(12.6, TOY.I, 5, () => 1); seg(8, '#c89a62', 5, () => 1); c.lineCap = 'butt'; seg(8, '#a4743f', 5, k => ((Math.floor(k / 8) % 2) + 2) % 2); seg(1.8, '#f0dfba', 2.4, () => 1);
         // the wagons, the engine, Pip on the roof with the key
-        const lift = (a, x, y, fn) => { c.save(); c.translate(x, y); c.rotate(a); fn(); c.restore(); }, rot = s * 0.12; ['dino', 'duck', 'ball'].forEach((k, j) => { const i = 3 - j, [x, y, a] = pw24wAt(s - 32 - i * 70); lift(a, x, y, () => { c.strokeStyle = '#2a1a30'; c.lineWidth = 4; c.beginPath(); c.moveTo(28, -9); c.lineTo(44, -9); c.stroke(); D.rider({ k }, i, t, null, Math.sin(t * 9 + i)); D.wagon(k, i); for (const X of [-18, 18]) D.wheel(X, -7, 7.4, rot, ['#ffd23f', '#e8584a', '#4fa8f0', '#5fc86a'][i % 4]); }); });
-        const [x, y, a] = pw24wAt(s - 32), key = Math.sin(t * 9); lift(a, x, y, () => { D.engine({ tr: { v: 0 }, pip: {}, keyR: t * 7 }, t); for (const [X, R] of [[-19, 10.5], [4, 7.6], [22, 7.6]]) D.wheel(X, -R, R, rot * 9 / R, '#ffd23f'); });
+        const lift = (a, x, y, fn) => { c.save(); c.translate(x, y); c.rotate(a); fn(); c.restore(); }, rot = s * 0.12; ['dino', 'duck', 'ball'].forEach((k, j) => { const i = 3 - j, [x, y, a] = pw24wAt(s - 32 - i * 70); lift(a, x, y, () => { c.strokeStyle = TOY.I; c.lineWidth = 4; c.beginPath(); c.moveTo(28, -9); c.lineTo(44, -9); c.stroke(); D.rider({ k }, i, t, null, Math.sin(t * 9 + i)); D.wagon(k, i); for (const X of [-18, 18]) D.wheel(X, -7, 7.4, rot); }); });
+        const [x, y, a] = pw24wAt(s - 32), key = Math.sin(t * 9); lift(a, x, y, () => { D.engine({ tr: { v: 0 }, pip: {}, keyR: t * 7 }, t); for (const [X, R] of [[-19, 10.5], [4, 7.6], [22, 7.6]]) D.wheel(X, -R, R, rot * 9 / R); });
         const top = Math.abs(((a % 6.2832) + 9.4248) % 6.2832 - 3.1416) > 1.4, [px, py, pa] = pw24wAt(s - 82); lift(pa, px, py, () => v.hero(0, 0, -32, { s: 1.06, face: 1, shadow: false, mood: top ? 'wow' : dog > 0.3 ? 'scared' : 'happy', hands: top || dog > 0.3 ? [[-13, -30], [13, -30]] : [[13 + key * 4, -20], [13 - key * 4, -16]] }));
         // Bo and the planks
-        const [bx, by, ba] = pw24wAt(bs); lift(ba, bx, by, () => { D.pic('lay', 110, 90, 58, 74, 0, 0, z => D.layArt(z)); for (const X of [-34, -10, 16]) D.wheel(X, -6, 7, bs * 0.1, '#ffd23f'); v.hero(1, -2, -16, { s: 1.06, face: 1, shadow: false, mood: dog > 0.3 ? 'wow' : 'happy', hands: [[13, -17], [15, -13]] }); }); for (let i = 0; i < 3; i++) { const u = (t * 2.5 + i / 3) % 1; D.pic('plank', 40, 14, 20, 7, bx + 28 - u * 8 + i * 3, by - 48 + u * 44 - Math.sin(u * 3.14) * 24, z => D.plank(z), { rot: ba + (1 - u) * 5, s: 0.85 }); }
+        const [bx, by, ba] = pw24wAt(bs); lift(ba, bx, by, () => { D.pic('lay', 110, 90, 58, 74, 0, 0, z => D.layArt(z)); for (const X of [-34, -10, 16]) D.wheel(X, -6, 7, bs * 0.1); v.hero(1, -2, -16, { s: 1.06, face: 1, shadow: false, mood: dog > 0.3 ? 'wow' : 'happy', hands: [[13, -17], [15, -13]] }); }); for (let i = 0; i < 3; i++) { const u = (t * 2.5 + i / 3) % 1; D.pic('plank', 40, 14, 20, 7, bx + 28 - u * 8 + i * 3, by - 48 + u * 44 - Math.sin(u * 3.14) * 24, z => D.plank(z), { rot: ba + (1 - u) * 5, s: 0.85 }); }
         c.restore();
       });
       if (night > 0) v.glow(...(() => { const [x, y] = pw24wAt(s + 40); return [(x - cx) * pw24wK, 122 + (y - 24) * pw24wK]; })(), 46, '#ffe6a8', 0.5 * night);
-      if (dog > 0.3 && t < 4.9) v.label('WOOF!', 118, 30, 18, '#ffffff'); if (t > 1.2 && t < 2.1) v.label('WHEEE!', 196, 42 - v.seg(t, 1.2, 2.1) * 8, 18, '#ffd23f');
+      if (dog > 0.3 && t < 4.9) v.label('WOOF!', 118, 30, 18, '#f4ecd8'); if (t > 1.2 && t < 2.1) v.label('WHEEE!', 196, 42 - v.seg(t, 1.2, 2.1) * 8, 18, '#ecc766');
     },
   });
   // ----- END 24-1 Wind-Up Train Ride preview -----
 
   // ----- BEGIN 24-2 Jack-in-the-Box Launch preview -----
-  // the box winds up and pops Pip over the dominoes: a glove knocks the first one down, and a cat opens its eyes
-  definePreview('Jack-in-the-Box Launch', {
+  // the box winds up and pops Pip at the dominoes: a glove knocks the first one down. Then it is night, and a cat opens its eyes
+  pw24Whole('Jack-in-the-Box Launch', {
     blurb: 'Bo pops the spring, Pip flies and punches: over the toy shelves, past the cat, up to the lost teddy.',
-    loop: 6, still: 2.32,
+    loop: 6, still: 2.36,
     draw(v, t) {
-      const c = v.ctx, pic = pw24pic, night = v.ease.inOut(v.seg(t, 3.7, 4.1)) * (1 - v.seg(t, 5.7, 6)); let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#a8d8f0'); g.addColorStop(1, '#fdf0d8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180); for (let i = 0; i < 10; i += 2) { c.fillStyle = 'rgba(255,255,255,0.22)'; c.fillRect(i * 32, 0, 32, 180); }
-      pic(c, 'win', 380, 320, 190, 60, 250, 24, 0.36, q => TOYroom.win(q, 0, 0, 220, 200, 'day')); pic(c, 'tedb', 130, 130, 65, 125, 36, 140, 0.8, q => TOY.teddy(q, 110, 3)); pic(c, 'glb', 130, 130, 65, 125, 302, 140, 0.62, q => TOY.globe(q, 110)); c.fillStyle = 'rgba(246,234,216,0.35)'; c.fillRect(0, 40, 320, 100);
-      if (night > 0) { c.fillStyle = `rgba(20,24,84,${0.72 * night})`; c.fillRect(0, 0, 320, 180); }
-      // the cat comes up behind the shelf
-      if (night > 0) { const y = 176 - 66 * v.ease.out(v.seg(t, 3.9, 4.5)); c.save(); c.translate(76, y); const k = 0.52; c.scale(k, k); const E = '#4a2c30', M = '#a8714c'; for (const f of [-1, 1]) { c.fillStyle = E; c.beginPath(); c.moveTo(f * 26, -70); c.lineTo(f * 88, -146); c.lineTo(f * 104, -40); c.fill(); c.fillStyle = M; c.beginPath(); c.moveTo(f * 36, -72); c.lineTo(f * 84, -130); c.lineTo(f * 97, -44); c.fill(); } c.fillStyle = E; c.beginPath(); c.ellipse(0, 0, 112, 90, 0, 0, 6.3); c.fill(); c.fillStyle = M; c.beginPath(); c.ellipse(0, 0, 106, 84, 0, 0, 6.3); c.fill(); c.fillStyle = '#e8dccc'; c.beginPath(); c.ellipse(0, 50, 50, 30, 0, 0, 6.3); c.fill(); for (const f of [-1, 1]) { const op = v.seg(t, 4.2, 4.5); c.fillStyle = E; c.beginPath(); c.ellipse(f * 46, -8, 30, 28 * op + 3, 0, 0, 6.3); c.fill(); c.fillStyle = '#c8ff5a'; c.beginPath(); c.ellipse(f * 46, -8, 26, 25 * op, 0, 0, 6.3); c.fill(); c.fillStyle = '#1a1030'; c.beginPath(); c.ellipse(f * 46 + 8, -6, 11, 17 * op, 0, 0, 6.3); c.fill(); } c.fillStyle = '#ff9aa8'; c.beginPath(); c.moveTo(-11, 28); c.lineTo(11, 28); c.lineTo(0, 40); c.fill(); c.strokeStyle = 'rgba(255,255,255,0.8)'; c.lineWidth = 3; for (const f of [-1, 1]) for (const d of [-10, 2, 14]) { c.beginPath(); c.moveTo(f * 56, 44 + d * 0.5); c.lineTo(f * 140, 40 + d * 1.8); c.stroke(); } c.restore(); }
-      // the shelf, the dominoes
-      pic(c, 'shelf', 660, 90, 4, 4, 0, 140, 0.5, q => { TOY.shelf(q, -4, 650, 28, 3); q.fillStyle = '#4a2438'; q.fillRect(0, 28, 650, 60); });
-      const hit = 2.3, dm = i => clamp((t - hit - 0.05 - i * 0.2) / 0.34, 0, 1); for (let i = 4; i >= 0; i--) { const a = dm(i), k = t > 5.6 ? 0 : a * a; pic(c, 'dom' + i, 50, 150, 38, 142, 196 + i * 28 + 6, 141, 0.56, q => { q.translate(-14, 0); TOY.domino(q, 28, 134, 1 + i * 2 % 6, 6 - i); }, k * 1.32); }
-      // the box, the spring, Pip in the air
-      const wind = v.seg(t, 0.5, 1.4) * (t < 1.45 ? 1 : 0), fl = v.seg(t, 1.45, 3.1), bx = 92 + v.ease.inOut(v.seg(t, 1.5, 3)) * 20 + (night > 0 ? v.seg(t, 4.4, 5.7) * 120 : 0), air = fl > 0 && fl < 1, by = 140 - (t > 4.6 && t < 5.2 ? Math.sin(v.seg(t, 4.6, 5.2) * 3.14) * 22 : 0);
-      const pl = by - 45 + wind * 5 - (air ? 22 * Math.exp(-fl * 5) * Math.abs(Math.cos(fl * 20)) : 0), px = air ? v.lerp(92, 158, v.ease.out(Math.min(1, fl * 1.9))) - (fl > 0.55 ? (fl - 0.55) * 102 : 0) : bx, py = air ? pl - 25 * Math.sin(Math.min(1, fl) * 3.1416) : pl; for (const [w, m] of [[5, '#2a2440'], [2.8, '#a8b8d4']]) { c.strokeStyle = m; c.lineWidth = w; c.lineJoin = 'round'; c.beginPath(); for (let i = 0; i <= 8; i++) c.lineTo(bx + (i & 1 ? 9 : -9), by - 36 + (pl + 36 - by) * i / 8); c.stroke(); } c.fillStyle = '#3a1430'; c.fillRect(bx - 13, pl - 1, 26, 5); c.fillStyle = '#ffd23f'; c.fillRect(bx - 12, pl, 24, 3);
-      v.hero(1, bx - 28, by - 13, { s: 0.6, face: 1, mood: wind ? 'fierce' : 'happy', shadow: false }); c.fillStyle = '#2a1430'; c.fillRect(bx - 21, by - 38, 44, 32); g = c.createLinearGradient(0, by - 38, 0, by - 6); g.addColorStop(0, '#4fc0e8'); g.addColorStop(1, '#1f62a8'); c.fillStyle = g; c.fillRect(bx - 19.5, by - 36.5, 41, 29); c.fillStyle = '#ffd23f'; c.fillRect(bx - 19.5, by - 36.5, 41, 3.4); c.fillRect(bx - 19.5, by - 11, 41, 3.4); v.fillCircle(bx + 1, by - 21.5, 9, '#fff6e2'); v.star(bx + 1, by - 21.5, 6, '#ff6a54', 0); for (const x of [-13, 15]) { v.fillCircle(bx + x, by - 6, 7.4, '#2a1430'); v.fillCircle(bx + x, by - 6, 5.8, '#e8483a'); v.fillCircle(bx + x, by - 6, 2.2, '#ffd23f'); } const a = t < 1.45 ? wind * 14 : 0; c.strokeStyle = '#ffd23f'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(bx - 20, by - 21); c.lineTo(bx - 20 + Math.cos(a) * 5, by - 21 + Math.sin(a) * 5); c.stroke();
-      const pu = Math.sin(v.seg(t, hit - 0.12, hit + 0.24) * 3.1416); v.hero(0, px, py, { s: 0.62, face: 1, mood: pu > 0 ? 'fierce' : air ? 'wow' : 'happy', shadow: false, vy: air ? -200 : 0 }); const gx = px + 9 + pu * 24, gy = py - 8; if (pu > 0) { c.strokeStyle = '#c8d4e8'; c.lineWidth = 2; c.beginPath(); for (let i = 0; i < 7; i++) c.lineTo(px + 5 + (gx - px - 8) * i / 6, gy + (i & 1 ? 2.6 : -2.6)); c.stroke(); } v.fillCircle(gx, gy, 5.6 + pu * 2.5, '#3a0a1a'); v.fillCircle(gx, gy, 4.4 + pu * 2.5, '#e8303a'); v.fillCircle(gx + 1.6, gy - 2, 1.3, '#ffc0b8');
-      if (t > 1.45 && t < 2) v.label('POP!', bx, 76 - v.seg(t, 1.45, 2) * 10, 17, '#ffd23f'); if (t > hit && t < hit + 0.5) { c.strokeStyle = '#fff6c8'; c.lineWidth = 2; v.circle(gx + 4, gy, 8 + v.seg(t, hit, hit + 0.5) * 16); c.globalAlpha = 1 - v.seg(t, hit, hit + 0.5); c.stroke(); c.globalAlpha = 1; }
-      for (const [x, y, s] of [[128, 62, 1.7], [152, 46, 2]]) if (t < s || t > 5.8) v.star(x, y + Math.sin(t * 3 + x) * 2, 6.5, '#ffd23f', Math.sin(t * 2) * 0.2);
+      const c = v.ctx, E = v.ease.inOut, S = v.seg, night = E(S(t, 3.6, 4)) * (1 - E(S(t, 5.6, 6))), D = JACKDraw, hit = 2.3; v.scene('toy-day', 60 + t * 2, { y: -8 }); if (night > 0) { c.save(); c.globalAlpha = night; v.scene('toy-night', 20 + t * 2, { y: -8 }); c.restore(); }
+      pw24own(v, 0.56, 0, 0, 0, 142, () => {
+        const wind = t < 1.45 ? S(t, 0.5, 1.4) * 3 : 0, fl = S(t, 1.45, 3.2), air = fl > 0 && fl < 1, hop = t > 4.5 && t < 5.1 ? Math.sin(S(t, 4.5, 5.1) * 3.14) * 46 : 0, bx = 150 + E(S(t, 1.7, 3.2)) * 26 + E(S(t, 4.3, 5.8)) * 230 - E(S(t, 5.8, 6)) * 256, since = t - 1.45;
+        const b = { x: bx, y: -hop, tilt: 0, wind, spr: since > 0 ? 42 * Math.exp(-since * 2.6) * Math.cos(since * 17) : wind * 6, popT: since > 0 ? since : 9, pin: 0, crank: wind * 6.3 + t, sq: hop ? 0 : Math.max(0, wind * 0.3), out: 0, wheel: bx * 0.07, vx: 0 }, st = { box: b, kite: { st: 'none', t: 9, vsw: 0 }, phase: 'go', pip: null };
+        const u = Math.min(1, fl * 1.72), top = JACK.top(b), px = air ? (fl < 0.58 ? v.lerp(150, 296, v.ease.out(u)) : v.lerp(296, bx, (fl - 0.58) / 0.42)) : bx, py = air ? (fl < 0.58 ? v.lerp(top, -196, v.ease.out(u)) : v.lerp(-196, top, Math.pow((fl - 0.58) / 0.42, 2))) : top; st.pip = { mode: air ? 'free' : 'box', x: px, y: py, vx: air ? 60 : 0, vy: air && fl < 0.5 ? -420 : 80, face: 1, punch: Math.max(0, 0.3 - Math.abs(t - hit + 0.12)) * (t > hit - 0.26 ? 1 : 0), dizzy: 0, ground: 0, has: null };
+        // the cat gets up behind the shelf
+        if (night > 0) { const up = v.ease.out(S(t, 3.9, 4.6)) * (1 - S(t, 5.6, 5.95)); TOY.cat(150, 90 - up * 190, 230, t, { night: true, gaze: [clamp((bx - 150) / 200, -1, 1), 0.3], open: S(t, 4.3, 4.6), mood: 'hunt', tilt: 0.04 * Math.sin(t * 3) }); }
+        const falls = i => clamp((t - hit - 0.05 - i * 0.18) / 0.34, 0, 1), back = 1 - S(t, 5.75, 6); for (let i = 4; i >= 0; i--) { const a = falls(i); D.dom([1 + i * 2 % 6, 6 - i], 352 + i * 50, 0, a * a * 1.3 * back); }
+        for (let i = 0; i < 2; i++) D.pic('chunk' + i, 330, 500, 14, 16, i * 298 - 4, 0, z => D.chunk(z, 'shelf', i * 2));
+        D.box(st, t); D.pip(st, t); if (t > hit && t < hit + 0.45) { const q = S(t, hit, hit + 0.45); c.globalAlpha = 1 - q; Quill.lines(ctx, Array.from({ length: 8 }, (_, i) => { const a = i * 0.785 + 0.3, r0 = 26 + q * 30; return [344 + Math.cos(a) * r0, -150 + Math.sin(a) * r0, 344 + Math.cos(a) * (r0 + 22), -150 + Math.sin(a) * (r0 + 22)]; }), 5, '#f6e6b4', { a: 0.2, b: 0.5 }); c.globalAlpha = 1; }
+      });
+      if (t > 1.45 && t < 2) v.label('POP!', 84, 52 - S(t, 1.45, 2) * 10, 17, '#ecc766'); for (const [x, y, s] of [[122, 60, 1.72], [146, 42, 1.95]]) if (t < s || t > 5.8) pw24star(v, x, y + Math.sin(t * 3 + x) * 2, 7, Math.sin(t * 2) * 0.2);
     },
   });
   // ----- END 24-2 Jack-in-the-Box Launch preview -----
 
   // ----- BEGIN 24-3 Slinky Stairs preview -----
-  // Pip and Bo, the two ends of one slinky, flip over each other down endless stairs; halfway a vacuum cleaner joins in
-  definePreview('Slinky Stairs', {
+  // Pip and Bo, the two ends of one slinky, flip over each other down the stairs of the house; halfway the vacuum cleaner joins in
+  const pw24sW = 116, pw24sH = 47;
+  pw24Whole('Slinky Stairs', {
     blurb: 'You are the two ends of one slinky! Flip over each other down the whole house, from the attic to the pool.',
     loop: 6, still: 1.18,
     draw(v, t) {
-      const c = v.ctx, pic = pw24pic, SX = 62, SY = 25, n = t / 0.75, i = Math.floor(n), u = v.clamp((n - i) / 0.82, 0, 1), sc = i + v.ease.inOut(n - i), cx = sc * SX, cy = sc * SY; let g = c.createLinearGradient(0, 0, 0, 180); g.addColorStop(0, '#cfeedd'); g.addColorStop(1, '#f4fae8'); c.fillStyle = g; c.fillRect(0, 0, 320, 180);
-      const bx = cx * 0.645; c.fillStyle = 'rgba(255,255,255,0.4)'; for (let a = 0; a < 9; a++) c.fillRect(((a * 40 - bx) % 320 + 320) % 320 - 16 + 0, 0, 18, 180);
-      for (const [k, x, y] of [[0, 230, 20], [1, 60, 26], [2, 420, 40]]) { const X = ((x - bx) % 480 + 480) % 480 - 90; if (X > 330) continue; if (k === 0) pic(c, 'win', 380, 320, 190, 60, X, y, 0.36, q => TOYroom.win(q, 0, 0, 220, 200, 'day')); else pic(c, 'por' + k, 140, 160, 70, 80, X, y + 34, 0.5, q => TOYroom.pic(q, -44, -50, 88, 100, k + 1, 0)); }
-      // the stairs: step k stands at (84 + k * SX - cx, 104 + k * SY - cy)
-      for (let k = i + 6; k >= i - 3; k--) { const x = 84 + k * SX - cx, y = 100 + k * SY - cy; if (x < -SX - 8 || x > 330) continue; pic(c, 'stp' + (k & 1), 140, 330, 8, 10, x - SX / 2, y, 0.55, q => SLKDraw.col(q, { kind: 'carpet', n: k & 1 ? 2 : 1 }, SX / 0.55)); }
-      // the vacuum cleaner bounces down behind them
-      const vk = v.ease.inOut(v.seg(t, 2.6, 3.4)) * (1 - v.ease.inOut(v.seg(t, 5.1, 5.9))); if (vk > 0) { const x = -70 + vk * 92, y = 46 + (x + 60) * 0.36 - Math.abs(Math.sin(t * 9)) * 6; pic(c, 'vbag', 170, 170, 85, 150, x - 15, y - 26, 0.42, q => SLKDraw.vacBag(q)); pic(c, 'vac', 260, 150, 110, 130, x, y, 0.42, q => SLKDraw.vacBody(q)); for (const d of [-52, 34]) { v.fillCircle(x + d * 0.42, y - 6, 7.6, '#1a1024'); v.fillCircle(x + d * 0.42, y - 6, 5, '#5a5070'); } for (const d of [2, 17]) { v.fillCircle(x + d, y - 28, 6.4, '#3a0a20'); v.fillCircle(x + d, y - 28, 5.2, '#fffbe0'); v.fillCircle(x + d + 2, y - 27.4, 2.3, '#2a1030'); } }
-      // the two ends: the one behind flips over the one in front
-      const at = k => [84 + k * SX - cx, 100 + k * SY - cy], A = at(i), B = at(i + 1), D = at(i + 2), F = [v.lerp(A[0], D[0], u), v.lerp(A[1], D[1], u) - Math.sin(u * 3.1416) * 62 - 6 * Math.sin(u * 3.1416)], rot = u * 6.2832, fly = i & 1, E = []; E[fly] = [F[0], F[1] - 9, u < 1 ? rot : 0]; E[1 - fly] = [B[0], B[1] - 9, 0];
-      const P = E.map(e => { const s = Math.sin(e[2]), q = -Math.cos(e[2]); return [e[0] + s * 11, e[1] + q * 11, s, q]; }); for (const k of [1 - fly, fly]) { const e = E[k]; c.save(); c.translate(e[0], e[1]); c.rotate(e[2]); v.hero(k, 0, 9, { s: 0.7, face: 1, mood: k === fly && u < 1 ? 'wow' : 'happy', shadow: false }); c.restore(); }
-      const f0 = c.lineCap; c.lineCap = 'round'; const at2 = q => { const a = P[0], b = P[1], K = 26 + Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.42, w = 1 - q, X = [a[0], a[0] + a[2] * K, b[0] + b[2] * K, b[0]], Y = [a[1], a[1] + a[3] * K, b[1] + b[3] * K, b[1]], h = Z => w * w * w * Z[0] + 3 * w * w * q * Z[1] + 3 * w * q * q * Z[2] + q * q * q * Z[3], d = Z => w * w * (Z[1] - Z[0]) + 2 * w * q * (Z[2] - Z[1]) + q * q * (Z[3] - Z[2]); return [h(X), h(Y), Math.atan2(d(Y), d(X)) + 1.5708]; };
-      for (const f of [0, 1]) for (let k = 0; k < 26; k++) { const z = k / 25, q = at2(z - Math.sin(z * 6.283) * 0.07); for (const [w, m] of f ? [[3, 'rgba(40,16,50,0.85)'], [1.9, SLKDraw.hue[Math.round(z * 37)]]] : [[1.8, '#5a2a68']]) { c.strokeStyle = m; c.lineWidth = w; c.beginPath(); c.ellipse(q[0], q[1], 9, 3.3, q[2], f ? -0.1 : 3.04, f ? 3.24 : 6.38); c.stroke(); } } c.lineCap = f0;
-      for (let k = i - 1; k < i + 6; k++) if (k % 2 === 0 && k > n - 0.6) { const [x, y] = at(k + 0.5); if (x < 330) v.star(x, y - 74 + Math.sin(t * 3 + k) * 2, 6.5, '#ffd23f', Math.sin(t * 2 + k) * 0.2); } if (u >= 1 || (i > 0 && u < 0.25)) v.label('Perfect!', (u >= 1 ? D : B)[0], (u >= 1 ? D : B)[1] - 40, 11, '#ffffff');
+      const SX = pw24sW, SY = pw24sH, n = t / 0.75, i = Math.floor(n), u = v.clamp((n - i) / 0.82, 0, 1), sc = i + v.ease.inOut(n - i); v.scene('house-landing', 90 + sc * 16, { y: 0 });
+      pw24own(v, 0.55, sc * SX, sc * SY, 84, 104, () => {
+        const at = k => [k * SX, k * SY]; for (let k = i + 5; k >= i - 3; k--) { const [x, y] = at(k), m = ((k % 4) + 4) % 4; SLKDraw.pic('pvst' + m, SX + 22, 330, 8, 14, x - SX / 2, y, z => { z.beginPath(); z.rect(-8, -14, SX + 22, 330); z.clip(); SLKDraw.col(z, { kind: 'carpet', n: m }, SX); }); }
+        const vk = v.ease.inOut(v.seg(t, 2.6, 3.3)) * (1 - v.ease.inOut(v.seg(t, 5.2, 5.9))); if (vk > 0) { const x = sc * SX - 300 + vk * 175, y = Math.round((x - 10) / SX) * SY; SLKDraw.vacuum({ vac: { x, y: v.lerp(y, (x + 20) / SX * SY, 0.6) - Math.abs(Math.sin(t * 9)) * 7, spin: t * 9, nap: 0, full: 0, bonk: 0, on: 1 }, e: [{ x: sc * SX }, { x: sc * SX }] }, t); }
+        // the end behind flips over the one in front
+        const A = at(i), B = at(i + 1), Z = at(i + 2), fly = i & 1, h = Math.sin(u * 3.1416), e = [], base = id => ({ id, face: 1, walk: 0, ch: 0, sq: 0, vx: 0, vy: 0 }); e[fly] = Object.assign(base(fly), u < 1 ? { st: 'air', x: v.lerp(A[0], Z[0], u), y: v.lerp(A[1], Z[1], u) - 120 * h, rot: u * 6.2832 } : { st: 'on', x: Z[0], y: Z[1], rot: 0 }); e[1 - fly] = Object.assign(base(1 - fly), { st: 'on', x: B[0], y: B[1], rot: 0 });
+        const st = { e, combo: 3, phase: 'show', vac: { on: vk > 0.3 }, flap: 0, last: fly }; SLKDraw.coil(st, t); for (const q of e) SLKDraw.hero(st, q, t);
+        for (let k = i - 1; k < i + 5; k++) if (k % 2 === 0 && k > n - 0.6) { const [x, y] = at(k + 0.5); SLKDraw.pic('pvstar', 44, 44, 22, 22, x, y - 150 + Math.sin(t * 3 + k) * 4, z => TOY.star(z, 15, '#d6a848'), { rot: Math.sin(t * 2 + k) * 0.2 }); }
+      });
+      if (u >= 1 || (i > 0 && u < 0.25)) { const k = (u >= 1 ? i + 2 : i + 1) - sc; v.label('Perfect!', 84 + k * SX * 0.55, 104 + k * SY * 0.55 - 44, 12, '#f4ecd8'); }
     },
   });
   // ----- END 24-3 Slinky Stairs preview -----
@@ -107,34 +128,34 @@ if (typeof definePreview === 'function') {
   const pw24fK = 0.36, pw24fX = 298, pw24fTower = ['bed', 'cushion', 'keep', 'brick', 'roll'];
   const pw24fArc = (a, b, h, u) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u - 4 * h * u * (1 - u)];
   const pw24fFluff = (D, x, y, n, u, seed) => { if (u <= 0 || u >= 1) return; const R = Brush.rng(seed); for (let i = 0; i < n; i++) { const a = R(-3.1, 0), q = R(0.4, 1) * 150, w = 1 - (1 - u) * (1 - u); D.feather({ x: x + Math.cos(a) * q * w + Math.sin(u * 9 + i) * 8, y: y + Math.sin(a) * q * w * 0.8 + u * u * 150, a: i + u * 6, s: R(0.9, 1.5), col: i % 5 ? 0 : 1 + i % 2 }, Math.min(1, (1 - u) * 3)); } };
-  definePreview('Pillow Fort Battle', {
+  pw24Whole('Pillow Fort Battle', {
     blurb: 'Stack a soft fort for your teddy king, then throw pillows, socks and one plush whale until the other king falls off his.',
     loop: 6.4, still: 4.78,
     draw(v, t) {
       const c = v.ctx, D = FORTDraw, S = v.seg, FY = PFORT.FY, CX = PFORT.CX, st = { R: { k: 'castle' }, midJ: 0 };
-      v.scene('fort-castle', 0, { y: -3 });
-      v.game(() => {
+      v.scene('fort-castle', 4, { y: 0 });
+      v.game(() => Quill.bare(() => {
         c.save(); c.translate(160, 180); c.scale(pw24fK, pw24fK); c.translate(-CX, -(FY + 62));
-        const g = c.createLinearGradient(0, FY - 60, 0, FY + 80); g.addColorStop(0, '#d08a5a'); g.addColorStop(1, '#8a4a3a'); c.fillStyle = g; c.fillRect(CX - 460, FY - 58, 920, 140); D.pic('rug', 1330, 130, 665, 40, CX, FY, z => D.rug(z)); D.box0(st);
+        D.pic('floor0', 704, 190, 2, 32, CX - 350, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); D.pic('floor0', 704, 190, 2, 32, CX - 1050, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); D.pic('floor0', 704, 190, 2, 32, CX + 350, FY - 58, z => TOYroom.floor(z, 700, 156, 0, '#a07048')); for (const s of [0, 1]) D.pic('rug' + s, 690, 130, s ? 10 : 680, 44, CX, FY, z => D.rug(z, s)); D.box0(st);
         const drop = u => 1 - v.ease.out(u) + Math.sin(Math.min(1, u) * 3.14) * 0.03, fall = S(t, 4.5, 5.4), top = PFORT.top();
         for (const k of [0, 1]) {
           const s = k ? 1 : -1, bx = CX + s * pw24fX; c.save(); c.translate(bx - PFORT.bx(k), 0); D.bed(st, k); c.restore();
           const h0 = k ? 2.85 : 3.15, wob = t > h0 && t < 4.5 ? Math.sin((t - h0) * 13) * 0.1 * Math.exp(-(t - h0) * 2) * s : 0, th = k ? fall * fall * 1.5 : 0; let h = 0; // how far the fort leans
           const put = (H, i, fn) => { const a = (wob + th * (0.45 + i * 0.14)) * (i ? 1 : 0.1), y = top - Math.cos(a) * H + (i ? th * th * 40 * i : 0), x = bx + Math.sin(a) * H; c.save(); c.translate(x, y); c.rotate(a * 1.1); fn(); c.restore(); };
-          pw24fTower.forEach((kind, i) => { const [hw, hh] = PFORT.KIND[kind]; h += hh; const late = i === 4 ? S(t, 0.62 + k * 0.12, 0.85 + k * 0.12) : 1; if (late > 0) put(h + (1 - late * late) * 90, i, () => D.pic('b' + kind + k + i % 4, hw * 2 + 16, hh * 2 + 16, hw + 8, hh + 8, 0, 0, z => D.box(z, kind, k, i % 4))); else { const y = top - h - 90, sw = Math.sin(t * 5 + k) * 0.05; c.save(); c.translate(bx, y - 96); c.rotate(sw); c.strokeStyle = '#fff6e6'; c.lineWidth = 2.4; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(0, 36); c.lineTo(q * hw * 0.7, 96 - hh); c.stroke(); } D.pic('bal' + k, 90, 100, 45, 48, 0, 0, z => D.balArt(z, k)); D.pic('b' + kind + k + i % 4, hw * 2 + 16, hh * 2 + 16, hw + 8, hh + 8, 0, 96, z => D.box(z, kind, k, i % 4)); c.restore(); } h += hh; });
-          const sit = S(t, 1.05 + k * 0.12, 1.35 + k * 0.12), K = PFORT.KIND.king; if (sit > 0) { const scared = k ? t > 2.85 && t < 4.5 : t > 3.15 && t < 3.9, H = h + K[1] + (1 - sit * sit) * 130, face = m => D.pic('king' + k + m, 80, 80, 40, 46, 0, 0, z => D.king(z, k, m), { s: 1.16 }); if (!k || fall <= 0) put(H, 5, () => { face(scared ? 1 : 0); D.crown(0, -26, 0, 0.95); }); else { const u = S(t, 4.5, 5.25), [x, y] = pw24fArc([bx, top - H], [CX + 118, FY - 4], 70, u); c.save(); c.translate(x, y); c.rotate(-u * 6.28); face(2); c.restore(); } }
+          pw24fTower.forEach((kind, i) => { const [hw, hh] = PFORT.KIND[kind]; h += hh; const late = i === 4 ? S(t, 0.62 + k * 0.12, 0.85 + k * 0.12) : 1; if (late > 0) put(h + (1 - late * late) * 90, i, () => D.boxPic(kind, k, i % 4, 0, 0)); else { const y = top - h - 90, sw = Math.sin(t * 5 + k) * 0.05; c.save(); c.translate(bx, y - 96); c.rotate(sw); c.strokeStyle = '#d9c08a'; c.lineWidth = 2.4; for (const q of [-1, 1]) { c.beginPath(); c.moveTo(0, 36); c.lineTo(q * hw * 0.7, 96 - hh); c.stroke(); } D.balPic(k); D.boxPic(kind, k, i % 4, 0, 96); c.restore(); } h += hh; });
+          const sit = S(t, 1.05 + k * 0.12, 1.35 + k * 0.12), K = PFORT.KIND.king; if (sit > 0) { const scared = k ? t > 2.85 && t < 4.5 : t > 3.15 && t < 3.9, H = h + K[1] + (1 - sit * sit) * 130, face = m => D.kingPic(k, m); if (!k || fall <= 0) put(H, 5, () => { face(scared ? 1 : 0); D.crown(0, -26, 0, 0.95); }); else { const u = S(t, 4.5, 5.25), [x, y] = pw24fArc([bx, top - H], [CX + 118, FY - 4], 70, u); c.save(); c.translate(x, y); c.rotate(-u * 6.28); face(2); c.restore(); } }
         }
         // the heroes: Pip throws twice, Bo once
         const px = CX - 178, bxx = CX + 196, h1 = [px, FY - 108], h2 = [bxx, FY - 108], T1 = [CX + pw24fX - 44, top - 236], T0 = [CX - pw24fX + 44, top - 236], win = t > 5.05, aim = t < 2.2 ? S(t, 1.5, 2.15) : t > 3.3 && t < 3.9 ? S(t, 3.3, 3.85) : 0, back = t < 2.5 ? S(t, 1.85, 2.45) : 0, hop = win ? Math.abs(Math.sin((t - 5.05) * 6)) * 34 : 0;
         for (const [k, x, a, y] of [[0, px, aim, hop], [1, bxx, back, 0]]) { const d = k ? -1 : 1, wh = !k && t > 3.2 && t < 3.9; v.hero(k, x, FY - y, { s: 2.1, face: d, mood: win ? (k ? 'sad' : 'joy') : a > 0 ? 'grit' : k && t > 4.5 ? 'wow' : 'happy', hands: a > 0 || (k ? t < 2.5 : t < 2.2) || wh ? [[-10 - a * 5, -31], [4 - a * 5, -33]] : win && !k ? [[-12, -33], [12, -33]] : [[-8, -16], [10, -16]] }); if ((k ? t < 2.5 : t < 2.2) || wh) D.shot(wh ? 'whale' : 'pillow', x - d * a * 16, FY - (wh ? 128 : 112), -d * a * 0.7, k, t); }
-        if (aim > 0.1) { c.fillStyle = '#ffe0c0'; for (let i = 1; i < 11; i++) { const [x, y] = pw24fArc(h1, T1, 130, i / 18); c.globalAlpha = aim * (1 - i / 12); v.fillCircle(x, y, 7 - i * 0.35, '#ffe9cc'); } c.globalAlpha = 1; }
+        if (aim > 0.1) { for (let i = 1; i < 11; i++) { const [x, y] = pw24fArc(h1, T1, 130, i / 18); c.globalAlpha = aim * (1 - i / 12); v.fillCircle(x, y, 8.4 - i * 0.35, TOY.I); v.fillCircle(x, y, 6.6 - i * 0.35, '#f0d2b4'); } c.globalAlpha = 1; }
         const fly = (a, b, t0, t1, type, k) => { const u = S(t, t0, t1); if (u <= 0 || u >= 1) return; const [x, y] = pw24fArc(a, b, 130, u); D.shot(type, x, y, type === 'whale' ? (u - 0.5) * 1.3 : u * 9 * (k ? -1 : 1), k, t); }; fly(h1, T1, 2.2, 2.85, 'pillow', 0); fly(h2, T0, 2.5, 3.15, 'pillow', 1); fly(h1, T1, 3.9, 4.5, 'whale', 0);
         pw24fFluff(D, T1[0], T1[1], 14, S(t, 2.85, 4.1), 3); pw24fFluff(D, T0[0], T0[1], 14, S(t, 3.15, 4.4), 5); pw24fFluff(D, T1[0] + 40, T1[1] + 30, 46, S(t, 4.5, 6.3), 8);
         if (t > 4.5) { const u = v.ease.inOut(S(t, 4.55, 5.05)), [x, y] = pw24fArc([CX + pw24fX, top - 290], [px, FY - 106 - hop], 110, u); D.crown(x, y, u * 6.28 * (u < 1 ? 1 : 0), 1 + u * 0.4); }
         c.restore();
-      });
-      if (t > 4.5 && t < 5.2) v.label('WHUMP!', 262, 28 - S(t, 4.5, 5.2) * 6, 19, '#ffffff');
-      const q = t < 0.5 ? v.ease.inOut(S(t, 0, 0.5)) : 1 - v.ease.inOut(S(t, 5.95, 6.38)); if (q < 1) v.game(() => { c.save(); c.scale(1 / 3, 1 / 3); c.translate(0, -q * 630); blitSprite(artSprite('pf-quilt', W, H + 80, 0, 0, z => D.quilt(z), 1), 0, 0); c.restore(); });
+      }));
+      if (t > 4.5 && t < 5.2) v.label('WHUMP!', 262, 28 - S(t, 4.5, 5.2) * 6, 19, '#f4ecd8');
+      const q = t < 0.5 ? v.ease.inOut(S(t, 0, 0.5)) : 1 - v.ease.inOut(S(t, 5.95, 6.38)); if (q < 1) v.game(() => Quill.bare(() => { c.save(); c.scale(1 / 3, 1 / 3); c.translate(0, -q * 630); blitSprite(D.quiltPic(), 0, 0); c.restore(); }));
     },
   });
   // ----- END 24-4 Pillow Fort Battle preview -----

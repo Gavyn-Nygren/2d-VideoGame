@@ -83,6 +83,9 @@ const Quill = {
   _force: 0, _stamps: new Map(), _tones: {},
 
   on() { if (this._force) return this._force > 0; const L = G.level; return !!(L && L.def.drawn && G.mode !== 'title'); },
+  // do the painters in the background (js/painters.js) paint this level's pictures? A hand-drawn level's, and those of a level with
+  // a style of its own that asks for them (def.painted: World 32's comic; its look stays as it is, only the work moves)
+  helped() { const L = G.level; return this.on() || !this._force && !!(L && L.def.painted && G.mode !== 'title'); },
   with(fn) { const f = this._force; this._force = 1; try { return fn(); } finally { this._force = f; } },
   without(fn) { const f = this._force; this._force = -1; try { return fn(); } finally { this._force = f; } },
   raw(c) { return c._c || c; },

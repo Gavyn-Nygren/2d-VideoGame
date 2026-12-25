@@ -2,7 +2,7 @@
    mountains, trees, cottages, a little town, fairground tents, mist at the foot of the hills, a soft sun bloom), small
    drifting motes that suit each world (pollen, snow, embers, fireflies, petals ...), birds, and a soft light finish
    over the whole scene. Drawing only: placement comes from hash() and G.clock, never Math.random(). World 32 (comic
-   book) and World 40 (hand-drawn) keep their own looks: artPlain() turns all of this off there. */
+   book) keeps its own look: artPlain() turns all of this off there. */
 'use strict';
 
 /* ---------- which scenery a backdrop gets ---------- */
@@ -291,7 +291,7 @@ const AMBIENCE_LEVEL = {
   '9-1': 'embers|', '9-2': 'dust|birds', '9-3': 'snow|', '9-4': 'embers|',
   '11-4': '|birds', '12-1': '|', '12-4': '|', '13-3': 'dust|', '14-3': 'pollen|flies', '15-2': '|',
   '17-1': 'dust|', '17-3': 'pollen|', '19-3': 'dust|',
-  '22-1': 'bubbles|', '22-3': 'bubbles|', '22-4': '|gulls', '23-3': '|',
+  '22-1': 'bubbles|', '22-3': 'bubbles|', '22-4': '|', '23-3': '|',
   '26-2': 'glow|', '26-3': 'pollen|birds', '26-4': 'glow|', '28-4': 'dust|birds', '29-4': 'dust|',
   '31-2': 'dust|', '33-3': '|', '34-1': '|', '34-3': 'dust|', '34-4': '|',
   '36-1': '|', '36-2': '|', '36-3': '|', '36-4': '|', '39-1': 'dust|', '39-4': '|',
@@ -401,7 +401,7 @@ function drawMotes() {
       ctx.fillStyle = kind === 'leaves' ? ['rgba(150,190,90,0.6)', 'rgba(205,165,80,0.6)', 'rgba(120,170,110,0.6)'][i % 3] : 'rgba(255,196,214,' + (0.5 + w * 0.25) + ')';
       ctx.beginPath(); ctx.ellipse(0, 0, 3 + w * 1.4, 1.5 + w * 0.6, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     } else if (kind === 'bubbles') {
-      x = wrap(u * (W + 40) + Math.sin(t * 1.2 + i * 1.9) * 7 - cam, W + 40) - 20; y = wrap(v * (H + 20) - t * (18 + w * 20), H + 20) - 10;
+      x = wrap(u * (W + 40) + Math.sin(t * 1.2 + i * 1.9) * 7 - cam, W + 40) - 20; y = wrap(v * (H + 20) - t * (18 + w * 20), H + 20) - 10; if (G.lmode && G.lmode.wetAt && !G.lmode.wetAt(x, y)) continue; // (none in the sky)
       ctx.strokeStyle = 'rgba(235,250,255,' + (0.3 + w * 0.2) + ')'; ctx.lineWidth = 1; circle(x, y, 1.6 + w * 2); ctx.stroke();
     }
   }

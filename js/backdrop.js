@@ -4,7 +4,7 @@
    as it climbs), made with the painters in js/brush.js. Each strip repeats sideways and is painted once into a picture.
    Backdrop.scene(name, def):
      sky(c, w, h, R)        the still sky, w x h = the screen (960 x 540)
-     clouds: { n, y: [top, bottom], w: [narrow, wide], pal, speed, par }
+     clouds: { n, y: [top, bottom], w: [narrow, wide], pal, speed, par, paint: a painter of your own instead of Brush.cloud }
      layers: [ { par: 0.1,             how fast it slides (0 = never, 1 = with the ground)
                  w: 1.6,               its width in screens before it repeats
                  tall: 0,              px it goes on above the picture (y down to -tall), for tree tops and cliffs that must
@@ -39,7 +39,7 @@ const Backdrop = {
     const k = this.key(name), b = this.cache.get(k), J = this.job; this._up.add(name); this.last = name;
     if (b) { this.cache.delete(k); this.cache.set(k, b); return b; }
     const n = J && J.k === k ? J : this.begin(name, k);
-    if (Painters.on && Quill.on() && this.sent(n)) return n.b;
+    if (Painters.on && Quill.helped() && this.sent(n)) return n.b;
     if (Quill.opens) { this.job = n; let done = false; do done = n.steps.next().done; while (!done && !Quill.over()); if (done) return this.finish(n); Quill.waits(); return n.b; } // (a drawn level that opens: a layer or two a frame)
     while (!n.steps.next().done);
     return this.finish(n);
@@ -59,7 +59,7 @@ const Backdrop = {
   // the pictures a scene is made of, from far to near: make() paints one, set(cv) puts it in its place. b gets all its places at once
   parts(b, S, sc) {
     const parts = [{ id: 'sky', make: () => this.pic(W, H, sc, c => S.sky(c, W, H, Brush.rng(11))), set: cv => { b.sky = cv; }, rest: true }], none = b.sky = Quill.none;
-    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21), n = q.n || 6; for (let i = 0; i < n; i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62, o = { x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: none }; b.clouds.push(o); parts.push({ id: 'cloud' + i, make: () => this.pic(pw, ph, Math.min(2, sc), c => Brush.cloud(c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)), set: cv => { o.cv = cv; }, rest: i === n - 1 }); } }
+    if (S.clouds) { const q = S.clouds, R = Brush.rng(q.seed || 21), n = q.n || 6; for (let i = 0; i < n; i++) { const w = R(q.w[0], q.w[1]), pw = w * 1.3, ph = w * 0.62, o = { x: (i + R(0.1, 0.9)) / q.n * (W + 400), y: R(q.y[0], q.y[1]), v: (q.speed || 5) * R(0.6, 1.4) * (w / q.w[1]), par: (q.par === undefined ? 0.05 : q.par) * (0.5 + w / q.w[1]), w: pw, h: ph, cv: none }; b.clouds.push(o); parts.push({ id: 'cloud' + i, make: () => this.pic(pw, ph, Math.min(2, sc), c => (q.paint || Brush.cloud).call(Brush, c, pw / 2, ph * 0.94, w, q.pal || {}, i * 7 + 3)), set: cv => { o.cv = cv; }, rest: i === n - 1 }); } }
     // (a copy past the strip's end is the same drawing moved over: clouds and leaves get their ragged shape from where they are)
     const mk = (L, i, w) => {
       const up = L.tall || 0, res = L.blur > 1.5 ? sc * 0.5 : sc;

@@ -9,10 +9,10 @@
    (Nov 2026); he skipped RC Car Chase, Teddy Zipline, Lights Out Tidy-Up, Marble Run Maker, Toy Soldier March and
    Slot Car Grand Prix.
    Each level's def sits between its own BEGIN/END lines. */
-// a kid's bedroom by day: soft blue wallpaper fading to a warm lamp glow; a cosy carpet floor, wooden shelves, toy-block colours
+// an old nursery by day: faded wallpaper, warm wood, a worn carpet
 WORLDS[23] = { name: 'Toy Box Town', blurb: 'Ride a wind-up train, pop out of a jack-in-the-box, flop down the slinky stairs and win the pillow fort battle!',
-  theme: { skyTop: '#9fc4f0', skyBot: '#fff0d8', hillFar: '#e8c6e0', hillNear: '#d6a9cf', sun: 'rgba(255, 240, 200, 0.95)', sunGlow: 'rgba(255, 220, 160, 0.4)',
-    stone: '#c98a52', stoneLight: '#dca06a', stoneEdge: '#8e5a2e', grass: '#7cc4e8', grassDark: '#4f93c0', plank: '#e8574a', plankDark: '#a33328', rope: '#f6d65a', ropeDark: '#a8862a' } };
+  theme: { skyTop: '#a9b8bb', skyBot: '#efe0c4', hillFar: '#cbb59c', hillNear: '#b59c82', sun: 'rgba(255, 240, 204, 0.95)', sunGlow: 'rgba(244, 212, 156, 0.4)',
+    stone: '#a9784a', stoneLight: '#c29462', stoneEdge: '#6f4a2c', grass: '#7f9a90', grassDark: '#56706a', plank: '#a8503c', plankDark: '#6f2f26', rope: '#cfae62', ropeDark: '#866a2c' } };
 
 const W24_STUB_MAP = [...Array(15).fill('.'.repeat(32)), '..1.2' + '.'.repeat(27), '#'.repeat(32), '#'.repeat(32)];
 LEVELS.push(
@@ -20,7 +20,7 @@ LEVELS.push(
   // Gavyn's pick: "one cranks the key, the other switches the tracks across the floor". One ride through the whole room:
   // Pip winds the engine, Bo lays the track in front of it. RAIL has the room; the map is only its size and two spawns.
   Object.assign({ name: 'Wind-Up Train Ride', world: 23, kind: 'team', mode: 'windtrain', recordName: 'Wind-Up Train Ride 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['rail-rug', 'rail-block', 'rail-book', 'rail-sofa', 'rail-night', 'rail-quilt', 'rail-dawn'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenesInTurn: true, scenes: ['rail-rug', 'rail-block', 'rail-book', 'rail-sofa', 'rail-night', 'rail-quilt', 'rail-dawn'],
     cam: { zoom: 1, min: 0.4, look: 0, pad: [100, 100], y: 0.55, leash: false },
     jobs: {
       winder: { title: 'Driver', act: 'wind', legend: '<kbd>A</kbd><kbd>D</kbd> run along the roofs <kbd>W</kbd> jump <kbd>S</kbd> duck',
@@ -39,7 +39,7 @@ LEVELS.push(
   // One trip along the toy shelves: Bo drives the box and works its spring, Pip flies off it and punches. The mode builds
   // everything (JACK.fresh); the map is only its size and the two spawns.
   Object.assign({ name: 'Jack-in-the-Box Launch', world: 23, kind: 'team', mode: 'jackbox', recordName: 'Jack-in-the-Box Launch 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenesInTurn: true, scenes: ['toy-day', 'toy-desk', 'toy-night', 'toy-ceil'],
     cam: { zoom: 1.14, min: 0.6, look: 120, pad: [150, 100], y: 0.6, leash: false },
     jobs: {
       jack: { title: 'Jack', act: 'punch', legend: '<kbd>A</kbd><kbd>D</kbd> steer in the air <kbd>W</kbd> jump off',
@@ -57,8 +57,8 @@ LEVELS.push(
   // ----- BEGIN 24-3 Slinky Stairs (mode 'slinky', js/levels/world24/slinky-stairs.js) -----
   // Pip and Bo are the two ends of one slinky, walking down a whole house. The mode builds it all (SLK.course).
   Object.assign({ name: 'Slinky Stairs', world: 23, kind: 'team', mode: 'slinky', recordName: 'Slinky Stairs 2',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
-    cam: { zoom: 1.2, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenesInTurn: true, scenes: ['house-attic', 'house-landing', 'house-hall', 'house-kitchen', 'house-garden'],
+    cam: { zoom: 1.3, min: 0.6, look: 110, pad: [150, 120], y: 0.56, leash: false },
     act: { label: 'flip' },
     legend: { pip: '<kbd>A</kbd><kbd>D</kbd> steer in the air', bo: '<kbd>←</kbd><kbd>→</kbd> steer in the air', pad: 'stick ◀ ▶ steer in the air,' },
     tip: 'You are the two ends of one slinky! Whoever is behind flips over. Flip just as your partner lands for a perfect one.',
@@ -73,7 +73,7 @@ LEVELS.push(
   // then the pillow fight. The towers are real (a small physics engine). Five rounds in five make-believes: castles, ships
   // on a blanket sea, lights out, the floor is lava, the moon. The map is only the two starts.
   Object.assign({ name: 'Pillow Fort Battle', world: 23, kind: 'versus', mode: 'pillowfort',
-    big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenes: ['fort-castle', 'fort-sea', 'fort-dark', 'fort-lava', 'fort-moon'],
+    drawn: true, big: true, noTiles: true, ownStep: true, ownHUD: true, noFalls: true, scenesInTurn: true, scenes: ['fort-castle', 'fort-sea', 'fort-dark', 'fort-lava', 'fort-moon'],
     match: { bestOf: 5, roundTime: 60 },
     cam: { zoom: 0.8, min: 0.55, look: 0, pad: [100, 80], y: 0.6, leash: false },
     act: { label: 'throw' },

@@ -23,24 +23,27 @@ IRON_BRAINS.leg = {
     }
     const w = P.why;
     if (w === 'ramp') {
-      const pl = P.plate, at = pl.x0 - 20;
+      const pl = P.plate, x0 = pl.x0 - 20, ox = cpuCx(o), same = o.alive && ph.ledgeOf[o.id] === ph.ledgeOf[p.id] && ox < pl.x0 + 30;
+      // two before one ramp: whoever is nearer to it goes first, the other stands a step behind
+      bst.behind = same && (Math.abs(ox - x0) < Math.abs(cx - x0) - (bst.behind ? -8 : 8) || Math.abs(ox - cx) < 9 && p.id !== ph.first);
+      const at = bst.behind ? Math.min(x0, ox) - 32 : x0;
       const v = ph.vents.find(q => q.plate === pl.i);
       const ventDue = v && (v.state !== 'idle' || ironLegVentSoon(S, pl));
       if (p.grounded && ironLegRampOk(S, pl, cx) && !ventDue && cx < pl.x0 + 4) { out.right = true; bst.running = true; }
       else if (bst.running && !p.grounded) out.right = true;
-      else { bst.running = false; ironLegNear(bst, out, p, at, 5); }
+      else { bst.running = false; ironLegNear(bst, out, p, Math.max(at, ironLegLedge(pl.from)[1] + 14), 5); }
       return ironLegCpuCrow(bst, p, ph, out);
     }
     if (w === 'climb' || w === 'hop') return ironLegCpuClimb(bst, p, o, P, ph, out, dt);
     if (w === 'brace') {
       const b = ph.blocks.find(q => q.from === ph.ledgeOf[p.id]);
-      if (b && cx < b.x + b.w + 4) { out.right = true; return ironBrainHop(bst, out, p); }   // over the block to its far side
+      if (b && (cx < b.x + b.w + 4 || p.ground === b.solid)) { out.right = true; return ironBrainHop(bst, out, p); }   // over the block to its far side
       ironLegNear(bst, out, p, P.x, 4);
       // close: lean into its side and hold the action
       if (p.grounded && b && Math.abs(cx - P.x) < 22) { out.act = true; out.right = false; out.left = cx > b.x + b.w / 2; }
       return out;
     }
-    if (w === 'drop') { ironLegNear(bst, out, p, P.x, 6); if (p.grounded && p.ground && p.ground.kind === 'ledge' && Math.abs(cx - P.x) < 12) { out.left = out.right = false; out.down = true; } return ironBrainHop(bst, out, p); }
+    if (w === 'drop') { const on = p.grounded && p.ground && p.ground.kind === 'ledge'; ironLegNear(bst, out, p, P.x, on ? 6 : 1); if (on && Math.abs(cx - P.x) < 12) { out.left = out.right = false; out.down = true; } return ironBrainHop(bst, out, p); }
     if (w === 'ride' || w === 'press' || w === 'lift') return ironLegCpuPiston(bst, p, o, P, ph, out);
     if (w === 'lever') { ironLegNear(bst, out, p, P.x, 4); if (p.grounded && Math.abs(cx - P.x) < 16 && ironBrainTap(bst, 'lever', 0.4)) out.act = 'tap'; return ironBrainHop(bst, out, p); }
     if (w === 'knee') {

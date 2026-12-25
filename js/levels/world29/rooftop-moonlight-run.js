@@ -25,11 +25,11 @@
    GOLD HELP (announced, counted): two misses in one place = a golden rope for that hero until the end of the part: it
    reaches further and lets go by itself at the right moment.
    plan(st, id) says what to do now; the prompts and the computer read it. Rules use st.clock and K.hash only.
-   Art: roof-art.js (ROOF), ninja-art.js (NJA). */
+   Art: roof-art.js (ROOF), ninja-pen.js and ninja-folk.js (NJA). */
 (() => {
   const K = NINJA, TAU = Math.PI * 2, COLS = 1160, ROWS = 104, Y0 = 2600, PB = 1500, TH = 150;
   const S = {
-    run: 300, slide: 540, jump: 570, g: 1500, reach: 300, rope: 168, relA: 0.45, relB: 1.02, leash: 640, idleWait: 12, trip: 0.45, toss: 0.95,
+    run: 300, slide: 540, jump: 570, g: 1500, reach: 300, rope: 168, relA: 0.45, relB: 1.02, leash: 640, apart: 1240, idleWait: 25, trip: 0.45, toss: 0.95,
     logL: 215, logNeed: 1.5, blast: 262, ride: 262, rideT: 6.6, floors: 7, drop0: 2.6, dropT: 2.35, fall: 3.3, jumpA: 0.55, jumpB: 0.95, goldT: 235, silverT: 380,
   };
   const PARTS = [{ title: 'Lantern Lane', sub: 'Light up the town', scene: 'rfTown' }, { title: 'The Temple Bell', sub: 'Shh... or not', scene: 'rfTemple' }, { title: 'Kite Harbour', sub: 'Catch your own kite', scene: 'rfRiver' }, { title: 'The Firework Works', sub: 'Mind the fuse', scene: 'rfWorks' }, { title: 'The Moon Pagoda', sub: 'Up! It is coming down!', scene: 'rfMoon' }, { title: 'The Great Lantern', sub: 'The whole town is waiting', scene: 'rfMoon' }];
@@ -38,7 +38,7 @@
   /* ---------- the way ---------- */
   function build() {
     const c = { roofs: [], hooks: [], lamps: [], obs: [], x: [0, 0, 0, 0, 0, 0] }; let x = 0, y = Y0, part = 0, v = 0, L = null;
-    const lamp = (X, Y) => c.lamps.push({ x: X, y: Y, i: c.lamps.length, part });
+    const lamp = (X, Y, o) => c.lamps.push(Object.assign({ x: X, y: Y, i: c.lamps.length, part }, o));
     const roof = (w, k = 'ridge', o = {}) => {
       y = (part === 5 ? PB + 40 : Y0) + (o.at || 0); const r = L = { i: c.roofs.length, x0: x, x1: x + w, w, y, k, h: o.h === undefined ? H0[k] : o.h, part, v: v++ }; c.roofs.push(r); x += w;
       for (const [q, d] of o.on || []) { const X = r.x0 + d; if (q === 'l' || q === 'L') for (let i = 0; i < (q === 'L' ? 5 : 3); i++) lamp(X + i * 54, top(r, X + i * 54) - 40); else if (q === 'a') for (const [e, u] of [[-56, 62], [0, 100], [56, 62]]) lamp(X + e, top(r, X) - u); else c.obs.push({ x: X, k: q, duck: q === 'wash' || q === 'beam', r, i: c.obs.length }); }
@@ -47,49 +47,64 @@
     const gap = (g, n = 2) => { const a = x, b = x + g; for (let i = 1; i <= n; i++) { const u = i / (n + 1); lamp(a + g * u, y - 74 - Math.sin(u * Math.PI) * 34); } x = b; };
     const hooks = (g, list, k, o = {}) => { for (const [dx, up, q = {}] of list) { const ids = k === 'kite' ? [0, 1] : [null]; for (const id of ids) c.hooks.push(Object.assign({ x: x + dx + (id === 1 ? 46 : 0), y: y - up - (id === 1 ? 44 : 0), k, id, i: c.hooks.length, L: S.rope, vx: 0, vy: 0, part, v: v++, t: 0, ph: 'wait' }, q)); const h = c.hooks[c.hooks.length - 1]; if (k !== 'kite') for (let i = 0; i < 5; i++) { const a = -0.62 + i * 0.31; lamp(h.x + Math.sin(a) * S.rope, h.y + Math.cos(a) * S.rope); } else for (let i = 0; i < 4; i++) lamp(x + dx + 40 + (q.tow || 400) * (i + 0.6) / 4, y - up + S.rope - 24 - (i & 1) * 22); } x += g; if (o.end) for (let i = 0; i < o.end; i++) lamp(x - 110 + i * 50, y - 130 + i * 22); };
     const cut = p => { part = p; c.x[p] = x; };
+    // (where a jump or a hop comes down there are 130 px and more of clear roof before the next thing: tools/w29/landings.js)
     // 1 Lantern Lane
-    roof(780, 'ridge', { on: [['l', 330], ['cat', 540], ['a', 540]] }); gap(120); roof(430, 'gable', { on: [['L', 100]] }); gap(130); roof(560, 'ridge', { on: [['cat', 170], ['a', 170], ['wash', 400]] }); gap(140); roof(500, 'slide', { on: [['L', 130]] }); gap(200, 3); roof(430, 'ridge', { on: [['l', 160]] });
-    hooks(390, [[195, 250]], 'mast', { end: 2 }); roof(560, 'ridge', { at: -20, on: [['cat', 230], ['a', 230], ['l', 380]] }); gap(130); roof(410, 'arch', { on: [['L', 100]] }); hooks(800, [[190, 255], [605, 255]], 'mast', { end: 2 });
-    roof(450, 'gable', { on: [['L', 110]] }); gap(150); roof(620, 'ridge', { at: 20, on: [['wash', 210], ['fish', 400], ['a', 400]] }); gap(140); roof(520, 'slide', { on: [['L', 140]] }); hooks(860, [[250, 280], [660, 260]], 'mast', { end: 2 }); roof(480, 'ridge', { on: [['l', 150]] });
+    roof(780, 'ridge', { on: [['l', 330], ['cat', 540], ['a', 540]] }); gap(120); roof(430, 'gable', { on: [['L', 100]] }); gap(130); roof(720, 'ridge', { on: [['cat', 235], ['a', 235], ['wash', 550]] }); gap(140); roof(500, 'slide', { on: [['L', 130]] }); gap(200, 3); roof(430, 'ridge', { on: [['l', 160]] });
+    hooks(390, [[195, 250]], 'mast', { end: 2 }); roof(620, 'ridge', { at: -20, on: [['cat', 290], ['a', 290], ['l', 440]] }); gap(130); roof(410, 'arch', { on: [['L', 100]] }); hooks(800, [[190, 255], [605, 255]], 'mast', { end: 2 });
+    roof(450, 'gable', { on: [['L', 110]] }); gap(150); roof(650, 'ridge', { at: 20, on: [['wash', 230], ['fish', 430], ['a', 430]] }); gap(140); roof(520, 'slide', { on: [['L', 140]] }); hooks(860, [[250, 280], [660, 260]], 'mast', { end: 2 }); roof(480, 'ridge', { on: [['l', 150]] });
     // 2 The Temple Bell
     cut(1); gap(150); roof(640, 'slide', { h: 130, on: [['L', 170]] }); gap(180, 3); for (let i = 0; i < 4; i++) { roof(170, 'gate', { at: -30 + (i & 1) * 34 }); gap(118, 1); } roof(660, 'arch', { h: 84, on: [['cat', 330], ['a', 330], ['l', 460]] }); hooks(820, [[200, 260], [620, 260]], 'cedar', { end: 2 }); roof(560, 'gable', { h: 104, on: [['L', 170]] }); gap(150);
-    const b = roof(1120, 'flat', { on: [['l', 90]] }); c.bell = { x: b.x0 + 470, y: b.y, r: b }; for (let i = 0; i < 12; i++) lamp(b.x0 + 620 + i * 76, b.y - 190 - Math.sin(i / 11 * Math.PI) * 190); x += 700; c.fling = roof(520, 'ridge', { on: [['l', 240]] });
+    const b = roof(1120, 'flat', { on: [['l', 90]] }); c.bell = { x: b.x0 + 470, y: b.y, r: b }; for (let i = 0; i < 12; i++) lamp(b.x0 + 620 + i * 76, b.y - (i < 6 ? 236 + (i & 1) * 26 : 190 + Math.sin(i / 11 * Math.PI) * 190), i < 6 ? { up: b.y - 312 } : null); x += 700; c.fling = roof(520, 'ridge', { on: [['l', 240]] });
     // 3 Kite Harbour
-    cut(2); gap(150); roof(500, 'gable', { on: [['L', 120]] }); hooks(800, [[170, 245, { tow: 430, T: 1.75 }]], 'kite', { end: 2 }); roof(460, 'ridge', { on: [['fish', 230], ['a', 230]] }); gap(140); roof(380, 'arch', { on: [['l', 130]] }); hooks(1340, [[170, 245, { tow: 330, T: 1.4 }], [770, 250, { tow: 360, T: 1.5 }]], 'kite', { end: 2 });
-    roof(540, 'slide', { on: [['L', 150]] }); gap(190, 3); for (let i = 0; i < 3; i++) { roof(200, 'boat', { at: 60 + (i & 1) * 26 }); gap(140, 1); } roof(300, 'boat', { at: 40 }); hooks(400, [[200, 236]], 'mast', { end: 2 }); roof(600, 'ridge', { on: [['wash', 260], ['l', 420]] });
+    cut(2); gap(150); roof(500, 'gable', { on: [['L', 120]] }); hooks(800, [[170, 245, { tow: 430, T: 1.75 }]], 'kite', { end: 2 }); roof(560, 'ridge', { on: [['fish', 340], ['a', 340]] }); gap(140); roof(380, 'arch', { on: [['l', 130]] }); hooks(1340, [[170, 245, { tow: 330, T: 1.4 }], [770, 250, { tow: 360, T: 1.5 }]], 'kite', { end: 2 });
+    roof(540, 'slide', { on: [['L', 150]] }); gap(190, 3); for (let i = 0; i < 3; i++) { roof(200, 'boat', { at: 60 + (i & 1) * 26 }); gap(140, 1); } roof(300, 'boat', { at: 40 }); hooks(400, [[200, 236]], 'mast', { end: 2 }); roof(620, 'ridge', { on: [['wash', 280], ['l', 440]] });
     // 4 The Firework Works
-    cut(3); gap(150); roof(760, 'ridge', { on: [['l', 160], ['keg', 500], ['a', 500]] }); gap(140); roof(480, 'gable', { on: [['L', 120]] }); gap(150); roof(620, 'ridge', { on: [['beam', 180], ['keg', 390], ['a', 390]] }); hooks(800, [[195, 250], [600, 255]], 'rocket', { end: 2 }); roof(560, 'slide', { on: [['L', 150]] }); gap(200, 3); roof(520, 'ridge', { on: [['beam', 230], ['l', 330]] }); gap(150); roof(420, 'arch', { on: [['L', 110]] });
-    hooks(400, [[198, 252]], 'rocket', { end: 2 }); roof(680, 'ridge', { on: [['keg', 200], ['a', 200], ['beam', 440]] }); gap(150); const e = roof(900, 'flat', { on: [['l', 180]] }); c.rocket = { x: e.x0 + 560, y: e.y, r: e };
+    cut(3); gap(150); roof(760, 'ridge', { on: [['l', 160], ['keg', 500], ['a', 500]] }); gap(140); roof(480, 'gable', { on: [['L', 120]] }); gap(150); roof(660, 'ridge', { on: [['beam', 220], ['keg', 430], ['a', 430]] }); hooks(800, [[195, 250], [600, 255]], 'rocket', { end: 2 }); roof(560, 'slide', { on: [['L', 150]] }); gap(200, 3); roof(520, 'ridge', { on: [['beam', 230], ['l', 330]] }); gap(150); roof(420, 'arch', { on: [['L', 110]] });
+    hooks(400, [[198, 252]], 'rocket', { end: 2 }); roof(820, 'ridge', { on: [['keg', 290], ['a', 290], ['beam', 620]] }); gap(150); const e = roof(900, 'flat', { on: [['l', 180]] }); c.rocket = { x: e.x0 + 560, y: e.y, r: e };
     // the ride: lanterns now left, now right
-    for (let i = 0; i < 9; i++) for (const d of [-26, 26]) lamp(rideX(c, 0.9 + i * 0.6) + [150, -150][i & 1] + d, rideY(0.9 + i * 0.6) - 40 - (d > 0 ? 22 : 0));
+    for (let i = 0; i < 9; i++) for (const d of [-26, 26]) { const X = rideX(c, 0.9 + i * 0.6) + [150, -150][i & 1], Y = rideY(0.9 + i * 0.6) - 40; lamp(X + d, Y - (d > 0 ? 22 : 0), { kite: [X, Y - 128], v: i, first: d < 0 }); }
     // 5 The Moon Pagoda
-    part = 4; c.px = c.rocket.x + 1500; c.x[4] = 1e9; for (let i = 0; i < S.floors - 1; i++) { const s = side(i), w = fw(i); for (let k = 0; k < 3; k++) lamp(c.px - s * (w * 0.1) + s * k * w * 0.2, fy(i) - 42); }
+    part = 4; c.px = c.rocket.x + 1500; c.x[4] = 1e9; for (let i = 0; i < S.floors - 1; i++) { const s = side(i), w = fw(i); for (let k = 0; k < 3; k++) lamp(c.px - s * (w * 0.1) + s * k * w * 0.2, fy(i) - 42, { up: fy(i) - 112, fl: i }); }
     // 6 The Great Lantern
     x = c.px + 860; part = 5; c.x[5] = 1e9; c.castle = roof(560, 'ridge', { on: [['l', 340]] }); hooks(840, [[205, 262], [620, 258]], 'mast', { end: 2 }); roof(480, 'gable', { h: 100, on: [['L', 120]] }); gap(150); const m = c.last = roof(1050, 'flat', { on: [['L', 110]] }); c.moon = { x: m.x0 + 640, y: m.y };
+    for (const q of c.lamps) stand(c, q);
     c.w = x; return c;
   }
-  const top = (r, x) => r.y - ROOF.rise(r.k === 'gate' || r.k === 'boat' ? 'flat' : r.k, clamp((x - r.x0) / r.w, 0, 1), r.h), slopeOf = (r, x) => (top(r, Math.min(r.x1, x + 5)) - top(r, Math.max(r.x0, x - 5))) / (Math.min(r.x1, x + 5) - Math.max(r.x0, x - 5));
+  // Nothing hangs in the air: a sky lantern waits on a thin bamboo cane that stands on the ridge under it or down in the street
+  // (q.ft: its foot, q.r: the roof), on a cord from the eave (q.up: where the cord is tied), or on the cord of a small kite (q.kite)
+  function stand(c, q) {
+    if (q.up !== undefined || q.kite) return; let r = null; for (const o of c.roofs) if (q.x > o.x0 + 4 && q.x < o.x1 - 4 && o.y > q.y - 200) r = o;
+    q.r = r; q.ft = r ? top(r, q.x) + 5 : (q.part === 5 ? PB + 330 : Y0 + 300);
+  }
+  const top = (r, x) => r.y - ROOF.rise(r.k === 'gate' || r.k === 'boat' ? 'flat' : r.k, clamp((x - r.x0) / r.w, 0, 1), r.h), slopeOf = (r, x) => { const X = clamp(x, r.x0 + 5, r.x1 - 5); return (top(r, X + 5) - top(r, X - 5)) / 10; };   // (never 0 / 0: a hero may stand up to 7 px past the eaves)
   const side = i => (i & 1 ? -1 : 1), fw = i => 640 - i * 48, fy = i => PB - i * TH; // the pagoda's floors: the corner to climb by, width, height
   const rideX = (c, t) => c.rocket.x + Math.max(0, t - 1) * 60, rideY = t => Y0 - 200 - S.ride * Math.max(0, t);
 
   /* ---------- the tick ---------- */
   function start(st) {
-    st.c = build(); st.total = st.c.lamps.length; st.lit = 0; st.clock = 0; st.state = 'go'; st.t = 0; st.part = -1; st.mix = 1; st.was = null; st.blast = null; st.log = { a: 0, w: 0, hits: 0 }; st.did = {}; st.fw = []; st.slow = 1; st.drops = []; st.show = 0; st.party = false; ROOF.lit = 0; ROOF.show = 0;
+    st.c = build(); st.total = st.c.lamps.length; st.lit = 0; st.clock = 0; st.state = 'go'; st.t = 0; st.part = -1; st.trail = []; st.view = null; st.blast = null; st.log = { a: 0, w: 0, hits: 0 }; st.did = {}; st.fw = []; st.slow = 1; st.drops = []; st.show = 0; st.party = false; ROOF.lit = 0; ROOF.show = 0;
     st.h = [0, 1].map(id => ({ id, x: id ? 130 : 200, y: top(st.c.roofs[0], 160), vx: 0, vy: 0, face: 1, air: false, duck: false, on: st.c.roofs[0], rope: null, a: 0, w: 0, len: 0, coy: 0, buf: 0, toss: null, trip: 0, inv: 0, fails: 0, gold: false, last: null, lastT: -9, land: -9, seat: false, fl: 0, soot: -9 })); K.fx(st); mirror(st);
   }
   const to = (st, s) => { st.state = s; st.t = 0; }, lead = st => Math.max(st.h[0].x, st.h[1].x), rear = st => Math.min(st.h[0].x, st.h[1].x), roofs = st => st.c.roofs;
-  function partTo(st, i, quiet) { if (i <= st.part) return; st.was = st.part < 0 ? null : PARTS[st.part].scene; st.part = i; st.mix = st.was === null || st.was === PARTS[i].scene ? 1 : 0; if (!quiet) HUD.chapter(PARTS[i].title, PARTS[i].sub); for (const h of st.h) h.gold = false; if (i === 3) Music.cue({ song: 'escapes', amb: 'city' }); if (i === 4) Music.cue({ song: 'dragon', amb: 'wind' }); if (i === 5) Music.cue({ song: 'ninja', amb: 'night' }); }
+  function partTo(st, i, quiet) { if (i <= st.part) return; st.part = i; if (!quiet) HUD.chapter(PARTS[i].title, PARTS[i].sub); for (const h of st.h) h.gold = false; if (i === 3) Music.cue({ song: 'escapes', amb: 'city' }); if (i === 4) Music.cue({ song: 'dragon', amb: 'wind' }); if (i === 5) Music.cue({ song: 'ninja', amb: 'night' }); }
   function tick(st, dt0) {
     if (!st.h) return; K.track(st); st.waiting = st.state !== 'end' && K.idle(st, dt0, S.idleWait); const live = G.introT <= 0 && !st.waiting, dt = dt0 * st.slow; st.slow = 1;
     if (!st.waiting) { st.clock += dt; st.t += dt; } if (st.state === 'go') for (let i = 3; i >= 0; i--) if (lead(st) >= st.c.x[i] - (i ? 40 : 0) && i > st.part) { partTo(st, i); break; }
-    st.mix = Math.min(1, st.mix + dt * 0.8);
+    turn(st, dt0);
     if (!st.waiting) {
       hooksGo(st, dt);
-      if (st.state === 'go') { for (const h of st.h) walk(st, h, dt, live); if (live) { board(st); blast(st, dt); zip(st); } } else if (st.state === 'bell') bell(st, dt, live); else if (st.state === 'fly') fly(st, dt, live); else if (st.state === 'float') float(st, dt); else if (st.state === 'tower') tower(st, dt, live); else if (st.state === 'topple') topple(st, dt, live); else finale(st, dt);
+      if (st.state === 'go') { for (const h of st.h) walk(st, h, dt, live); held(st); if (live) { board(st); blast(st, dt); zip(st); } } else if (st.state === 'bell') bell(st, dt, live); else if (st.state === 'fly') fly(st, dt, live); else if (st.state === 'float') float(st, dt); else if (st.state === 'tower') tower(st, dt, live); else if (st.state === 'topple') topple(st, dt, live); else finale(st, dt);
       if (live) take(st);
     }
     for (const p of G.players) { p.pendingJump = false; p.pendingAct = false; }
     ROOF.lit = st.lit / st.total; ROOF.show = st.show; camera(st, dt0); K.tickFx(st, dt); mirror(st);
+  }
+  // which country lies behind (st.view: now, next, and how far the change has come; ok = the next one is painted)
+  function turn(st, dt) {
+    const name = PARTS[Math.max(0, st.part)].scene, w = st.view || (st.view = { now: name, next: null, u: 0, up: 0, ok: false }), V = Cam.view();
+    w.up += ((st.part >= 4 && st.state !== 'fly' ? clamp((PB + 60 - V.y) * (H / V.h) - 470, -80, 1400) : 0) - w.up) * Math.min(1, dt * 4);
+    if (name !== (w.next || w.now)) { if (w.next && w.u > 0.5) w.now = w.next; w.next = name === w.now ? null : name; w.u = 0; w.ok = false; }
+    if (w.next && (w.ok || !Painters.on)) { w.u += dt * 0.55; if (w.u >= 1) { w.now = w.next; w.next = null; w.u = 0; } }
   }
   function camera(st, dt) {
     if (Cam.cfg === undefined) return; const sw = st.h.some(h => h.rope), s = st.state, b = st.c.bell, want = { go: st.part === 5 && rear(st) > st.c.last.x0 - 60 ? 0.9 : st.part === 3 ? 0.96 : sw ? 0.98 : 1.14, bell: 0.86, fly: 0.82, float: 0.8, tower: 0.86, topple: 0.72, end: 0.86 }[s] || 1, y = { go: st.part === 5 ? 0.7 : 0.6, bell: 0.7, fly: 0.62, float: 0.5, tower: 0.66, topple: 0.6, end: 0.72 }[s] || 0.6;
@@ -118,7 +133,7 @@
     h.vy += S.g * dt * (h.vy < 0 && (i.jump || i.up) ? 0.86 : 1); h.vy = Math.min(h.vy, 900); const y0 = h.y; h.x = Math.min(wallAt(st, h), Math.max(40, h.x + h.vx * dt)); h.y += h.vy * dt; settle(st, h, y0); if (h.air) hits(st, h);
     if (h.air && h.y > (h.on ? h.on.y : Y0) + 190 && h.vy > 0) fallen(st, h);
   }
-  const wallAt = (st, h) => { const c = st.c, r = h.on; return r === c.bell.r && !st.log.done ? c.bell.x + 140 : r === c.rocket.r ? r.x1 - 60 : r === c.last ? r.x1 - 30 : 1e9; };
+  const wallAt = (st, h) => { const c = st.c, r = h.on; return r === c.bell.r && !st.log.done ? c.bell.x + 140 : r === c.rocket.r ? r.x1 - 60 : r === c.last ? c.moon.x + 165 : 1e9; };   // (the last one: the great lantern's right post)
   function jump(st, h, m) { h.air = true; h.vy = -S.jump + Math.min(0, m * h.vx * 0.5); h.buf = 0; h.coy = 0; h.duck = false; Sfx.play('rfJump', h.id); FX.dust(h.x, h.y, 0, 3); }
   function settle(st, h, y0) { for (const r of roofs(st)) { if (r.x0 > h.x + 40) break; if (h.x > r.x1 + 9 || h.x < r.x0 - 15 || r.gone || h.vy < 0) continue; const t = top(r, h.x), lip = h.x < r.x0 + 12 && h.vx > 0; if (h.y >= t && y0 <= t + 9 + Math.abs(h.vx) * 0.012) return landed(st, h, r, t); if (lip && h.y > t && h.y < t + 62) { st.stats.phew++; K.pop(st, h.x, t - 56, 'Phew!', '#ffffff', 20); Sfx.play('rfPhew'); h.x = r.x0 + 4; landed(st, h, r, top(r, r.x0 + 4)); h.vx = Math.max(h.vx * 0.5, 120); return; } } }
   function landed(st, h, r, t) { const hard = h.vy > 620; h.y = t; h.air = false; h.vy = 0; h.rope = null; if (h.on !== r) { h.on = r; h.fails = 0; } h.land = st.clock; h.spin = 0; FX.dust(h.x, t, 0, hard ? 8 : 4); Sfx.play('rfLand', hard ? 1 : 0); if (hard) Cam.kick(0, 5); }
@@ -134,7 +149,8 @@
     const dx = h.x - q.x, dy = h.y - 17 - q.y; h.rope = q; h.len = Math.hypot(dx, dy); h.a = Math.atan2(dx, dy); h.w = (h.vx * Math.cos(h.a) - h.vy * Math.sin(h.a)) / Math.max(120, h.len); if (!h.air) h.w += 0.9 * h.face; h.air = true; h.duck = false; h.t0 = st.clock; st.stats.hooks++; st.did.hook = (st.did.hook || 0) + 1; if (q.k === 'kite') { q.ph = 'go'; q.t = 0; } if (!q.lit) { q.lit = st.clock; FX.sparks(q.x, q.y + 40, 10, '#ffd98a', null, 0, 180); } Sfx.play('rfHook', h.id); FX.ring(q.x, q.y, 30, PCOL[h.id], 3, 0.25);
   }
   function swing(st, h, dt, dir, i) {
-    const q = h.rope, f = h.face; h.len = approach(h.len, q.L, dt * 520); const n = 2; for (let k = 0; k < n; k++) { h.w += (-(S.g / h.len) * Math.sin(h.a) + dir * (h.w * dir >= -0.2 ? 1.5 : 0.7)) * dt / n; h.w *= 1 - 0.14 * dt / n; h.a += h.w * dt / n; } if (Math.abs(h.a) > 1.45) { h.a = 1.45 * Math.sign(h.a); h.w *= -0.2; } if (dir) h.face = h.w * dir > 0 ? dir : h.face;
+    const q = h.rope, f = h.face; h.len = approach(h.len, q.L, dt * 520); const n = 2, amp = Math.hypot(h.a, h.w * Math.sqrt(h.len / S.g)); if (amp < 0.78) h.w += (Math.sign(h.w) || f) * 1.1 * dt;   // (their legs keep the swing going: whoever only holds on never ends up hanging still)
+    for (let k = 0; k < n; k++) { h.w += (-(S.g / h.len) * Math.sin(h.a) + dir * (h.w * dir >= -0.2 ? 1.5 : 0.7)) * dt / n; h.w *= 1 - 0.14 * dt / n; h.a += h.w * dt / n; } if (Math.abs(h.a) > 1.45) { h.a = 1.45 * Math.sign(h.a); h.w *= -0.2; } if (dir) h.face = h.w * dir > 0 ? dir : h.face;
     const x0 = h.x, y0 = h.y; h.x = q.x + Math.sin(h.a) * h.len; h.y = q.y + Math.cos(h.a) * h.len + 17; h.vx = h.len * h.w * Math.cos(h.a) + q.vx; h.vy = -h.len * h.w * Math.sin(h.a) + q.vy;
     const kiteEnd = q.k === 'kite' ? q.t > q.T - 0.1 : true, auto = h.gold && h.a * f > S.relA + 0.1 && h.w * f > 0 && kiteEnd, gone = q.k === 'rocket' && q.ph === 'up'; if (!i.act || auto || gone) return letGo(st, h, q);
     if (h.vy > 0 && st.clock - h.t0 > 0.25) { h.vy = Math.max(1, h.vy); settle(st, h, y0); if (!h.air) { h.rope = null; if (q.k === 'kite') { q.ph = 'off'; q.t = 0; } } }
@@ -143,7 +159,7 @@
     const f = h.vx >= 0 ? 1 : -1, a = h.a * f, good = a > S.relA && a < S.relB && h.w * f > 0; h.rope = null; h.last = q; h.lastT = st.clock; h.air = true; h.coy = 0; if (q.k === 'kite') { q.ph = 'off'; q.t = 0; } if (good) { const o = st.h[1 - h.id]; h.good = st.clock; if (st.clock - (o.good || -9) < 0.8 && Math.abs(o.x - h.x) < 420) together(st, h, o); h.vx *= 1.1; h.vy = Math.min(h.vy, -120) - 130; st.stats.perfect++; h.spin = 1; h.spinT = st.clock; Sfx.play('rfPerfect', st.stats.perfect % 5); K.pop(st, h.x + 70, h.y - 60, 'Perfect!', '#ffe07a', 24); FX.sparks(h.x, h.y - 14, 9, '#ffe07a', Math.PI, 1.2, 200); } else { h.vy -= 50; Sfx.play('rfWhoosh'); }
   }
   function together(st, h, o) { // both let go at the right moment: every lantern around them lights up
-    const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2; h.good = o.good = -9; st.stats.team++; Sfx.play('rfTeam'); FX.ring(x, y, 300, '#ffe6a8', 8, 0.6); K.pop(st, x + 190, y - 110, 'TOGETHER!', '#ffd24a', 40); st.fw.push({ x: clamp(Cam.sx(x) + 60, 140, W - 140), y: 130, t: 0.08, c: '#ffc24a', r: 170 }); for (const q of st.c.lamps) if (!q.lit && Math.hypot(q.x - x, q.y - y) < 330) light(st, q);
+    const x = (h.x + o.x) / 2, y = (h.y + o.y) / 2; h.good = o.good = -9; st.stats.team++; Sfx.play('rfTeam'); FX.ring(x, y, 300, '#ffe6a8', 8, 0.6); st.pops = st.pops.filter(q => q.s !== 'Perfect!'); K.pop(st, x + 190, y - 110, 'TOGETHER!', '#ffd24a', 40); st.fw.push({ x: clamp(Cam.sx(x) + 60, 140, W - 140), y: 130, t: 0.08, c: '#ffc24a', r: 170 }); for (const q of st.c.lamps) if (!q.lit && Math.hypot(q.x - x, q.y - y) < 330) light(st, q);
   }
   function hooksGo(st, dt) {
     for (const q of st.c.hooks) {
@@ -156,11 +172,16 @@
   /* ---------- when it goes wrong ---------- */
   const nextRoof = (st, x) => roofs(st).find(r => r.x0 > x) || roofs(st)[roofs(st).length - 1];
   function throwTo(st, h, r, x, o = {}) { h.toss = { t: 0, T: o.T || S.toss, x0: h.x, y0: h.y, x1: x, y1: top(r, x), up: o.up || 130, r }; h.rope = null; h.air = true; h.duck = false; h.vx = 0; }
+  // the roof nobody gets past on foot: the bell's until it has rung, the rocket's until it has flown. (Whoever falls three times is
+  // put on the next roof, and past the rocket that is the castle's: there the end never came)
+  const gate = st => (st.part > 3 ? null : st.log.done || st.part > 1 ? st.c.rocket.r : st.c.bell.r);
+  const held = st => { const g = gate(st); if (g) for (const h of st.h) if (!h.toss && !h.seat && h.x > g.x1 + 60) throwTo(st, h, g, g.x0 + 200 + h.id * 60, { T: 1, up: 240 }); };
   function fallen(st, h) {
-    h.fails++; st.stats.whoops++; if (st.log2) st.log2.push('p' + (st.part + 1) + ' r' + h.on.i + ' ' + ['pip', 'bo'][h.id] + '@' + Math.round(h.x - h.on.x1)); Sfx.play('rfBoing', h.id); FX.dust(h.x, h.y, 0, 12); K.pop(st, h.x, h.y - 60, ['BOING!', 'Whoops!', 'BOING!'][h.fails % 3], '#ffffff', 28); rumble(h.id, 0.4, 0.4, 160); const r = h.on; if (h.fails === 2 && !h.gold) { h.gold = true; K.goldHelp(st, (h.id ? 'Bo' : 'Pip') + ' gets a golden rope: it lets go by itself!'); } if (h.fails > 2) { const n = nextRoof(st, r.x1 - 1); throwTo(st, h, n, n.x0 + 70, { T: 1.15, up: 220 }); } else throwTo(st, h, r, Math.max(r.x0 + 40, r.x1 - 90)); h.bounce = true;
+    h.fails++; st.stats.whoops++; if (st.log2) st.log2.push('p' + (st.part + 1) + ' r' + h.on.i + ' ' + ['pip', 'bo'][h.id] + '@' + Math.round(h.x - h.on.x1)); Sfx.play('rfBoing', h.id); FX.dust(h.x, h.y, 0, 12); K.pop(st, h.x, h.y - 60, ['BOING!', 'Whoops!', 'BOING!'][h.fails % 3], '#ffffff', 28); rumble(h.id, 0.4, 0.4, 160); const r = h.on; if (h.fails === 2 && !h.gold) { h.gold = true; K.goldHelp(st, (h.id ? 'Bo' : 'Pip') + ' gets a golden rope: it lets go by itself!'); } if (h.fails > 2 && h.x > (r.x0 + r.x1) / 2 && r !== gate(st)) { const n = nextRoof(st, r.x1 - 1); throwTo(st, h, n, n.x0 + 70, { T: 1.15, up: 220 }); } else throwTo(st, h, r, h.x < r.x0 ? r.x0 + 60 : Math.max(r.x0 + 40, r.x1 - 90)); h.bounce = true;
   }
   function tossed(st, h, dt) { const q = h.toss; q.t += dt; const u = clamp(q.t / q.T, 0, 1); h.x = q.x0 + (q.x1 - q.x0) * u; h.y = q.y0 + (q.y1 - q.y0) * u - Math.sin(u * Math.PI) * q.up; h.vx = (q.x1 - q.x0) / q.T; h.vy = u < 0.5 ? -200 : 200; if (u >= 1) { h.toss = null; h.vy = 0; h.vx = Math.min(h.vx, 200); h.on = q.r; h.y = top(q.r, h.x); h.air = false; h.inv = 0.6; h.land = st.clock; h.bounce = false; FX.dust(h.x, h.y, 0, 9); Sfx.play('rfLand', 1); } }
-  function zip(st) { const a = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = st.h[1 - a.id]; if (a.x - b.x > S.leash && !a.air && !b.toss && !b.seat && !a.on.gone) { b.lag = (b.lag || 0) + DT; if (b.lag > 0.9) { b.lag = 0; st.stats.zips++; Sfx.play('rfHook', b.id); K.pop(st, b.x, b.y - 70, 'ZIP!', PCOL[b.id], 28); throwTo(st, b, a.on, Math.max(a.on.x0 + 20, a.x - 70), { T: 0.8, up: 190 }); } } else b.lag = 0; }
+  // far behind somebody who has stopped, or so far that both are nearly out of the picture: the rope fetches them
+  function zip(st) { const a = st.h[0].x > st.h[1].x ? st.h[0] : st.h[1], b = st.h[1 - a.id], d = a.x - b.x; b.far = d > S.apart ? (b.far || 0) + DT : 0; if (d > S.leash && !a.air && !b.toss && !b.seat && !a.on.gone) { b.lag = (b.lag || 0) + DT; if (b.lag > 0.9 || b.far > 0.4) { b.lag = b.far = 0; st.stats.zips++; Sfx.play('rfHook', b.id); K.pop(st, b.x, b.y - 70, 'ZIP!', PCOL[b.id], 28); throwTo(st, b, a.on, Math.max(a.on.x0 + 20, a.x - 70), { T: 0.8, up: 190 }); } } else b.lag = 0; }
   function blast(st, dt) { // everything behind them goes up, house by house
     if (st.part !== 3 || st.state !== 'go') return; const c = st.c, x0 = c.x[3]; if (!st.blast) { if (lead(st) > x0 + 560) { st.blast = { x: x0 + 30, t: 0 }; Sfx.play('rfFuse'); K.pop(st, x0 + 420, Y0 - 150, 'Psssst...', '#ffd98a', 30); } return; }
     const b = st.blast, back = rear(st), d = back - b.x, end = c.rocket.r.x0 - 40; b.t += dt; if (b.t < 1.5) return; if (b.t - dt < 1.5) { K.pop(st, back + 40, Y0 - 190, 'RUN!', '#ff9a5a', 48); fxShake(0.5); }
@@ -184,13 +205,13 @@
   function fly(st, dt, live) {
     const t = st.t - 1.1, c = st.c, k = st.rk, push = [0, 1].map(id => { const i = live ? G.players[id].input : NO_INPUT; return (i.right ? 1 : 0) - (i.left ? 1 : 0); }); st.push = push; if (t < 0) { if (st.t >= 0.5 && st.t - dt < 0.5) K.pop(st, c.rocket.x, c.rocket.y - 330, 'HOLD ON!', '#ffcf5a', 44); fxShake(0.12); if ((k.sm = (k.sm || 0) - dt) <= 0) { k.sm = 0.05; FX.smoke(c.rocket.x + (K.hash(st.clock * 99) - 0.5) * 90, c.rocket.y - 6, 1); } } else {
       if (t - dt < 0) { Sfx.play('rfLift'); fxShake(0.9); Cam.punch(0.08); c.rocket.r.gone = st.clock + 0.3; Lumen.flash('#ffb060', 0.5); for (let i = 0; i < 6; i++) FX.boom(c.rocket.x - 200 + i * 80, c.rocket.y, 1); }
-      k.v = approach(k.v, (push[0] + push[1]) * 175, dt * 620); if (!push[0] && !push[1]) k.v = approach(k.v, 0, dt * 300); k.x = clamp(k.x + k.v * dt, -220, 220); if (st.t > 4) partTo(st, 4, true); if ((k.sm = (k.sm || 0) - dt) <= 0) { k.sm = 0.028; const [x, y] = rocketAt(st); FX.sparks(x, y + 190, 3, '#ffd24a', 1.57, 0.7, 420); fxAdd({ kind: 'soft', x: x + (K.hash(st.clock * 77) - 0.5) * 60, y: y + 210, vx: 0, vy: 90, life: 1.1, col: 'rgba(255,214,170,0.5)', size: 26, grow: 46, grav: 0, drag: 1 }); }
+      k.v = approach(k.v, (push[0] + push[1]) * 175, dt * 620); if (!push[0] && !push[1]) k.v = approach(k.v, 0, dt * 300); k.x = clamp(k.x + k.v * dt, -220, 220); if (st.t > 4) partTo(st, 4, true); if ((k.sm = (k.sm || 0) - dt) <= 0) { k.sm = 0.028; const [x, y] = rocketAt(st); FX.sparks(x, y + 190, 2, '#f0c060', 1.57, 0.7, 420); const T1 = st.trail || (st.trail = []); if (!T1.length || st.clock - T1[T1.length - 1].t > 0.07) { T1.push({ x: x + (K.hash(st.clock * 77) - 0.5) * 50, y: y + 250, t: st.clock, i: st.puffs = (st.puffs || 0) + 1 }); if (T1.length > 24) T1.shift(); } }
     }
     const [x, y] = rocketAt(st); for (const h of st.h) { h.x = x + (h.id ? 78 : -78); h.y = y + 40; h.face = h.id ? -1 : 1; } if (t > S.rideT) { to(st, 'float'); partTo(st, 4, true); Sfx.play('rfBurst'); Sfx.play('rfBoom'); fxShake(0.8); Lumen.flash('#fff0c0', 0.6); for (let i = 0; i < 5; i++) st.fw.push({ x: 480 + (i - 2) * 130, y: 190 + (i & 1) * 60, t: 0.2 + i * 0.04, c: ['#ff6a4a', '#ffc24a', '#6ad0ff', '#ff7fb8', '#8af08a'][i], r: 190 }); K.pop(st, x, y - 60, 'KABLOOM!', '#ffe07a', 60); for (const h of st.h) { h.fx = h.x; h.fy = h.y; h.seat = false; } }
   }
   function rocketAt(st) { const t = Math.max(0, st.t - 1.1), c = st.c; return [rideX(c, t) + st.rk.x, rideY(t) + 130 - (t < 0.5 ? 0 : 0) + (t <= 0 ? 0 : Math.sin(st.clock * 30) * 1.5)]; }
   function float(st, dt) { // down on two paper umbrellas to the foot of the pagoda
-    const c = st.c, T = 2.7, u = clamp(st.t / T, 0, 1); for (const h of st.h) { const x1 = c.px + (h.id ? -210 : -130), y1 = fy(0); h.x = h.fx + (x1 - h.fx) * (u * u * (3 - 2 * u)) + Math.sin(st.t * 3 + h.id) * 16 * (1 - u); h.y = h.fy + (y1 - h.fy) * (0.25 * u + 0.75 * u * u) - Math.sin(Math.min(1, u * 2) * Math.PI) * 90; h.vx = 60; h.vy = 80; h.air = true; h.face = 1; } if (st.t >= T) { to(st, 'tower'); for (const h of st.h) { h.fl = 0; h.y = fy(0); h.air = false; h.vx = h.vy = 0; h.on = null; h.zip = null; FX.dust(h.x, h.y, 0, 8); } Sfx.play('rfLand', 1); st.gone = 0; HUD.chapter(PARTS[4].title, PARTS[4].sub); }
+    const c = st.c, T = 2.7, u = clamp(st.t / T, 0, 1); for (const h of st.h) { const x1 = c.px + (h.id ? -130 : -210), y1 = fy(0); h.x = h.fx + (x1 - h.fx) * (u * u * (3 - 2 * u)) + Math.sin(st.t * 3 + h.id) * 16 * (1 - u); h.y = h.fy + (y1 - h.fy) * (0.25 * u + 0.75 * u * u) - Math.sin(Math.min(1, u * 2) * Math.PI) * 90; h.vx = 60; h.vy = 80; h.air = true; h.face = 1; } if (st.t >= T) { to(st, 'tower'); for (const h of st.h) { h.fl = 0; h.y = fy(0); h.air = false; h.vx = h.vy = 0; h.on = null; h.zip = null; FX.dust(h.x, h.y, 0, 8); } Sfx.play('rfLand', 1); st.gone = 0; HUD.chapter(PARTS[4].title, PARTS[4].sub); }
   }
   /* ---------- the moon pagoda comes down ---------- */
   function tower(st, dt, live) {
@@ -232,12 +253,15 @@
   function plan(st, id) {
     const h = st.h[id], o = st.h[1 - id], c = st.c, out = { dir: 0, jump: false, duck: false, act: false, tap: false, say: null }; if (h.toss && st.state !== 'topple') return out;
     if (st.state === 'go') {
-      if (h.rope) { const q = h.rope, end = q.k !== 'kite' || q.t > q.T - 0.12; out.dir = 1; out.act = !(end && h.a > S.relA + 0.1 && h.w > 0); if (!out.act) out.say = ['act', 'Let go!', 'let']; else if (st.did.hook < 4) out.say = ['act', 'Hold on...', 'let']; return out; }
+      if (h.rope) { const q = h.rope, end = q.k !== 'kite' || q.t > q.T - 0.12; out.dir = 1; out.act = !(end && h.a > S.relA + 0.1 && h.w > 0); if (!out.act) out.say = ['act', 'Let go!', 'let']; else if (st.did.hook < 4 || st.clock - h.t0 > 4) out.say = ['act', 'Hold on...', 'let']; return out; }
       const r = h.on, q = pick(st, Object.assign({}, h, { face: 1 })); if (h.seat) return out;
       if (h.air) { out.dir = 1; const n = roofs(st).find(w => w.x1 > h.x + 10), over = n && n.x0 < h.x + 30; if (over && h.x > n.x0 + 60) out.dir = h.vx > 330 ? 0 : 1; if (q && (h.vy > -230 || q.x - h.x < 150)) { out.act = true; if ((st.did.hook || 0) < 8) out.say = ['act', 'Hook!', 'hook']; } else if (q && (st.did.hook || 0) < 8) out.say = ['act', 'Hook!', 'hook']; else out.up = h.vy < 0; return out; }
-      if (st.part === 1 && r === c.bell.r) { const d = c.bell.x + (id ? -58 : 48) - h.x; if (Math.abs(d) > 30) out.dir = Math.sign(d); else { out.tap = true; } if (Math.abs(d) < 150) out.say = ['act', 'Sit on the log!', 'log']; return out; }
-      if (st.part === 5 && r === c.last) { const d = c.moon.x + (id ? -110 : 110) - h.x; if (Math.abs(d) > 26) out.dir = Math.sign(d); else if (Math.abs(o.x - c.moon.x) < 200 && o.on === r) out.tap = true; if (Math.abs(h.x - c.moon.x) < 200) out.say = ['act', 'Light it together!', 'moon']; for (const w of c.obs) if (w.r === r && !w.duck && Math.abs(w.x - h.x) < 60) out.jump = true; return out; }
-      const chase = !!st.blast, dist = r.x1 - h.x, v = Math.max(120, h.vx); if (!chase && h.x - o.x > 260 && !o.toss && (o.x < r.x0 - 30 || h.x - o.x > 420)) { if (dist > 60 || h.x - o.x > 330) return out; }
+      if (st.part === 1 && r === c.bell.r) { const d = c.bell.x + (id ? -58 : 48) - h.x; if (Math.abs(d) > 30) out.dir = Math.sign(d); if (Math.abs(d) <= 30 || h.x > c.bell.x + 130) out.tap = true; if (Math.abs(d) < 230) out.say = ['act', 'Sit on the log!', 'log']; return out; }
+      if (st.part === 5 && r === c.last) { const d = c.moon.x + (id ? -110 : 110) - h.x; if (Math.abs(d) > 26) out.dir = Math.sign(d); if (Math.abs(h.x - c.moon.x) < 200 && Math.abs(o.x - c.moon.x) < 200 && o.on === r) out.tap = true; if (Math.abs(h.x - c.moon.x) < 200) out.say = ['act', 'Light it together!', 'moon']; for (const w of c.obs) if (w.r === r && !w.duck && Math.abs(w.x - h.x) < 60) out.jump = true; return out; }
+      const chase = !!st.blast, dist = r.x1 - h.x, v = Math.max(120, h.vx); if (!chase && h.x - o.x > 260 && !o.toss && (o.x < r.x0 - 30 || h.x - o.x > 420) && !c.obs.some(w => w.duck && w.r === r && !w['t' + id] && Math.abs(w.x - h.x) < 76)) {   // (it doesn't wait under the washing)
+       if (dist > 60 || h.x - o.x > 330) return out; }
+      // nor does it set off over a wide gap on its hook while the other one is a good way behind: they swing across together
+      if (!chase && !o.toss && dist < 130 && h.x - o.x > 210) { const n = c.roofs[r.i + 1]; if (n && n.x0 - r.x1 > 330) return out; }
       out.dir = 1; const u = (h.x - r.x0) / r.w; if (r.k === 'slide' && u > 0.05 && u < 0.66) { out.duck = true; if ((st.did.slide || 0) < 1) out.say = ['down', 'Slide!', 'slide']; }
       for (const w of c.obs) { const d = w.x - h.x; if (w['t' + id] || w.r !== r) continue; if (w.duck && d > -62 && d < 74 + v * 0.1) { out.duck = true; out.say = ['down', 'Slide under!', 'duck']; } if (!w.duck && d > 6 && d < 34 + v * 0.13) { out.jump = true; if (st.part < 1) out.say = ['jump', 'Hop!', 'hop']; } }
       if (dist < 16 + v * 0.045) { const hk = c.hooks.filter(w => w.x > r.x1 && w.x < r.x1 + 330 && (w.id === null || w.id === id)); if (hk.length && !hk.some(ready)) { out.dir = 0; return out; } out.jump = true; } else if (dist < 190 && r.i < 2) out.say = ['jump', 'Jump!', 'gap']; if (st.clock < 5 && r.i === 0 && !out.say) out.say = ['right', 'This way', 'go']; return out;
@@ -252,20 +276,42 @@
   /* ---------- drawing ---------- */
   const put = (sp, x, y, k = 1, r = 0, kx = 1) => { ctx.save(); ctx.translate(x, y); if (r) ctx.rotate(r); ctx.scale(k * kx, k); blitSprite(sp, 0, 0); ctx.restore(); };
   const roofPic = r => (r.k === 'gate' ? ROOF.gate() : r.k === 'boat' ? ROOF.boat(r.v) : ROOF.house({ k: r.k, w: r.w, h: r.h, part: r.part, v: r.v % 6 }));
-  // the pictures are painted one a frame ahead of the heroes, so nothing stutters when a new house comes into view
-  function warm(st) {
-    if (!st.todo) { const c = st.c, seen = {}; st.todo = []; const add = (k, fn, x) => { if (!seen[k]) { seen[k] = 1; st.todo.push({ fn, x }); } }; for (const r of c.roofs) add([r.k, r.w, r.h, r.part, r.v % 6].join(), () => roofPic(r), r.x0); for (let p = 0; p < 4; p++) add('front' + p, () => ROOF.front(p), c.x[p]); for (const q of c.hooks) add(q.k + q.id + q.v % 4, () => (q.k === 'mast' ? ROOF.mast(q.v) : q.k === 'cedar' ? ROOF.cedar() : q.k === 'kite' ? ROOF.kite(q.id) : ROOF.rocket(q.v)), q.x); add('belf', () => { ROOF.belfry(true); ROOF.belfry(false); }, c.bell.x); add('bell', () => { ROOF.bell(); ROOF.log(); ROOF.monk(false); ROOF.monk(true); }, c.bell.x); add('big', () => ROOF.bigRocket(), c.rocket.x); add('front4', () => ROOF.front(4), c.rocket.x); for (let i = 0; i < S.floors; i++) add('tier' + i, () => ROOF.tier(i, fw(i)), c.rocket.x + i); add('spire', () => ROOF.spire(), c.rocket.x + 20); add('moon', () => { ROOF.moon(false); ROOF.moon(true); }, c.moon.x); st.todo.sort((a, b) => b.x - a.x); }
-    if (st.todo.length && (st.wait = (st.wait || 0) + 1) % 3 === 0) st.todo.pop().fn();
+  // everything this level shows, with the place where it comes up first: the painters in the background get it all at once (pictures()
+  // below); without them the page paints one every third frame, well ahead of the heroes
+  function album(c) {
+    const out = [], seen = {}, add = (k, fn, x) => { if (!seen[k]) { seen[k] = 1; out.push({ fn, x }); } };
+    for (const r of c.roofs) add([r.k, r.w, r.h, r.part, r.v % 6].join(), () => roofPic(r), r.x0);
+    for (let p = 0; p < 4; p++) add('front' + p, () => { ROOF.front(p); if (p < 3) ROOF.seam(p); }, c.x[p]);
+    for (const q of c.hooks) add(q.k + q.id + q.v % 4, () => (q.k === 'mast' ? [ROOF.mast(q.v), ROOF.big(false), ROOF.big(true)] : q.k === 'cedar' ? [ROOF.cedar(), ROOF.big(false), ROOF.big(true)] : q.k === 'kite' ? [ROOF.kite(q.id), ROOF.skiff()] : ROOF.rocket(q.v)), q.x);
+    for (const q of c.obs) add(q.k + q.i, () => (q.k === 'cat' ? NJA.cat(0, 0, 1, { sit: true, face: -1 }) : [obsArt(q), q.k === 'wash' && ROOF.robe()]), q.x);
+    add('belf', () => { ROOF.belfry(true); ROOF.belfry(false); }, c.bell.x); add('bell', () => { ROOF.bell(); ROOF.log(); ROOF.monk(false); ROOF.monk(true); }, c.bell.x);
+    add('puff', () => { NJA.puffs(); NJA.lamps([['#e0a04a', 34], ['#e0a04a', 24]]); for (const k of ['#c9573c', '#e0a04a', '#d9713e']) ROOF.big(true, k); }, 0); G.level.def.scenes.forEach((n, i) => i && add('sky' + i, () => NJA.ahead(n), (i < 4 ? c.x[i] : c.rocket.x) - 3600)); add('big', () => { ROOF.bigRocket(); ROOF.cradle(); ROOF.bank(); for (let i = 0; i < 3; i++) ROOF.tako(i); }, c.rocket.x);
+    add('front4', () => ROOF.front(4), c.rocket.x); for (let i = 0; i < S.floors; i++) add('tier' + i, () => ROOF.tier(i, fw(i)), c.rocket.x + i); add('spire', () => ROOF.spire(), c.rocket.x + 20); for (const id of [0, 1]) add('para' + id, () => ROOF.parasol(id), c.rocket.x); add('moon', () => { ROOF.moon(false); ROOF.moon(true); }, c.moon.x);
+    return out.sort((a, b) => a.x - b.x);
   }
+  function warm(st) { if (Painters.on) return; if (!st.todo) st.todo = album(st.c).reverse(); if (st.todo.length && (st.wait = (st.wait || 0) + 1) % 3 === 0) st.todo.pop().fn(); }
+  /* The sky behind. One night, so its colours melt into each other; but two far countries never lie over each other: the old one
+     sinks, then the new one comes up. On the way up with the rocket a bank of cloud passes, and the town is gone. */
+  const whole = b => b.sky !== Quill.none && b.layers.every(q => q.cv !== Quill.none);
   function backdrop(st) {
-    const V = Cam.view(), t = reduceMotion ? 0 : G.clock, up = st.part >= 4 && st.state !== 'fly', sy = up ? (PB + 60 - V.y) * (H / V.h) - 470 : (Y0 - V.y) * (H / V.h) - 330;
-    const show = (name, a, fy) => { if (a <= 0) return; const b = Backdrop.get(name), camX = V.x; ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); if (b.S.liveSky && a === 1) { ctx.save(); b.S.liveSky(t); ctx.restore(); } for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - camX * q.par - t * (b.S.clouds.speed || 4)) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9 + fy * 0.04, q.w, q.h);
-      if (a === 1) for (const f of st.fw) NJA.firework(f.t, f.x, f.y, f.r, f.c, Math.round(f.x)); b.layers.forEach((q, k) => { const w = q.w, s = 1.06 + q.L.par * 0.2, dy = clamp(fy, -90, 1400) * q.L.par * 1.25, ox = -(((camX * q.L.par) % w) + w) % w, X0 = ox * s; for (let x = X0; x < W; x += w * s) if (x + w * s > 0) ctx.drawImage(q.cv, x, H - H * s + dy + 14, w * s + 0.6, H * s); if (b.S.live && a === 1) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % w) + w) % w) * s; if (X > W + 160) X -= w * s; return { x: X, y: H - H * s + dy + 14 + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); } }); ctx.globalAlpha = 1; };
-    G.camX = V.x; const name = PARTS[Math.max(0, st.part)].scene, f1 = clamp(sy, -80, 1400); if (st.was && st.mix < 1) { show(st.was, 1, st.part === 4 ? (Y0 - V.y) * (H / V.h) - 330 : f1); show(name, st.mix, up ? f1 : st.part === 4 ? 0 : f1); } else show(name, 1, st.part === 4 && !up ? 0 : f1);
+    const V = Cam.view(), t = reduceMotion ? 0 : G.clock, z = H / V.h, w = st.view || (turn(st, 0), st.view); G.camX = V.x; if (w.next && !w.ok) w.ok = whole(Backdrop.get(w.next));   // (never before it is painted)
+    const ease = u => u * u * (3 - 2 * u), climb = w.next === 'rfMoon', near = w.next && w.u >= 0.5 ? w.next : w.now, sink = !w.next ? 0 : 480 * ease(w.u < 0.5 ? w.u * 2 : 2 - w.u * 2), fy = near === 'rfMoon' ? w.up : clamp((Y0 - V.y) * z - 330, -80, 1400);
+    const skies = !w.next || climb ? [[near, 1]] : [[w.now, 1], [w.next, ease(clamp(w.u * 1.5 - 0.25, 0, 1))]];
+    for (const [n, a] of skies) if (a > 0) { const b = Backdrop.get(n); ctx.globalAlpha = a; ctx.drawImage(b.sky, 0, 0, W, H); }
+    for (const [n, a] of skies) { const b = Backdrop.get(n), k = skies.length > 1 && n === w.now ? 1 - skies[1][1] : a; if (k <= 0) continue; ctx.globalAlpha = k; for (const q of b.clouds) ctx.drawImage(q.cv, ((q.x - V.x * q.par - t * (b.S.clouds.speed || 4)) % 1300 + 1300) % 1300 - 200, q.y - q.h * 0.9 + fy * 0.04, q.w, q.h); }
+    ctx.globalAlpha = 1; const b = Backdrop.get(near); if (b.S.liveSky) { ctx.save(); b.S.liveSky(t); ctx.restore(); } for (const f of st.fw) NJA.firework(f.t, f.x, f.y, f.r, f.c, Math.round(f.x));
+    b.layers.forEach((q, k) => {
+      const lw = q.w, s = 1.06 + q.L.par * 0.2, Y = H - H * s + clamp(fy, -90, 1400) * q.L.par * 1.25 + 14 + sink, X0 = -(((V.x * q.L.par) % lw) + lw) % lw * s; if (Y > H) return;
+      for (let x = X0; x < W; x += lw * s) if (x + lw * s > 0) ctx.drawImage(q.cv, x, Y, lw * s + 0.6, H * s);
+      if (b.S.live) { ctx.save(); b.S.live(t, k, (x, y) => { let X = X0 + (((x % lw) + lw) % lw) * s; if (X > W + 160) X -= lw * s; return { x: X, y: Y + y * s, s, on: X > -160 && X < W + 160 }; }); ctx.restore(); }
+    });
+    if (climb && w.u > 0) blitSprite(ROOF.bank(), 0, -1000 + w.u * 1580);
   }
   const he = (h, x, y, o = {}) => NJA.hero(h.id, x, y, Object.assign({ s: 1.32, face: h.face, vx: h.vx, vy: h.vy, grounded: !h.air, tails: clamp(0.25 + Math.abs(h.vx) / 480, 0, 1) }, o));
-  function rope(id, x0, y0, x1, y1, slack = 0) { const mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + slack; ctx.lineCap = 'round'; for (const [w, c] of [[5, id ? '#17305f' : '#6a1f10'], [2.6, id ? '#a8d4ff' : '#ffc89a']]) { ctx.strokeStyle = c; ctx.lineWidth = w; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke(); } }
-  const claw = (id, x, y, a) => { ctx.save(); ctx.translate(x, y); ctx.rotate(a); ctx.strokeStyle = '#2a2f56'; ctx.lineWidth = 6; ctx.lineCap = 'round'; const p = () => { ctx.beginPath(); ctx.moveTo(0, 12); ctx.lineTo(0, -2); ctx.moveTo(-9, 2); ctx.quadraticCurveTo(-8, -10, 0, -9); ctx.quadraticCurveTo(8, -10, 9, 2); ctx.stroke(); }; p(); ctx.strokeStyle = '#dfe6f4'; ctx.lineWidth = 3; p(); ctx.restore(); };
+  const rope = (id, x0, y0, x1, y1, slack = 0) => NJA.cord(x0, y0, x1, y1, slack * 2, 2.6, id ? '#a9c6e2' : '#f0bd8c');
+  const claw = (id, x, y, a) => { const g = Quill.raw(ctx); g.save(); g.translate(x, y); g.rotate(a); g.lineCap = 'round'; for (const [w, q] of [[6, '#17181e'], [3, '#c3c7c6']]) { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); g.moveTo(0, 12); g.lineTo(0, -2); g.moveTo(-9, 2); g.quadraticCurveTo(-8, -10, 0, -9); g.quadraticCurveTo(8, -10, 9, 2); g.stroke(); } g.restore(); };
+  // where to throw the hook: a ring in the colour of whoever it is for
+  const ring = (x, y, r, id, t) => { const g = Quill.raw(ctx); g.save(); g.lineCap = 'round'; for (const [w, q] of [[6.5, 'rgba(18,20,28,0.62)'], [3.4, PCOL[id]]]) { g.strokeStyle = q; g.lineWidth = w; g.beginPath(); for (let i = 0; i < 6; i++) { const a = t * 1.5 + i * TAU / 6; g.moveTo(x + Math.cos(a) * r, y + Math.sin(a) * r); g.arc(x, y, r, a, a + 0.68); } g.stroke(); } g.restore(); };
   function man(st, h, t) {
     let x = h.x, y = h.y + 2; const o = {}; if (t - h.soot < 3) o.mood = 'dizzy';
     if (h.toss) { const u = h.toss.t / h.toss.T; o.rot = h.face * u * TAU * (h.fly ? 2 : 1); o.mood = h.bounce ? 'scared' : 'wow'; o.grounded = false; o.hands = [[-13, -30], [13, -30]]; return he(h, x, y, o); }
@@ -277,43 +323,63 @@
     if (h.zip) { const z = h.zip, i = z.to; rope(h.id, x, y - 34, st.c.px + z.s * fw(i) * 0.5, z.y1 + 24); claw(h.id, st.c.px + z.s * fw(i) * 0.5, z.y1 + 20, 0.3 * z.s); return he(h, x, y, { pose: 'hang', grounded: false, vx: 0, vy: -300, rot: z.s * 0.3, mood: 'fierce', tails: 0.8 }); }
     if (h.rope) { const q = h.rope, a = h.a, cx = x, cy = y - 19, hx = cx - Math.sin(a) * 27, hy = cy - Math.cos(a) * 27, age = t - h.t0; rope(h.id, hx, hy, q.x, q.y, age < 0.15 ? 26 * (1 - age / 0.15) : 0); claw(h.id, q.x, q.y, -a); he(h, x, y, { grounded: false, pose: 'hang', vx: 0, vy: 0, rot: -a, mood: h.w * h.face > 1.6 ? 'wow' : 'happy', tails: clamp(Math.abs(h.w) * 0.36, 0.2, 1), face: h.w >= 0 ? 1 : -1 }); return; }
     if (st.state === 'end') { const up = st.t > 2.4; return he(h, x, y, up ? { pose: 'cheer', mood: 'joy', vx: 0 } : { mood: 'wow', vx: h.vx, gaze: [4, -8] }); }
-    if (h.trip > 0) { const q = st.c.obs.find(w => w.k === 'wash' && w['t' + h.id] && t - w.hit < 1); he(h, x, y, { mood: 'dizzy', rot: h.face * 0.35 * Math.sin(h.trip / S.trip * Math.PI) }); if (q) { ctx.fillStyle = '#d8506a'; ctx.beginPath(); ctx.ellipse(x, y - 38, 19, 12, 0.2, 0, TAU); ctx.fill(); } return; }
+    if (h.trip > 0) { const q = st.c.obs.find(w => w.k === 'wash' && w['t' + h.id] && t - w.hit < 1); he(h, x, y, { mood: 'dizzy', rot: h.face * 0.35 * Math.sin(h.trip / S.trip * Math.PI) }); if (q) put(ROOF.robe(), x, y - 40, 0.8, 0.12 + Math.sin(t * 9) * 0.06); return; }
     if (!h.air) { const m = h.on && st.state === 'go' ? Math.atan(slopeOf(h.on, h.x)) : 0; if (h.duck) { const slide = Math.abs(h.vx) > 140; return he(h, x, y, { pose: slide ? 'sit' : 'crouch', rot: m - (slide ? h.face * 0.28 : 0), vx: slide ? 0 : h.vx, mood: slide ? 'wow' : undefined, hands: slide ? [[-15, -24], [12, -28]] : undefined }); } return he(h, x, y, { rot: m * 0.55 }); }
     if (h.spin && t - h.spinT < 0.42) { o.rot = (t - h.spinT) / 0.42 * TAU * h.face; o.mood = 'joy'; } if (h.act && st.state === 'go') { o.hands = h.face > 0 ? [[-9, -12], [13, -40]] : [[-13, -40], [9, -12]]; } he(h, x, y, o);
   }
+  // what the lanterns wait on. at 0: the canes down in the street (they go behind the houses), 1: those on the roofs, 2: cords and kites
+  function stands(st, V, t, at) {
+    const list = []; for (const q of st.c.lamps) {
+      if (q.x < V.x - 80 || q.x > V.x + V.w + 80) continue; const sway = q.lit ? 0 : Math.sin(t * 1.3 + q.i) * 2, y = q.y + (q.lit ? 4 : Math.sin(t * 1.7 + q.i * 1.9) * 4);
+      if (q.kite) { if (at < 2 || !q.first || q.y > V.y + V.h + 260 || q.y < V.y - 60) continue; const [kx, ky] = q.kite, x = kx + Math.sin(t * 1.1 + q.v) * 5, yy = ky + Math.sin(t * 1.5 + q.v) * 4; NJA.cord(x, yy + 30, kx - 90, V.y + V.h + 40, 30, 1.2); for (const l of st.c.lamps) if (l.kite && l.v === q.v && !l.lit) NJA.cord(x, yy + 34, l.x, l.y - 18, 0, 1.2); put(ROOF.tako(q.v), x, yy, 1, Math.sin(t * 1.3 + q.v) * 0.09); continue; }
+      if (q.up !== undefined) { if (at === 2 && !(q.fl !== undefined && (st.gone > q.fl || st.state === 'topple' || st.crash))) NJA.cord(q.x, q.up, q.x + sway * 0.4, q.lit ? q.up + 26 : y - 17, 0, 1.2); continue; }
+      if (at !== (q.r ? 1 : 0) || q.r && q.r.gone) continue; list.push([q.x, q.ft, q.x + sway, y + 15]);
+    } NJA.canes(list, st.part === 1 ? '#7d9460' : '#97875a');
+  }
   function lamps(st, V, t) {
-    let n = 0; for (const q of st.c.lamps) { if (q.x < V.x - 60 || q.x > V.x + V.w + 60) continue; const u = q.lit ? st.clock - q.lit : 0; if (q.lit && u > 11) continue; const y = q.y + Math.sin(t * 1.7 + q.i * 1.9) * 4 - (q.lit ? 60 * Math.max(0, u - 0.15) + 7 * u * u * 0.5 : 0), x = q.x + (q.lit ? Math.sin(t * 0.8 + q.i) * 14 * Math.min(1, u) : 0); if (y < V.y - 50 || y > V.y + V.h + 40) continue; const pop = q.lit ? 1 + 0.5 * Math.max(0, 1 - u * 4) : 1; if (q.lit) { ctx.globalAlpha = Math.min(1, (11 - u) / 2); if (n++ < 12) Lumen.lamp(x, y, 90, ROOF.TINT[q.i % 5], 0.4); NJA.glow(ctx, x, y, 34, '#ffb05a', 0.34 * Math.min(1, u * 3)); } put(ROOF.lamp(!!q.lit, q.i), x, y, 0.95 * pop, Math.sin(t * 1.3 + q.i) * 0.09); ctx.globalAlpha = 1; }
+    let n = 0; for (const q of st.c.lamps) { if (q.x < V.x - 60 || q.x > V.x + V.w + 60) continue; const u = q.lit ? st.clock - q.lit : 0; if (q.lit && u > 11) continue; let fall = 0; if (!q.lit && (q.r && q.r.gone || q.fl !== undefined && (st.gone > q.fl || st.state === 'topple' || st.crash))) { q.lost = q.lost || st.clock; const f = st.clock - q.lost; if (f > 1.6) continue; fall = 420 * f * f; }   // (its house is coming down)
+      const y = q.y + fall + Math.sin(t * 1.7 + q.i * 1.9) * 4 - (q.lit ? 60 * Math.max(0, u - 0.15) + 7 * u * u * 0.5 : 0), x = q.x + (q.lit ? Math.sin(t * 0.8 + q.i) * 14 * Math.min(1, u) : Math.sin(t * 1.3 + q.i) * (q.up === undefined && !q.kite ? 2 : 0.8)); if (y < V.y - 50 || y > V.y + V.h + 40) continue; const pop = q.lit ? 1 + 0.5 * Math.max(0, 1 - u * 4) : 1; if (q.lit) { ctx.globalAlpha = Math.min(1, (11 - u) / 2); if (n++ < 12) Lumen.lamp(x, y, 80, '#ffb469', 0.32); } put(ROOF.lamp(!!q.lit, q.i), x, y, 0.95 * pop, Math.sin(t * 1.3 + q.i) * 0.09); ctx.globalAlpha = 1; }
   }
-  const POST = '#ffcf7a';
-  function hookPic(st, q, t) {
+  function hookPic(st, q, t, V) {
     const near = st.h.filter(h => st.target[h.id] === q), sway = Math.sin(t * 1.4 + q.i) * 0.05 + st.h.reduce((s, h) => s - (h.rope === q ? h.a * 0.25 : 0), 0);
-    if (q.k === 'kite') { const tilt = q.ph === 'go' ? 0.16 : Math.sin(t * 1.6 + q.i) * 0.08; put(ROOF.kite(q.id), q.x, q.y - 34, 0.9, tilt); ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 4; circle(q.x, q.y, 8); ctx.stroke(); }
-    else if (q.k === 'rocket') { if (q.ph !== 'rack') { put(ROOF.rocket(q.v), q.x + (q.ph === 'hover' ? Math.sin(t * 47) * 1.2 : 0), q.y + 36, 1.15); const g = 1 + 0.3 * Math.sin(t * 40); NJA.glow(ctx, q.x, q.y + 118, 50 * g, '#ffb04a', 0.8); ctx.fillStyle = '#fff2b0'; ctx.beginPath(); ctx.moveTo(q.x - 9, q.y + 90); ctx.lineTo(q.x + 9, q.y + 90); ctx.lineTo(q.x, q.y + 118 + 14 * g); ctx.fill(); Lumen.lamp(q.x, q.y + 110, 240, '#ffa04a', 0.9); if (Math.floor(t * 60) % 2 === 0) FX.sparks(q.x, q.y + 116, 1, '#ffd24a', 1.57, 0.5, 260); } }
-    else { put(ROOF.big(!!q.lit, ['#ff7a4a', '#ffb03a', '#ff5a6a'][q.v % 3]), q.x, q.y, 0.8, sway); if (q.lit) Lumen.lamp(q.x, q.y + 46, 250, '#ff9a5a', 0.75); }
-    near.forEach((h, i) => { const r = 24 + i * 9 + Math.sin(t * 8) * 2; ctx.strokeStyle = 'rgba(20,14,40,0.6)'; ctx.lineWidth = 7; circle(q.x, q.y, r); ctx.stroke(); ctx.strokeStyle = PCOL[h.id]; ctx.lineWidth = 4; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 40; circle(q.x, q.y, r); ctx.stroke(); ctx.setLineDash([]); });
+    if (q.k === 'kite') { put(ROOF.kite(q.id), q.x, q.y - 34, 0.9, q.ph === 'go' ? 0.16 : Math.sin(t * 1.6 + q.i) * 0.08); const g = Quill.raw(ctx); for (const [w, c] of [[6, '#17181e'], [3, '#d2a548']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.arc(q.x, q.y, 8, 0, TAU); g.stroke(); } }
+    else if (q.k === 'rocket') { if (q.ph !== 'rack') { const x = q.x + (q.ph === 'hover' ? Math.sin(t * 47) * 1.2 : 0); NJA.flame(x, q.y + 84, 13, 62 + (q.ph === 'up' ? 40 : 0), t + q.i); put(ROOF.rocket(q.v), x, q.y + 36, 1.15); Lumen.lamp(q.x, q.y + 110, 200, '#ffa04a', 0.6); if (Math.floor(t * 60) % 2 === 0) FX.sparks(q.x, q.y + 126, 1, '#f0c060', 1.57, 0.5, 260); } }
+    else { put(ROOF.big(!!q.lit, ['#d9713e', '#e0a04a', '#c9573c'][q.v % 3]), q.x, q.y, 0.8, sway); if (q.lit) Lumen.lamp(q.x, q.y + 46, 220, '#ffb070', 0.6); }
+    near.forEach((h, i) => ring(q.x, q.y, 24 + i * 9 + Math.sin(t * 8) * 2, h.id, t * (i ? -1 : 1)));
   }
-  function obsPic(q, t) { if (q.r.gone) return; const y = top(q.r, q.x) + 3, s = q.hit === undefined ? 9 : t - q.hit, sh = Math.max(0, 1 - s * 2); if (q.k === 'cat') NJA.cat(q.x, y, 0.95, { sit: s > 0.8, face: -1, walk: s < 0.8 ? t * 20 : 0, paw: s < 0.8 ? 1 : 0 }); else put(q.k === 'wash' ? ROOF.washing(q.i) : q.k === 'fish' ? ROOF.fish() : q.k === 'keg' ? ROOF.keg() : ROOF.beam(), q.x, y, 1, Math.sin(t * 40) * 0.1 * sh); }
+  // the boat under the two paper birds: it sails, they fly
+  function skiffs(st, V, t) { for (const q of st.c.hooks) { if (q.k !== 'kite' || q.id || q.hx === undefined) continue; const u = st.c.hooks[q.i + 1], x = (q.ph === 'back' ? q.hx + q.tow + 260 * q.t : q.x) - 90; if (x < V.x - 260 || x > V.x + V.w + 260) continue; const y = Y0 + 186 + Math.sin(t * 1.7) * 3; for (const k of [q, u]) NJA.cord(k.x, k.y - 14, x + 14, y - 120, q.ph === 'go' ? 4 : 34, 1.4); put(ROOF.skiff(), x, y, 1.1, Math.sin(t * 1.3) * 0.03 + (q.ph === 'go' ? 0.05 : 0)); } }
+  const obsArt = q => (q.k === 'wash' ? ROOF.washing(q.i) : q.k === 'fish' ? ROOF.fish() : q.k === 'keg' ? ROOF.keg() : ROOF.beam());
+  function obsPic(q, t) { if (q.r.gone) return; const y = top(q.r, q.x) + 3, s = q.hit === undefined ? 9 : t - q.hit, sh = Math.max(0, 1 - s * 2); if (q.k === 'cat') NJA.cat(q.x, y, 0.95, { sit: s > 0.8, face: -1, walk: s < 0.8 ? t * 20 : 0, paw: s < 0.8 ? 1 : 0 }); else put(obsArt(q), q.x, y, 1, Math.sin(t * 40) * 0.1 * sh); }
+  // what the pagoda's foot stands in: cloud as long as it is whole, then the dust of the floors that went. Without it the rest hung in the air
+  function billows(V, t, x, y, w, kind, a = 1) {
+    if (a <= 0.01) return; const n = Math.round(w / 105), end = V.y + V.h + 40; ctx.save(); ctx.globalAlpha = a;
+    for (let j = 5; j >= 0; j--) { const Y = y + 34 + j * 78; if (Y > end) continue; const m = n + (j & 1), W2 = w * (1 + 0.1 * j); for (let i = 0; i < m; i++) { const q = j * 7 + i * 3, u = m > 1 ? i / (m - 1) - 0.5 : 0; put(NJA.puff(q, kind), x + u * W2 + Math.sin(t * 0.7 + q) * 9, Y + Math.sin(t * 0.9 + q * 1.7) * 7 + Math.abs(u) * 30, 1.12 + 0.12 * Math.sin(q * 2.3), Math.sin(t * 0.5 + q) * 0.05, q & 1 ? 1 : -1); } }
+    ctx.restore();
+  }
   function pagoda(st, V, t) {
     const c = st.c, F = S.floors, topF = F - 1; if (V.x > c.px + 1100 && V.x < 1e8 && st.part < 4) return; if (Math.abs(V.x + V.w / 2 - c.px) > 2400) return; const tip = st.state === 'topple' || st.crash ? st.tip : null, sh = st.state === 'tower' ? (st.shake || 0) * Math.sin(t * 46) * 3.4 : 0;
     // rubble of the fallen floors
     for (const d of st.drops) { const u = st.clock - d.t; if (u < 2.4) { const s = d.i & 1 ? 1 : -1; ctx.save(); ctx.globalAlpha = clamp(2.4 - u, 0, 1); ctx.translate(c.px + s * u * 60, fy(d.i) + 540 * u * u * 0.6); ctx.rotate(s * u * 0.3); blitSprite(ROOF.tier(d.i, fw(d.i)), 0, 0); ctx.restore(); } }
     const from = st.gone || 0, paint = base => { for (let i = topF; i >= from; i--) { if (i === topF) blitSprite(ROOF.spire(), 0, base - (i - from) * TH - 112); blitSprite(ROOF.tier(i, fw(i)), (i - from) * sh * 0.4, base - (i - from) * TH); } };
-    if (tip) { if (st.crash && st.clock - st.crash > 3) return; ctx.save(); ctx.translate(c.px + PV.x, tip.base); ctx.rotate(tip.a); ctx.translate(-PV.x, 0); if (st.crash) ctx.globalAlpha = clamp(3 - (st.clock - st.crash), 0, 1); paint(0); ctx.restore(); } else { ctx.save(); ctx.translate(c.px + sh, 0); paint(fy(from)); ctx.restore(); }
-    if (!tip) for (let i = from; i < topF; i++) { const s = side(i), X = c.px + s * fw(i) * 0.5, y = fy(i + 1) + 26, on = st.h.filter(h => h.fl === i && !h.zip); NJA.lamp(X, y, 24, '#ffb84a', 1, Math.sin(t * 2 + i) * 0.1); if (st.state === 'tower' && on.length) on.forEach((h, k) => { ctx.strokeStyle = PCOL[h.id]; ctx.lineWidth = 4; ctx.setLineDash([12, 7]); ctx.lineDashOffset = -t * 40; circle(X, y - 2, 24 + k * 9 + Math.sin(t * 8) * 2); ctx.stroke(); ctx.setLineDash([]); }); }
+    if (tip) { if (st.crash && st.clock - st.crash > 3) return; ctx.save(); ctx.translate(c.px + PV.x, tip.base); ctx.rotate(tip.a); ctx.translate(-PV.x, 0); if (st.crash) ctx.globalAlpha = clamp(3 - (st.clock - st.crash), 0, 1); paint(0); ctx.restore(); billows(V, t, c.px + PV.x * tip.u, tip.base, fw(from) + 60 + 200 * tip.u, 'dust', st.crash ? clamp(3 - (st.clock - st.crash), 0, 1) : 1); } else { ctx.save(); ctx.translate(c.px + sh, 0); paint(fy(from)); ctx.restore(); billows(V, t, c.px, fy(0), fw(0) + 40, 'steam'); if (from) { const u = clamp((st.clock - st.drops[st.drops.length - 1].t - 0.3) / 0.8, 0, 1); billows(V, t, c.px, fy(from) + (1 - u * u * (3 - 2 * u)) * (from > 1 ? TH : 60), fw(from) + 50, 'dust', from > 1 ? 1 : u); } }
+    if (!tip) for (let i = from; i < topF; i++) { const s = side(i), X = c.px + s * fw(i) * 0.5, y = fy(i + 1) + 26, on = st.h.filter(h => h.fl === i && !h.zip); NJA.lamp(X, y, 24, '#e0a04a', 1, Math.sin(t * 2 + i) * 0.1); if (st.state === 'tower') on.forEach((h, k) => ring(X, y - 2, 24 + k * 9 + Math.sin(t * 8) * 2, h.id, t * (k ? -1 : 1))); }
   }
   function belfry(st, V, t) {
-    const b = st.c.bell; if (Math.abs(V.x + V.w / 2 - b.x) > 1500) return; const X = b.x + 200, L = st.log, ring = L.ring ? st.clock - L.ring : 9, sw = Math.sin(ring * 9) * 0.13 * Math.exp(-ring * 0.9) * (L.done ? 1.6 : 0.7); blitSprite(ROOF.belfry(true), X, b.y); NJA.lamp(X - 280, b.y - 300, 34, '#ffb84a', 1, 0.05); NJA.lamp(X + 288, b.y - 300, 34, '#ffb84a', 1, -0.05);
-    put(ROOF.bell(), b.x + 330, b.y - 296, 1, sw); const lx = b.x + Math.sin(L.a) * S.logL, ly = b.y - 312 + Math.cos(L.a) * S.logL; for (const d of [-104, 96]) { ctx.strokeStyle = '#4a2f2a'; ctx.lineWidth = 7; ctx.beginPath(); ctx.moveTo(b.x + d, b.y - 312); ctx.lineTo(lx + d, ly - 20); ctx.stroke(); ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 4; ctx.stroke(); } blitSprite(ROOF.log(), lx, ly);
-    for (const h of st.h) if (h.seat) man(st, h, t); blitSprite(ROOF.belfry(false), X, b.y); const awake = L.hits > 0; put(ROOF.monk(awake), b.x + 590, b.y - (awake ? Math.max(0, Math.sin(t * 9)) * 8 : 0), 0.82 * (awake ? 1 : 1 + Math.sin(t * 2) * 0.02)); if (!awake) for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - u; text('z', b.x + 610 + u * 26 + i * 4, b.y - 90 - u * 50, 14 + u * 12, '#fff'); ctx.globalAlpha = 1; } else if (L.done) K0(b, t);
+    const b = st.c.bell; if (Math.abs(V.x + V.w / 2 - b.x) > 1500) return; const X = b.x + 200, L = st.log, ring = L.ring ? st.clock - L.ring : 9, sw = Math.sin(ring * 9) * 0.13 * Math.exp(-ring * 0.9) * (L.done ? 1.6 : 0.7); blitSprite(ROOF.belfry(true), X, b.y); NJA.lamp(X - 280, b.y - 300, 34, '#e0a04a', 1, 0.05); NJA.lamp(X + 288, b.y - 300, 34, '#e0a04a', 1, -0.05);
+    put(ROOF.bell(), b.x + 330, b.y - 296, 1, sw); const lx = b.x + Math.sin(L.a) * S.logL, ly = b.y - 312 + Math.cos(L.a) * S.logL; for (const d of [-104, 96]) NJA.cord(b.x + d, b.y - 312, lx + d, ly - 20, 0, 4.4, '#d2c08e'); blitSprite(ROOF.log(), lx, ly);
+    for (const h of st.h) if (h.seat) man(st, h, t); blitSprite(ROOF.belfry(false), X, b.y); const awake = L.hits > 0; put(ROOF.monk(awake), b.x + 590, b.y - (awake ? Math.max(0, Math.sin(t * 9)) * 8 : 0), 0.82 * (awake ? 1 : 1 + Math.sin(t * 2) * 0.02)); if (!awake) for (let i = 0; i < 3; i++) { const u = (t * 0.5 + i / 3) % 1; ctx.globalAlpha = 1 - u; text('z', b.x + 610 + u * 26 + i * 4, b.y - 90 - u * 50, 14 + u * 12, '#e9e6d2'); ctx.globalAlpha = 1; } else if (L.done) K0(b, t);
   }
-  const K0 = (b, t) => { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { ctx.beginPath(); ctx.arc(b.x + 590 + s * 30, b.y - 66, 8 + i * 7 + Math.sin(t * 30) * 2, s > 0 ? -0.6 : 2.54, s > 0 ? 0.6 : 3.74); ctx.stroke(); } };
+  const K0 = (b, t) => { const g = Quill.raw(ctx); g.save(); g.lineCap = 'round'; for (const [w, q] of [[4.6, 'rgba(18,20,28,0.6)'], [2.2, '#e9e6d2']]) { g.strokeStyle = q; g.lineWidth = w; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(b.x + 590 + s * 30, b.y - 66, 8 + i * 7 + Math.sin(t * 30) * 2, s > 0 ? -0.6 : 2.54, s > 0 ? 0.6 : 3.74); g.stroke(); } } g.restore(); };
   function bigRocket(st, V, t) {
     const c = st.c, r = c.rocket; if (st.part < 3 || st.state === 'float' || st.state === 'tower' || st.state === 'topple' || st.part === 5) return; const f = st.state === 'fly', [x, y] = f ? rocketAt(st) : [r.x, r.y - 70]; if (Math.abs(V.x + V.w / 2 - x) > 1200) return; const go = f && st.t > 1.1, a = f ? st.rk.v * 0.0011 : 0;
-    if (go) { const g = 1 + 0.2 * Math.sin(t * 50); NJA.glow(ctx, x, y + 190, 190 * g, '#ffa04a', 0.9); ctx.save(); ctx.translate(x, y + 160); ctx.rotate(a); for (const [w, l, cl] of [[46, 190, '#ff7a2a'], [32, 140, '#ffc24a'], [17, 86, '#fffbe0']]) { ctx.fillStyle = cl; ctx.beginPath(); ctx.moveTo(-w, 0); ctx.quadraticCurveTo(-w * 0.8, l * 0.5 * g, Math.sin(t * 40) * 6, l * g); ctx.quadraticCurveTo(w * 0.8, l * 0.5 * g, w, 0); ctx.fill(); } ctx.restore(); Lumen.lamp(x, y + 220, 520, '#ffa04a', 1.2); } else { Brush.beam(ctx, x - 80, r.y, x - 60, r.y - 250, 12, '#6a4038', 1); Brush.beam(ctx, x + 80, r.y, x + 60, r.y - 250, 12, '#6a4038', 2); if (f) FX.sparks(x + 40, y + 160, 2, '#ffd24a', null, 0, 200); }
-    ctx.save(); ctx.translate(x + (f && !go ? Math.sin(t * 60) * 3 : 0), y); ctx.rotate(a); for (const s of [-1, 1]) { ctx.strokeStyle = '#3a1a14'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(s * 50, -30); ctx.lineTo(s * 78, -4); ctx.stroke(); ctx.strokeStyle = '#e8d8a8'; ctx.lineWidth = 4; ctx.stroke(); } blitSprite(ROOF.bigRocket(), 0, 0); ctx.restore();
+    if (go) { for (const q of st.trail || []) { const u = (st.clock - q.t) / 1.3; if (u >= 1) continue; ctx.globalAlpha = 0.9 * (1 - u) * Math.min(1, u * 8); put(NJA.puff(q.i, u < 0.22 ? 'fire' : 'smoke'), q.x + (q.i & 1 ? 1 : -1) * u * 34, q.y + 130 * u, 0.5 + u * 1.1, q.i + u * (q.i & 1 ? 1 : -1)); } ctx.globalAlpha = 1; NJA.flame(x - Math.sin(a) * 160, y + 150, 44, 190, t, a); Lumen.lamp(x, y + 220, 460, '#ffa04a', 0.95); } else { blitSprite(ROOF.cradle(), x, r.y); if (f) FX.sparks(x + 40, y + 160, 2, '#f0c060', null, 0, 200); }
+    ctx.save(); ctx.translate(x + (f && !go ? Math.sin(t * 60) * 3 : 0), y); ctx.rotate(a); for (const s of [-1, 1]) NJA.cord(s * 50, -30, s * 78, -4, 0, 4.4, '#d2c08e'); blitSprite(ROOF.bigRocket(), 0, 0); ctx.restore();
   }
-  function wall(st, V, t) { // the fire behind them
-    const b = st.blast; if (!b || b.t < 1.5) return; const x = b.x; if (x < V.x - 300) return; ctx.save(); const g = ctx.createLinearGradient(x - 520, 0, x + 60, 0); g.addColorStop(0, 'rgba(255,120,50,0.55)'); g.addColorStop(0.7, 'rgba(255,170,80,0.5)'); g.addColorStop(1, 'rgba(255,220,140,0)'); ctx.fillStyle = g; ctx.fillRect(V.x - 20, V.y - 20, x + 60 - V.x + 20, V.h + 40); for (let i = 0; i < 26; i++) { const u = (t * (1.1 + (i % 4) * 0.2) + i * 0.171) % 1, X = x - 20 - (i % 6) * 44 + Math.sin(i * 7) * 30 + u * 40, Y = Y0 + 190 - ((i * 67) % 560) - u * 90, r = 40 + (i % 5) * 16; ctx.globalAlpha = 0.75 * Math.sin(u * Math.PI); ctx.drawImage(softPuff(['#ff8a3a', '#ffd06a', '#5a2a30', '#ff5a3a'][i % 4]), X - r, Y - r, r * 2, r * 2); } ctx.restore(); Lumen.lamp(x, Y0 - 60, 520, '#ff9a4a', 1.1); if (Math.floor(t * 30) % 3 === 0) FX.sparks(x, Y0 - 200 + K.hash(t * 31) * 300, 3, ['#ffd24a', '#ff7fb8', '#6ad0ff', '#8af08a'][Math.floor(t * 9) % 4], 0, 1, 420);
+  function wall(st, V, t) { // the powder store goes up behind them: rolling billows, the fire at the front
+    const b = st.blast; if (!b || b.t < 1.5) return; const x = b.x; if (x < V.x - 300) return; const g = Quill.raw(ctx), dark = g.createLinearGradient(x - 420, 0, x - 40, 0); ctx.save(); dark.addColorStop(0, 'rgba(58,28,28,0.94)'); dark.addColorStop(0.6, 'rgba(112,48,32,0.85)'); dark.addColorStop(1, 'rgba(168,74,40,0)'); g.fillStyle = dark; if (x - 40 > V.x - 20) g.fillRect(V.x - 20, V.y - 20, x - 40 - V.x + 20, V.h + 40);
+    for (let r = 0; r < 3; r++) for (let i = 0; i < 8; i++) { const u = (t * (0.5 + (i % 3) * 0.12) + i * 0.29 + r * 0.4) % 1, kind = r === 2 || r === 1 && i & 1 ? 'fire' : 'smoke', k = (2 - r * 0.36) * (0.75 + 0.4 * Math.sin(u * Math.PI)), X = x - 210 + r * 78 + ((i * 37) % 60) + u * 26, Y = Y0 + 210 - i * 92 - u * 70; if (Y < V.y - 160 || X < V.x - 200) continue; ctx.globalAlpha = Math.min(1, 3 * Math.sin(u * Math.PI)); put(NJA.puff(i + r, kind), X, Y, k, Math.sin(t * 1.4 + i * 2 + r) * 0.5); }
+    ctx.restore(); Lumen.lamp(x, Y0 - 60, 480, '#ff9a4a', 0.9); if (Math.floor(t * 30) % 3 === 0) FX.sparks(x, Y0 - 200 + K.hash(t * 31) * 300, 3, ROOF.FIRE[Math.floor(t * 9) % ROOF.FIRE.length], 0, 1, 420);
   }
   const FRONT = [[0, 1], [1, 2], [2, 3], [3, 9]];
   function ground(st, V) { // the street, the garden, the river and the yard below
@@ -323,13 +389,13 @@
   function draw(st) {
     const V = Cam.view(), t = st.clock, c = st.c, see = (x, m = 200) => x > V.x - m && x < V.x + V.w + m; warm(st); st.target = st.h.map(h => (st.state === 'go' && !h.rope && !h.toss && !h.seat && (h.air || h.on.x1 - h.x < 260) ? pick(st, Object.assign({}, h, { face: h.face || 1 })) : null)); if (st.crash && st.part < 5 || st.part === 5) c.crash = true;
     for (const q of c.hooks) if (see(q.x, 400)) { if (q.k === 'mast') blitSprite(ROOF.mast(q.v), q.x, q.y - 4); else if (q.k === 'cedar') blitSprite(ROOF.cedar(), q.x, q.y); }
-    if (st.part >= 4 || st.state === 'fly') pagoda(st, V, t);
+    if (st.part === 2) skiffs(st, V, t); stands(st, V, t, 0); if (st.part >= 4 || st.state === 'fly') pagoda(st, V, t);
     for (const r of c.roofs) { if (r.x1 < V.x - 120 || r.x0 > V.x + V.w + 120) continue; if (r.gone) { const u = st.clock - r.gone; if (u < 0 || u > 1.6) { if (u < 0) blitSprite(roofPic(r), r.x0, r.y); continue; } ctx.save(); ctx.globalAlpha = clamp(1.6 - u, 0, 1); ctx.translate(r.x0 + r.w / 2, r.y + 420 * u * u); ctx.rotate((r.i & 1 ? 1 : -1) * u * 0.16); blitSprite(roofPic(r), -r.w / 2, 0); ctx.restore(); continue; } if (r.k === 'gate') put(ROOF.gate(), r.x0 + r.w / 2, r.y); else if (r.k === 'boat') put(ROOF.boat(r.v), r.x0 + r.w / 2, r.y + 106 + Math.sin(t * 1.6 + r.i) * 2, r.w / 176); else blitSprite(roofPic(r), r.x0, r.y); }
     if (st.part >= 3) for (let i = -4; i < 4; i++) { const x = c.castle.x0 - 1200 + i * ROOF.FW; if (see(x + 750, 900) && V.y < PB + 500) blitSprite(ROOF.front(4), x, PB + 210); } ground(st, V);
-    for (const q of c.obs) if (see(q.x)) obsPic(q, t); if (see(c.moon.x, 420)) { const on = !!st.moonOn, u = on ? st.clock - st.moonOn : 0; if (on) NJA.glow(ctx, c.moon.x, c.moon.y - 232, 330 + 60 * Math.max(0, 1 - u), '#ffe6a8', 0.75); blitSprite(ROOF.moon(on), c.moon.x, c.moon.y); if (on) Lumen.lamp(c.moon.x, c.moon.y - 232, 760, '#ffe6a8', 1.2); }
-    belfry(st, V, t); bigRocket(st, V, t); for (const q of c.hooks) if (see(q.x) && q.k !== 'cedarx') hookPic(st, q, t); lamps(st, V, t); wall(st, V, t);
+    stands(st, V, t, 1); for (const q of c.obs) if (see(q.x)) obsPic(q, t); if (see(c.moon.x, 420)) { const on = !!st.moonOn, u = on ? st.clock - st.moonOn : 0; if (on) NJA.glow(ctx, c.moon.x, c.moon.y - 232, 300 + 60 * Math.max(0, 1 - u), '#f3dba0', 0.4); blitSprite(ROOF.moon(on), c.moon.x, c.moon.y); if (on) Lumen.lamp(c.moon.x, c.moon.y - 232, 640, '#ffe2a8', 0.6); }
+    belfry(st, V, t); bigRocket(st, V, t); stands(st, V, t, 2); for (const q of c.hooks) if (see(q.x)) hookPic(st, q, t, V); lamps(st, V, t); wall(st, V, t);
     for (const h of st.h) if (!(h.seat && st.part === 1)) man(st, h, t);
-    if (st.state === 'tower' && st.gone < S.floors - 1) { const y = fy(st.gone) + 40; for (let i = 0; i < 12; i++) { const u = (t * 0.6 + i / 12) % 1, x = c.px - 360 + i * 66; ctx.globalAlpha = 0.6 * (1 - u); ctx.drawImage(softPuff('#c8b8d8'), x - 70, y - 40 - u * 70, 140, 110); } ctx.globalAlpha = 1; }
+    if (st.state === 'tower' && st.gone < S.floors - 1) { const y = fy(st.gone) + 40; for (let i = 0; i < 12; i++) { const u = (t * 0.6 + i / 12) % 1, x = c.px - 360 + i * 66; ctx.globalAlpha = Math.min(1, u * 6) * (1 - u); put(NJA.puff(i, 'dust'), x, y + 10 - u * 60, 0.5 + u * 0.4, i + u * 0.6); } ctx.globalAlpha = 1; }
   }
 
   /* ---------- HUD ---------- */
@@ -337,12 +403,12 @@
     { const lg = hudBig(), fs = lg ? 20 : 14, s = fmtTime(G.time); ctx.font = K.FONT(fs); const w = ctx.measureText(s).width + 28, h = lg ? 40 : 28; pill(W - HUD.right, 12, w, h, 'right'); text(s, W - HUD.right - 14, 12 + h / 2 + 0.5, fs, st.waiting ? '#aab' : C.paper, 'right', 'body'); }
     HUD.count(0, (c, x, y) => { c.save(); c.translate(x, y); c.scale(0.62, 0.62); blitSprite(ROOF.lamp(true, 0), 0, 0); c.restore(); }, st.lit, st.total);
     if (st.waiting) K.drawMsg(st, { text: K.BREAK, col: '#ffffff', t: 1, life: 2 }, W - 150); else K.drawMsg(st, st.msg, W - 150);
-    if (st.state === 'topple' && st.tip && st.tip.u > S.jumpA - 0.02 && st.tip.u < 1) bigText('JUMP!', W / 2, 150, 60 + Math.sin(G.clock * 20) * 5, '#ffe07a');
-    if (G.introT > 0 || st.waiting) return; for (const id of [0, 1]) { const pl = plan(st, id), h = st.h[id]; if (!pl.say) continue; const [w, s, key] = pl.say; if (st.state === 'tower' && h.fl > 2) continue; const o = st.h[1 - id], close = Math.abs(o.x - h.x) < 130 && Math.abs(o.y - h.y) < 90, side = close ? (h.x < o.x || (h.x === o.x && !id) ? -50 : 50) : 0; HUD.prompt(id, w, s, { at: [h.x + side, h.y - 52] }); }
+    if (st.state === 'topple' && st.tip && st.tip.u > S.jumpA - 0.02 && st.tip.u < 1 && st.h.some(h => !h.off)) bigText('JUMP!', W / 2, 150, 60 + Math.sin(G.clock * 20) * 5, '#ffe07a');
+    if (G.introT > 0 || st.waiting) return; for (const id of [0, 1]) { const pl = plan(st, id), h = st.h[id]; if (!pl.say) continue; const [w, s, key] = pl.say; if (st.state === 'tower' && h.fl > 2 && st.clock - (h.land || 0) < 2.5) continue; const o = st.h[1 - id], close = Math.abs(o.x - h.x) < 130 && Math.abs(o.y - h.y) < 90, side = close ? (h.x < o.x || (h.x === o.x && !id) ? -50 : 50) : 0; HUD.prompt(id, w, s, { at: [h.x + side, h.y - 52] }); }
   }
 
   MODES.roofrun = {
-    S, plan, start, build, test: { Y0, PB, top, pick },
+    softOf: q => NJA.soft(q), S, plan, start, build, test: { Y0, PB, top, pick },
     medals: { bronze: 'Light the great lantern', goals: [
       { key: 'time', gold: S.goldT, silver: S.silverT },
       { key: 'whoops', gold: 5, silver: 14, text: n => `At most ${n} whoops`, gap: (v, n) => { const d = Math.max(1, Math.ceil(v - n)); return `${d} fewer whoops`; } },
@@ -355,23 +421,24 @@
     },
     step(dt) { tick(G.mst, dt); },
     backdrop() { const st = G.mst; if (!st.h) return false; backdrop(st); return true; },
-    draw() { const st = G.mst; if (!st.h) return; const p = Math.max(0, st.part); Lumen.look({ day: [0.9, 0.86, 0.94, 0.88, 0.94, 0.96][p] + 0.06 * ROOF.lit, dayCol: ['#e0e4ff', '#d8fff0', '#ffe8f0', '#ffe4d4', '#e4e8ff', '#e8eaff'][p], sun: [[706, 138], [250, 128], [560, 214], [200, 110], [480, 220], [480, 220]][p], sunCol: '#fff4dc', rays: 0.12, haze: 0.05, mist: p === 1 ? 0.12 : 0, mistCol: '#a8dcc0', shadowTint: '#141040', deep: 0.25 }); draw(st); K.hide(st); },
-    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); for (const q of st.pops) wordPop(q); },
+    pictures() { NJA.flakes('#e0b0b2', '#eccac4'); for (const q of album(build())) q.fn(); for (let i = 0; i < 6; i++) { ROOF.lamp(true, i); ROOF.lamp(false, i); } },
+    draw() { const st = G.mst; if (!st.h) return; const p = Math.max(0, st.part); Lumen.look({ day: [0.9, 0.86, 0.94, 0.88, 0.94, 0.96][p] + 0.06 * ROOF.lit, dayCol: ['#e0e4ff', '#d8fff0', '#ffe8f0', '#ffe4d4', '#e4e8ff', '#e8eaff'][p], sun: p < 4 ? ROOF.MOONAT : [480, 220], sunCol: '#fff4dc', rays: 0.12, haze: 0.05, mist: p === 1 ? 0.12 : 0, mistCol: '#a8dcc0', shadowTint: '#141040', deep: 0.25 }); draw(st); K.hide(st); },
+    drawTop() { const st = G.mst; K.unhide(st); if (!st.h) return; K.drawParts(st, 0); K.words(st); },
     hud() { const st = G.mst; if (st.h) hud(st); },
     stats() { const st = G.mst, s = st.stats; if (!s) return []; const out = [{ label: 'Sky lanterns', value: st.lit + ' of ' + st.total }, { label: 'Whoops', value: String(s.whoops) }, { label: 'Perfect swings', value: s.perfect + ' of ' + s.hooks }]; if (s.team) out.push({ label: 'Swings together', value: String(s.team) }); out.push(s.leaps === 2 ? '★ Both leaped off the falling pagoda!' : s.phew ? 'Close calls at the edge: ' + s.phew : 'The monk is still awake.'); const hl = K.helpLine(s.helps); if (hl) out.push(hl); return out; },
   };
 
   /* ---------- the level ---------- */
-  NINJA.defs.roofrun = {
+  NINJA.defs.roofrun = { drawn: true,
     name: 'Rooftop Moonlight Run', recordName: 'Rooftop Moonlight Run 2', world: 28, kind: 'team', mode: 'roofrun', ownStep: true, ownHUD: true, noFalls: true, big: true, act: { labels: ['hook', 'hook'] },
-    cam: { zoom: 1.06, min: 0.7, look: 120, pad: [200, 150], y: 0.6, leash: false },
+    cam: { zoom: 1.06, min: 0.56, look: 120, pad: [200, 150], y: 0.6, leash: false },
     legend: {
       pip: '<kbd>A</kbd><kbd>D</kbd> run <kbd>W</kbd> jump <kbd>S</kbd> slide <kbd>F</kbd> hook (hold to swing)',
       bo: '<kbd>←</kbd><kbd>→</kbd> run <kbd>↑</kbd> jump <kbd>↓</kbd> slide <kbd>/</kbd> hook (hold to swing)',
       pad: 'stick runs, down slides, <span data-glyph="a"></span> jumps,',
     },
     tip: 'Light the lanterns all the way to the castle! Hold to swing on the hook, let go on the way up.',
-    theme: { life: '', motes: '' }, scenes: ['rfTown', 'rfTemple', 'rfRiver', 'rfWorks', 'rfMoon'], switches: {}, signs: [],
+    theme: { life: '', motes: '' }, loadScene: 'rfTown', scenesInTurn: true, scenes: ['rfTown', 'rfTemple', 'rfRiver', 'rfWorks', 'rfMoon'], switches: {}, signs: [],
     map: (() => { const r = '.'.repeat(COLS), m = Array(ROWS).fill(r); m[85] = '....2.1.' + r.slice(8); return m; })(),
   };
 

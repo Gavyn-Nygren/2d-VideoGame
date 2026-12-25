@@ -30,11 +30,13 @@ async function open(browser, file, vp) {
     const { page, errors } = await open(browser, 'index.html');
     await page.click('[data-act="worlds"]');
     await page.waitForTimeout(600);
+    // (the map shows ten worlds a page: World 20 is the last on the second one, World 21 the first on the third)
+    const next = async () => { await page.evaluate(() => document.querySelector('.pagearrow.next').click()); await page.waitForTimeout(400); }, has = w => page.evaluate(w => !!document.querySelector(`.wtile[data-w="${w}"]`), w);
+    for (let k = 0; k < 6 && !(await has(19)); k++) await next(); check(await has(19), 'World 20 Dragon Peak is on the map'); for (let k = 0; k < 6 && !(await has(20)); k++) await next();
     const tiles = await page.evaluate(() => [...document.querySelectorAll('.wtile')].map(b => ({ w: +b.dataset.w, name: b.querySelector('.wname').textContent, meta: b.querySelector('.wmeta').textContent })));
     const w21 = tiles.find(t => t.w === 20);
     check(!!w21, 'world map has World 21: ' + JSON.stringify(w21));
     check(w21 && /4 levels/.test(w21.meta) && /Team \+ versus/.test(w21.meta), 'World 21 tile says 4 levels, Team + versus');
-    check(tiles.some(t => t.w === 19), 'World 20 Dragon Peak is on the map');
     await page.evaluate(() => { const b = document.querySelector('.wtile[data-w="20"]'); b && b.scrollIntoView({ block: 'center' }); });
     await page.waitForTimeout(400);
     await shot(page, 'worlds');
@@ -81,6 +83,9 @@ async function open(browser, file, vp) {
       await page.click('[data-act="next"]');
       await page.waitForTimeout(900);
       if (k < 3) {
+        // the loading screen first, then the card with the controls
+        await page.waitForFunction(() => window.__pipbo.G.mode !== 'loading', null, { timeout: 60000 }); await page.waitForTimeout(400);
+        if (k === 0) await shot(page, 'ready-21-2'); await page.evaluate(() => { if (window.__pipbo.G.mode === 'ready') readyGo(); });
         const now = await page.evaluate(() => window.__pipbo.levelCode(window.__pipbo.G.levelIndex));
         check(now === '21-' + (k + 2), 'next went to ' + now);
       } else {
@@ -99,7 +104,7 @@ async function open(browser, file, vp) {
     const { page, errors } = await open(browser, 'build/pip-and-bo.html');
     const i = await page.evaluate(() => window.__pipbo.worldLevels(20)[0]);
     await page.evaluate(i => window.__pipbo.loadLevel(i), i);
-    await page.waitForTimeout(2500);
+    await page.waitForFunction(() => window.__pipbo.G.mode !== 'loading', null, { timeout: 60000 }); await page.waitForTimeout(2500);
     const st = await page.evaluate(() => ({ mode: window.__pipbo.G.mode, name: window.__pipbo.LEVELS[window.__pipbo.G.levelIndex].name }));
     await shot(page, 'bundle-21-1');
     check(st.name === 'Hot Air Balloon Climb' && st.mode === 'play', 'bundle: 21-1 loads ' + JSON.stringify(st));

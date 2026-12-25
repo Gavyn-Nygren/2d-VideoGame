@@ -7,10 +7,13 @@
    rears and tucks at once to bait a whiff. It keeps its thumb leaned in a little for range. Pinned, it taps on the
    flag's bounces (Easy hits half of them, Normal most, Hard nearly all). */
 IRON_BRAINS.thumbs = {
-  reset(bst) { bst.hist = null; bst.pin = null; },
+  reset(bst) { bst.hist = null; bst.pin = null; bst.round = 0; },
   think(bst, p, o, dt, info, S) {
-    const ph = S.ph, out = {}, K = IRONTHUMB, vs = info.vs || 0.7, me = ph.th && ph.th[p.id], op = ph.th && ph.th[o.id];
+    const ph = S.ph, out = {}, K = IRONTHUMB, me = ph.th && ph.th[p.id], op = ph.th && ph.th[o.id]; let vs = info.vs || 0.7;
     if (!me || ph.mode !== 'fight') { bst.hist = null; return out; }
+    // no two rounds are the same: sometimes it is a little sleepy, and a round ahead it takes it easier
+    if (bst.round !== ph.round) { bst.round = ph.round; bst.form = 0.02 - Math.random() * 0.2 - (ph.wins[p.id] > ph.wins[o.id] ? 0.12 : 0); }
+    vs = clamp(vs + bst.form, 0.3, 1);
     const now = ph.t, react = 0.45 - (vs - 0.35) / 0.65 * 0.31, toward = p.id ? 'left' : 'right', away = p.id ? 'right' : 'left';
     // what it has seen of the other thumb: its states, each seen `react` s after it began
     const H = bst.hist || (bst.hist = [{ s: op.s, at: -9 }]);
